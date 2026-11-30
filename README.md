@@ -29,7 +29,7 @@
 
 以商品 06 為例，瀏覽推薦的十席都有共同瀏覽紀錄，加購與購買推薦的十席則各由熱門榜補滿。從商品頁按「回新增命中案例」，就會回到共同瀏覽榜第 4 名。[試用商品 06 的加購推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=06&mode=cart&from=returning-home&case=gained&arm=candidate&rank=4) · [商品資料與核對方式](docs/PROJECT_PROGRESS.md#returning-home-product-details)
 
-回訪者的八月回測分三步比較，並在七月用更早的紀錄重新產榜。[熱門榜與共同瀏覽榜](#august-returning-home) · [替上次看的商品留第十席](#august-returning-home-slot) · [兩榜都留席後的成效](#august-returning-home-paired-slots) · [七、八月成效對照](#returning-home-acceptance-figure) · [把上次看的商品從第十名提到第一名](#returning-home-rank10-promotion) · [隔多久再看，首位仍值得留？](#returning-home-promotion-recency) · [回訪者首頁換榜門檻](#returning-home-acceptance)
+回訪者的八月回測分三步比較，並在七月用更早的紀錄重新產榜。[熱門榜與共同瀏覽榜](#august-returning-home) · [替上次看的商品留第十席](#august-returning-home-slot) · [兩榜都留席後的成效](#august-returning-home-paired-slots) · [七、八月成效對照](#returning-home-acceptance-figure) · [把上次看的商品從第十名提到第一名](#returning-home-rank10-promotion) · [隔多久再看，首位仍值得留？](#returning-home-promotion-recency) · [第十席前移的驗收門檻](#returning-home-promotion-gates) · [回訪者首頁換榜門檻](#returning-home-acceptance)
 
 **點進商品 11 會看到什麼？** 它的瀏覽榜和加購榜各有十件共同配對商品，第一名都是商品 33。切到購買榜後，前八席有共同購買紀錄，第九、十席依序由熱門商品 20、21 補上。切換模式後仍可一鍵回到剛才的熱門榜。[商品 11 的購買推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&from=cart) · [22 件商品的核對結果](docs/PROJECT_PROGRESS.md#popular-product-details)
 
@@ -261,6 +261,21 @@
 | 八月 | 無先前瀏覽紀錄 | 27 | 0／0／0 | 0.00000 | 0／0／0 | 0.00000 |
 
 七、八月都是瀏覽間隔越長，首位收益越小。三個有瀏覽紀錄的組別由近到遠，共同瀏覽榜的首位命中率七月依序提高 24.27、10.62、6.05 個百分點，八月提高 23.07、10.93、5.56 個百分點。保留「超過 30 天也提到首位」作為待驗方案。首頁沿用原熱門榜，正式驗收等獨立名冊，九月保留測試繼續封存。[各組調整前後的數字與重跑方式](docs/PROJECT_PROGRESS.md#returning-home-promotion-recency) · [分組回測報告](reports/mainline/recommendation_returning_home_promotion_by_recency_20261130.json)
+
+<a id="returning-home-promotion-gates"></a>
+
+### 第十名提到第一名，要多猜中多少人才採用？
+
+**純熱門榜與共同瀏覽榜各驗一次。** 在同一份獨立名冊上，每張榜都跟自己的原留席版逐人比較。只有上次看的商品排在該榜第十名時才把它提到第一。每張榜都要在「全體」與「上次瀏覽距評分窗起點超過 30 天」兩組，同時通過以下四項。
+
+| 驗收對象 | 首位淨增門檻（新增命中人數減失去人數） | MRR@10 差（前移版減原留席版） |
+| --- | --- | ---: |
+| 全體可計分回訪者 | 每 1,000 人至少淨多 100 人首位命中（+10.00 個百分點） | ≥ +0.090 |
+| 其中超過 30 天者 | 每 1,000 人至少淨多 40 人首位命中（+4.00 個百分點） | ≥ +0.040 |
+
+兩月兩榜的開發結果中，改善最小的都是八月共同瀏覽榜。全體 22,766 人首位淨增 2,750 人（+12.08 個百分點），MRR@10 增加 0.11136。超過 30 天的 8,861 人淨增 493 人（+5.56 個百分點），MRR@10 增加 0.05182。門檻取這些增幅的約八成。兩項指標都用該組全體訪客作分母，以未四捨五入的值判定，剛好達標就通過。
+
+任何一項未達，該榜就保留原留席順序。獨立名冊缺少可核對的超過 30 天組時，維持待驗。四項全過的榜可採用前移排序，首頁採用哪張榜仍依既有換榜規則。目前正式計分 0 人，首頁沿用原熱門榜，九月保留測試繼續封存。[逐人計分、邊界與採用規則](docs/HOME_RETURNING_VISITOR_ACCEPTANCE.md#rank10-promotion-gates) · [七、八月分組回測](#returning-home-promotion-recency)
 
 <a id="returning-home-acceptance"></a>
 
