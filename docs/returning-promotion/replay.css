@@ -1,0 +1,16 @@
+.promotion-arms { grid-template-columns: repeat(2, auto); }
+.promotion-arms button { min-height: 44px; }
+.promotion-summary { padding-bottom: .65rem; }
+.promotion-result { padding: 0 1.3rem .95rem; font-weight: 700; color: var(--forest); }
+.promotion-ranking .rank-item { white-space: nowrap; }
+.promotion-ranking .hit-badge { white-space: nowrap; }
+.promotion-ranking .promoted-item { box-shadow: inset 3px 0 #698046; }
+@media (max-width: 760px) {
+  .promotion-result { padding-inline: .92rem; }
+}
+@media (max-width: 480px) {
+  .promotion-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .promotion-summary > div:last-child { grid-column: 1 / -1; }
+  .promotion-ranking .hit-badge { margin-inline: 0 .1rem; }
+  .promotion-ranking .recency-hit .rank-item { display: block; }
+}

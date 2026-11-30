@@ -19,16 +19,20 @@ OUTPUT = ROOT / "docs/recommendation-demo/returning-home-cases.json"
 PRODUCT_OUTPUT = ROOT / "docs/recommendation-demo/returning-home-products.json"
 
 
+def register_items(aliases, items):
+    next_alias = max(int(alias) for alias in aliases.values() if alias.isdecimal()) + 1
+    for item in items:
+        if item not in aliases:
+            aliases[item] = str(next_alias)
+            next_alias += 1
+
+
 def public_case(seed, targets, popular, model, aliases, ranks, count):
     _, original, _ = candidate_ranking(seed, popular, model)
     baseline, _ = slotted(popular, seed)
     candidate, _ = slotted(original, seed)
     first_views = sorted(targets, key=int)
-    next_alias = max(int(alias) for alias in aliases.values() if alias.isdecimal()) + 1
-    for item in [seed, *first_views, *baseline, *candidate]:
-        if item not in aliases:
-            aliases[item] = str(next_alias)
-            next_alias += 1
+    register_items(aliases, [seed, *first_views, *baseline, *candidate])
     actual = [aliases[item] for item in first_views]
     arms = [[aliases[item] for item in ranking] for ranking in (baseline, candidate)]
     if tuple(first_hit(arm, actual) for arm in arms) != ranks:
@@ -69,7 +73,8 @@ def replay_cases(ranking, scope, windows, model, aliases):
     raise ValueError("August roster lacks a single-target case for one of the outcomes")
 
 
-def export(*, products=False):
+def snapshot_with_aliases(*, products=False):
+    """Return the published snapshot and all private item bindings allocated to that point."""
     ranking, scope, windows = load_study_inputs()
     home, legacy, model, baskets = load_product_inputs(SOURCE_RECEIPT)
     _, first_view = load_home_rankings()
@@ -80,11 +85,16 @@ def export(*, products=False):
     # Register both replays' public item aliases before allocating any new card targets.
     cases = replay_cases(ranking, scope, windows, model, aliases)
     if not products:
-        return cases
+        return cases, aliases
     if cases != json.loads(OUTPUT.read_bytes()):
         raise ValueError("Rebuilt seats or aliases differ from the published returning-home cases")
     seats = {item for case in cases.values() for arm in ("baseline", "candidate") for item in case[arm]}
-    return cards_for_seeds(seats - cards.keys(), aliases, model, baskets)
+    return cards_for_seeds(seats - cards.keys(), aliases, model, baskets), aliases
+
+
+def export(*, products=False):
+    data, _ = snapshot_with_aliases(products=products)
+    return data
 
 
 def main():

@@ -4,6 +4,22 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="returning-promotion-replay"></a>
+
+## 2026-11-30｜回訪者第十席前移加入公開互動回放
+
+從同一批 22,766 位八月回訪者各選一筆新增、失去原首位命中的案例。新增例距 8 月 1 日零時（UTC）43.86 天，回訪時重看上次的商品，純熱門與共同瀏覽都從第十名命中變成第一名命中。另一例距月初 1.77 天，回訪先看商品 24。它原是共同瀏覽榜第一名、純熱門榜第二名，前移後分別退到第二、第三名。
+
+點選「失去原首位命中」會先顯示共同瀏覽榜。切換到純熱門榜仍是同一位訪客，左右兩欄顯示所選榜單調整前後的實際十席。上次看的商品與首看命中都有文字標記，圖表連結可查看這項改動在七、八月全體與超過 30 天組的表現。首頁沿用原熱門榜，正式驗收等獨立名冊，九月保留測試繼續封存。[線上案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-promotion/) · [兩筆公開資料](recommendation-demo/returning-home-promotion-cases.json) · [七、八月成效圖](images/returning-home-promotion-july-august.png)
+
+兩例共 80 個顯示席位（2 個案例 × 2 張榜 × 前後各 10 席）。從八月開發資料與窗前紀錄獨立重建後，逐席商品、命中名次與瀏覽間隔均相符。公開檔案只保留匿名商品代號、榜單、約略天數與 30 天分組。已在 1,240、390 與 320 像素寬度核對兩欄，也驗了鍵盤切換、帶參數的案例網址、重整、瀏覽器上一頁與下一頁，以及七、八月成效圖連結。34 項相關測試通過。
+
+備妥本機凍結模型、開發資料與既有匿名商品對照後，可從專案根目錄重建案例並比對公開檔案。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.export_returning_home_promotion_cases --check
+```
+
 ## 2026-11-30｜在 GitHub 首頁並排看回訪者第十席前移的開發結果
 
 對照圖並列純熱門與共同瀏覽兩張榜，各以自己的原留席版為基準。圖中列出七、八月全體及超過 30 天組的首位淨增人數、命中率差和 MRR@10 差，並在每條增幅上標出該組的採用門檻。八月共同瀏覽榜的四項改善最小，全體首位淨增 2,750 人（+12.08 個百分點）、MRR@10 差 +0.11136，超過 30 天組淨增 493 人（+5.56 個百分點）、MRR@10 差 +0.05182。正式計分 0 人，首頁沿用原熱門瀏覽榜，正式驗收等獨立名冊，九月保留測試繼續封存。[GitHub 首頁對照圖](../README.md#returning-home-promotion-figure) · [開發計分報告](../reports/mainline/recommendation_returning_home_promotion_acceptance_development_20261130.json) · [四項採用門檻](HOME_RETURNING_VISITOR_ACCEPTANCE.md#rank10-promotion-gates)
