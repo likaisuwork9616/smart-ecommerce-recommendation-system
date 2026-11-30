@@ -1,0 +1,138 @@
+{
+  "role": "July and August 2015 returning-visitor development backtests",
+  "product_reference": "reports/mainline/recommendation_returning_product_page_lists_20261130.json",
+  "rules": {
+    "denominator": "One missed C1 product-page prediction per eligible returning visitor, regardless of the homepage rank.",
+    "target": "All distinct items at the first strictly later view within 30 minutes in the same month. Any top-ten match is a hit.",
+    "priority": "Repeat only; otherwise unsupported seed with no list; otherwise any paired different target below ten; otherwise no training pair to any different target.",
+    "pair_rank": "Full positive training-neighbor list for the seed: shared training sessions descending, training views descending, then numeric item ID ascending. Use the earliest rank among all different targets."
+  },
+  "months": {
+    "2015-07": {
+      "journey_reference": "reports/mainline/recommendation_july_returning_home_product_journey_20261130.json",
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      },
+      "eligible_visitors": 5110,
+      "co_browse_hits": 885,
+      "misses": 4225,
+      "miss_causes": {
+        "repeat_only": {
+          "visitors": 1650,
+          "share_of_misses": 0.3905325443786982
+        },
+        "different_target_seed_outside_catalog": {
+          "visitors": 297,
+          "share_of_misses": 0.07029585798816568
+        },
+        "different_targets_without_pair_for_supported_seed": {
+          "visitors": 1852,
+          "share_of_misses": 0.4383431952662722
+        },
+        "best_paired_target_below_top_ten": {
+          "visitors": 426,
+          "share_of_misses": 0.10082840236686391
+        }
+      },
+      "different_target_no_observed_pair_including_unknown_seed": {
+        "visitors": 2149,
+        "share_of_misses": 0.5086390532544379
+      },
+      "no_pair_for_supported_seed": {
+        "at_least_one_target_in_catalog": 1682,
+        "all_targets_outside_catalog": 170
+      },
+      "best_paired_target_ranks": {
+        "11_to_20": 146,
+        "21_to_50": 124,
+        "over_50": 156,
+        "minimum": 11,
+        "maximum": 846
+      },
+      "overlapping_miss_counts": {
+        "outside_catalog_seed": 410,
+        "repeat_only_with_unknown_seed": 113,
+        "multiple_target_items": 0,
+        "seed_and_other_targets": 0
+      }
+    },
+    "2015-08": {
+      "journey_reference": "reports/mainline/recommendation_august_returning_home_product_journey_20261130.json",
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      },
+      "eligible_visitors": 5045,
+      "co_browse_hits": 927,
+      "misses": 4118,
+      "miss_causes": {
+        "repeat_only": {
+          "visitors": 1677,
+          "share_of_misses": 0.4072365225837785
+        },
+        "different_target_seed_outside_catalog": {
+          "visitors": 221,
+          "share_of_misses": 0.05366682855755221
+        },
+        "different_targets_without_pair_for_supported_seed": {
+          "visitors": 1714,
+          "share_of_misses": 0.416221466731423
+        },
+        "best_paired_target_below_top_ten": {
+          "visitors": 506,
+          "share_of_misses": 0.12287518212724624
+        }
+      },
+      "different_target_no_observed_pair_including_unknown_seed": {
+        "visitors": 1935,
+        "share_of_misses": 0.46988829528897524
+      },
+      "no_pair_for_supported_seed": {
+        "at_least_one_target_in_catalog": 1583,
+        "all_targets_outside_catalog": 131
+      },
+      "best_paired_target_ranks": {
+        "11_to_20": 147,
+        "21_to_50": 158,
+        "over_50": 201,
+        "minimum": 11,
+        "maximum": 851
+      },
+      "overlapping_miss_counts": {
+        "outside_catalog_seed": 329,
+        "repeat_only_with_unknown_seed": 108,
+        "multiple_target_items": 0,
+        "seed_and_other_targets": 0
+      }
+    }
+  },
+  "limits": "Offline next-view matches. July contributes to August training. No exposure or referral attribution.",
+  "homepage_default": "original browse popularity",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}

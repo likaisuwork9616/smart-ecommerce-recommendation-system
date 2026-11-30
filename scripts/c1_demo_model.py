@@ -21,6 +21,11 @@ def read_counts(path: Path, column: str) -> dict[str, int]:
         return {row["itemid"]: int(row[column]) for row in csv.DictReader(stream)}
 
 
+def order_single_item_pairs(pairs, views):
+    # For one seed the C1 denominator is constant across all its neighbors.
+    return sorted(pairs, key=lambda pair: (-pair[1], -views[pair[0]], int(pair[0])))
+
+
 class C1DemoModel:
     def __init__(self, database: Path, sessions: dict[str, int], views: dict[str, int]):
         self._database_uri = database.resolve().as_uri() + "?mode=ro&immutable=1"
@@ -63,8 +68,8 @@ class C1DemoModel:
         stop = bisect_left(self._ids, prefix + ":", lo=start)  # ':' sorts after '9'.
         return [self._item(item) for item in self._ids[start:min(start + limit, stop)]]
 
-    def recommend(self, item_id: str) -> dict:
-        item = self._item(item_id)
+    def ranked_pairs(self, item_id: str):
+        """All positive training pairs for one seed, in recommendation order."""
         # The accepted oracle indexed both directions of the frozen train edges.
         sql = """
             SELECT b, n FROM edges WHERE a = ?
@@ -72,10 +77,12 @@ class C1DemoModel:
             SELECT a, n FROM edges WHERE b = ?
         """
         with closing(sqlite3.connect(self._database_uri, uri=True)) as connection:
-            neighbors = dict(connection.execute(sql, (item_id, item_id)))
-        # For a single seed the C1 denominator is identical for every neighbor.
-        # Integer shared-session counts preserve exact C1 ordering before P0/ID ties.
-        ranked = sorted(neighbors, key=lambda other: (-neighbors[other], -self._views[other], int(other)))[:10]
+            return order_single_item_pairs(connection.execute(sql, (item_id, item_id)), self._views)
+
+    def recommend(self, item_id: str) -> dict:
+        item = self._item(item_id)
+        neighbors = dict(self.ranked_pairs(item_id))
+        ranked = list(neighbors)[:10]
         # All fitted items precede the cutoff. Unfitted items have zero C1 and P0
         # scores and cannot enter the top ten ahead of positive-view training items.
         if len(ranked) < 10:
