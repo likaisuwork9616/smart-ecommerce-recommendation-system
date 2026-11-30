@@ -5,6 +5,7 @@ const product = (alias) => `商品 ${alias}`;
 const caseButtons = [...document.querySelectorAll("button[data-case]")];
 const armButtons = [...document.querySelectorAll("button[data-arm]")];
 const armNames = { baseline: "純熱門榜", candidate: "共同瀏覽榜" };
+const rankingRows = element("ranking-rows");
 
 function firstHit(ranking, actual) {
   return ranking.findIndex((alias) => actual.includes(alias)) + 1;
@@ -23,12 +24,19 @@ function illustratingArms(example, caseId) {
   });
 }
 
-function itemCell(row, alias, example) {
+function itemCell(row, example, caseId, arm, stage, rank) {
+  const alias = example[arm][stage][rank - 1];
   const cell = row.insertCell();
-  const name = document.createElement("span");
-  name.className = "rank-item";
-  name.textContent = product(alias);
-  cell.append(name);
+  const link = document.createElement("a");
+  link.className = "rank-item product-link";
+  link.id = `${stage}-${rank}`;
+  link.href = "../products/?" + new URLSearchParams({
+    item: alias, mode: "browse", from: "returning-promotion", case: caseId, arm, stage, rank,
+  });
+  link.textContent = product(alias);
+  const phase = stage === "before" ? "前移前" : "前移後";
+  link.setAttribute("aria-label", `${product(alias)}，${armNames[arm]}${phase}第 ${rank} 名，查看商品推薦`);
+  cell.append(link);
   if (example.actual.includes(alias)) {
     cell.classList.add("recency-hit");
     const badge = document.createElement("span");
@@ -78,22 +86,46 @@ function render(cases) {
   element("caption").textContent = `${caseTitle}案例，${armNames[arm]}前移前後的名次與命中`;
 
   const rows = document.createDocumentFragment();
-  for (const [index, alias] of before.entries()) {
+  for (let rank = 1; rank <= before.length; rank++) {
     const row = document.createElement("tr");
-    const rank = document.createElement("th");
-    rank.scope = "row";
-    rank.className = "rank-number";
-    rank.textContent = String(index + 1).padStart(2, "0");
-    row.append(rank);
-    itemCell(row, alias, example);
-    itemCell(row, after[index], example);
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    heading.className = "rank-number";
+    heading.textContent = String(rank).padStart(2, "0");
+    row.append(heading);
+    itemCell(row, example, caseId, arm, "before", rank);
+    itemCell(row, example, caseId, arm, "after", rank);
     rows.append(row);
   }
-  element("ranking-rows").replaceChildren(rows);
+  rankingRows.replaceChildren(rows);
   for (const button of caseButtons) button.setAttribute("aria-pressed", String(button === whichCase));
   for (const button of armButtons) button.setAttribute("aria-pressed", String(button === whichArm));
   element("announcement").textContent = `${caseTitle}案例，${armNames[arm]}。上次看${product(example.previous)}，距月初${gap}。回訪第一眼看${actual}，前移前${outcome(beforeHit)}，前移後${outcome(afterHit)}。`;
 }
+
+function restoreSeat() {
+  const link = element(location.hash.slice(1));
+  if (link?.matches("a.product-link") && rankingRows.contains(link)) {
+    link.focus({ preventScroll: true });
+    link.scrollIntoView({ block: "nearest" });
+  }
+}
+
+rankingRows.addEventListener("click", (event) => {
+  const link = event.target.closest("a.product-link");
+  if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  // Store the rendered defaults too, so browser Back has the full seat address.
+  const destination = new URL(link.href);
+  const url = new URL(location.href);
+  url.searchParams.set("case", destination.searchParams.get("case"));
+  url.searchParams.set("arm", destination.searchParams.get("arm"));
+  url.hash = link.id;
+  history.replaceState(history.state, "", url);
+});
+
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) restoreSeat();
+});
 
 async function load() {
   try {
@@ -120,14 +152,19 @@ async function load() {
         }
         url.searchParams.set("case", selectedCase);
         url.searchParams.set("arm", arm);
+        url.hash = "";
         history.pushState(null, "", url);
         render(cases);
       });
       button.disabled = false;
     }
-    window.addEventListener("popstate", () => render(cases));
+    window.addEventListener("popstate", () => {
+      render(cases);
+      restoreSeat();
+    });
     element("ranking-content").hidden = false;
     element("message").hidden = true;
+    restoreSeat();
   } catch {
     element("message").textContent = "暫時無法載入案例。請重新整理，或查看七、八月成效對照圖。";
   } finally {

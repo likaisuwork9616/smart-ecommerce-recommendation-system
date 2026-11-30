@@ -1,4 +1,4 @@
-"""Publish two anonymized August examples from the verified tenth-to-first replay."""
+"""Publish anonymized August tenth-to-first replays or the product cards for their seats."""
 import argparse
 from contextlib import closing
 from hashlib import sha256
@@ -13,11 +13,15 @@ from scripts.evaluate_cart_popular_fill import first_hit
 from scripts.evaluate_cart_recommendations import DB, ROOT, digest_row
 from scripts.evaluate_returning_home_promotion_by_recency import DAY_MS, GROUP_ROSTER, last_view_before_month, recency_band
 from scripts.evaluate_returning_home_rank10_promotion import ARMS, ORIGINAL, PROMOTED, ROSTER, promote_rank_ten, score_visitors
+from scripts.export_popular_product_recommendations import (
+    OUTPUT as HOMEPAGE_PRODUCTS, SOURCE_RECEIPT, cards_for_seeds, load_product_inputs,
+)
 from scripts.export_returning_home_cases import PRODUCT_OUTPUT, register_items, snapshot_with_aliases
 from scripts.verify_returning_home_promotion_acceptance_development import OUTPUT as ACCEPTANCE
 
 
 OUTPUT = ROOT / "docs/recommendation-demo/returning-home-promotion-cases.json"
+PROMOTION_PRODUCTS = ROOT / "docs/recommendation-demo/returning-home-promotion-products.json"
 
 
 def capture_outcomes(visitors, popular, model):
@@ -35,10 +39,11 @@ def capture_outcomes(visitors, popular, model):
     return result, outcomes
 
 
-def select_cases():
+def select_cases(model=None):
     ranking, scope, windows = load_study_inputs()
     popular = [item for item, _ in ranking]
-    model = C1DemoModel.load(ROOT)
+    if model is None:
+        model = C1DemoModel.load(ROOT)
     archive = json.loads(ACCEPTANCE.read_bytes())["months"]["2015-08"]
     if scope != archive["utc_windows_start_inclusive_end_exclusive"]:
         raise ValueError("Expected the frozen August development window")
@@ -101,24 +106,39 @@ def encode_cases(selected, aliases):
     return cases
 
 
-def export():
-    cards, aliases = snapshot_with_aliases(products=True)
-    if cards != json.loads(PRODUCT_OUTPUT.read_bytes()):
+def export(*, products=False):
+    inputs = load_product_inputs(SOURCE_RECEIPT)
+    _, _, model, baskets = inputs
+    returning_cards, aliases = snapshot_with_aliases(products=True, product_inputs=inputs)
+    if returning_cards != json.loads(PRODUCT_OUTPUT.read_bytes()):
         raise ValueError("Existing returning-home product aliases differ from the public snapshot")
-    return encode_cases(select_cases(), aliases)
+    cases = encode_cases(select_cases(model), aliases)
+    if not products:
+        return cases
+    if cases != json.loads(OUTPUT.read_bytes()):
+        raise ValueError("Promotion seats or aliases differ from the published August cases")
+    seats = {item for case in cases.values() for arm in ARMS
+             for stage in ("before", "after") for item in case[arm][stage]}
+    home_cards = json.loads(HOMEPAGE_PRODUCTS.read_bytes())
+    return cards_for_seeds(seats - home_cards.keys() - returning_cards.keys(), aliases, model, baskets)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="rebuild and compare the public August cases")
+    parser.add_argument("--products", action="store_true", help="export additional cards for all promotion seats")
+    parser.add_argument("--check", action="store_true", help="rebuild and compare the selected public snapshot")
     args = parser.parse_args()
-    cases = export()
+    data = export(products=args.products)
+    path = PROMOTION_PRODUCTS if args.products else OUTPUT
     if args.check:
-        if cases != json.loads(OUTPUT.read_bytes()):
-            raise SystemExit("Public promotion examples differ from the August replay")
+        if data != json.loads(path.read_bytes()):
+            raise SystemExit(f"Published snapshot differs from the frozen replay: {path.name}")
     else:
-        OUTPUT.write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8", newline="\n")
-    for name, case in cases.items():
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    if args.products:
+        print(f"{len(data)} additional products with browse, cart and purchase top tens.")
+        return
+    for name, case in data.items():
         print(f"{name}: {case['gap_days']:.2f} days, previous {case['previous']}, first view {case['actual']}")
 
 

@@ -73,10 +73,12 @@ def replay_cases(ranking, scope, windows, model, aliases):
     raise ValueError("August roster lacks a single-target case for one of the outcomes")
 
 
-def snapshot_with_aliases(*, products=False):
+def snapshot_with_aliases(*, products=False, product_inputs=None):
     """Return the published snapshot and all private item bindings allocated to that point."""
     ranking, scope, windows = load_study_inputs()
-    home, legacy, model, baskets = load_product_inputs(SOURCE_RECEIPT)
+    if product_inputs is None:
+        product_inputs = load_product_inputs(SOURCE_RECEIPT)
+    home, legacy, model, baskets = product_inputs
     _, first_view = load_home_rankings()
     cards, aliases = product_cards_with_aliases(home, legacy, model, baskets, candidate=first_view)
     if cards != json.loads(PRODUCT_CARDS.read_bytes()) or any(aliases[item] != alias for item, alias in ranking):

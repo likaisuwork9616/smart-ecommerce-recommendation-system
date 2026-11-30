@@ -28,7 +28,7 @@ const isProduct = params.has("item");
 const from = params.get("from");
 let selectedMode = [params.get("mode"), from, "browse"].find((mode) => Object.hasOwn(modeInfo, mode));
 const originMode = Object.hasOwn(modeInfo, from) ? from : selectedMode;
-const productOrigin = ["home-first-view", "returning-home"].includes(from) ? from : originMode;
+const productOrigin = ["home-first-view", "returning-home", "returning-promotion"].includes(from) ? from : originMode;
 let selectedKey = isProduct ? params.get("item") :
   caseButtons.find((button) => button.dataset.case === params.get("case"))?.dataset.case ?? "paired";
 let entries;
@@ -49,18 +49,26 @@ if (isProduct) {
     const link = element("back-to-first-view");
     link.href = url.href;
     link.textContent = "回新訪客雙榜";
-  } else if (productOrigin === "returning-home") {
-    const url = new URL("../returning-home/", location.href);
+  } else if (productOrigin === "returning-home" || productOrigin === "returning-promotion") {
+    const promotion = productOrigin === "returning-promotion";
+    const url = new URL("../" + productOrigin + "/", location.href);
     const caseId = params.get("case");
     const arm = params.get("arm");
+    const stage = params.get("stage");
     const rank = params.get("rank");
-    const link = element("back-to-returning-home");
+    const link = element("back-to-" + productOrigin);
     if (["gained", "lost"].includes(caseId)) {
       url.searchParams.set("case", caseId);
-      link.textContent = caseId === "gained" ? "回新增命中案例" : "回失去命中案例";
-      if (["baseline", "candidate"].includes(arm) && /^(?:[1-9]|10)$/.test(rank)) {
-        url.hash = arm + "-" + rank;
-        link.textContent += ` · ${arm === "baseline" ? "純熱門" : "共同瀏覽"}第 ${rank} 名`;
+      const change = caseId === "gained" ? "新增" : "失去";
+      link.textContent = `回${change}${promotion ? "首位" : ""}命中案例`;
+      if (["baseline", "candidate"].includes(arm)) {
+        const armName = arm === "baseline" ? "純熱門" : "共同瀏覽";
+        if (promotion) url.searchParams.set("arm", arm);
+        if (/^(?:[1-9]|10)$/.test(rank) && (!promotion || ["before", "after"].includes(stage))) {
+          url.hash = (promotion ? stage : arm) + "-" + rank;
+          const column = promotion ? (stage === "before" ? "榜前移前" : "榜前移後") : "";
+          link.textContent += ` · ${armName}${column}第 ${rank} 名`;
+        }
       }
     }
     link.href = url.href;
@@ -160,9 +168,12 @@ async function readEntries(filename) {
 
 async function load() {
   try {
-    entries = await readEntries(isProduct ? "popular-products.json" : "cases.json");
-    if (isProduct && !Object.hasOwn(entries, selectedKey)) {
-      entries = await readEntries("returning-home-products.json");
+    const extraFiles = ["returning-home-products.json", "returning-home-promotion-products.json"];
+    if (productOrigin === "returning-promotion") extraFiles.reverse();
+    const files = isProduct ? ["popular-products.json", ...extraFiles] : ["cases.json"];
+    for (const file of files) {
+      entries = await readEntries(file);
+      if (Object.hasOwn(entries, selectedKey)) break;
     }
     if (!Object.hasOwn(entries, selectedKey)) {
       element("message").textContent = "找不到這件商品的公開推薦。請回到榜單選擇商品。";

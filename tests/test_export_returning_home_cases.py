@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import Mock
 
 from scripts.export_returning_home_cases import OUTPUT, PRODUCT_CARDS, PRODUCT_OUTPUT, public_case
+from scripts.export_returning_home_promotion_cases import OUTPUT as PROMOTION_CASES, PROMOTION_PRODUCTS
 
 
 class ReturningHomeReplayTests(unittest.TestCase):
@@ -37,6 +38,16 @@ class ReturningHomeReplayTests(unittest.TestCase):
         existing = json.loads(PRODUCT_CARDS.read_bytes())
         added = json.loads(PRODUCT_OUTPUT.read_bytes())
         seats = {item for case in cases.values() for arm in ("baseline", "candidate") for item in case[arm]}
+        self.check_cards(seats, existing, added)
+
+    def test_promotion_cards_cover_both_stages_and_reuse_existing_cards(self):
+        cases = json.loads(PROMOTION_CASES.read_bytes())
+        seats = {item for case in cases.values() for arm in ("baseline", "candidate")
+                 for stage in ("before", "after") for item in case[arm][stage]}
+        existing = json.loads(PRODUCT_CARDS.read_bytes()) | json.loads(PRODUCT_OUTPUT.read_bytes())
+        self.check_cards(seats, existing, json.loads(PROMOTION_PRODUCTS.read_bytes()))
+
+    def check_cards(self, seats, existing, added):
         self.assertEqual(set(added), seats - existing.keys())
         cards = existing | added
         sources = {"browse": "cooccurrence", "cart": "coadd", "purchase": "cobuy"}

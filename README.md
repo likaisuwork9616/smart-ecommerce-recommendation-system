@@ -21,6 +21,8 @@
 | [新增首位命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-promotion/?case=gained&arm=baseline) | 商品 303，約 43.86 天 | 商品 303 | 第 10 → 1 名 | 第 10 → 1 名 |
 | [失去原首位命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-promotion/?case=lost&arm=candidate) | 商品 310，約 1.77 天 | 商品 24 | 第 2 → 3 名 | 第 1 → 2 名 |
 
+**從案例點進商品推薦。** 兩個案例共 80 席、26 件不同商品。選純熱門榜或共同瀏覽榜，點「前移前」或「前移後」任一席，就能切換這件商品的瀏覽、加購和購買推薦。以失去首位的案例為例，從共同瀏覽榜前移後第 2 名點進商品 24，瀏覽推薦的十席都有共同瀏覽紀錄，加購和購買各十席都由熱門榜補滿。按商品頁的返回連結，就會回到同一案例、同一張榜的「前移後」第 2 名。[從商品 24 的這一席開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-promotion/?case=lost&arm=candidate#after-2) · [直接看商品 24 的加購推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=24&mode=cart&from=returning-promotion&case=lost&arm=candidate&stage=after&rank=2)
+
 **新增首位命中。** 訪客上次看商品 303，距八月初約 43.86 天，回訪時又先看了它。兩榜原本都在第十名猜中，前移後都在第一名猜中。
 
 ![八月新增首位命中案例的兩榜前十名。上次看的商品 303 距月初約 43.86 天，回訪首看也是 303。純熱門榜與共同瀏覽榜都把它從第十名提到第一名，原前九名各退一席。](docs/images/returning-home-promotion-gained.png)

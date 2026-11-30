@@ -4,6 +4,20 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="returning-promotion-product-details"></a>
+
+## 2026-11-30｜從回訪者第十席前移案例點進商品推薦
+
+新增與失去首位命中的兩個八月案例各有 40 席（純熱門榜、共同瀏覽榜，前移前後各十席），共 26 件不同商品。10 件沿用既有商品頁資料，另外 16 件用同一套凍結模型補齊。每件商品的瀏覽、加購與購買各列十件推薦及每席來源。商品 24 的瀏覽榜有 10 席共同瀏覽，加購榜與購買榜各由熱門榜補滿 10 席。[試用失去首位案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-promotion/?case=lost&arm=candidate#after-2) · [八月案例榜單](recommendation-demo/returning-home-promotion-cases.json) · [新增的 16 件商品推薦](recommendation-demo/returning-home-promotion-products.json)
+
+在桌機瀏覽器中從 80 席逐一進入商品頁，切換三種模式，核對每榜的商品與來源，再返回原案例、原榜單、原欄位的同一席。390 與 320 像素寬度各實測 8 個入口，並核對鍵盤操作、重整與瀏覽器上一頁的焦點。首頁沿用原熱門瀏覽榜，正式驗收等獨立名冊，九月保留測試繼續封存。
+
+在備有凍結模型、開發資料與匿名商品對照的環境中，可重建並核對公開商品推薦。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.export_returning_home_promotion_cases --products --check
+```
+
 ## 2026-11-30｜在 GitHub 首頁直接看回訪者首位命中的得失
 
 兩張圖各列出純熱門榜與共同瀏覽榜前移前後的十席。距八月初約 43.86 天的訪客回來先看商品 303，兩榜都從第十名命中變成第一名命中。另一位訪客在距月初約 1.77 天時看過商品 310，回來先看商品 24。把 310 提到首位後，商品 24 在共同瀏覽榜從第一退到第二，在純熱門榜從第二退到第三。兩例共 80 席，均與八月開發回放核對。首頁沿用原熱門榜，正式驗收等獨立名冊，九月保留測試繼續封存。[GitHub 首頁兩張對照圖](../README.md#returning-home-promotion-case-figures) · [匿名逐席資料](recommendation-demo/returning-home-promotion-cases.json)
