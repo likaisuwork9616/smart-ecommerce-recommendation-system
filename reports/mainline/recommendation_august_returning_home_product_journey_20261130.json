@@ -1,0 +1,124 @@
+{
+  "role": "2015-08 development backtest",
+  "utc_windows_start_inclusive_end_exclusive": {
+    "warmup": [
+      "2015-05-03T00:00:00Z",
+      "2015-05-04T00:00:00Z"
+    ],
+    "train": [
+      "2015-05-04T00:00:00Z",
+      "2015-08-01T00:00:00Z"
+    ],
+    "validation": [
+      "2015-08-01T00:00:00Z",
+      "2015-09-01T00:00:00Z"
+    ]
+  },
+  "source_receipt": "reports/stage10/retailrocket_c1_p0_v1_research_release.json",
+  "contract": "docs/contracts/retailrocket_recommendation_v1.json",
+  "homepage_reports": [
+    "reports/mainline/recommendation_august_returning_home_20261127.json",
+    "reports/mainline/recommendation_returning_home_rank10_promotion_20261130.json"
+  ],
+  "rules": {
+    "roster": "Each observed returning visitor with an August view once; use the pre-August seed from the frozen returning-home roster.",
+    "partition_in_order": "Multiple distinct first-view items, no strictly later August view, next view over 30 minutes later, or eligible. Count equal first-time copies of one item as one product.",
+    "second_target": "All distinct items at the next qualified view timestamp in August; at most 30 minutes after the first, inclusive. Repeated items count. No later substitutes.",
+    "homepages": "Original training popularity versus frozen co-browse with popular fill, last-view slot, then move the seed from tenth to first only when it is tenth. Also retain the co-browse order before promotion.",
+    "product": "Both strategies use the same product-page C1 and popularity-fill top ten for the observed first item. An item outside the frozen training catalog yields no list and stays in the eligible denominator.",
+    "metrics": "Among eligible visitors, both hits requires both observed steps to match. Conditional second-step rate divides both hits by first-step hits for that arm. Separately compare homepage rank one with the same product top ten."
+  },
+  "returning_visitors": 22766,
+  "cohort_partition": {
+    "multiple_first_items": 2,
+    "no_later_august_view": 13546,
+    "next_view_after_30_minutes": 4173,
+    "eligible_two_view_visitors": 5045
+  },
+  "homepage_arms": {
+    "original_popularity": {
+      "all_first_view_hits_at_10": 118,
+      "first_hits_at_10": 30,
+      "first_hit_rate_at_10": 0.005946481665014866,
+      "both_hits_at_10": 8,
+      "both_hit_rate_at_10": 0.0015857284440039642,
+      "second_hit_rate_given_first_hit_at_10": 0.26666666666666666,
+      "first_hits_at_1": 2,
+      "first_at_1_and_second_at_10": 0
+    },
+    "co_browse_last_view_slot": {
+      "all_first_view_hits_at_10": 3765,
+      "first_hits_at_10": 797,
+      "first_hit_rate_at_10": 0.15797819623389495,
+      "both_hits_at_10": 212,
+      "both_hit_rate_at_10": 0.04202180376610506,
+      "second_hit_rate_given_first_hit_at_10": 0.2659974905897114,
+      "first_hits_at_1": 79,
+      "first_at_1_and_second_at_10": 29
+    },
+    "co_browse_rank_ten_promoted": {
+      "all_first_view_hits_at_10": 3765,
+      "first_hits_at_10": 797,
+      "first_hit_rate_at_10": 0.15797819623389495,
+      "both_hits_at_10": 212,
+      "both_hit_rate_at_10": 0.04202180376610506,
+      "second_hit_rate_given_first_hit_at_10": 0.2659974905897114,
+      "first_hits_at_1": 532,
+      "first_at_1_and_second_at_10": 109
+    }
+  },
+  "product_page": {
+    "with_top_ten": 4716,
+    "outside_training_catalog": 329,
+    "hits_at_10": 927,
+    "multiple_next_items": 1,
+    "next_items_contain_seed": 1677,
+    "repeat_only_next_view": 1677,
+    "recommendation_list_contains_seed": 0,
+    "hit_rate_over_eligible": 0.18374628344895935
+  },
+  "joint_top_ten_candidate_vs_original_popularity": {
+    "both": 6,
+    "candidate_only_gained": 206,
+    "baseline_only_lost": 2,
+    "neither": 4831,
+    "net": 204
+  },
+  "joint_top_ten_paired_interval": {
+    "replicates": 2000,
+    "seed": 20261120,
+    "bit_generator": "NumPy PCG64",
+    "percentiles": [
+      2.5,
+      97.5
+    ],
+    "quantile_method": "linear",
+    "visitors": 5045,
+    "hit_rate_delta_95_percentile": [
+      0.035084241823587714,
+      0.04578790882061447
+    ],
+    "hit_rate_delta_95_percentage_points": [
+      3.5084241823587714,
+      4.578790882061447
+    ]
+  },
+  "first_at_one_and_second_at_ten_promotion_vs_original_co_browse_slot": {
+    "both": 0,
+    "candidate_only_gained": 109,
+    "baseline_only_lost": 29,
+    "neither": 4907,
+    "net": 80
+  },
+  "scored_visitor_first_view_targets_sha256": "2e3563322cb2e432987575813543c582fa316d81abfe0b831c8ad7ede1eb38f7",
+  "unslotted_home_paired_best_ranks_sha256": "c072f0c56f256a81a5ded5cf43d5d66f84d5e117da595ca666c79b3cacbd4eaa",
+  "promoted_paired_best_ranks_sha256": "42a56d683dbbc4877b940c08f656bdd6cdd0650011ffd50aa57757f9ad674eb0",
+  "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+  "limits": "Offline overlap of two observed views. No page exposures, referrals, clicks on recommendations, or conversion effects observed. Public demo cards are illustrative; this backtest runs the underlying frozen model.",
+  "homepage_default": "original browse popularity",
+  "formal_acceptance": "pending independent roster",
+  "new_model_fits": 0,
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
