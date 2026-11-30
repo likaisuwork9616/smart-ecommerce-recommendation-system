@@ -4,6 +4,10 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+## 2026-11-30｜在 GitHub 首頁並排看回訪者第十席前移的開發結果
+
+對照圖並列純熱門與共同瀏覽兩張榜，各以自己的原留席版為基準。圖中列出七、八月全體及超過 30 天組的首位淨增人數、命中率差和 MRR@10 差，並在每條增幅上標出該組的採用門檻。八月共同瀏覽榜的四項改善最小，全體首位淨增 2,750 人（+12.08 個百分點）、MRR@10 差 +0.11136，超過 30 天組淨增 493 人（+5.56 個百分點）、MRR@10 差 +0.05182。正式計分 0 人，首頁沿用原熱門瀏覽榜，正式驗收等獨立名冊，九月保留測試繼續封存。[GitHub 首頁對照圖](../README.md#returning-home-promotion-figure) · [開發計分報告](../reports/mainline/recommendation_returning_home_promotion_acceptance_development_20261130.json) · [四項採用門檻](HOME_RETURNING_VISITOR_ACCEPTANCE.md#rank10-promotion-gates)
+
 <a id="returning-promotion-score"></a>
 
 ## 2026-11-30｜回訪者第十席前移的計分入口與邊界實測
