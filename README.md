@@ -25,7 +25,9 @@
 
 用同一套商品頁推薦，首頁從原熱門榜換成共同瀏覽留席榜後，兩步都猜中的回訪者在七月從 7 人增至 220 人，八月從 8 人增至 212 人。反過來固定這張首頁，只把商品頁從純熱門換成共同瀏覽，兩步都猜中的回訪者七月淨增 210 人，八月淨增 203 人。[換首頁的比較](#returning-home-product-journey) · [換商品頁的比較](#returning-product-page-lists)
 
-單看商品頁，讓間接配對替換第十席，七月多猜中 5 人的下一件，八月少猜中 13 人。若原第十席是熱門補位才換，七月比原榜多猜中 14 人，八月多 4 人，兩月都保住原有命中。這 18 次新增分別猜中 18 件不同商品。[商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs) · [不分來源換第十席](#returning-product-page-indirect-slot) · [只換熱門補位的第十席](#returning-product-page-indirect-fill-slot) · [新增命中的商品分布](#returning-product-page-fill-gain-concentration)
+單看商品頁，讓間接配對替換第十席，七月多猜中 5 人的下一件，八月少猜中 13 人。若原第十席是熱門補位才換，七月比原榜多猜中 14 人，八月多 4 人，兩月都保住原有命中。[商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs) · [不分來源換第十席](#returning-product-page-indirect-slot) · [只換熱門補位的第十席](#returning-product-page-indirect-fill-slot)
+
+這 18 次新增分別猜中 18 件不同商品。把沒猜中的也算進來，兩月共換入 1,164 件不同商品，最常入選的三件合計占了 123 次，三件都沒猜中。[新增命中的商品分布](#returning-product-page-fill-gain-concentration) · [全部換席的商品分布](#returning-product-page-fill-selection-distribution)
 
 **新增首位命中。** 訪客上次看商品 303，距八月初約 43.86 天，回訪時又先看了它。兩榜原本都在第十名猜中，前移後都在第一名猜中。
 
@@ -443,6 +445,20 @@
 | 兩月合計 | 18 次 | 18 件 | 1／18（5.56%） | 3／18（16.67%） |
 
 **新增命中分散在 18 件商品，每件只猜中一次，跨月也沒有重複。** 這些訪客首看的商品同樣有 18 件，沒有重複的「首看 → 下一件」配對。八月任選三件就占 75%，因為當月只有四次新增、四件各一次。商品頁先沿用原榜，正式採用仍等獨立名冊驗收。[逐月分布與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-fill-gain-concentration) · [匿名商品彙總](reports/mainline/recommendation_returning_product_page_fill_gain_concentration_20261130.json)
+
+<a id="returning-product-page-fill-selection-distribution"></a>
+
+### 第十席實際換入哪些商品，最常入選的猜中了幾次？
+
+這次看七月 998 次、八月 846 次實際換席，連同沒有猜中的商品一起計算。「入選」指開發回測把商品排進第十席，「命中」指訪客接著瀏覽的商品包含它。逐件明細按兩月合計入選次數排序，可直接在 GitHub 查看。[七月、八月與合計的逐件表](reports/mainline/recommendation_returning_product_page_fill_selection_items_20261130.csv)
+
+| 開發回測 | 換席次數 | 不同換入商品 | 換入商品命中（占換席） | 最常入選的十件占換席 | 入選至少兩次、一次都沒中的商品 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 七月 | 998 | 680 件 | 14（1.40%） | 121（12.12%） | 135 件 |
+| 八月 | 846 | 601 件 | 4（0.47%） | 123（14.54%） | 97 件 |
+| 兩月合計 | 1,844 | 1,164 件 | 18（0.98%） | 223（12.09%） | 246 件 |
+
+**兩月最常入選的三件商品都沒命中。** S287 在七月入選 29 次、八月 38 次，共 67 次。其次是 S012（35 次）與 S065（21 次）。合計有 246 件商品入選至少兩次卻從未命中，占去 893 次換席（48.43%）。下一步值得查這三件是從哪些首看商品被選出，以及多少次是靠共同中介商品數領先、多少次是靠同分時的熱門度勝出。[統計口徑、分布與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-fill-selection-distribution) · [彙總報告](reports/mainline/recommendation_returning_product_page_fill_selection_distribution_20261130.json)
 
 <a id="returning-home-acceptance"></a>
 

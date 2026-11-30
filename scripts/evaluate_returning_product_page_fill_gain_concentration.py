@@ -32,10 +32,13 @@ def summarize(pairs, aliases):
     }
 
 
+def gain_aliases(items):
+    return {item: f"P{index:02d}" for index, item in enumerate(sorted(items, key=int), 1)}
+
+
 def describe(monthly_pairs):
     pooled = monthly_pairs[MONTHS[0]] + monthly_pairs[MONTHS[1]]
-    items = sorted({item for pair in pooled for item in pair}, key=int)
-    aliases = {item: f"P{index:02d}" for index, item in enumerate(items, 1)}
+    aliases = gain_aliases({item for pair in pooled for item in pair})
     # Group only the two endpoints of each gain, with the same aliases in both months.
     seeds_by_target = {}
     for month, pairs in monthly_pairs.items():
@@ -57,13 +60,13 @@ def describe(monthly_pairs):
     }
 
 
-def study():
+def study(*, on_change=None):
     pairs = {month: Counter() for month in MONTHS}
 
     def on_gain(month, seed, target):
         pairs[month][seed, target] += 1
 
-    previous = replay(on_gain=on_gain)
+    previous = replay(on_gain=on_gain, on_change=on_change)
     if previous != json.loads(SLOT_REPORT.read_bytes()):
         raise ValueError("Fill-only replay differs from its archived three-arm report")
     result = describe(pairs)

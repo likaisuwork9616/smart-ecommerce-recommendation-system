@@ -41,9 +41,15 @@ class PopularFillOnlySlotTests(unittest.TestCase):
             return prior
 
         gains = []
+        changes = []
         with patch("scripts.evaluate_returning_product_page_indirect_fill_slot.replay_unrestricted", replay):
-            result = compare_month("2015-07", None, None, {}, prior, on_gain=lambda *row: gains.append(row))
+            result = compare_month("2015-07", None, None, {}, prior, on_gain=lambda *row: gains.append(row),
+                                   on_change=lambda *row: changes.append(row))
         self.assertEqual(gains, [("2015-07", "20", "11")])
+        self.assertEqual(changes, [
+            ("2015-07", "20", "11", True, None, 10), ("2015-07", "20", "11", False, 10, None),
+            ("2015-07", "20", "11", True, 3, 3),
+        ])
         self.assertEqual(result["slot_actions"], {
             "kept_direct_tenth": 3, "replaced_popularity_fill": 3,
             "no_candidate_for_popularity_fill": 1, "outside_training_catalog": 1,

@@ -1,0 +1,158 @@
+{
+  "role": "July and August development distribution of all changed product-page seats",
+  "reference": "reports/mainline/recommendation_returning_product_page_fill_gain_concentration_20261130.json",
+  "detail_csv": "reports/mainline/recommendation_returning_product_page_fill_selection_items_20261130.csv",
+  "detail_csv_sha256": "affed3042e562104b2f49e9dc1daa60d659ac5b32d08b3d39d33e57e7d182f03",
+  "rules": {
+    "population": "One actually changed popularity-filled tenth seat per eligible visitor per month. The pooled denominator adds visitor-months.",
+    "metrics": "selected counts simulated placements; inserted_hits counts membership in the full next-view target set, even if another rank hits; gains are original misses becoming candidate hits, losses the reverse.",
+    "concentration": "Take at most k distinct items by times selected for each top-k sum; ties cannot change that sum. List all tied leaders. Item hit status is evaluated separately in each scope. Repeat-selected means selected at least twice.",
+    "aliases": "Retain prior P labels for items on either end of a gain; S labels enumerate all other selected items in ascending numeric ID across both months. CSV is sorted by pooled selection count descending, then alias ascending."
+  },
+  "months": {
+    "2015-07": {
+      "selected": 998,
+      "distinct_items": 680,
+      "inserted_hits": 14,
+      "inserted_hit_rate": 0.014028056112224449,
+      "gains": 14,
+      "losses": 0,
+      "items_with_hits": 14,
+      "items_without_hits": 666,
+      "selections_of_items_without_hits": 961,
+      "repeat_selected_items_without_hits": 135,
+      "repeat_selections_without_hits": 430,
+      "concentration": {
+        "1": {
+          "selected": 29,
+          "share": 0.02905811623246493
+        },
+        "3": {
+          "selected": 62,
+          "share": 0.06212424849699399
+        },
+        "10": {
+          "selected": 121,
+          "share": 0.12124248496993988
+        }
+      },
+      "max_selections": 29,
+      "most_selected_items": [
+        "S287"
+      ],
+      "max_selections_without_hit": 29,
+      "most_selected_items_without_hit": [
+        "S287"
+      ],
+      "eligible_visitors": 5110,
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "three_rank_tens_and_first_hits_sha256": "6934976b4551884cbbe2411ac72332a91c09fe2e7f3106267b16f84b26b4b888",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      }
+    },
+    "2015-08": {
+      "selected": 846,
+      "distinct_items": 601,
+      "inserted_hits": 4,
+      "inserted_hit_rate": 0.004728132387706856,
+      "gains": 4,
+      "losses": 0,
+      "items_with_hits": 4,
+      "items_without_hits": 597,
+      "selections_of_items_without_hits": 840,
+      "repeat_selected_items_without_hits": 97,
+      "repeat_selections_without_hits": 340,
+      "concentration": {
+        "1": {
+          "selected": 38,
+          "share": 0.04491725768321513
+        },
+        "3": {
+          "selected": 67,
+          "share": 0.07919621749408984
+        },
+        "10": {
+          "selected": 123,
+          "share": 0.1453900709219858
+        }
+      },
+      "max_selections": 38,
+      "most_selected_items": [
+        "S287"
+      ],
+      "max_selections_without_hit": 38,
+      "most_selected_items_without_hit": [
+        "S287"
+      ],
+      "eligible_visitors": 5045,
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "three_rank_tens_and_first_hits_sha256": "83b8af1e3e4904f92f2a3f07603d76d35f9898f8711623ec7772050fcf9fabeb",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      }
+    }
+  },
+  "pooled_visitor_months": {
+    "selected": 1844,
+    "distinct_items": 1164,
+    "inserted_hits": 18,
+    "inserted_hit_rate": 0.009761388286334056,
+    "gains": 18,
+    "losses": 0,
+    "items_with_hits": 18,
+    "items_without_hits": 1146,
+    "selections_of_items_without_hits": 1793,
+    "repeat_selected_items_without_hits": 246,
+    "repeat_selections_without_hits": 893,
+    "concentration": {
+      "1": {
+        "selected": 67,
+        "share": 0.03633405639913232
+      },
+      "3": {
+        "selected": 123,
+        "share": 0.06670281995661605
+      },
+      "10": {
+        "selected": 223,
+        "share": 0.12093275488069415
+      }
+    },
+    "max_selections": 67,
+    "most_selected_items": [
+      "S287"
+    ],
+    "max_selections_without_hit": 67,
+    "most_selected_items_without_hit": [
+      "S287"
+    ]
+  },
+  "selected_items_in_both_months": 117,
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
