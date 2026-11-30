@@ -1,0 +1,295 @@
+{
+  "role": "July and August 2015 returning-visitor development backtests",
+  "rules": {
+    "promotion": "Within each original ten-item slotted list, move the last pre-month viewed item from rank ten to one only when it occupies rank ten. Preserve the order of all other items.",
+    "arms": "Baseline: popularity with a last-view slot. Candidate: co-browse, popular fill, and the same last-view slot. Each arm is evaluated against its own promoted version.",
+    "target": "One observation per returning visitor; best rank of any distinct item at the earliest view timestamp in the month.",
+    "metrics": "Hit counts at ranks 1, 3 and 10. MRR@10 includes all scored visitors, with reciprocal rank zero for a miss. Movement counts compare best hits; both misses are separate.",
+    "promoted_candidate_vs_baseline": "Before is promoted popularity; after is promoted co-browse."
+  },
+  "months": {
+    "2015-07": {
+      "archive": "reports/mainline/recommendation_july_returning_home_paired_slots_20261127.json",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      },
+      "scored_visitors": 21406,
+      "scored_visitor_first_view_targets_sha256": "9534f04a6636ded04433d7355843001ddee54ab6e88e0d178408ea196a8967dd",
+      "paired_best_ranks_sha256": "17c16a3e3bfe1bcc3ebf00a540d10ca3054da0acde74eb63356427d234eda2eb",
+      "promoted_paired_best_ranks_sha256": "d14e14ee4e7ea0358d534d2f71d757a2ca3060ed5499a290bb77346aac25b278",
+      "arms": {
+        "baseline": {
+          "promoted_visitors": 21276,
+          "hits_at_k": {
+            "1": {
+              "before": 15,
+              "after": 3128,
+              "gained": 3124,
+              "lost": 11,
+              "net": 3113
+            },
+            "3": {
+              "before": 33,
+              "after": 3156,
+              "gained": 3124,
+              "lost": 1,
+              "net": 3123
+            },
+            "10": {
+              "before": 3206,
+              "after": 3206,
+              "gained": 0,
+              "lost": 0,
+              "net": 0
+            }
+          },
+          "mrr_at_10": {
+            "before": 0.0160304224153145,
+            "after": 0.14702156642033312,
+            "delta": 0.13099114400501863
+          },
+          "movement": {
+            "earlier": 3124,
+            "later": 49,
+            "same_hit": 33,
+            "both_missed": 18200,
+            "gained_hit": 0,
+            "lost_hit": 0
+          }
+        },
+        "candidate": {
+          "promoted_visitors": 21376,
+          "hits_at_k": {
+            "1": {
+              "before": 276,
+              "after": 3152,
+              "gained": 3150,
+              "lost": 274,
+              "net": 2876
+            },
+            "3": {
+              "before": 492,
+              "after": 3550,
+              "gained": 3150,
+              "lost": 92,
+              "net": 3058
+            },
+            "10": {
+              "before": 3898,
+              "after": 3898,
+              "gained": 0,
+              "lost": 0,
+              "net": 0
+            }
+          },
+          "mrr_at_10": {
+            "before": 0.034117715104354365,
+            "after": 0.15848026588006034,
+            "delta": 0.12436255077570597
+          },
+          "movement": {
+            "earlier": 3150,
+            "later": 746,
+            "same_hit": 2,
+            "both_missed": 17508,
+            "gained_hit": 0,
+            "lost_hit": 0
+          }
+        }
+      },
+      "promoted_candidate_vs_baseline": {
+        "hits_at_k": {
+          "1": {
+            "before": 3128,
+            "after": 3152,
+            "gained": 26,
+            "lost": 2,
+            "net": 24
+          },
+          "3": {
+            "before": 3156,
+            "after": 3550,
+            "gained": 409,
+            "lost": 15,
+            "net": 394
+          },
+          "10": {
+            "before": 3206,
+            "after": 3898,
+            "gained": 720,
+            "lost": 28,
+            "net": 692
+          }
+        },
+        "mrr_at_10": {
+          "before": 0.14702156642033312,
+          "after": 0.15848026588006034,
+          "delta": 0.011458699459727217
+        },
+        "movement": {
+          "earlier": 36,
+          "later": 6,
+          "same_hit": 3136,
+          "both_missed": 17480,
+          "gained_hit": 720,
+          "lost_hit": 28
+        }
+      }
+    },
+    "2015-08": {
+      "archive": "reports/mainline/recommendation_august_returning_home_paired_slots_20261127.json",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      },
+      "scored_visitors": 22766,
+      "scored_visitor_first_view_targets_sha256": "2e3563322cb2e432987575813543c582fa316d81abfe0b831c8ad7ede1eb38f7",
+      "paired_best_ranks_sha256": "11616e0a360145e19b0d5ed97830f701acbbd7df05ef22e44535c71ba83ad73f",
+      "promoted_paired_best_ranks_sha256": "42a56d683dbbc4877b940c08f656bdd6cdd0650011ffd50aa57757f9ad674eb0",
+      "arms": {
+        "baseline": {
+          "promoted_visitors": 22636,
+          "hits_at_k": {
+            "1": {
+              "before": 12,
+              "after": 2973,
+              "gained": 2971,
+              "lost": 10,
+              "net": 2961
+            },
+            "3": {
+              "before": 24,
+              "after": 2991,
+              "gained": 2971,
+              "lost": 4,
+              "net": 2967
+            },
+            "10": {
+              "before": 3070,
+              "after": 3070,
+              "gained": 0,
+              "lost": 0,
+              "net": 0
+            }
+          },
+          "mrr_at_10": {
+            "before": 0.014396956475055395,
+            "after": 0.13152255382225514,
+            "delta": 0.11712559734719974
+          },
+          "movement": {
+            "earlier": 2971,
+            "later": 75,
+            "same_hit": 24,
+            "both_missed": 19696,
+            "gained_hit": 0,
+            "lost_hit": 0
+          }
+        },
+        "candidate": {
+          "promoted_visitors": 22739,
+          "hits_at_k": {
+            "1": {
+              "before": 245,
+              "after": 2995,
+              "gained": 2994,
+              "lost": 244,
+              "net": 2750
+            },
+            "3": {
+              "before": 471,
+              "after": 3359,
+              "gained": 2994,
+              "lost": 106,
+              "net": 2888
+            },
+            "10": {
+              "before": 3765,
+              "after": 3765,
+              "gained": 0,
+              "lost": 0,
+              "net": 0
+            }
+          },
+          "mrr_at_10": {
+            "before": 0.03046751351569941,
+            "after": 0.14182394311204818,
+            "delta": 0.11135642959634878
+          },
+          "movement": {
+            "earlier": 2994,
+            "later": 770,
+            "same_hit": 1,
+            "both_missed": 19001,
+            "gained_hit": 0,
+            "lost_hit": 0
+          }
+        }
+      },
+      "promoted_candidate_vs_baseline": {
+        "hits_at_k": {
+          "1": {
+            "before": 2973,
+            "after": 2995,
+            "gained": 22,
+            "lost": 0,
+            "net": 22
+          },
+          "3": {
+            "before": 2991,
+            "after": 3359,
+            "gained": 378,
+            "lost": 10,
+            "net": 368
+          },
+          "10": {
+            "before": 3070,
+            "after": 3765,
+            "gained": 730,
+            "lost": 35,
+            "net": 695
+          }
+        },
+        "mrr_at_10": {
+          "before": 0.13152255382225514,
+          "after": 0.14182394311204818,
+          "delta": 0.010301389289793045
+        },
+        "movement": {
+          "earlier": 32,
+          "later": 17,
+          "same_hit": 2986,
+          "both_missed": 18966,
+          "gained_hit": 730,
+          "lost_hit": 35
+        }
+      }
+    }
+  },
+  "homepage_default": "original browse popularity",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
