@@ -126,4 +126,33 @@ $rosterApproval = Read-Host '該名冊的評分授權識別碼'
 4. **以精確值比較。** 首位門檻用整數判斷，全體為 `10 × (G − L) ≥ N`，久未組為 `25 × (G − L) ≥ N₃₀`。MRR@10 可將每人每版換成整數分數（命中得 `2520 / 名次`，未中得 0）。設 S 為該範圍「前移版總分減原留席版總分」，全體要求 `100 × S ≥ 9 × 2520 × N`，久未組要求 `25 × S ≥ 2520 × N₃₀`。四項剛好達標都算通過。
 5. **逐榜記錄決定。** 對全體與久未組各列人數、兩版首位命中人數、G、L、淨增、命中率差與兩版 MRR@10 及其差值。四項全過才採用該榜的前移版，任一未過就保留該榜的原留席順序。另一張榜按自己的四項結果判定。若名冊或排名無法核對、全體或久未組為零，該項驗收維持待驗。
 
-目前正式計分 0 人。既有正式入口用來判斷兩張原留席榜的換榜條件，第十席前移已完成開發回測與門檻訂定。下一步可用開發名冊及剛好達標、略低於門檻的合成案例核對前移計分入口，再等獨立名冊評分。首頁沿用原熱門榜，九月保留測試繼續封存。
+<a id="score-returning-promotion"></a>
+
+### 執行第十席前移計分
+
+備妥專案的凍結模型與七、八月開發資料後，在專案根目錄執行下列指令。第一行重算兩個開發月與合成邊界，並核對已發布的報告。第二行執行前移計分測試。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.verify_returning_home_promotion_acceptance_development --check
+.\.venv\Scripts\python.exe -B -m unittest tests.test_score_returning_home_promotion_acceptance
+```
+
+日後收到已授權的獨立名冊，沿用本頁的 manifest 與逐人 JSONL 格式。入口讀取窗前最後一次瀏覽的時間，以評分窗起點判定是否超過 30 天，並使用凍結的八月熱門統計與共同瀏覽模型。下列指令將兩張榜各自的彙總結果輸出為 JSON。
+
+```powershell
+$manifestPath = Read-Host '已授權獨立名冊的 manifest.json 路徑'
+$rosterApproval = Read-Host '該名冊的評分授權識別碼'
+.\.venv\Scripts\python.exe -B -m scripts.score_returning_home_promotion_acceptance --manifest $manifestPath --approval-ref $rosterApproval
+```
+
+輸出的 `promotion_acceptance` 按榜分成 `baseline`（純熱門）與 `candidate`（共同瀏覽）。每張榜的 `overall` 與 `over_30_days` 分別記錄全體與久未組的人數、兩版首位命中數、首位新增與失去，以及兩版 MRR@10。`gates` 列出四項門檻各自的結果，`decision` 給出該榜的判定。
+
+| 每張榜的判定 | 解讀 |
+| --- | --- |
+| `adopt_promotion` | 兩組都有可計分訪客，四項均達標，這張榜符合前移條件。 |
+| `keep_original_slot` | 兩組都能計分，至少一項未達，這張榜保留原留席順序。 |
+| `pending` | 全體或久未組沒有可計分訪客，等有該組的獨立名冊再判定。 |
+
+空組的兩項門檻判定顯示為 `null`。例如久未組為零時，全體的首位淨增與 MRR@10 仍照常列出。若授權識別碼、名冊指紋或窗前歷史核對失敗，入口會回報錯誤，待資料核對完成後再計分。
+
+目前正式計分 0 人，正式驗收等獨立名冊。首頁沿用原熱門榜，九月保留測試繼續封存。[獨立名冊格式](#score-returning-home-packet) · [前移計分入口](../scripts/score_returning_home_promotion_acceptance.py) · [開發與合成核對報告](../reports/mainline/recommendation_returning_home_promotion_acceptance_development_20261130.json)

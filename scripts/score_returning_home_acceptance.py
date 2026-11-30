@@ -3,7 +3,6 @@ import argparse
 from hashlib import sha256
 import json
 import math
-from operator import itemgetter
 from pathlib import Path
 import sqlite3
 
@@ -113,7 +112,7 @@ def distinct_items(items):
     return isinstance(items, list) and bool(items) and all(map(item_key, items)) and len(items) == len(set(items))
 
 
-def packet_visitors(records, start, end):
+def dated_packet_visitors(records, start, end):
     """Validate source-attested history and targets. Choose a tied seed before looking at rankings."""
     reserved_start, reserved_end = locked_window()
 
@@ -144,32 +143,45 @@ def packet_visitors(records, start, end):
         when = row["first_view_ms"]
         require(natural(when) and start <= when < end, "First view outside the declared window")
         require(distinct_items(row["targets"]), "Expected distinct original item IDs at the first view")
-        yield visitor, "returning", seed, when, set(row["targets"])
+        yield (visitor, "returning", seed, when, set(row["targets"])), last["time_ms"] if last else None
 
 
-def evaluate_packet(manifest_path, *, approval_ref=None, rank_audit=None):
+def packet_visitors(records, start, end):
+    for visitor, _ in dated_packet_visitors(records, start, end):
+        yield visitor
+
+
+def load_returning_packet(manifest_path, approval_ref):
+    """Read the authorized roster and keep its validated pre-window timestamps."""
     path = Path(manifest_path).resolve()
     contents = path.read_bytes()
     manifest = json.loads(contents)
     window = packet_scope(manifest, approval_ref)
     with packet_rows(path, manifest["roster"]) as records:
-        visitors = sorted(packet_visitors(records, *window), key=itemgetter(0))
-    require(len(visitors) == manifest["scored_visitors"], "Roster count differs from the manifest")
-    popular, model = frozen_inputs()
-    result = score_returning(visitors, popular, model, expected_visitors=manifest["scored_visitors"], rank_audit=rank_audit)
-    # Report the same difference used by the gate, including an exact tie at +0.010.
-    result["overall"]["mrr_at_10_delta"] = result["mrr_gate_evidence"]["delta"]
-    passed = result["all_gates_pass"]
-    return {
+        dated = sorted(dated_packet_visitors(records, *window), key=lambda row: row[0][0])
+    require(len(dated) == manifest["scored_visitors"], "Roster count differs from the manifest")
+    receipt = {
         "schema": SCHEMA, "role": "independent", "source_version": manifest["source_version"],
         "item_key_version": ITEM_KEY_VERSION, "window_utc_ms": list(window),
         "manifest_sha256": sha256(contents).hexdigest(), "roster_file_sha256": manifest["roster"]["sha256"],
         "model_source_receipt": RELEASE, "model_sources_sha256": MODEL_SHA256,
         "baseline_rank_item_counts_sha256": BASELINE_SHA256,
         "cohort": {key: manifest[key] for key in ("active_returning", "returning_without_view", "scored_visitors")},
-        **result, "decision": "pending" if passed is None else "adopt_candidate" if passed else "keep_original",
         "reserved_test": "locked", "reserved_test_ranked_queries": 0,
     }
+    return receipt, dated
+
+
+def evaluate_packet(manifest_path, *, approval_ref=None, rank_audit=None):
+    receipt, dated = load_returning_packet(manifest_path, approval_ref)
+    popular, model = frozen_inputs()
+    result = score_returning((row for row, _ in dated), popular, model,
+                             expected_visitors=receipt["cohort"]["scored_visitors"], rank_audit=rank_audit)
+    # Report the same difference used by the gate, including an exact tie at +0.010.
+    result["overall"]["mrr_at_10_delta"] = result["mrr_gate_evidence"]["delta"]
+    passed = result["all_gates_pass"]
+    return {**receipt, **result,
+            "decision": "pending" if passed is None else "adopt_candidate" if passed else "keep_original"}
 
 
 def main():

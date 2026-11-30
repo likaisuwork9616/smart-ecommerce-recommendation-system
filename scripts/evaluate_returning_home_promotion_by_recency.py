@@ -50,7 +50,8 @@ def arm_metrics(summary, promoted):
     }
 
 
-def score_by_recency(visitors, popular, model, month_start, last_view_for):
+def score_grouped_ranks(visitors, popular, model, month_start, last_view_for):
+    """Score once, retaining paired-rank counts for exact acceptance arithmetic."""
     pairs = {band: {arm: Counter() for arm in ARMS} for band in BANDS}
     counts, promotions, group_roster = Counter(), Counter(), hashlib.sha256()
 
@@ -76,6 +77,11 @@ def score_by_recency(visitors, popular, model, month_start, last_view_for):
         }
     result["groups"] = groups
     result[GROUP_ROSTER] = group_roster.hexdigest()
+    return result, pairs
+
+
+def score_by_recency(visitors, popular, model, month_start, last_view_for):
+    result, _ = score_grouped_ranks(visitors, popular, model, month_start, last_view_for)
     return result
 
 
@@ -97,8 +103,7 @@ def reconcile_groups(groups, archive):
                 raise ValueError(f"{arm} recency groups differ from the archived MRR@10 {key}")
 
 
-def replay(month, archive, study_month):
-    scope = archive["utc_windows_start_inclusive_end_exclusive"]
+def score_development_month(month, scope, study_month, score):
     windows = {role: window_ms(bounds) for role, bounds in scope.items()}
     july = window_ms(("2015-07-01T00:00:00Z", "2015-08-01T00:00:00Z"))
     scoring_window = {"2015-07": july, "2015-08": WINDOWS["validation"]}[month]
@@ -109,7 +114,12 @@ def replay(month, archive, study_month):
     uri = (ROOT / DB).resolve().as_uri() + "?mode=ro&immutable=1"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         last_view_for = partial(last_view_before_month, db, windows=windows)
-        result = study_month(score=partial(score_by_recency, month_start=month_start, last_view_for=last_view_for))
+        return study_month(score=partial(score, month_start=month_start, last_view_for=last_view_for))
+
+
+def replay(month, archive, study_month):
+    scope = archive["utc_windows_start_inclusive_end_exclusive"]
+    result = score_development_month(month, scope, study_month, score_by_recency)
     for key in (ROSTER, ORIGINAL, PROMOTED, "arms", "utc_windows_start_inclusive_end_exclusive"):
         if result[key] != archive[key]:
             raise ValueError(f"{month} replay differs from archived rankings or roster: {key}")
