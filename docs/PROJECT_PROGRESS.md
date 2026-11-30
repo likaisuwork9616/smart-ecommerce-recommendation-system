@@ -4,6 +4,34 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="july-returning-home-product-journey"></a>
+
+## 2026-11-30｜用七月回訪者重驗首頁與商品頁兩步命中
+
+沿用八月的兩項比較。第一項讓原熱門首頁與共同瀏覽留席首頁搭配同一張商品瀏覽榜，逐人核對首頁前十名是否猜中首看商品、商品頁前十名是否也猜中下一次瀏覽。第二項固定共同瀏覽留席榜與商品頁，只把排第十的上次瀏覽商品提到第一，核對首頁第一名和商品頁前十名能同時猜中幾人。
+
+七月的熱門瀏覽次數與商品配對取自 2015 年 5 月 4 日至 7 月 1 日零時前（UTC）的 1,148,591 筆有效瀏覽。每人取七月首個瀏覽時點，首看須能辨認出單一商品，第二步須在七月內且與首看相隔最多 30 分鐘。若第二步同時看多件，猜中其中任一件即計一次。重看原商品仍計入分母。商品頁按首看商品查七月前的訓練目錄，目錄內配對不足十件時由熱門補滿，目錄外無榜也納入計分。
+
+| 七月回訪名冊分流 | 人數 |
+| --- | ---: |
+| 首看時點有多件不同商品 | 4 |
+| 首看商品唯一，七月內沒有較晚的瀏覽時點 | 12,153 |
+| 首看商品唯一，下次瀏覽相隔超過 30 分鐘 | 4,139 |
+| 可核對兩步 | 5,110 |
+| 合計 | 21,406 |
+
+在 5,110 人中，4,700 人的首看商品可出榜，410 人的首看商品在訓練目錄外，1,650 人下一次只重看原商品。商品頁單獨命中 885 人。逐人比較兩步前十名命中，原熱門首頁與共同瀏覽留席首頁皆猜中 3 人、只有共同瀏覽留席猜中 217 人、只有原熱門猜中 4 人、兩者皆未連續猜中 4,886 人。若要求首頁第一名和商品頁前十名都中，原熱門榜有 1 人，共同瀏覽留席榜有 38 人，第十席前移後有 119 人。
+
+七月重建的熱門榜、C1 模型、回訪名冊與首頁逐人名次均與既有七月報告核對，另用獨立程式重算兩步名冊及成對得失。兩項改善在七、八月都為正。七月曾用於八月模型訓練，兩月均屬開發回測。正式驗收等獨立名冊，首頁沿用原熱門榜，九月繼續封存。[七、八月並排結果](../README.md#returning-home-product-journey) · [七月兩步報告](../reports/mainline/recommendation_july_returning_home_product_journey_20261130.json) · [七月榜單與訓練資料核對](../reports/mainline/recommendation_july_returning_home_paired_slots_20261127.json)
+
+在有開發事件和凍結模型的專案環境，可從根目錄重算七月與八月的結果，並執行兩個月份的計分測試。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.evaluate_july_returning_home_product_journey --check
+.\.venv\Scripts\python.exe -B -m scripts.evaluate_august_returning_home_product_journey --check
+.\.venv\Scripts\python.exe -B -m unittest tests.test_evaluate_july_returning_home_product_journey tests.test_evaluate_august_returning_home_product_journey
+```
+
 <a id="returning-home-product-journey"></a>
 
 ## 2026-11-30｜八月回訪者從首頁到商品頁的兩步瀏覽

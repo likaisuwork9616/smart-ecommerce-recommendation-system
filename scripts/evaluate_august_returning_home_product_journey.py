@@ -18,6 +18,7 @@ from scripts.evaluate_cart_recommendations import CONTRACT, DB, ROOT, TOP_K, WIN
 from scripts.evaluate_returning_home_rank10_promotion import (
     OUTPUT as PROMOTION_REPORT, PROMOTED, ROSTER, promote_rank_ten,
 )
+from scripts.fit_july_returning_home import JULY_CUTOFF_MS
 
 
 OUTPUT = ROOT / "reports/mainline/recommendation_august_returning_home_product_journey_20261130.json"
@@ -26,22 +27,32 @@ SLOT = "co_browse_last_view_slot"
 FRONT = "co_browse_rank_ten_promoted"
 
 
-def next_august_view(db, visitor, first):
-    """Collect every item at the next distinct view time within the August ledger."""
-    start, end = WINDOWS["validation"]
+JOURNEY_MONTHS = {
+    "july": ("train", JULY_CUTOFF_MS, WINDOWS["validation"][0]),
+    "august": ("validation", *WINDOWS["validation"]),
+}
+
+
+def next_development_view(db, visitor, first, month):
+    """Collect the next distinct view time and all its items, bounded to one development month."""
+    role, start, end = JOURNEY_MONTHS[month]
     if not start <= first < end:
-        raise ValueError("First view must fall in the August development window")
+        raise ValueError("First view must fall in the selected development month")
     rows = db.execute("""
         SELECT t, i FROM qualified
-        WHERE role='validation' AND v=? AND e='view' AND t>=? AND t<? AND t=(
+        WHERE role=? AND v=? AND e='view' AND t>=? AND t<? AND t=(
             SELECT MIN(t) FROM qualified
-            WHERE role='validation' AND v=? AND e='view' AND t>? AND t<?
+            WHERE role=? AND v=? AND e='view' AND t>? AND t<?
         )
-    """, (visitor, start, end, visitor, first, end))
+    """, (role, visitor, start, end, role, visitor, first, end))
     first_row = rows.fetchone()
     if first_row is None:
         return None
     return first_row[0], {first_row[1], *(row[1] for row in rows)}
+
+
+def next_august_view(db, visitor, first):
+    return next_development_view(db, visitor, first, "august")
 
 
 def product_top_ten(model, seed):
@@ -68,7 +79,7 @@ def paired_outcomes(pairs):
             "neither": pairs[False, False], "net": gained - lost}
 
 
-def score(visitors, popular, model, next_view):
+def score(visitors, popular, model, next_view, *, month="august", product_lookup=product_top_ten):
     @lru_cache(maxsize=None)
     def home_lists(seed):
         _, shared, _ = candidate_ranking(seed, popular, model)
@@ -78,10 +89,11 @@ def score(visitors, popular, model, next_view):
 
     @lru_cache(maxsize=None)
     def detail_ranking(seed):
-        return product_top_ten(model, seed)
+        return product_lookup(model, seed)
 
     roster, original, promoted, two_view_roster = (hashlib.sha256() for _ in range(4))
-    cohort = dict.fromkeys(("multiple_first_items", "no_later_august_view",
+    no_later_view = f"no_later_{month}_view"
+    cohort = dict.fromkeys(("multiple_first_items", no_later_view,
                             "next_view_after_30_minutes", "eligible_two_view_visitors"), 0)
     homes = {arm: Counter() for arm in (BASE, SLOT, FRONT)}
     detail = dict.fromkeys(("with_top_ten", "outside_training_catalog", "hits_at_10",
@@ -110,7 +122,7 @@ def score(visitors, popular, model, next_view):
             continue
         successor = next_view(visitor, first)
         if successor is None:
-            cohort["no_later_august_view"] += 1
+            cohort[no_later_view] += 1
             continue
         when, items = successor
         if when <= first or not items:

@@ -1,0 +1,152 @@
+{
+  "role": "2015-07 retrospective development backtest",
+  "utc_windows_start_inclusive_end_exclusive": {
+    "warmup": [
+      "2015-05-03T00:00:00Z",
+      "2015-05-04T00:00:00Z"
+    ],
+    "train": [
+      "2015-05-04T00:00:00Z",
+      "2015-07-01T00:00:00Z"
+    ],
+    "validation": [
+      "2015-07-01T00:00:00Z",
+      "2015-08-01T00:00:00Z"
+    ]
+  },
+  "event_ledger_roles": {
+    "warmup": "warmup",
+    "train": "train",
+    "validation": "train"
+  },
+  "contract": "docs/contracts/retailrocket_recommendation_v1.json",
+  "homepage_reports": [
+    "reports/mainline/recommendation_july_returning_home_paired_slots_20261127.json",
+    "reports/mainline/recommendation_returning_home_rank10_promotion_20261130.json"
+  ],
+  "training": {
+    "qualified_view_events": 1148591,
+    "baseline_rank_item_counts_sha256": "2e96668b3575b6412104ce088bc2b9f4043aa8fefff4d34d25b390887a03a014",
+    "c1_fit": {
+      "train_sessions": 734984,
+      "singleton_sessions": 618815,
+      "train_baskets": 1148337,
+      "basket_item_memberships": 1148591,
+      "distinct_session_item_memberships": 994473,
+      "exact_unordered_pair_emissions": 1354635,
+      "unique_pairs": 1165992,
+      "positive_support_items": 161912,
+      "start_ms": 1430697600000,
+      "end_ms": 1435708800000,
+      "fit_id": "30bdbffdfa8fdf2642ddca3538b3cf256444159146e161680eb59d2fe04b82e5"
+    }
+  },
+  "rules": {
+    "roster": "One July view from each returning visitor; use only pre-July history for the homepage seed.",
+    "partition_in_order": "Multiple distinct first items; no later July view; next view over 30 minutes later; eligible.",
+    "second_target": "All distinct items at the next strictly later qualified July view time within 30 minutes (inclusive). Keep repeats and do not skip any view.",
+    "homepages": "Original pre-July popularity, co-browse with popular fill and last-view slot, and the same list with the last-view item moved from tenth to first only if at tenth.",
+    "product": "A single pre-July C1 seed for every homepage arm, using positive pairs then pre-July popular fill. Out-of-training-catalog first items remain in the denominator with an empty product list.",
+    "metrics": "The same visitor-level joint top-ten and joint homepage-rank-one/product-top-ten scoring as August. The conditional second-step denominator is the number of first-step hits on that particular arm."
+  },
+  "returning_visitors": 21406,
+  "cohort_partition": {
+    "multiple_first_items": 4,
+    "no_later_july_view": 12153,
+    "next_view_after_30_minutes": 4139,
+    "eligible_two_view_visitors": 5110
+  },
+  "homepage_arms": {
+    "original_popularity": {
+      "all_first_view_hits_at_10": 93,
+      "first_hits_at_10": 23,
+      "first_hit_rate_at_10": 0.004500978473581213,
+      "both_hits_at_10": 7,
+      "both_hit_rate_at_10": 0.0013698630136986301,
+      "second_hit_rate_given_first_hit_at_10": 0.30434782608695654,
+      "first_hits_at_1": 2,
+      "first_at_1_and_second_at_10": 1
+    },
+    "co_browse_last_view_slot": {
+      "all_first_view_hits_at_10": 3898,
+      "first_hits_at_10": 861,
+      "first_hit_rate_at_10": 0.1684931506849315,
+      "both_hits_at_10": 220,
+      "both_hit_rate_at_10": 0.043052837573385516,
+      "second_hit_rate_given_first_hit_at_10": 0.25551684088269455,
+      "first_hits_at_1": 96,
+      "first_at_1_and_second_at_10": 38
+    },
+    "co_browse_rank_ten_promoted": {
+      "all_first_view_hits_at_10": 3898,
+      "first_hits_at_10": 861,
+      "first_hit_rate_at_10": 0.1684931506849315,
+      "both_hits_at_10": 220,
+      "both_hit_rate_at_10": 0.043052837573385516,
+      "second_hit_rate_given_first_hit_at_10": 0.25551684088269455,
+      "first_hits_at_1": 603,
+      "first_at_1_and_second_at_10": 119
+    }
+  },
+  "product_page": {
+    "with_top_ten": 4700,
+    "outside_training_catalog": 410,
+    "hits_at_10": 885,
+    "multiple_next_items": 0,
+    "next_items_contain_seed": 1650,
+    "repeat_only_next_view": 1650,
+    "recommendation_list_contains_seed": 0,
+    "hit_rate_over_eligible": 0.17318982387475537
+  },
+  "joint_top_ten_candidate_vs_original_popularity": {
+    "both": 3,
+    "candidate_only_gained": 217,
+    "baseline_only_lost": 4,
+    "neither": 4886,
+    "net": 213
+  },
+  "joint_top_ten_paired_interval": {
+    "replicates": 2000,
+    "seed": 20261120,
+    "bit_generator": "NumPy PCG64",
+    "percentiles": [
+      2.5,
+      97.5
+    ],
+    "quantile_method": "linear",
+    "visitors": 5110,
+    "hit_rate_delta_95_percentile": [
+      0.0361986301369863,
+      0.04716242661448141
+    ],
+    "hit_rate_delta_95_percentage_points": [
+      3.61986301369863,
+      4.716242661448141
+    ]
+  },
+  "first_at_one_and_second_at_ten_promotion_vs_original_co_browse_slot": {
+    "both": 0,
+    "candidate_only_gained": 119,
+    "baseline_only_lost": 38,
+    "neither": 4953,
+    "net": 81
+  },
+  "scored_visitor_first_view_targets_sha256": "9534f04a6636ded04433d7355843001ddee54ab6e88e0d178408ea196a8967dd",
+  "unslotted_home_paired_best_ranks_sha256": "9c2bb7fafbdaed1df4fb3609ba416491f400d77e379a3e544fdaf00d22208e68",
+  "promoted_paired_best_ranks_sha256": "d14e14ee4e7ea0358d534d2f71d757a2ca3060ed5499a290bb77346aac25b278",
+  "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+  "august_comparison": {
+    "report": "reports/mainline/recommendation_august_returning_home_product_journey_20261130.json",
+    "eligible_two_view_visitors": 5045,
+    "joint_top_ten_net": 204,
+    "joint_home_first_product_top_ten_promotion_net": 80,
+    "joint_top_ten_net_positive_in_both_months": true,
+    "joint_first_promotion_net_positive_in_both_months": true
+  },
+  "limits": "July and August are development cohorts. July contributed to the August training period. These are matches to recorded views, with no homepage exposure, referral or conversion attribution.",
+  "homepage_default": "original browse popularity",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
