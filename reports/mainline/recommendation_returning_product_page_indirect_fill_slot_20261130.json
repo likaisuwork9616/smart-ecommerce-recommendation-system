@@ -1,0 +1,209 @@
+{
+  "role": "July and August 2015 returning-visitor product-page development backtests",
+  "unrestricted_reference": "reports/mainline/recommendation_returning_product_page_indirect_slot_20261130.json",
+  "rules": {
+    "population": "Every eligible returning visitor in the original monthly two-view roster, including unsupported seeds and unchanged lists. One observation per visitor per month.",
+    "policy": "Use the unrestricted two-hop candidate only when the original tenth product came from popularity fill. Keep a direct tenth, an empty list or a filled seat without an eligible candidate. The first nine seats always stay fixed.",
+    "candidate_order": "Exclude the seed, its direct neighbors and the original full ten. Sort by distinct common training neighbors descending, training views descending and numeric item ID ascending.",
+    "comparisons": "Both paired comparisons use the fill-only policy as the candidate. Score the earliest match to any actual next-view item within 30 minutes. An empty list scores zero.",
+    "three_way_digest": "In original roster order hash compact JSON lines [visitor, seed, original tenth source, original tenth, unrestricted tenth, fill-only tenth, original first hit, unrestricted first hit, fill-only first hit]. Missing values are null."
+  },
+  "months": {
+    "2015-07": {
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      },
+      "eligible_visitors": 5110,
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "unrestricted_paired_rank_ten_and_first_hits_sha256": "da238350c747dead0b0726898ba4cde3e3fc3a825344369d7a00dbc900f9bea2",
+      "three_rank_tens_and_first_hits_sha256": "6934976b4551884cbbe2411ac72332a91c09fe2e7f3106267b16f84b26b4b888",
+      "slot_actions": {
+        "kept_direct_tenth": 3033,
+        "replaced_popularity_fill": 998,
+        "no_candidate_for_popularity_fill": 669,
+        "outside_training_catalog": 410
+      },
+      "baseline": {
+        "hit_queries": 885,
+        "hit_rate_at_10": 0.17318982387475537,
+        "mrr_at_10": 0.09586695865560836,
+        "first_hit_counts_rank_1_to_10": [
+          316,
+          179,
+          93,
+          77,
+          66,
+          47,
+          30,
+          32,
+          28,
+          17
+        ]
+      },
+      "unrestricted": {
+        "hit_queries": 890,
+        "hit_rate_at_10": 0.17416829745596868,
+        "mrr_at_10": 0.09596480601372968,
+        "first_hit_counts_rank_1_to_10": [
+          316,
+          179,
+          93,
+          77,
+          66,
+          47,
+          30,
+          32,
+          28,
+          22
+        ]
+      },
+      "candidate": {
+        "hit_queries": 899,
+        "hit_rate_at_10": 0.17592954990215265,
+        "mrr_at_10": 0.09614093125834809,
+        "first_hit_counts_rank_1_to_10": [
+          316,
+          179,
+          93,
+          77,
+          66,
+          47,
+          30,
+          32,
+          28,
+          31
+        ]
+      },
+      "paired_vs_baseline": {
+        "both": 885,
+        "candidate_only_gained": 14,
+        "baseline_only_lost": 0,
+        "neither": 4211,
+        "net": 14,
+        "hit_rate_at_10_delta": 0.0027397260273972603,
+        "mrr_at_10_delta": 0.000273972602739726
+      },
+      "paired_vs_unrestricted": {
+        "both": 882,
+        "candidate_only_gained": 17,
+        "baseline_only_lost": 8,
+        "neither": 4203,
+        "net": 9,
+        "hit_rate_at_10_delta": 0.0017612524461839531,
+        "mrr_at_10_delta": 0.0001761252446183953
+      }
+    },
+    "2015-08": {
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      },
+      "eligible_visitors": 5045,
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "unrestricted_paired_rank_ten_and_first_hits_sha256": "e4dff618e70a1ed40fe74cdd647a947d74fa202cd62a06be385c3f26f6749de7",
+      "three_rank_tens_and_first_hits_sha256": "83b8af1e3e4904f92f2a3f07603d76d35f9898f8711623ec7772050fcf9fabeb",
+      "slot_actions": {
+        "kept_direct_tenth": 3302,
+        "replaced_popularity_fill": 846,
+        "no_candidate_for_popularity_fill": 568,
+        "outside_training_catalog": 329
+      },
+      "baseline": {
+        "hit_queries": 927,
+        "hit_rate_at_10": 0.18374628344895935,
+        "mrr_at_10": 0.09781506127393144,
+        "first_hit_counts_rank_1_to_10": [
+          309,
+          170,
+          131,
+          78,
+          65,
+          46,
+          39,
+          34,
+          29,
+          26
+        ]
+      },
+      "unrestricted": {
+        "hit_queries": 914,
+        "hit_rate_at_10": 0.18116947472745293,
+        "mrr_at_10": 0.09755738040178079,
+        "first_hit_counts_rank_1_to_10": [
+          309,
+          170,
+          131,
+          78,
+          65,
+          46,
+          39,
+          34,
+          29,
+          13
+        ]
+      },
+      "candidate": {
+        "hit_queries": 931,
+        "hit_rate_at_10": 0.18453914767096136,
+        "mrr_at_10": 0.09789434769613163,
+        "first_hit_counts_rank_1_to_10": [
+          309,
+          170,
+          131,
+          78,
+          65,
+          46,
+          39,
+          34,
+          29,
+          30
+        ]
+      },
+      "paired_vs_baseline": {
+        "both": 927,
+        "candidate_only_gained": 4,
+        "baseline_only_lost": 0,
+        "neither": 4114,
+        "net": 4,
+        "hit_rate_at_10_delta": 0.0007928642220019821,
+        "mrr_at_10_delta": 7.928642220019821e-05
+      },
+      "paired_vs_unrestricted": {
+        "both": 905,
+        "candidate_only_gained": 26,
+        "baseline_only_lost": 9,
+        "neither": 4105,
+        "net": 17,
+        "hit_rate_at_10_delta": 0.0033696729435084244,
+        "mrr_at_10_delta": 0.0003369672943508424
+      }
+    }
+  },
+  "limits": "This source-specific rule follows inspection of these same development months. July contributes to the August training graph. No independent acceptance roster has been scored.",
+  "homepage_default": "original browse popularity",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}

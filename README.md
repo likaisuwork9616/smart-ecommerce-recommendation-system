@@ -23,7 +23,9 @@
 
 **從案例點進商品推薦。** 兩個案例共 80 席、26 件不同商品。選純熱門榜或共同瀏覽榜，點「前移前」或「前移後」任一席，就能切換這件商品的瀏覽、加購和購買推薦。以失去首位的案例為例，從共同瀏覽榜前移後第 2 名點進商品 24，瀏覽推薦的十席都有共同瀏覽紀錄，加購和購買各十席都由熱門榜補滿。按商品頁的返回連結，就會回到同一案例、同一張榜的「前移後」第 2 名。[從商品 24 的這一席開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-promotion/?case=lost&arm=candidate#after-2) · [直接看商品 24 的加購推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=24&mode=cart&from=returning-promotion&case=lost&arm=candidate&stage=after&rank=2)
 
-用同一套商品頁推薦，首頁從原熱門榜換成共同瀏覽留席榜後，兩步都猜中的回訪者在七月從 7 人增至 220 人，八月從 8 人增至 212 人。反過來固定這張首頁，只把商品頁從純熱門換成共同瀏覽，兩步都猜中的回訪者七月淨增 210 人，八月淨增 203 人。單看商品頁，讓間接配對替換第十席後，七月多猜中 5 人的下一件，八月少猜中 13 人。[換首頁的比較](#returning-home-product-journey) · [換商品頁的比較](#returning-product-page-lists) · [商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs) · [只換第十席的得失](#returning-product-page-indirect-slot)
+用同一套商品頁推薦，首頁從原熱門榜換成共同瀏覽留席榜後，兩步都猜中的回訪者在七月從 7 人增至 220 人，八月從 8 人增至 212 人。反過來固定這張首頁，只把商品頁從純熱門換成共同瀏覽，兩步都猜中的回訪者七月淨增 210 人，八月淨增 203 人。[換首頁的比較](#returning-home-product-journey) · [換商品頁的比較](#returning-product-page-lists)
+
+單看商品頁，讓間接配對替換第十席，七月多猜中 5 人的下一件，八月少猜中 13 人。若原第十席是熱門補位才換，七月比原榜多猜中 14 人，八月多 4 人，兩月都保住原有命中。[商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs) · [不分來源換第十席](#returning-product-page-indirect-slot) · [只換熱門補位的第十席](#returning-product-page-indirect-fill-slot)
 
 **新增首位命中。** 訪客上次看商品 303，距八月初約 43.86 天，回訪時又先看了它。兩榜原本都在第十名猜中，前移後都在第一名猜中。
 
@@ -413,7 +415,20 @@
 | 七月 | 4,031／5,110 | 885 → 890 | 22 | 17 | **+5** | +0.000098 |
 | 八月 | 4,148／5,045 | 927 → 914 | 13 | 26 | **−13** | −0.000258 |
 
-**商品頁沿用原榜。** 原第十名有直接共同瀏覽配對時，七月新增 8 人、擠掉 17 人，八月新增 9 人、擠掉 26 人。原第十名由熱門榜補位時，七月新增 14 人、八月新增 4 人，兩月都沒有擠掉原有命中。後續值得單獨驗證「只換熱門補位的第十席」。[逐月計分與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-indirect-slot) · [第十席成對回測報告](reports/mainline/recommendation_returning_product_page_indirect_slot_20261130.json)
+原第十名有直接共同瀏覽配對時，七月新增 8 人、擠掉 17 人，八月新增 9 人、擠掉 26 人。原第十名由熱門榜補位時，七月新增 14 人、八月新增 4 人，兩月都沒有擠掉原有命中。這個差異促成了下方的回測。[逐月計分與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-indirect-slot) · [第十席成對回測報告](reports/mainline/recommendation_returning_product_page_indirect_slot_20261130.json)
+
+<a id="returning-product-page-indirect-fill-slot"></a>
+
+### 只換熱門補位的第十席，能保住原有命中嗎？
+
+用同一批回訪者比較三張商品榜。原榜先列共同瀏覽商品，再用熱門商品補滿。上一版只要有間接候選就換第十名。這一版保留有直接共同瀏覽紀錄的第十名，只有原第十名來自熱門補位時才用同一件間接候選替換。三榜的前九名完全相同。
+
+| 開發回測 | 只換熱門補位的實換人數／可計分人數 | 原榜命中 | 不分來源換席命中 | 只換熱門補位命中 | 對原榜新增／擠掉 | 對原榜 MRR@10 差 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 七月 | 998／5,110 | 885 | 890 | **899** | 14／0 | +0.000274 |
+| 八月 | 846／5,045 | 927 | 914 | **931** | 4／0 | +0.000079 |
+
+相對於不分來源換席，七月保住上一版擠掉的 17 人，也放棄上一版獨有的 8 人，淨多猜中 9 人。八月保住 26 人、放棄 9 人，淨多猜中 17 人。**只換熱門補位值得保留為候選。** 這條規則來自先前看過的同一批七、八月紀錄。下一步可查新增命中是否集中在少數商品。商品頁沿用原榜，正式採用等獨立名冊驗收。[逐月得失與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-indirect-fill-slot) · [三榜成對回測報告](reports/mainline/recommendation_returning_product_page_indirect_fill_slot_20261130.json)
 
 <a id="returning-home-acceptance"></a>
 

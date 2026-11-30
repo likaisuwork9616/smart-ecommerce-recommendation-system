@@ -37,7 +37,7 @@ def replace_tenth(seed, original, neighbors, views):
     return (*original[:-1], replacement)
 
 
-def compare_month(month, replay, journey_path, previous):
+def compare_month(month, replay, journey_path, previous, *, observe_slots=None):
     baseline_ranks = []
     candidate_ranks = []
     pairs = Counter()
@@ -66,13 +66,17 @@ def compare_month(month, replay, journey_path, previous):
             ranking = candidate(seed, original)
             before = first_hit(original, targets)
             after = first_hit(ranking, targets)
+            source = None
+            if original:
+                source = "direct_co_browse" if original[-1] in neighbors(seed) else "popularity_fill"
+            if observe_slots is not None:
+                observe_slots(visitor, seed, targets, source, original, ranking, before, after)
             paired = (before is not None, after is not None)
             pairs[paired] += 1
             baseline_ranks.append(before)
             candidate_ranks.append(after)
             if ranking != original:
                 actions["changed"] += 1
-                source = "direct_co_browse" if original[-1] in neighbors(seed) else "popularity_fill"
                 replaced[source][paired] += 1
             elif original:
                 actions["no_eligible_indirect_candidate"] += 1
