@@ -1,0 +1,191 @@
+{
+  "role": "July and August 2015 paired returning-visitor product-page development backtests",
+  "coverage_reference": "reports/mainline/recommendation_returning_product_page_indirect_pairs_20261130.json",
+  "rules": {
+    "population": "One result for every eligible two-view returning visitor, regardless of homepage hit, original product-page hit, or previous reachability. The targets are all items at the next view time within 30 minutes.",
+    "baseline": "Original single-seed product-page C1 with training popularity fill. An untrained first item yields no list in either arm.",
+    "candidate": "Use the frozen positive undirected training pairs from before the scored month. Count distinct common neighbors per two-hop product, excluding the seed, all direct neighbors and the entire original top ten. Sort by count descending, training views descending and numeric item ID ascending. Replace only seat ten with the first candidate, keeping the original list if none exists.",
+    "metrics": "Hit@10 and MRR@10 use all eligible visitors. Score the earliest rank of any actual target, or zero reciprocal rank for a miss. A change in best rank is exactly a tenth-seat gain or loss.",
+    "paired_digest": "For each visitor in replay order hash [visitor, seed, original seat ten, new seat ten, original first hit, new first hit] as compact JSON lines. Missing values are null."
+  },
+  "months": {
+    "2015-07": {
+      "journey_reference": "reports/mainline/recommendation_july_returning_home_product_journey_20261130.json",
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      },
+      "eligible_visitors": 5110,
+      "paired_rank_ten_and_first_hits_sha256": "da238350c747dead0b0726898ba4cde3e3fc3a825344369d7a00dbc900f9bea2",
+      "slot_actions": {
+        "changed": 4031,
+        "no_eligible_indirect_candidate": 669,
+        "outside_training_catalog": 410
+      },
+      "baseline": {
+        "hit_queries": 885,
+        "hit_rate_at_10": 0.17318982387475537,
+        "mrr_at_10": 0.09586695865560836,
+        "first_hit_counts_rank_1_to_10": [
+          316,
+          179,
+          93,
+          77,
+          66,
+          47,
+          30,
+          32,
+          28,
+          17
+        ]
+      },
+      "candidate": {
+        "hit_queries": 890,
+        "hit_rate_at_10": 0.17416829745596868,
+        "mrr_at_10": 0.09596480601372968,
+        "first_hit_counts_rank_1_to_10": [
+          316,
+          179,
+          93,
+          77,
+          66,
+          47,
+          30,
+          32,
+          28,
+          22
+        ]
+      },
+      "paired": {
+        "both": 868,
+        "candidate_only_gained": 22,
+        "baseline_only_lost": 17,
+        "neither": 4203,
+        "net": 5
+      },
+      "hit_rate_at_10_delta": 0.0009784735812133072,
+      "mrr_at_10_delta": 9.784735812133073e-05,
+      "changed_by_displaced_source": {
+        "direct_co_browse": {
+          "visitors": 3033,
+          "both": 663,
+          "candidate_only_gained": 8,
+          "baseline_only_lost": 17,
+          "neither": 2345,
+          "net": -9
+        },
+        "popularity_fill": {
+          "visitors": 998,
+          "both": 199,
+          "candidate_only_gained": 14,
+          "baseline_only_lost": 0,
+          "neither": 785,
+          "net": 14
+        }
+      }
+    },
+    "2015-08": {
+      "journey_reference": "reports/mainline/recommendation_august_returning_home_product_journey_20261130.json",
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      },
+      "eligible_visitors": 5045,
+      "paired_rank_ten_and_first_hits_sha256": "e4dff618e70a1ed40fe74cdd647a947d74fa202cd62a06be385c3f26f6749de7",
+      "slot_actions": {
+        "changed": 4148,
+        "no_eligible_indirect_candidate": 568,
+        "outside_training_catalog": 329
+      },
+      "baseline": {
+        "hit_queries": 927,
+        "hit_rate_at_10": 0.18374628344895935,
+        "mrr_at_10": 0.09781506127393144,
+        "first_hit_counts_rank_1_to_10": [
+          309,
+          170,
+          131,
+          78,
+          65,
+          46,
+          39,
+          34,
+          29,
+          26
+        ]
+      },
+      "candidate": {
+        "hit_queries": 914,
+        "hit_rate_at_10": 0.18116947472745293,
+        "mrr_at_10": 0.09755738040178079,
+        "first_hit_counts_rank_1_to_10": [
+          309,
+          170,
+          131,
+          78,
+          65,
+          46,
+          39,
+          34,
+          29,
+          13
+        ]
+      },
+      "paired": {
+        "both": 901,
+        "candidate_only_gained": 13,
+        "baseline_only_lost": 26,
+        "neither": 4105,
+        "net": -13
+      },
+      "hit_rate_at_10_delta": -0.002576808721506442,
+      "mrr_at_10_delta": -0.0002576808721506442,
+      "changed_by_displaced_source": {
+        "direct_co_browse": {
+          "visitors": 3302,
+          "both": 751,
+          "candidate_only_gained": 9,
+          "baseline_only_lost": 26,
+          "neither": 2516,
+          "net": -17
+        },
+        "popularity_fill": {
+          "visitors": 846,
+          "both": 142,
+          "candidate_only_gained": 4,
+          "baseline_only_lost": 0,
+          "neither": 700,
+          "net": 4
+        }
+      }
+    }
+  },
+  "limits": "Offline next-view matches. July contributes to August training; both months have been inspected.",
+  "homepage_default": "original browse popularity",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
