@@ -79,7 +79,8 @@ def paired_outcomes(pairs):
             "neither": pairs[False, False], "net": gained - lost}
 
 
-def score(visitors, popular, model, next_view, *, month="august", product_lookup=product_top_ten):
+def score(visitors, popular, model, next_view, *, month="august", product_lookup=product_top_ten,
+          product_audit=None):
     @lru_cache(maxsize=None)
     def home_lists(seed):
         _, shared, _ = candidate_ranking(seed, popular, model)
@@ -134,6 +135,8 @@ def score(visitors, popular, model, next_view, *, month="august", product_lookup
         seed, = targets
         digest_row(two_view_roster, [visitor, first, seed, when, sorted(items, key=int)])
         product_items = detail_ranking(seed)
+        if product_audit is not None:
+            product_audit(visitor, seed, items, home_ranks[FRONT], product_items)
         second_hit = first_hit(product_items, items) is not None
         detail["with_top_ten"] += bool(product_items)
         detail["outside_training_catalog"] += not product_items
@@ -177,14 +180,14 @@ def score(visitors, popular, model, next_view, *, month="august", product_lookup
     }
 
 
-def study():
+def study(*, score_journeys=score):
     ranking, scope, windows = load_study_inputs()
     popular = [item for item, _ in ranking]
     model = C1DemoModel.load(ROOT)
     uri = (ROOT / DB).resolve().as_uri() + "?mode=ro&immutable=1"
     with closing(sqlite3.connect(uri, uri=True)) as db:
-        results = score(returning_visitors(db, windows), popular, model,
-                        lambda visitor, first: next_august_view(db, visitor, first))
+        results = score_journeys(returning_visitors(db, windows), popular, model,
+                                 lambda visitor, first: next_august_view(db, visitor, first))
     home = json.loads(HOME_REPORT.read_bytes())
     promotion = json.loads(PROMOTION_REPORT.read_bytes())["months"]["2015-08"]
     if (scope != home["utc_windows_start_inclusive_end_exclusive"] or

@@ -31,7 +31,7 @@ def july_product_top_ten(model, seed):
     return tuple(items)
 
 
-def study():
+def study(*, score_journeys=score):
     previous = json.loads(JULY_HOME.read_bytes())
     promotion = json.loads(PROMOTION_REPORT.read_bytes())["months"]["2015-07"]
     scope = previous["utc_windows_start_inclusive_end_exclusive"]
@@ -49,9 +49,9 @@ def study():
         if training != previous["training"]:
             raise ValueError("Pre-July popular ranking or C1 fit differs from the frozen study")
         visitors = returning_visitors(db, windows, scoring_role=role)
-        results = score(visitors, popular, model,
-                        lambda visitor, first: next_development_view(db, visitor, first, "july"),
-                        month="july", product_lookup=july_product_top_ten)
+        results = score_journeys(visitors, popular, model,
+                                 lambda visitor, first: next_development_view(db, visitor, first, "july"),
+                                 month="july", product_lookup=july_product_top_ten)
     if (results["returning_visitors"] != previous["july_cohort"]["returning_with_view"]
             or results[ROSTER] != previous[ROSTER] or results[ROSTER] != promotion[ROSTER]
             or results["unslotted_home_paired_best_ranks_sha256"] != previous["unslotted_paired_best_ranks_sha256"]

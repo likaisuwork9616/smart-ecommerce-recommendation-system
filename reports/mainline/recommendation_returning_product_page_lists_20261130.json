@@ -1,0 +1,419 @@
+{
+  "role": "July and August 2015 returning-visitor development backtests",
+  "rules": {
+    "cohort": "One eligible two-view journey per visitor from the frozen monthly replay. Includes repeats and out-of-catalog seeds. No ranking is served for an unknown first product in either arm.",
+    "homepage": "Hold co-browse with popular fill and the last-view slot fixed, moving the last-view item to first only when it was tenth.",
+    "product_lists": "Baseline is the unmodified monthly training popularity top ten. Candidate is the frozen single-item product page with positive training co-browse pairs first, then popularity fill. Both use the same observed first-view product.",
+    "sensitivity": "Remove the current item from popularity and take the next item in the same order to keep ten; keep the candidate unchanged.",
+    "gain_source": "For candidate-only hits, classify the first matching candidate seat by its actual training pair or popularity-fill source. A visitor counts once even with multiple target items.",
+    "denominators": "Joint hit rates and paired visitor bootstrap intervals include every eligible journey, with zeros for homepage misses. Conditional rates divide by those meeting the fixed homepage condition, including product catalog misses."
+  },
+  "months": {
+    "2015-07": {
+      "journey_reference": "reports/mainline/recommendation_july_returning_home_product_journey_20261130.json",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      },
+      "returning_visitors": 21406,
+      "eligible_visitors": 5110,
+      "both_product_lists_available": 4700,
+      "outside_training_catalog": 410,
+      "repeat_only_next_view": 1650,
+      "popular_lists_containing_current_item": 23,
+      "candidate_lists_containing_current_item": 0,
+      "scored_visitor_first_view_targets_sha256": "9534f04a6636ded04433d7355843001ddee54ab6e88e0d178408ea196a8967dd",
+      "promoted_paired_best_ranks_sha256": "d14e14ee4e7ea0358d534d2f71d757a2ca3060ed5499a290bb77346aac25b278",
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "comparisons": {
+        "product_only": {
+          "eligible_visitors": 5110,
+          "visitors_meeting_homepage_condition": 5110,
+          "popular_hits": 20,
+          "co_browse_hits": 885,
+          "paired_changes": {
+            "both": 4,
+            "candidate_only_gained": 881,
+            "baseline_only_lost": 16,
+            "neither": 4209,
+            "net": 865
+          },
+          "all_eligible_hit_rates": {
+            "popular": 0.003913894324853229,
+            "co_browse": 0.17318982387475537,
+            "delta": 0.16927592954990214
+          },
+          "conditional_product_hit_rates": {
+            "denominator": 5110,
+            "popular": 0.003913894324853229,
+            "co_browse": 0.17318982387475537
+          },
+          "all_eligible_paired_interval": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 5110,
+            "hit_rate_delta_95_percentile": [
+              0.1589041095890411,
+              0.17984344422700588
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              15.890410958904111,
+              17.984344422700588
+            ]
+          },
+          "candidate_only_first_matching_seat_source": {
+            "co_browse": 881,
+            "popularity_fill": 0
+          },
+          "popularity_excluding_current_item": {
+            "popular_hits": 8,
+            "co_browse_hits": 885,
+            "paired_changes": {
+              "both": 4,
+              "candidate_only_gained": 881,
+              "baseline_only_lost": 4,
+              "neither": 4221,
+              "net": 877
+            }
+          }
+        },
+        "homepage_top_ten_and_product": {
+          "eligible_visitors": 5110,
+          "visitors_meeting_homepage_condition": 861,
+          "popular_hits": 10,
+          "co_browse_hits": 220,
+          "paired_changes": {
+            "both": 1,
+            "candidate_only_gained": 219,
+            "baseline_only_lost": 9,
+            "neither": 4881,
+            "net": 210
+          },
+          "all_eligible_hit_rates": {
+            "popular": 0.0019569471624266144,
+            "co_browse": 0.043052837573385516,
+            "delta": 0.0410958904109589
+          },
+          "conditional_product_hit_rates": {
+            "denominator": 861,
+            "popular": 0.011614401858304297,
+            "co_browse": 0.25551684088269455
+          },
+          "all_eligible_paired_interval": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 5110,
+            "hit_rate_delta_95_percentile": [
+              0.035420743639921724,
+              0.046771037181996086
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              3.5420743639921723,
+              4.677103718199609
+            ]
+          },
+          "candidate_only_first_matching_seat_source": {
+            "co_browse": 219,
+            "popularity_fill": 0
+          },
+          "popularity_excluding_current_item": {
+            "popular_hits": 1,
+            "co_browse_hits": 220,
+            "paired_changes": {
+              "both": 1,
+              "candidate_only_gained": 219,
+              "baseline_only_lost": 0,
+              "neither": 4890,
+              "net": 219
+            }
+          }
+        },
+        "homepage_first_and_product": {
+          "eligible_visitors": 5110,
+          "visitors_meeting_homepage_condition": 603,
+          "popular_hits": 5,
+          "co_browse_hits": 119,
+          "paired_changes": {
+            "both": 0,
+            "candidate_only_gained": 119,
+            "baseline_only_lost": 5,
+            "neither": 4986,
+            "net": 114
+          },
+          "all_eligible_hit_rates": {
+            "popular": 0.0009784735812133072,
+            "co_browse": 0.023287671232876714,
+            "delta": 0.022309197651663407
+          },
+          "conditional_product_hit_rates": {
+            "denominator": 603,
+            "popular": 0.008291873963515755,
+            "co_browse": 0.19734660033167495
+          },
+          "all_eligible_paired_interval": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 5110,
+            "hit_rate_delta_95_percentile": [
+              0.018395303326810174,
+              0.026614481409001956
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              1.8395303326810175,
+              2.6614481409001955
+            ]
+          },
+          "candidate_only_first_matching_seat_source": {
+            "co_browse": 119,
+            "popularity_fill": 0
+          },
+          "popularity_excluding_current_item": {
+            "popular_hits": 0,
+            "co_browse_hits": 119,
+            "paired_changes": {
+              "both": 0,
+              "candidate_only_gained": 119,
+              "baseline_only_lost": 0,
+              "neither": 4991,
+              "net": 119
+            }
+          }
+        }
+      }
+    },
+    "2015-08": {
+      "journey_reference": "reports/mainline/recommendation_august_returning_home_product_journey_20261130.json",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      },
+      "returning_visitors": 22766,
+      "eligible_visitors": 5045,
+      "both_product_lists_available": 4716,
+      "outside_training_catalog": 329,
+      "repeat_only_next_view": 1677,
+      "popular_lists_containing_current_item": 30,
+      "candidate_lists_containing_current_item": 0,
+      "scored_visitor_first_view_targets_sha256": "2e3563322cb2e432987575813543c582fa316d81abfe0b831c8ad7ede1eb38f7",
+      "promoted_paired_best_ranks_sha256": "42a56d683dbbc4877b940c08f656bdd6cdd0650011ffd50aa57757f9ad674eb0",
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "comparisons": {
+        "product_only": {
+          "eligible_visitors": 5045,
+          "visitors_meeting_homepage_condition": 5045,
+          "popular_hits": 24,
+          "co_browse_hits": 927,
+          "paired_changes": {
+            "both": 13,
+            "candidate_only_gained": 914,
+            "baseline_only_lost": 11,
+            "neither": 4107,
+            "net": 903
+          },
+          "all_eligible_hit_rates": {
+            "popular": 0.004757185332011893,
+            "co_browse": 0.18374628344895935,
+            "delta": 0.17898909811694746
+          },
+          "conditional_product_hit_rates": {
+            "denominator": 5045,
+            "popular": 0.004757185332011893,
+            "co_browse": 0.18374628344895935
+          },
+          "all_eligible_paired_interval": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 5045,
+            "hit_rate_delta_95_percentile": [
+              0.1686818632309217,
+              0.18989098116947473
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              16.86818632309217,
+              18.989098116947474
+            ]
+          },
+          "candidate_only_first_matching_seat_source": {
+            "co_browse": 914,
+            "popularity_fill": 0
+          },
+          "popularity_excluding_current_item": {
+            "popular_hits": 13,
+            "co_browse_hits": 927,
+            "paired_changes": {
+              "both": 13,
+              "candidate_only_gained": 914,
+              "baseline_only_lost": 0,
+              "neither": 4118,
+              "net": 914
+            }
+          }
+        },
+        "homepage_top_ten_and_product": {
+          "eligible_visitors": 5045,
+          "visitors_meeting_homepage_condition": 797,
+          "popular_hits": 9,
+          "co_browse_hits": 212,
+          "paired_changes": {
+            "both": 4,
+            "candidate_only_gained": 208,
+            "baseline_only_lost": 5,
+            "neither": 4828,
+            "net": 203
+          },
+          "all_eligible_hit_rates": {
+            "popular": 0.00178394449950446,
+            "co_browse": 0.04202180376610506,
+            "delta": 0.0402378592666006
+          },
+          "conditional_product_hit_rates": {
+            "denominator": 797,
+            "popular": 0.011292346298619825,
+            "co_browse": 0.2659974905897114
+          },
+          "all_eligible_paired_interval": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 5045,
+            "hit_rate_delta_95_percentile": [
+              0.03488602576808721,
+              0.04558969276511397
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              3.4886025768087214,
+              4.558969276511397
+            ]
+          },
+          "candidate_only_first_matching_seat_source": {
+            "co_browse": 208,
+            "popularity_fill": 0
+          },
+          "popularity_excluding_current_item": {
+            "popular_hits": 4,
+            "co_browse_hits": 212,
+            "paired_changes": {
+              "both": 4,
+              "candidate_only_gained": 208,
+              "baseline_only_lost": 0,
+              "neither": 4833,
+              "net": 208
+            }
+          }
+        },
+        "homepage_first_and_product": {
+          "eligible_visitors": 5045,
+          "visitors_meeting_homepage_condition": 532,
+          "popular_hits": 3,
+          "co_browse_hits": 109,
+          "paired_changes": {
+            "both": 1,
+            "candidate_only_gained": 108,
+            "baseline_only_lost": 2,
+            "neither": 4934,
+            "net": 106
+          },
+          "all_eligible_hit_rates": {
+            "popular": 0.0005946481665014867,
+            "co_browse": 0.021605550049554015,
+            "delta": 0.02101090188305253
+          },
+          "conditional_product_hit_rates": {
+            "denominator": 532,
+            "popular": 0.005639097744360902,
+            "co_browse": 0.20488721804511278
+          },
+          "all_eligible_paired_interval": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 5045,
+            "hit_rate_delta_95_percentile": [
+              0.017046580773042618,
+              0.02497522299306244
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              1.7046580773042619,
+              2.497522299306244
+            ]
+          },
+          "candidate_only_first_matching_seat_source": {
+            "co_browse": 108,
+            "popularity_fill": 0
+          },
+          "popularity_excluding_current_item": {
+            "popular_hits": 1,
+            "co_browse_hits": 109,
+            "paired_changes": {
+              "both": 1,
+              "candidate_only_gained": 108,
+              "baseline_only_lost": 0,
+              "neither": 4936,
+              "net": 108
+            }
+          }
+        }
+      }
+    }
+  },
+  "limits": "Offline match to successive views without recommendation exposure or referral. July was used to train the August model.",
+  "homepage_default": "original browse popularity",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
