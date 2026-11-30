@@ -25,7 +25,7 @@
 
 用同一套商品頁推薦，首頁從原熱門榜換成共同瀏覽留席榜後，兩步都猜中的回訪者在七月從 7 人增至 220 人，八月從 8 人增至 212 人。反過來固定這張首頁，只把商品頁從純熱門換成共同瀏覽，兩步都猜中的回訪者七月淨增 210 人，八月淨增 203 人。[換首頁的比較](#returning-home-product-journey) · [換商品頁的比較](#returning-product-page-lists)
 
-單看商品頁，讓間接配對替換第十席，七月多猜中 5 人的下一件，八月少猜中 13 人。若原第十席是熱門補位才換，七月比原榜多猜中 14 人，八月多 4 人，兩月都保住原有命中。[商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs) · [不分來源換第十席](#returning-product-page-indirect-slot) · [只換熱門補位的第十席](#returning-product-page-indirect-fill-slot)
+單看商品頁，讓間接配對替換第十席，七月多猜中 5 人的下一件，八月少猜中 13 人。若原第十席是熱門補位才換，七月比原榜多猜中 14 人，八月多 4 人，兩月都保住原有命中。這 18 次新增分別猜中 18 件不同商品。[商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs) · [不分來源換第十席](#returning-product-page-indirect-slot) · [只換熱門補位的第十席](#returning-product-page-indirect-fill-slot) · [新增命中的商品分布](#returning-product-page-fill-gain-concentration)
 
 **新增首位命中。** 訪客上次看商品 303，距八月初約 43.86 天，回訪時又先看了它。兩榜原本都在第十名猜中，前移後都在第一名猜中。
 
@@ -428,7 +428,21 @@
 | 七月 | 998／5,110 | 885 | 890 | **899** | 14／0 | +0.000274 |
 | 八月 | 846／5,045 | 927 | 914 | **931** | 4／0 | +0.000079 |
 
-相對於不分來源換席，七月保住上一版擠掉的 17 人，也放棄上一版獨有的 8 人，淨多猜中 9 人。八月保住 26 人、放棄 9 人，淨多猜中 17 人。**只換熱門補位值得保留為候選。** 這條規則來自先前看過的同一批七、八月紀錄。下一步可查新增命中是否集中在少數商品。商品頁沿用原榜，正式採用等獨立名冊驗收。[逐月得失與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-indirect-fill-slot) · [三榜成對回測報告](reports/mainline/recommendation_returning_product_page_indirect_fill_slot_20261130.json)
+相對於不分來源換席，七月保住上一版擠掉的 17 人，也放棄上一版獨有的 8 人，淨多猜中 9 人。八月保住 26 人、放棄 9 人，淨多猜中 17 人。**只換熱門補位值得保留為候選。** 這條規則來自先前看過的同一批七、八月紀錄。商品頁沿用原榜，正式採用等獨立名冊驗收。[逐月得失與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-indirect-fill-slot) · [三榜成對回測報告](reports/mainline/recommendation_returning_product_page_indirect_fill_slot_20261130.json)
+
+<a id="returning-product-page-fill-gain-concentration"></a>
+
+### 只換熱門補位後，新增命中集中在哪些商品？
+
+從完整回訪名冊挑出原榜前十名沒猜中、換入第十席的商品卻正好是訪客下一件瀏覽商品的人。下表的占比以這些新增命中為分母，每位訪客每月只計一次。
+
+| 開發回測 | 新增命中 | 不同的下一件商品 | 每件占比 | 任選三件合計占比 |
+| --- | ---: | ---: | ---: | ---: |
+| 七月 | 14 次 | 14 件 | 1／14（7.14%） | 3／14（21.43%） |
+| 八月 | 4 次 | 4 件 | 1／4（25.00%） | 3／4（75.00%） |
+| 兩月合計 | 18 次 | 18 件 | 1／18（5.56%） | 3／18（16.67%） |
+
+**新增命中分散在 18 件商品，每件只猜中一次，跨月也沒有重複。** 這些訪客首看的商品同樣有 18 件，沒有重複的「首看 → 下一件」配對。八月任選三件就占 75%，因為當月只有四次新增、四件各一次。商品頁先沿用原榜，正式採用仍等獨立名冊驗收。[逐月分布與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-fill-gain-concentration) · [匿名商品彙總](reports/mainline/recommendation_returning_product_page_fill_gain_concentration_20261130.json)
 
 <a id="returning-home-acceptance"></a>
 

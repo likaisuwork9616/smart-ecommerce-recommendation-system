@@ -1,0 +1,373 @@
+{
+  "role": "July and August 2015 retrospective development gain concentration",
+  "reference": "reports/mainline/recommendation_returning_product_page_indirect_fill_slot_20261130.json",
+  "rules": {
+    "gain": "One visitor per month whose original product list missed and whose fill-only policy hit. Attribute to the inserted tenth item matching the next timestamp, including when multiple actual items tied.",
+    "aliases": "Report-local P labels index the numerically sorted union of seeds and successful target items in both months, identically across roles and months.",
+    "shares": "Denominator is gained visitor-months in the specified scope. Count all tied leaders; the top-three total uses at most three distinct items, independent of ties.",
+    "pooling": "The pooled count adds visitor-months; the same visitor may occur in both development rosters. Monthly product aliases can be compared directly."
+  },
+  "months": {
+    "2015-07": {
+      "gains": 14,
+      "distinct_target_items": 14,
+      "distinct_seed_items": 14,
+      "distinct_seed_target_pairs": 14,
+      "largest_pair_gains": 1,
+      "number_of_targets_by_gain_count": {
+        "1": 14
+      },
+      "leading_targets": [
+        "P06",
+        "P07",
+        "P10",
+        "P15",
+        "P17",
+        "P21",
+        "P24",
+        "P25",
+        "P29",
+        "P30",
+        "P32",
+        "P33",
+        "P35",
+        "P36"
+      ],
+      "largest_target_gains": 1,
+      "largest_target_share": 0.07142857142857142,
+      "top_three_target_gains": 3,
+      "top_three_target_share": 0.21428571428571427,
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      },
+      "eligible_visitors": 5110,
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "three_rank_tens_and_first_hits_sha256": "6934976b4551884cbbe2411ac72332a91c09fe2e7f3106267b16f84b26b4b888",
+      "changed_visitors": 998
+    },
+    "2015-08": {
+      "gains": 4,
+      "distinct_target_items": 4,
+      "distinct_seed_items": 4,
+      "distinct_seed_target_pairs": 4,
+      "largest_pair_gains": 1,
+      "number_of_targets_by_gain_count": {
+        "1": 4
+      },
+      "leading_targets": [
+        "P01",
+        "P13",
+        "P14",
+        "P16"
+      ],
+      "largest_target_gains": 1,
+      "largest_target_share": 0.25,
+      "top_three_target_gains": 3,
+      "top_three_target_share": 0.75,
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      },
+      "eligible_visitors": 5045,
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "three_rank_tens_and_first_hits_sha256": "83b8af1e3e4904f92f2a3f07603d76d35f9898f8711623ec7772050fcf9fabeb",
+      "changed_visitors": 846
+    }
+  },
+  "pooled_visitor_months": {
+    "gains": 18,
+    "distinct_target_items": 18,
+    "distinct_seed_items": 18,
+    "distinct_seed_target_pairs": 18,
+    "largest_pair_gains": 1,
+    "number_of_targets_by_gain_count": {
+      "1": 18
+    },
+    "leading_targets": [
+      "P01",
+      "P06",
+      "P07",
+      "P10",
+      "P13",
+      "P14",
+      "P15",
+      "P16",
+      "P17",
+      "P21",
+      "P24",
+      "P25",
+      "P29",
+      "P30",
+      "P32",
+      "P33",
+      "P35",
+      "P36"
+    ],
+    "largest_target_gains": 1,
+    "largest_target_share": 0.05555555555555555,
+    "top_three_target_gains": 3,
+    "top_three_target_share": 0.16666666666666666
+  },
+  "targets_present_in_both_months": [],
+  "targets": [
+    {
+      "target": "P01",
+      "gains_by_month": {
+        "2015-07": 0,
+        "2015-08": 1
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {},
+        "2015-08": {
+          "P08": 1
+        }
+      }
+    },
+    {
+      "target": "P06",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P34": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P07",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P18": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P10",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P04": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P13",
+      "gains_by_month": {
+        "2015-07": 0,
+        "2015-08": 1
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {},
+        "2015-08": {
+          "P28": 1
+        }
+      }
+    },
+    {
+      "target": "P14",
+      "gains_by_month": {
+        "2015-07": 0,
+        "2015-08": 1
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {},
+        "2015-08": {
+          "P03": 1
+        }
+      }
+    },
+    {
+      "target": "P15",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P05": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P16",
+      "gains_by_month": {
+        "2015-07": 0,
+        "2015-08": 1
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {},
+        "2015-08": {
+          "P09": 1
+        }
+      }
+    },
+    {
+      "target": "P17",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P02": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P21",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P23": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P24",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P26": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P25",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P19": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P29",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P22": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P30",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P11": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P32",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P12": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P33",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P20": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P35",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P31": 1
+        },
+        "2015-08": {}
+      }
+    },
+    {
+      "target": "P36",
+      "gains_by_month": {
+        "2015-07": 1,
+        "2015-08": 0
+      },
+      "seed_gain_counts_by_month": {
+        "2015-07": {
+          "P27": 1
+        },
+        "2015-08": {}
+      }
+    }
+  ],
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}

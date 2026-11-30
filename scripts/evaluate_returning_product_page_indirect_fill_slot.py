@@ -31,7 +31,7 @@ def comparison(pairs):
             "mrr_at_10_delta": changes["net"] / (TOP_K * n)}
 
 
-def compare_month(month, replay, journey_path, coverage, archived):
+def compare_month(month, replay, journey_path, coverage, archived, *, on_gain=None):
     actions = Counter()
     versus_baseline = Counter()
     versus_unrestricted = Counter()
@@ -52,6 +52,10 @@ def compare_month(month, replay, journey_path, coverage, archived):
         for rank in (baseline_rank, unrestricted_rank):
             if rank != guarded_rank and {rank, guarded_rank} != {None, TOP_K}:
                 raise ValueError("Only the tenth seat may change a visitor's first hit")
+        if on_gain is not None and baseline_rank is None and guarded_rank is not None:
+            if source != "popularity_fill" or guarded_rank != TOP_K or guarded[-1] not in targets:
+                raise ValueError("Expected the newly inserted fill-only tenth seat to match an actual target")
+            on_gain(month, seed, guarded[-1])
         versus_baseline[baseline_rank is not None, guarded_rank is not None] += 1
         versus_unrestricted[unrestricted_rank is not None, guarded_rank is not None] += 1
         candidate_ranks.append(guarded_rank)
@@ -90,7 +94,7 @@ def compare_month(month, replay, journey_path, coverage, archived):
     }
 
 
-def study():
+def study(*, on_gain=None):
     coverage = json.loads(COVERAGE_REPORT.read_bytes())["months"]
     prior = json.loads(UNRESTRICTED_REPORT.read_bytes())["months"]
     return {
@@ -103,7 +107,7 @@ def study():
             "comparisons": "Both paired comparisons use the fill-only policy as the candidate. Score the earliest match to any actual next-view item within 30 minutes. An empty list scores zero.",
             "three_way_digest": "In original roster order hash compact JSON lines [visitor, seed, original tenth source, original tenth, unrestricted tenth, fill-only tenth, original first hit, unrestricted first hit, fill-only first hit]. Missing values are null.",
         },
-        "months": {month: compare_month(month, replay, path, coverage[month], prior[month])
+        "months": {month: compare_month(month, replay, path, coverage[month], prior[month], on_gain=on_gain)
                    for month, replay, path in (("2015-07", july_study, JULY_REPORT), ("2015-08", august_study, AUGUST_REPORT))},
         "limits": "This source-specific rule follows inspection of these same development months. July contributes to the August training graph. No independent acceptance roster has been scored.",
         "homepage_default": "original browse popularity", "formal_acceptance": "pending independent roster",
