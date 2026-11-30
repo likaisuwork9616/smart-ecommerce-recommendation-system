@@ -29,7 +29,7 @@
 
 以商品 06 為例，瀏覽推薦的十席都有共同瀏覽紀錄，加購與購買推薦的十席則各由熱門榜補滿。從商品頁按「回新增命中案例」，就會回到共同瀏覽榜第 4 名。[試用商品 06 的加購推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=06&mode=cart&from=returning-home&case=gained&arm=candidate&rank=4) · [商品資料與核對方式](docs/PROJECT_PROGRESS.md#returning-home-product-details)
 
-回訪者的八月回測分三步比較，並在七月用更早的紀錄重新產榜。[熱門榜與共同瀏覽榜](#august-returning-home) · [替上次看的商品留第十席](#august-returning-home-slot) · [兩榜都留席後的成效](#august-returning-home-paired-slots) · [七、八月成效對照](#returning-home-acceptance-figure) · [把上次看的商品從第十名提到第一名](#returning-home-rank10-promotion) · [回訪者首頁換榜門檻](#returning-home-acceptance)
+回訪者的八月回測分三步比較，並在七月用更早的紀錄重新產榜。[熱門榜與共同瀏覽榜](#august-returning-home) · [替上次看的商品留第十席](#august-returning-home-slot) · [兩榜都留席後的成效](#august-returning-home-paired-slots) · [七、八月成效對照](#returning-home-acceptance-figure) · [把上次看的商品從第十名提到第一名](#returning-home-rank10-promotion) · [隔多久再看，首位仍值得留？](#returning-home-promotion-recency) · [回訪者首頁換榜門檻](#returning-home-acceptance)
 
 **點進商品 11 會看到什麼？** 它的瀏覽榜和加購榜各有十件共同配對商品，第一名都是商品 33。切到購買榜後，前八席有共同購買紀錄，第九、十席依序由熱門商品 20、21 補上。切換模式後仍可一鍵回到剛才的熱門榜。[商品 11 的購買推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&from=cart) · [22 件商品的核對結果](docs/PROJECT_PROGRESS.md#popular-product-details)
 
@@ -240,6 +240,27 @@
 共同瀏覽榜在七月新增 **3,150 人**首位命中，原先在首位命中的 **274 人**改在第二名命中，首位淨增 **2,876 人**。八月新增 **2,994 人**、失去原首位 **244 人**，淨增 **2,750 人**。把所有名次都算進來，七月有 746 人、八月有 770 人晚一席才命中。兩月前十名命中的是原來那批人。
 
 兩榜都把上次看的商品往前提後，共同瀏覽榜比純熱門榜在首位只多命中 **24 人、22 人**，前三名則多命中 **394 人、368 人**（依序為七月、八月）。兩個月的開發回測都顯示，排在首位的上次瀏覽商品能猜中許多重看者，共同瀏覽的額外收益主要在後續名次。首頁沿用原熱門榜，既定換榜驗收等獨立名冊，九月繼續封存。[逐月得失與重跑方式](docs/PROJECT_PROGRESS.md#returning-home-rank10-promotion) · [逐人成對回測的彙總結果](reports/mainline/recommendation_returning_home_rank10_promotion_20261130.json)
+
+<a id="returning-home-promotion-recency"></a>
+
+### 如果上次瀏覽已經超過 30 天，回訪首頁還值得把那件商品放第一嗎？
+
+**在這兩個開發月份，超過 30 天仍值得留首位。** 把上次看的商品從第十名提到第一名後，這組的共同瀏覽榜在七月 6,117 人中淨多猜中 370 人（首位命中率 +6.05 個百分點），八月 8,861 人中淨多猜中 493 人（+5.56 個百分點）。純熱門榜在同一組也分別淨增 404、539 人。兩榜在這組的 MRR@10 都提高。
+
+以下按上次瀏覽距 UTC 月初的時間分組。每月每人只算一次，兩張榜各與自己移動第十席前的結果相比。「失去」指原先首位猜中、重排後在第二名命中。MRR@10 的分母是該組全部訪客，前十名未命中計零。
+
+| 開發月 | 距月初的時間 | 訪客數 | 純熱門首位新增／失去／淨增 | 純熱門 MRR@10 差 | 共同瀏覽首位新增／失去／淨增 | 共同瀏覽 MRR@10 差 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 七月 | 7 天以內 | 6,490 | 1,699／3／+1,696 | +0.23523 | 1,708／133／+1,575 | +0.22415 |
+| 七月 | 超過 7 天至 30 天 | 8,769 | 1,016／3／+1,013 | +0.10403 | 1,029／98／+931 | +0.09839 |
+| 七月 | 超過 30 天 | 6,117 | 409／5／+404 | +0.05968 | 413／43／+370 | +0.05633 |
+| 七月 | 無先前瀏覽紀錄 | 30 | 0／0／0 | 0.00000 | 0／0／0 | 0.00000 |
+| 八月 | 7 天以內 | 6,100 | 1,497／0／+1,497 | +0.22079 | 1,508／101／+1,407 | +0.21169 |
+| 八月 | 超過 7 天至 30 天 | 7,778 | 930／5／+925 | +0.10720 | 936／86／+850 | +0.10088 |
+| 八月 | 超過 30 天 | 8,861 | 544／5／+539 | +0.05483 | 550／57／+493 | +0.05182 |
+| 八月 | 無先前瀏覽紀錄 | 27 | 0／0／0 | 0.00000 | 0／0／0 | 0.00000 |
+
+七、八月都是瀏覽間隔越長，首位收益越小。三個有瀏覽紀錄的組別由近到遠，共同瀏覽榜的首位命中率七月依序提高 24.27、10.62、6.05 個百分點，八月提高 23.07、10.93、5.56 個百分點。保留「超過 30 天也提到首位」作為待驗方案。首頁沿用原熱門榜，正式驗收等獨立名冊，九月保留測試繼續封存。[各組調整前後的數字與重跑方式](docs/PROJECT_PROGRESS.md#returning-home-promotion-recency) · [分組回測報告](reports/mainline/recommendation_returning_home_promotion_by_recency_20261130.json)
 
 <a id="returning-home-acceptance"></a>
 

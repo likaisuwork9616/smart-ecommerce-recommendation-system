@@ -60,7 +60,7 @@ def summarize(pairs):
     }
 
 
-def score_visitors(visitors, popular, model):
+def score_visitors(visitors, popular, model, *, rank_audit=None):
     roster, original_pairs, promoted_pairs = (hashlib.sha256() for _ in range(3))
     unslotted, previous_slot = hashlib.sha256(), hashlib.sha256()
     before_pairs, after_pairs = Counter(), Counter()
@@ -85,6 +85,9 @@ def score_visitors(visitors, popular, model):
             old[arm], new[arm] = first_hit(before, targets), first_hit(after, targets)
             transitions[arm][old[arm], new[arm]] += 1
             changed[arm] += before != after
+        if rank_audit is not None:
+            promoted = {arm for arm, (before, after) in arms.items() if before != after}
+            rank_audit(visitor, seed, old, new, promoted)
         old_pair = old["baseline"], old["candidate"]
         new_pair = new["baseline"], new["candidate"]
         before_pairs[old_pair] += 1
