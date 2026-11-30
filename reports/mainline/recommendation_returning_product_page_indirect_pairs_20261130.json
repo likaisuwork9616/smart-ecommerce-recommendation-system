@@ -1,0 +1,110 @@
+{
+  "role": "July and August 2015 returning-visitor development coverage diagnostic",
+  "miss_reference": "reports/mainline/recommendation_returning_product_page_misses_20261130.json",
+  "rules": {
+    "population": "One observation per monthly returning visitor from the prior product-page top-ten misses. Require an in-catalog seed, at least one different in-catalog target and no direct pair to any different target at the observed next timestamp.",
+    "graph": "All positive undirected single-seed C1 co-session pairs from training strictly before the scored month. The two edges may come from different sessions.",
+    "reachable": "At least one distinct third product is a direct neighbor of both the seed and an actual in-catalog target. For tied next-view items, count distinct bridges to the best-supported single target.",
+    "candidate_count": "Count distinct products reachable through any neighbor, excluding the seed and all direct neighbors. Ignore the observed target when generating this pool. No popularity fill or ten-item truncation. Weight each visitor once; use the usual median and the nearest-rank 90th percentile."
+  },
+  "months": {
+    "2015-07": {
+      "journey_reference": "reports/mainline/recommendation_july_returning_home_product_journey_20261130.json",
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      },
+      "eligible_two_view_visitors": 5110,
+      "original_product_page_misses": 4225,
+      "scoped_visitors": 1682,
+      "reachable": 725,
+      "unreachable": 957,
+      "reachable_share_of_scoped": 0.43103448275862066,
+      "reachable_share_of_original_misses": 0.17159763313609466,
+      "reachable_share_of_eligible": 0.14187866927592954,
+      "distinct_bridges_to_best_actual_target": {
+        "zero": 957,
+        "one": 207,
+        "two_to_four": 265,
+        "five_or_more": 253
+      },
+      "indirect_candidate_count": {
+        "all_scoped_visitors": {
+          "visitors": 1682,
+          "median": 754.0,
+          "p90_nearest_rank": 10834,
+          "at_most_ten": 390
+        },
+        "reachable_visitors": {
+          "visitors": 725,
+          "median": 3027,
+          "p90_nearest_rank": 13617,
+          "at_most_ten": 7
+        }
+      }
+    },
+    "2015-08": {
+      "journey_reference": "reports/mainline/recommendation_august_returning_home_product_journey_20261130.json",
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      },
+      "eligible_two_view_visitors": 5045,
+      "original_product_page_misses": 4118,
+      "scoped_visitors": 1583,
+      "reachable": 759,
+      "unreachable": 824,
+      "reachable_share_of_scoped": 0.47946936197094125,
+      "reachable_share_of_original_misses": 0.18431277319086936,
+      "reachable_share_of_eligible": 0.1504459861248761,
+      "distinct_bridges_to_best_actual_target": {
+        "zero": 824,
+        "one": 205,
+        "two_to_four": 213,
+        "five_or_more": 341
+      },
+      "indirect_candidate_count": {
+        "all_scoped_visitors": {
+          "visitors": 1583,
+          "median": 1315,
+          "p90_nearest_rank": 17021,
+          "at_most_ten": 326
+        },
+        "reachable_visitors": {
+          "visitors": 759,
+          "median": 6236,
+          "p90_nearest_rank": 19812,
+          "at_most_ten": 2
+        }
+      }
+    }
+  },
+  "limits": "Retrospective reachability in selected misses. This is not a ranking or an observed top-ten gain. July contributes to August training.",
+  "homepage_default": "original browse popularity",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}

@@ -23,7 +23,7 @@
 
 **從案例點進商品推薦。** 兩個案例共 80 席、26 件不同商品。選純熱門榜或共同瀏覽榜，點「前移前」或「前移後」任一席，就能切換這件商品的瀏覽、加購和購買推薦。以失去首位的案例為例，從共同瀏覽榜前移後第 2 名點進商品 24，瀏覽推薦的十席都有共同瀏覽紀錄，加購和購買各十席都由熱門榜補滿。按商品頁的返回連結，就會回到同一案例、同一張榜的「前移後」第 2 名。[從商品 24 的這一席開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-promotion/?case=lost&arm=candidate#after-2) · [直接看商品 24 的加購推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=24&mode=cart&from=returning-promotion&case=lost&arm=candidate&stage=after&rank=2)
 
-用同一套商品頁推薦，首頁從原熱門榜換成共同瀏覽留席榜後，兩步都猜中的回訪者在七月從 7 人增至 220 人，八月從 8 人增至 212 人。反過來固定這張首頁，只把商品頁從純熱門換成共同瀏覽，兩步都猜中的回訪者七月淨增 210 人，八月淨增 203 人。[換首頁的比較](#returning-home-product-journey) · [換商品頁的比較](#returning-product-page-lists) · [商品頁為什麼沒猜中](#returning-product-page-misses)
+用同一套商品頁推薦，首頁從原熱門榜換成共同瀏覽留席榜後，兩步都猜中的回訪者在七月從 7 人增至 220 人，八月從 8 人增至 212 人。反過來固定這張首頁，只把商品頁從純熱門換成共同瀏覽，兩步都猜中的回訪者七月淨增 210 人，八月淨增 203 人。[換首頁的比較](#returning-home-product-journey) · [換商品頁的比較](#returning-product-page-lists) · [商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs)
 
 **新增首位命中。** 訪客上次看商品 303，距八月初約 43.86 天，回訪時又先看了它。兩榜原本都在第十名猜中，前移後都在第一名猜中。
 
@@ -386,6 +386,21 @@
 缺配對是兩個月最大的一類。拆開看，七月 297 人、八月 221 人的首看商品在訓練目錄外，商品頁無榜可查。其餘 **1,852 人（占七月未命中 43.83%）與 1,714 人（占八月未命中 41.62%）** 有榜可查，但首看與下一件商品沒有共同瀏覽紀錄。
 
 在有配對但沒進前十的人中，下一件實際落在第 11–20 名的，七月是 146 人，八月是 147 人，分別只占全部未命中的 **3.46% 與 3.57%**。完整名次用各月開始前的訓練資料重建。首頁沿用原榜，正式驗收等獨立名冊，九月保留測試繼續封存。[分類規則、名次分布與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-misses) · [七、八月未命中報告](reports/mainline/recommendation_returning_product_page_misses_20261130.json)
+
+<a id="returning-product-page-indirect-pairs"></a>
+
+### 兩件商品沒被一起看過，能透過第三件找到下一件嗎？
+
+沿用上表的未命中案例，挑出首看與下一件都在訓練目錄、彼此卻沒有直接配對的回訪者。假設訪客先看 A、接著看 C，只要訓練期曾有人一起看過 A 和 B，也曾有人一起看過 B 和 C，就能從 A 把 C 列為間接候選。兩段紀錄可以來自不同訪客。
+
+| 間接配對的結果 | 七月 | 八月 |
+| --- | ---: | ---: |
+| 符合條件的回訪者 | 1,682 人 | 1,583 人 |
+| 實際下一件在間接候選裡（占符合條件者） | **725 人（43.10%）** | **759 人（47.95%）** |
+| 實際下一件仍找不到 | 957 人 | 824 人 |
+| 找得到下一件的人，每人的候選數中位數 | 3,027 件 | 6,236 件 |
+
+**值得驗排序。** 在找得到下一件的人裡，七月只有 7 人、八月只有 2 人的整份候選能放進十席。下一步可先保留商品頁原榜前九名，第十席試放一件間接候選，再用七、八月全部可核對兩次瀏覽的回訪者逐人比較新增和擠掉的命中。[分類、候選數分布與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-indirect-pairs) · [間接配對報告](reports/mainline/recommendation_returning_product_page_indirect_pairs_20261130.json)
 
 <a id="returning-home-acceptance"></a>
 
