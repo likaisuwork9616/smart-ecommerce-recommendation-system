@@ -1,4 +1,4 @@
-"""Export one August gain and one loss from the returning-home paired development study."""
+"""Export two August returning-home replays or the additional product cards for their seats."""
 import argparse
 from contextlib import closing
 import json
@@ -10,11 +10,13 @@ from scripts.evaluate_august_returning_home_paired_slots import OUTPUT as AUGUST
 from scripts.evaluate_cart_popular_fill import first_hit
 from scripts.evaluate_cart_recommendations import DB, ROOT
 from scripts.export_popular_product_recommendations import (
-    OUTPUT as PRODUCT_CARDS, SOURCE_RECEIPT, load_home_rankings, load_product_inputs, product_cards_with_aliases,
+    OUTPUT as PRODUCT_CARDS, SOURCE_RECEIPT, cards_for_seeds, load_home_rankings, load_product_inputs,
+    product_cards_with_aliases,
 )
 
 
 OUTPUT = ROOT / "docs/recommendation-demo/returning-home-cases.json"
+PRODUCT_OUTPUT = ROOT / "docs/recommendation-demo/returning-home-products.json"
 
 
 def public_case(seed, targets, popular, model, aliases, ranks, count):
@@ -34,14 +36,8 @@ def public_case(seed, targets, popular, model, aliases, ranks, count):
     return {"count": count, "previous": aliases[seed], "actual": actual, "baseline": arms[0], "candidate": arms[1]}
 
 
-def export():
-    ranking, scope, windows = load_study_inputs()
-    home, legacy, model, baskets = load_product_inputs(SOURCE_RECEIPT)
-    _, first_view = load_home_rankings()
-    cards, aliases = product_cards_with_aliases(home, legacy, model, baskets, candidate=first_view)
-    if cards != json.loads(PRODUCT_CARDS.read_bytes()) or any(aliases[item] != alias for item, alias in ranking):
-        raise ValueError("Item aliases differ from the published homepage or product cards")
-
+def replay_cases(ranking, scope, windows, model, aliases):
+    """Rebuild the archived cases and extend their item aliases in the original visitor order."""
     popular = [item for item, _ in ranking]
     uri = (ROOT / DB).resolve().as_uri() + "?mode=ro&immutable=1"
     with closing(sqlite3.connect(uri, uri=True)) as db:
@@ -73,17 +69,40 @@ def export():
     raise ValueError("August roster lacks a single-target case for one of the outcomes")
 
 
+def export(*, products=False):
+    ranking, scope, windows = load_study_inputs()
+    home, legacy, model, baskets = load_product_inputs(SOURCE_RECEIPT)
+    _, first_view = load_home_rankings()
+    cards, aliases = product_cards_with_aliases(home, legacy, model, baskets, candidate=first_view)
+    if cards != json.loads(PRODUCT_CARDS.read_bytes()) or any(aliases[item] != alias for item, alias in ranking):
+        raise ValueError("Item aliases differ from the published homepage or product cards")
+
+    # Register both replays' public item aliases before allocating any new card targets.
+    cases = replay_cases(ranking, scope, windows, model, aliases)
+    if not products:
+        return cases
+    if cases != json.loads(OUTPUT.read_bytes()):
+        raise ValueError("Rebuilt seats or aliases differ from the published returning-home cases")
+    seats = {item for case in cases.values() for arm in ("baseline", "candidate") for item in case[arm]}
+    return cards_for_seeds(seats - cards.keys(), aliases, model, baskets)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="rebuild and compare with the public cases")
+    parser.add_argument("--products", action="store_true", help="export product cards for seats without a homepage card")
+    parser.add_argument("--check", action="store_true", help="rebuild and compare with the selected public snapshot")
     args = parser.parse_args()
-    cases = export()
+    data = export(products=args.products)
+    path = PRODUCT_OUTPUT if args.products else OUTPUT
     if args.check:
-        if cases != json.loads(OUTPUT.read_bytes()):
-            raise SystemExit("Published returning-home cases differ from the August replay")
+        if data != json.loads(path.read_bytes()):
+            raise SystemExit(f"Published snapshot differs from the August replay: {path.name}")
     else:
-        OUTPUT.write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8", newline="\n")
-    for group, case in cases.items():
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    if args.products:
+        print(f"{len(data)} additional products with browse, cart and purchase top tens.")
+        return
+    for group, case in data.items():
         ranks = [first_hit(case[arm], case["actual"]) for arm in ("baseline", "candidate")]
         print(f"{group} ({case['count']} visitors): baseline rank {ranks[0]}, candidate rank {ranks[1]}")
 

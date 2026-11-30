@@ -1,7 +1,8 @@
+import json
 import unittest
 from unittest.mock import Mock
 
-from scripts.export_returning_home_cases import public_case
+from scripts.export_returning_home_cases import OUTPUT, PRODUCT_CARDS, PRODUCT_OUTPUT, public_case
 
 
 class ReturningHomeReplayTests(unittest.TestCase):
@@ -30,6 +31,27 @@ class ReturningHomeReplayTests(unittest.TestCase):
     def test_rejects_a_displayed_hit_rank_that_differs_from_the_visitor_audit(self):
         with self.assertRaisesRegex(ValueError, "first-hit ranks"):
             self.export({"600", "700"}, (None, 2))
+
+    def test_published_product_cards_cover_every_replay_seat_in_all_three_modes(self):
+        cases = json.loads(OUTPUT.read_bytes())
+        existing = json.loads(PRODUCT_CARDS.read_bytes())
+        added = json.loads(PRODUCT_OUTPUT.read_bytes())
+        seats = {item for case in cases.values() for arm in ("baseline", "candidate") for item in case[arm]}
+        self.assertEqual(set(added), seats - existing.keys())
+        cards = existing | added
+        sources = {"browse": "cooccurrence", "cart": "coadd", "purchase": "cobuy"}
+        for item in seats:
+            card = cards[item]
+            self.assertEqual(card["item"], item)
+            self.assertEqual(set(card["rankings"]), set(sources))
+            for mode, shared in sources.items():
+                with self.subTest(item=item, mode=mode):
+                    targets, labels = zip(*card["rankings"][mode], strict=True)
+                    self.assertEqual(len(targets), 10)
+                    self.assertEqual(len(set(targets)), 10)
+                    self.assertNotIn(item, targets)
+                    paired_count = labels.count(shared)
+                    self.assertEqual(labels, (shared,) * paired_count + ("popular",) * (10 - paired_count))
 
 
 if __name__ == "__main__":

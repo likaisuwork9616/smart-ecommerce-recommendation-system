@@ -20,12 +20,14 @@
 
 購買榜第二名商品 11 也出現在 63 筆交易。各榜遇到同分，沿用原商品編號由小到大的順序。頁面上的次數描述訓練期人氣。[公開榜單資料](docs/recommendation-demo/popularity.json) · [產榜程式](scripts/export_home_popularity.py) · [只換第十名的結果](#home-first-view-single-slot) · [新訪客首頁的八月成效對照圖](#home-first-view-acceptance)
 
-**訪客回來第一眼看的商品，哪張榜猜中了？** 下方兩張案例圖並排列出純熱門留席榜與共同瀏覽留席榜的前十名。[看兩張案例圖](#returning-home-case-figures) · [互動切換八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-home/) · [七、八月成效對照圖](#returning-home-acceptance-figure)
+**訪客回來第一眼看的商品，哪張榜猜中了？** 八月兩個回放案例的 40 個席位都可以點開，共 29 件商品。點進任一席可切換瀏覽、加購和購買推薦，每榜顯示十件商品及其來源。按商品頁上的「回新增命中案例」或「回失去命中案例」，會回到剛才那張榜的同一席。[互動切換八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-home/) · [看兩張案例圖](#returning-home-case-figures) · [七、八月成效對照圖](#returning-home-acceptance-figure)
 
 | 八月回放 | 八月前最後看的商品 | 八月回來第一眼 | 純熱門留席榜 | 共同瀏覽留席榜 |
 | --- | --- | --- | --- | --- |
-| [新增命中（730 人中一例）](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-home/?case=gained) | 商品 244 | 商品 06 | 前十名未命中 | **第 4 名命中** |
-| [失去命中（35 人中一例）](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-home/?case=lost) | 商品 253 | 商品 28 | **第 7 名命中** | 前十名未命中 |
+| [新增命中（730 人中一例）](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-home/?case=gained#candidate-4) | 商品 244 | 商品 06 | 前十名未命中 | **第 4 名命中** |
+| [失去命中（35 人中一例）](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/returning-home/?case=lost#baseline-7) | 商品 253 | 商品 28 | **第 7 名命中** | 前十名未命中 |
+
+以商品 06 為例，瀏覽推薦的十席都有共同瀏覽紀錄，加購與購買推薦的十席則各由熱門榜補滿。從商品頁按「回新增命中案例」，就會回到共同瀏覽榜第 4 名。[試用商品 06 的加購推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=06&mode=cart&from=returning-home&case=gained&arm=candidate&rank=4) · [商品資料與核對方式](docs/PROJECT_PROGRESS.md#returning-home-product-details)
 
 回訪者的八月回測分三步比較，並在七月用更早的紀錄重新產榜。[熱門榜與共同瀏覽榜](#august-returning-home) · [替上次看的商品留第十席](#august-returning-home-slot) · [兩榜都留席後的成效](#august-returning-home-paired-slots) · [七、八月成效對照](#returning-home-acceptance-figure) · [回訪者首頁換榜門檻](#returning-home-acceptance)
 

@@ -26,9 +26,9 @@ const modeButtons = [...element("mode-buttons").querySelectorAll("button")];
 const params = new URLSearchParams(window.location.search);
 const isProduct = params.has("item");
 const from = params.get("from");
-const fromFirstView = from === "home-first-view";
 let selectedMode = [params.get("mode"), from, "browse"].find((mode) => Object.hasOwn(modeInfo, mode));
 const originMode = Object.hasOwn(modeInfo, from) ? from : selectedMode;
+const productOrigin = ["home-first-view", "returning-home"].includes(from) ? from : originMode;
 let selectedKey = isProduct ? params.get("item") :
   caseButtons.find((button) => button.dataset.case === params.get("case"))?.dataset.case ?? "paired";
 let entries;
@@ -41,7 +41,7 @@ if (isProduct) {
   element("title").textContent = "商品推薦";
   element("intro-copy").textContent = "切換瀏覽、加購與購買，查看這件商品的相關推薦。";
   element("selected-product").hidden = true;
-  if (fromFirstView) {
+  if (productOrigin === "home-first-view") {
     const url = new URL("../home-first-view/", location.href);
     if (params.get("changes") === "1") url.searchParams.set("changes", "1");
     const arm = params.get("arm");
@@ -49,6 +49,21 @@ if (isProduct) {
     const link = element("back-to-first-view");
     link.href = url.href;
     link.textContent = "回新訪客雙榜";
+  } else if (productOrigin === "returning-home") {
+    const url = new URL("../returning-home/", location.href);
+    const caseId = params.get("case");
+    const arm = params.get("arm");
+    const rank = params.get("rank");
+    const link = element("back-to-returning-home");
+    if (["gained", "lost"].includes(caseId)) {
+      url.searchParams.set("case", caseId);
+      link.textContent = caseId === "gained" ? "回新增命中案例" : "回失去命中案例";
+      if (["baseline", "candidate"].includes(arm) && /^(?:[1-9]|10)$/.test(rank)) {
+        url.hash = arm + "-" + rank;
+        link.textContent += ` · ${arm === "baseline" ? "純熱門" : "共同瀏覽"}第 ${rank} 名`;
+      }
+    }
+    link.href = url.href;
   } else {
     element("back-to-ranking").href = "../?ranking=" + originMode;
     element("back-to-ranking").textContent = "回" + modeInfo[originMode].popular;
@@ -114,7 +129,7 @@ function render() {
 function syncAddress() {
   const url = new URL(window.location.href);
   if (isProduct) {
-    url.searchParams.set("from", fromFirstView ? "home-first-view" : originMode);
+    url.searchParams.set("from", productOrigin);
   } else {
     url.searchParams.set("case", selectedKey);
   }
@@ -137,12 +152,18 @@ for (const button of modeButtons) {
   });
 }
 
+async function readEntries(filename) {
+  const response = await fetch("../recommendation-demo/" + filename);
+  if (!response.ok) throw new Error("Could not load rankings");
+  return response.json();
+}
+
 async function load() {
   try {
-    const filename = isProduct ? "popular-products.json" : "cases.json";
-    const response = await fetch("../recommendation-demo/" + filename);
-    if (!response.ok) throw new Error("Could not load rankings");
-    entries = await response.json();
+    entries = await readEntries(isProduct ? "popular-products.json" : "cases.json");
+    if (isProduct && !Object.hasOwn(entries, selectedKey)) {
+      entries = await readEntries("returning-home-products.json");
+    }
     if (!Object.hasOwn(entries, selectedKey)) {
       element("message").textContent = "找不到這件商品的公開推薦。請回到榜單選擇商品。";
       element("results").querySelector(".results-header").hidden = true;
