@@ -25,6 +25,8 @@
 
 ![首次加購後的下一筆交易。七、八月分別有 314、237 位訪客買了其他商品，三種榜單各猜中 0、3、8 人及 7、12、13 人。](docs/images/cart-to-purchase-july-august.png)
 
+跨類購買補位能在同一張訂單找回更多搭配。要看它能否用在購物車，另以訪客**加購當下**可見的資訊排榜，預測之後第一筆交易裡的其他商品。七、八月各用原來的 314、237 位可評訪客，先固定與現行購買榜及共同加購榜的比較方式。[首次加購到下一筆交易的計分規格](docs/FIRST_CART_CROSS_PURCHASE.md)
+
 在公開頁籤切換月份，可以看各有多少人只買原商品、哪些交易超過觀察窗，以及三張榜各猜中幾人。八月還能逐項對照共同加購相較共同購買的新增、失去、命中率差與排名差。[七月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07) · [八月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08)
 
 ## 商品頁如何補滿十席
