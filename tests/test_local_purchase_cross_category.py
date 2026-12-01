@@ -21,7 +21,7 @@ class LocalCrossCategoryTests(unittest.TestCase):
         with (patch.object(catalog, 'for_product') as original, patch.object(catalog, 'purchase_category_model') as extras,
               local_server(create_app(catalog)) as port):
             for query in ('as_of=2015-07-31T23:59:59.999Z', 'as_of=2015-09-01T00:00:00Z',
-                          'as_of=2015-08-01T00:00:00', 'as_of=2015-08-01T00:00:00.0001Z', 'top_k=11'):
+                          'as_of=2015-08-01T00:00:00', 'as_of=2015-08-01T00:00:00.0001Z', 'top_k=11', 'basis=other'):
                 self.assertEqual(request(port, ROUTE + '?' + query)[0], 422)
             original.assert_not_called()
             extras.assert_not_called()
@@ -56,6 +56,11 @@ class LocalCrossCategoryTests(unittest.TestCase):
                 self.assertEqual(answer['candidate'][1], {'rank': 2, 'item_id': '16', 'source': 'cross_category',
                                                           'supporting_training_visitors': 5, 'target_training_category': '7'})
                 self.assertNotIn('supporting_training_visitors', answer['candidate'][0])
+                self.assertEqual(request(port, ROUTE + '?basis=same&top_k=3')[1], answer)
+                current = request(port, ROUTE + '?basis=current&top_k=3')[1]
+                self.assertEqual(current['baseline'], direct[:3])
+                self.assertEqual(current['candidate'], answer['candidate'])
+                self.assertNotEqual(current['baseline'], answer['baseline'])
                 after = request(port, ROUTE + '?as_of=2015-08-01T00:00:00.001Z')[1]
                 self.assertEqual(after['seed_query_category'], '9')
                 self.assertEqual(after['candidate'][1]['target_training_category'], '8')

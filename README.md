@@ -1145,6 +1145,8 @@ Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 
 
 **看不同類別的商品怎麼進入前十。** 在同一個[本機熱門購買榜](http://127.0.0.1:8000/?scenario=purchase)點第四名，再選「比較跨類購買補位」。可選八月的 UTC 時間，並排看同類熱門補位與跨類購買補位，每個跨類席都列出支持這個搭配的訓練訪客數。選八月一日零時可看到五個跨類席。計算使用查詢當時已知的商品類別，當毫秒寫入的類別更新從下一毫秒生效。
 
+想直接看換掉現行購買榜會改哪些席，可以在「與跨類候選並排的榜單」選**現行購買榜**，也可以切回同類熱門榜。網址保留基準與查詢時間，點進一件商品再返回會回到原榜的同一席。API 在 `compare-cross-category` 加上 `basis=current` 可取得現行榜，省略使用同類榜。八月 1,396 筆可查交易共核對 27,920 席，從 HTTP 回應對照交易目標，重現**新增 120、失去 17、淨增 103**。另有 81 筆目錄外查詢，兩種基準都回 404。[可重跑的 HTTP 核對](reports/mainline/local_purchase_cross_category_verification_20261201.json)
+
 八月 1,477 筆可計分查詢的兩榜共 **29,540 席**，和離線回測逐席相同，其中 3,064 個跨類席的支持人數與目標類別也一致。透過商品頁實查，**1,396 筆（94.52%）**能開出相同榜單；其餘 81 筆涉及 74 件訓練目錄外商品，原商品頁和比較頁均回 404。94.52% 表示這批歷史查詢能在本機商品頁重看的比例。沒有研究資料也可線上看[第 2 名救回](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)與[原第 7 名被擠出](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-loss)。[八月完整核對報告](reports/mainline/local_purchase_cross_category_verification_20261201.json)
 
 <a id="purchase-cross-catalog-gap"></a>

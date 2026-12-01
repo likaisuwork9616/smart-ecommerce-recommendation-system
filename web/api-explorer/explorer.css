@@ -17,6 +17,10 @@
 .cross-clock div { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .3rem; }
 .cross-clock input, .cross-clock button { min-width: 0; max-width: 100%; min-height: 40px; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 7px; font: inherit; }
 .cross-clock button { color: var(--forest); background: var(--shared-bg); }
+.cross-clock fieldset { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0 0 .65rem; padding: 0; border: 0; }
+.cross-clock legend { font-weight: 650; }
+.cross-clock fieldset label { display: inline-flex; align-items: center; min-height: 44px; gap: .4rem; }
+.cross-clock input[type=radio] { min-height: auto; margin: 0; accent-color: var(--forest); }
 .purchase-comparison th, .purchase-comparison td { text-align: left; }
 .purchase-comparison .comparison-source { display: block; color: var(--muted); font-size: .83rem; }
 .purchase-comparison .coadd-source { color: var(--shared-text); font-weight: 750; }

@@ -15,6 +15,9 @@ from api.visitor_history import END_MS, FIRST_MS, TimeQuery, query_clock
 from scripts.evaluate_cart_recommendations import DB, TOP_K, WINDOWS, digest_row
 
 
+BaselineBasis = Literal['same', 'current']
+
+
 class PurchaseSeat(BaseModel):
     rank: int
     item_id: str
@@ -69,7 +72,7 @@ class PurchaseCategoryModel:
             raise ValueError('The purchase category model differs from the published August fit')
         return cls(uri, popular[:TOP_K + 1], grouped, categories, directions, support)
 
-    def rank(self, seed, when, original, top_k=TOP_K):
+    def rank(self, seed, when, original, top_k=TOP_K, *, basis: BaselineBasis = 'same'):
         from scripts.evaluate_basket_category_fill import category_ranking
         from scripts.evaluate_cold_product_categories import category_as_of
         from scripts.evaluate_purchase_category_to_item import CROSS, insert_cross_category
@@ -90,20 +93,22 @@ class PurchaseCategoryModel:
                 rows.append(row)
             return rows
 
-        return category, public_rows(baseline), public_rows(candidate)
+        left = {'same': baseline, 'current': original}[basis]
+        return category, public_rows(left), public_rows(candidate)
 
 
 def mount_purchase_category_comparison(service, catalog, *, as_of, item_id_type):
     training_end = as_of
 
     @service.get('/api/recommendations/also-bought/{item_id}/compare-cross-category', response_model=CategoryComparison,
-                 response_model_exclude_unset=True, summary='依八月歷史時點比較同類熱門與跨類購買補位',
+                 response_model_exclude_unset=True, summary='依八月歷史時點比較現行或同類熱門榜與跨類購買補位',
                  responses={404: {'model': ErrorDetail}, 503: {'model': ErrorDetail}})
-    def compare(item_id: item_id_type, as_of: TimeQuery = training_end, top_k: TopK = TOP_K):
+    def compare(item_id: item_id_type, as_of: TimeQuery = training_end, top_k: TopK = TOP_K,
+                basis: BaselineBasis = 'same'):
         when, clock = query_clock(as_of)
         original = [(row['item_id'], row['source']) for row in catalog.for_product('purchase', item_id, TOP_K)]
         try:
-            category, baseline, candidate = catalog.purchase_category_model().rank(item_id, when, original, top_k)
+            category, baseline, candidate = catalog.purchase_category_model().rank(item_id, when, original, top_k, basis=basis)
         except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
             raise HTTPException(503, '無法讀取已核對的購買訓練圖或商品類別。') from exc
         return {'as_of': clock, 'training_end_exclusive': training_end, 'item_id': item_id,

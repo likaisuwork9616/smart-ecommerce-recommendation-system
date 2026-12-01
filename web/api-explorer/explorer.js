@@ -42,16 +42,17 @@ function view() {
   const comparison = params.get("compare");
   return {mode: Object.hasOwn(modes, mode) ? mode : "browse", item: params.get("item_id"),
     compare: mode === "purchase" && ["coadd", "cross-category"].includes(comparison) ? comparison : null,
-    asOf: params.get("as_of")};
+    asOf: params.get("as_of"), basis: params.get("basis") === "current" ? "current" : "same"};
 }
 
-function address(mode, item, compare = null, asOf = null) {
+function address(mode, item, compare = null, asOf = null, basis = "same") {
   const url = new URL(location.pathname, location.origin);
   if (mode !== "browse") url.searchParams.set("scenario", mode);
   if (item !== null) url.searchParams.set("item_id", item);
   if (compare && mode === "purchase" && item !== null) {
     url.searchParams.set("compare", compare);
     if (compare === "cross-category" && asOf) url.searchParams.set("as_of", asOf);
+    if (compare === "cross-category" && basis === "current") url.searchParams.set("basis", basis);
   }
   return url;
 }
@@ -104,7 +105,7 @@ function comparisonRows(data) {
 }
 
 async function render(restoreFocus) {
-  const {mode, item, compare, asOf} = view();
+  const {mode, item, compare, asOf, basis} = view();
   const config = modes[mode];
   const popular = item === null;
   activeRequest?.abort();
@@ -144,13 +145,19 @@ async function render(restoreFocus) {
       // Keep the date control reachable even if a hand-typed deep link returns HTTP 422.
       if (cross) {
         el("compare-action").hidden = false;
+        el("cross-basis").querySelector('input[value="' + basis + '"]').checked = true;
         const clock = new Date(asOf || "2015-08-01T00:00:00Z");
         el("query-clock").value = Number.isNaN(clock.getTime()) ? "" : clock.toISOString().slice(0, -1);
       }
     }
     if (comparing) {
       endpoint += cross ? "/compare-cross-category" : "/compare-coadd";
-      if (cross && asOf) endpoint += "?" + new URLSearchParams({as_of: asOf});
+      if (cross) {
+        const query = new URLSearchParams();
+        if (asOf) query.set("as_of", asOf);
+        if (basis === "current") query.set("basis", basis);
+        if (query.size) endpoint += "?" + query;
+      }
       el("json-link").href = endpoint;
       el("title").textContent = `商品 #${item} · ${cross ? "跨類購買補位" : "購買補位"}對照`;
     }
@@ -165,7 +172,7 @@ async function render(restoreFocus) {
     if (comparing) {
       el("compare-rows").replaceChildren(...comparisonRows(data));
       el("comparison").hidden = false;
-      el("baseline-title").textContent = cross ? "原同類熱門補位榜" : "原購買榜";
+      el("baseline-title").textContent = cross ? (basis === "current" ? "現行購買榜" : "原同類熱門補位榜") : "原購買榜";
       el("candidate-title").textContent = cross ? "跨類購買補位榜" : "共同加購補位榜";
       const added = data.candidate.filter(slot => slot.source === (cross ? "cross_category" : "coadd")).length;
       el("message").textContent = cross
@@ -222,14 +229,19 @@ document.querySelectorAll("[data-mode]").forEach(button => {
 el("lookup").addEventListener("submit", event => {
   event.preventDefault();
   const current = view();
-  navigate(address(current.mode, el("item").value, current.compare, current.asOf), "item");
+  navigate(address(current.mode, el("item").value, current.compare, current.asOf, current.basis), "item");
+});
+el("cross-basis").addEventListener("change", event => {
+  const current = view();
+  navigate(address("purchase", current.item, "cross-category", current.asOf, event.target.value), event.target.id);
 });
 el("cross-clock").addEventListener("submit", event => {
   event.preventDefault();
   const value = el("query-clock").value;
   if (!value || !el("query-clock").checkValidity()) return;
   const clock = new Date(value + "Z").toISOString();
-  navigate(address("purchase", view().item, "cross-category", clock), "apply-clock");
+  const current = view();
+  navigate(address("purchase", current.item, "cross-category", clock, current.basis), "apply-clock");
 });
 window.addEventListener("popstate", event => render(event.state?.focus));
 render();

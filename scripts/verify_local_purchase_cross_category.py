@@ -1,5 +1,6 @@
 """Check trained local purchase comparisons against the frozen August cohort and request the two actual examples."""
 import argparse
+from collections import Counter
 from contextlib import closing
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -13,6 +14,7 @@ from scripts.compare_purchase_fallbacks import OUTPUT as EARLIER
 from scripts.evaluate_cart_recommendations import DB, ROOT, digest_row
 from scripts.evaluate_purchase_category_to_item import CROSS, OUTPUT as SOURCE, study_month
 from scripts.export_purchase_cross_category_examples import DEST, Selection
+from scripts.verify_purchase_cross_acceptance_development import OUTPUT as SERVED
 from tests.http_fixture import local_server, request
 
 
@@ -58,7 +60,8 @@ def verify():
         for name, priority in selector.priorities.items():
             if priority != before.get(name):
                 chosen[name] = key
-        transactions.append((key, when, category, baseline, candidate))
+        current = [{'rank': i, 'item_id': item, 'source': source} for i, (item, source) in enumerate(raw, 1)]
+        transactions.append((key, when, category, baseline, candidate, current, details['targets']))
         queries += 1
 
     with closing(sqlite3.connect((ROOT / DB).resolve().as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
@@ -67,14 +70,19 @@ def verify():
             or cross_seats != frozen['cross_category_usage']['scorable_cross_seats']):
         raise ValueError('Incomplete August query ledger or source counts')
     cases, missing = {}, set()
+    current_digest, outcomes = sha256(), Counter()
     served = outside = 0
     with local_server(create_app(catalog)) as port:
         selected = {key: name for name, key in chosen.items()}
-        for key, when, category, baseline, candidate in transactions:
+        for key, when, category, baseline, candidate, current, targets in transactions:
             seed = str(key[2])
             clock = datetime.fromtimestamp(when / 1000, UTC).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
-            status, answer = request(port, ROUTE + seed + '/compare-cross-category?' + urlencode({'as_of': clock}))
+            route = ROUTE + seed + '/compare-cross-category?' + urlencode({'as_of': clock})
+            status, answer = request(port, route)
+            current_status, current_answer = request(port, route + '&basis=current')
             name = selected.get(key)
+            if current_status != status:
+                raise ValueError('Changing the reference ranking changed product availability')
             if status == 404:
                 if name is not None or (seed not in missing and request(port, ROUTE + seed)[0] != 404):
                     raise ValueError('Comparison rejected an item in the existing product catalog or a published example')
@@ -85,6 +93,12 @@ def verify():
                                             'item_id': seed, 'seed_query_category': category,
                                             'baseline': baseline, 'candidate': candidate}):
                 raise ValueError('HTTP comparison differs from the matched August transaction')
+            if current_answer != {**answer, 'baseline': current}:
+                raise ValueError('HTTP current reference differs from the frozen product-page ranking')
+            hits = tuple(next((r['rank'] for r in current_answer[arm] if r['item_id'] in targets), None)
+                         for arm in ('baseline', 'candidate'))
+            outcomes[hits[0] is not None, hits[1] is not None] += 1
+            digest_row(current_digest, [key, when, current, candidate, sorted(targets, key=int), hits])
             served += 1
             if name is None:
                 continue
@@ -104,10 +118,17 @@ def verify():
                 raise ValueError('A homepage item failed the default-time HTTP comparison')
     if set(cases) != {'cross-gain', 'cross-loss'}:
         raise ValueError('Missing an August HTTP replay case')
+    matched = {'both_hit': outcomes[True, True], 'candidate_only_gained': outcomes[False, True],
+               'baseline_only_lost': outcomes[True, False], 'both_missed': outcomes[False, False]}
+    expected = json.loads(SERVED.read_bytes())['months'][month]['inside_catalog']['paired']
+    if served != expected['scored_queries'] or any(expected[name] != count for name, count in matched.items()):
+        raise ValueError('The HTTP current-versus-cross hit pairs differ from the scored in-catalog roster')
     return {'scope': 'Local training-mode QA on the frozen August development roster; no exposure or sales labels.',
             'scorable_august_queries_compared_at_transaction_time': queries, 'baseline_and_candidate_seats_compared': queries * 20,
             'historical_queries_http_200_with_matching_rankings_and_support': served,
             'historical_queries_http_404_also_absent_from_original_product_catalog': outside,
+            'current_reference_http_comparison': {'matched_ranked_seats': served * 20, 'unknown_product_responses': outside,
+                                                  **matched, 'rankings_targets_and_first_hits_sha256': current_digest.hexdigest()},
             'distinct_outside_catalog_seeds_http_404': len(missing),
             'cross_seats_with_matching_support_and_target_category': cross_seats, 'homepage_products_verified_via_http': 10,
             'http_cases': cases, 'frozen_candidate_sha256': frozen['category_baseline_and_cross_candidate_slots_sources_targets_sha256'],

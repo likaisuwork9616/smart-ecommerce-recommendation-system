@@ -4,6 +4,15 @@
   "baseline_and_candidate_seats_compared": 29540,
   "historical_queries_http_200_with_matching_rankings_and_support": 1396,
   "historical_queries_http_404_also_absent_from_original_product_catalog": 81,
+  "current_reference_http_comparison": {
+    "matched_ranked_seats": 27920,
+    "unknown_product_responses": 81,
+    "both_hit": 95,
+    "candidate_only_gained": 120,
+    "baseline_only_lost": 17,
+    "both_missed": 1164,
+    "rankings_targets_and_first_hits_sha256": "8fd03cd61fed882aa421f7c571250f7eeee36e281893cb762c6aa60330e07cf5"
+  },
   "distinct_outside_catalog_seeds_http_404": 74,
   "cross_seats_with_matching_support_and_target_category": 3064,
   "homepage_products_verified_via_http": 10,
