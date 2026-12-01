@@ -1,7 +1,8 @@
 "use strict";
 
 const element = id => document.getElementById(id);
-const panels = ["funnel", "rankings", "replay", "purchase"];
+const panels = ["funnel", "rankings", "replay", "purchase", "next-order"];
+const orderBasis = {current: "現行購買榜", same: "同類購買補位榜", cart: "共同加購榜"};
 const comparisons = {
   cart_vs_purchase: ["共同加購榜", "現行購買榜"],
   cross_vs_purchase: ["跨類購買榜", "現行購買榜"],
@@ -23,6 +24,8 @@ function currentState() {
     month: query.get("month") === "2015-07" ? "2015-07" : "2015-08",
     window: query.get("window") === "30_minutes" ? "30_minutes" : "24_hours",
     case: query.get("case") === "cart_only" ? "cart_only" : "browse_only",
+    order_case: query.get("order_case") === "loss" ? "loss" : "gain",
+    order_basis: Object.hasOwn(orderBasis, query.get("order_basis")) ? query.get("order_basis") : "current",
     contrast: Object.hasOwn(comparisons, query.get("contrast")) ? query.get("contrast") : "cart_vs_purchase"
   };
 }
@@ -186,14 +189,61 @@ function renderReplay(example, state) {
   }));
 }
 
-function activate(data, purchases, crossPurchase) {
+function renderNextOrder(state, data) {
+  const name = state.order_case, basis = state.order_basis;
+  const example = data?.cases?.[name], comparison = data?.comparisons?.[basis];
+  element("order_case").value = name;
+  element("order_basis").value = basis;
+  element("order-content").hidden = !example || !comparison;
+  if (!example || !comparison) {
+    element("order-scope").textContent = "案例載入失敗。請重新整理，或從下方開啟整月成效。";
+    return;
+  }
+  const {rankings, other_purchased, next_order_after_ms} = example;
+  const elapsed = Math.floor(next_order_after_ms / 1000);
+  const elapsedText = Math.floor(elapsed / 60) + " 分 " + elapsed % 60 + " 秒";
+  element("order-scope").textContent = "訪客先將商品 " + example.cart_item + " 加入購物車，約 " + elapsedText +
+    " 後下單。下一筆交易" + (example.also_bought_cart_item ? "買了原商品，還買了 " : "買了其他商品 ") +
+    other_purchased.map(item => "商品 " + item).join("、") + "。";
+  const left = rankings[basis], right = rankings.cross;
+  const outcome = rank => rank === null ? "前十名未命中" : "第 " + rank + " 名命中";
+  element("order-hit").textContent = orderBasis[basis] + outcome(left.first_hit) + "，跨類購買補位榜" +
+    outcome(right.first_hit) + "。";
+  element("order-basis-title").textContent = orderBasis[basis];
+  function cell(td, seat, arm) {
+    const labels = {coadd: "共同加購", cobuy: "共同購買", category: "同類熱門購買",
+      cross_category: "跨類共同購買", popular: arm === "cart" ? "熱門加購" : "熱門購買"};
+    td.append("商品 " + seat.item);
+    const source = document.createElement("small");
+    source.textContent = labels[seat.source] + (seat.source === "cross_category" ?
+      " · " + seat.supporting_visitors + " 位訓練訪客" : "");
+    td.append(source);
+    if (seat.hit) {
+      td.className = "hit";
+      const hit = document.createElement("strong");
+      hit.textContent = "實際買入";
+      td.append(hit);
+    }
+  }
+  element("order-rows").replaceChildren(...left.seats.map((seat, index) => {
+    const tr = row(String(seat.rank), []);
+    cell(tr.insertCell(), seat, basis);
+    cell(tr.insertCell(), right.seats[index], "cross");
+    return tr;
+  }));
+  element("order-population").textContent = "八月 " + data.population.scored + " 位可評分訪客中，" +
+    orderBasis[basis] + "命中 " + comparison.baseline_hits + " 人，跨類購買補位榜命中 " +
+    comparison.candidate_hits + " 人。逐人比較，跨類新增 " + comparison.gained + " 人、失去 " + comparison.lost + " 人。";
+}
+
+function activate(data, purchases, crossPurchase, nextOrders) {
   function render() {
     const state = currentState();
     const month = data.months[state.month];
     element("month").value = state.month;
     element("window").value = state.window;
     element("case").value = state.case;
-    element("month-filters").hidden = state.panel === "replay";
+    element("month-filters").hidden = ["replay", "next-order"].includes(state.panel);
     element("window-filter").hidden = state.panel !== "funnel";
     for (const button of document.querySelectorAll("[data-panel]")) {
       const selected = button.dataset.panel === state.panel;
@@ -203,6 +253,7 @@ function activate(data, purchases, crossPurchase) {
     if (state.panel === "funnel") renderFunnel(state, month);
     if (state.panel === "rankings") renderRankings(state, month);
     if (state.panel === "purchase") renderPurchase(state, purchases, crossPurchase);
+    if (state.panel === "next-order") renderNextOrder(state, nextOrders);
     if (state.panel === "replay") {
       renderReplay(data.cases[state.case], state);
       const seat = location.hash.slice(1);
@@ -216,7 +267,8 @@ function activate(data, purchases, crossPurchase) {
       }
     }
     const title = element(state.panel + "-title").textContent;
-    element("announcement").textContent = state.panel === "replay" ? element("replay-hit").textContent :
+    element("announcement").textContent = state.panel === "next-order" ? element("order-hit").textContent :
+      state.panel === "replay" ? element("replay-hit").textContent :
       monthNames[state.month] + "，" + title + (state.panel === "funnel" ? "，" + windowNames[state.window] : "");
   }
 
@@ -231,7 +283,7 @@ function activate(data, purchases, crossPurchase) {
   for (const button of document.querySelectorAll("[data-panel]")) {
     button.addEventListener("click", () => setChoice("panel", button.dataset.panel));
   }
-  for (const key of ["month", "window", "case", "contrast"]) {
+  for (const key of ["month", "window", "case", "contrast", "order_case", "order_basis"]) {
     element(key).addEventListener("change", event => setChoice(key, event.target.value));
   }
   window.addEventListener("popstate", render);
@@ -253,11 +305,12 @@ async function readSummary(url) {
 
 async function load() {
   try {
-    const [data, purchases, crossPurchase] = await Promise.all([
+    const [data, purchases, crossPurchase, nextOrders] = await Promise.all([
       readSummary("../recommendation-demo/view-cart-journey.json"), readSummary("./purchase-summary.json").catch(() => null),
-      readSummary("./cross-purchase-summary.json").catch(() => null)
+      readSummary("./cross-purchase-summary.json").catch(() => null),
+      readSummary("./next-order-replays.json").catch(() => null)
     ]);
-    activate(data, purchases, crossPurchase);
+    activate(data, purchases, crossPurchase, nextOrders);
   } catch {
     element("load-message").textContent = "無法載入開發結果。請重新整理，或從頁尾開啟 GitHub 報告。";
   } finally {

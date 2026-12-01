@@ -1,0 +1,12 @@
+{
+  "development_month": "2015-08",
+  "scored_visitors": 237,
+  "current_only": 1,
+  "cross_only": 19,
+  "cross_only_with_first_hit_from_cross_seat": 9,
+  "public_rankings": 8,
+  "public_ranked_seats": 80,
+  "public_snapshot_sha256": "6d6755493f7132ba0b936ef248fb87a3fcc4f61c1607415760c1a8e5489b7338",
+  "selection": "Among gains require an actual cross-category first hit; take fewest other ordered items, then earliest cart, then visitor numeric tie. Same simple/early ordering among all losses. Alias namespace per case.",
+  "reserved_test_ranked_queries": 0
+}

@@ -8,6 +8,7 @@
 | 商品頁比較購買補位 | [商品 11 的兩張購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&compare=coadd)會保留前八席，第 9、10 名從熱門購買的 20、21 換成共同加購的 02、39。切到[商品 B](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=B&mode=purchase&compare=coadd)，可看全靠熱門、兩榜相同的情況。 |
 | 跨類購買補進哪一席？ | [商品 21](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=21&mode=purchase&compare=cross)保留前六席共同購買，末四席各由兩位曾跨類購買的訓練訪客支持。[商品 94](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=94&mode=purchase&compare=cross&basis=same)沒有直接共同購買席，右榜前六席都靠跨類購買。左榜可切換現行購買或同類補位。 |
 | 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)列出新增、失去和區間。從[八月跨類救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)開始，可逐席切換跨類或共同加購的命中與擠失。 |
+| 首次加購後，下一筆交易買什麼？ | [八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=gain)在跨類榜第 1 名猜中 G02；[失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=loss)可看到原先第 3 名的 L04 掉出前十。兩例都能切換左側對照榜。 |
 | 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[送達與低星的 SQL](docs/OLIST_DELIVERY_REVIEW.md#delivery-review-sql)可重建 51 個逐月數字。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
 | 什麼時點看得到後來的低星？ | [晚到訂單的逐月對照圖](#olist-promise-review-figure)列出承諾日翌日與實際晚到送達的差異，並拆開已答評、缺送達紀錄及超出觀察窗的訂單。 |
@@ -30,6 +31,8 @@
 **加購後，前十名能不能猜中下一筆交易裡的其他商品？** 七月能追滿 30 分鐘的 9,429 人中，314 人的下一筆完整交易含其他商品；八月是 8,307 人中的 237 人。在這兩批人裡，熱門購買榜猜中 0／7 人、共同購買補滿榜猜中 3／12 人、共同加購補滿榜猜中 8／13 人。八月後兩榜只差一人。這些歷史交易沒有推薦曝光紀錄。[逐月分母、成對增失及名次](docs/PROJECT_PROGRESS.md#first-cart-next-purchase)
 
 **在加購當下改用跨類優先的購買榜，七月猜中 54／314 人，八月猜中 30／237 人。** 與現行購買榜逐人比，七月新增 51、失去 0，八月新增 19、失去 1。和購物車的共同加購榜比較，也各淨多猜中 46 人和 17 人。兩個月的首次命中排名平均都有改善，八月優勢較小。這是歷史加購後的交易命中；實際增加多少成交仍需推薦曝光與分派紀錄。[逐月成對 95% 區間、比較規格與可服務範圍](docs/FIRST_CART_CROSS_PURCHASE.md#七八月逐人結果)
+
+八月 19 筆新增中，9 筆第一次猜中的是跨類席。公開回放挑出其中一人：加購 G01 約 9 分鐘後買了 G01、G02，跨類榜第 1 名的 G02 有 5 位訓練訪客支持。唯一失去的那一人，在加購 L01 約 22 分 45 秒後買了 L01、L02、L03、L04。現行榜第 3 名猜中 L04，跨類榜十席都沒猜中其他商品。兩例都能切換現行購買、同類補位、共同加購三種對照，查看兩張前十與每席理由。[新增案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=gain) · [失去案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=loss) · [挑選與重現方式](docs/FIRST_CART_CROSS_PURCHASE.md#next-order-replays)
 
 ![首次加購後預測下一筆交易。七月四榜各猜中 0、3、8、54 人，八月為 7、12、13、30 人。跨類候選相對現行購買和共同加購的兩項排名指標差值，七、八月的成對 95% 區間均高於零。](docs/images/cart-cross-next-order-july-august.png)
 

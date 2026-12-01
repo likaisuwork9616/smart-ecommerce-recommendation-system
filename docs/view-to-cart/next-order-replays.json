@@ -1,0 +1,591 @@
+{
+  "schema_version": 1,
+  "month": "2015-08",
+  "population": {
+    "eligible_gain": 9,
+    "eligible_loss": 1,
+    "gain": 19,
+    "loss": 1,
+    "scored": 237
+  },
+  "comparisons": {
+    "current": {
+      "baseline_hits": 12,
+      "candidate_hits": 30,
+      "gained": 19,
+      "lost": 1
+    },
+    "cart": {
+      "baseline_hits": 13,
+      "candidate_hits": 30,
+      "gained": 18,
+      "lost": 1
+    },
+    "same": {
+      "baseline_hits": 20,
+      "candidate_hits": 30,
+      "gained": 13,
+      "lost": 3
+    }
+  },
+  "cases": {
+    "gain": {
+      "cart_item": "G01",
+      "cart_category": "C01",
+      "other_purchased": [
+        "G02"
+      ],
+      "also_bought_cart_item": true,
+      "next_order_after_ms": 540021,
+      "last_line_after_ms": 540021,
+      "rankings": {
+        "current": {
+          "first_hit": null,
+          "seats": [
+            {
+              "rank": 1,
+              "item": "G03",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 2,
+              "item": "G04",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 3,
+              "item": "G05",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 4,
+              "item": "G06",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 5,
+              "item": "G07",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 6,
+              "item": "G08",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 7,
+              "item": "G09",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 8,
+              "item": "G10",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 9,
+              "item": "G11",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 10,
+              "item": "G12",
+              "source": "popular",
+              "hit": false
+            }
+          ]
+        },
+        "cart": {
+          "first_hit": null,
+          "seats": [
+            {
+              "rank": 1,
+              "item": "G13",
+              "source": "coadd",
+              "hit": false
+            },
+            {
+              "rank": 2,
+              "item": "G14",
+              "source": "coadd",
+              "hit": false
+            },
+            {
+              "rank": 3,
+              "item": "G04",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 4,
+              "item": "G11",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 5,
+              "item": "G15",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 6,
+              "item": "G16",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 7,
+              "item": "G07",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 8,
+              "item": "G10",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 9,
+              "item": "G06",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 10,
+              "item": "G08",
+              "source": "popular",
+              "hit": false
+            }
+          ]
+        },
+        "same": {
+          "first_hit": null,
+          "seats": [
+            {
+              "rank": 1,
+              "item": "G17",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 2,
+              "item": "G18",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 3,
+              "item": "G19",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 4,
+              "item": "G20",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 5,
+              "item": "G21",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 6,
+              "item": "G22",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 7,
+              "item": "G23",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 8,
+              "item": "G24",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 9,
+              "item": "G25",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 10,
+              "item": "G26",
+              "source": "category",
+              "hit": false
+            }
+          ]
+        },
+        "cross": {
+          "first_hit": 1,
+          "seats": [
+            {
+              "rank": 1,
+              "item": "G02",
+              "source": "cross_category",
+              "hit": true,
+              "category": "C02",
+              "supporting_visitors": 5
+            },
+            {
+              "rank": 2,
+              "item": "G27",
+              "source": "cross_category",
+              "hit": false,
+              "category": "C03",
+              "supporting_visitors": 2
+            },
+            {
+              "rank": 3,
+              "item": "G17",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 4,
+              "item": "G18",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 5,
+              "item": "G19",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 6,
+              "item": "G20",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 7,
+              "item": "G21",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 8,
+              "item": "G22",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 9,
+              "item": "G23",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 10,
+              "item": "G24",
+              "source": "category",
+              "hit": false
+            }
+          ]
+        }
+      }
+    },
+    "loss": {
+      "cart_item": "L01",
+      "cart_category": "C01",
+      "other_purchased": [
+        "L02",
+        "L03",
+        "L04"
+      ],
+      "also_bought_cart_item": true,
+      "next_order_after_ms": 1365082,
+      "last_line_after_ms": 1365145,
+      "rankings": {
+        "current": {
+          "first_hit": 3,
+          "seats": [
+            {
+              "rank": 1,
+              "item": "L05",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 2,
+              "item": "L06",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 3,
+              "item": "L04",
+              "source": "popular",
+              "hit": true
+            },
+            {
+              "rank": 4,
+              "item": "L07",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 5,
+              "item": "L08",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 6,
+              "item": "L09",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 7,
+              "item": "L10",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 8,
+              "item": "L11",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 9,
+              "item": "L12",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 10,
+              "item": "L13",
+              "source": "popular",
+              "hit": false
+            }
+          ]
+        },
+        "cart": {
+          "first_hit": null,
+          "seats": [
+            {
+              "rank": 1,
+              "item": "L06",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 2,
+              "item": "L12",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 3,
+              "item": "L14",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 4,
+              "item": "L15",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 5,
+              "item": "L08",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 6,
+              "item": "L11",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 7,
+              "item": "L07",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 8,
+              "item": "L09",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 9,
+              "item": "L16",
+              "source": "popular",
+              "hit": false
+            },
+            {
+              "rank": 10,
+              "item": "L17",
+              "source": "popular",
+              "hit": false
+            }
+          ]
+        },
+        "same": {
+          "first_hit": null,
+          "seats": [
+            {
+              "rank": 1,
+              "item": "L18",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 2,
+              "item": "L19",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 3,
+              "item": "L20",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 4,
+              "item": "L21",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 5,
+              "item": "L22",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 6,
+              "item": "L23",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 7,
+              "item": "L24",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 8,
+              "item": "L25",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 9,
+              "item": "L26",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 10,
+              "item": "L27",
+              "source": "category",
+              "hit": false
+            }
+          ]
+        },
+        "cross": {
+          "first_hit": null,
+          "seats": [
+            {
+              "rank": 1,
+              "item": "L05",
+              "source": "cross_category",
+              "hit": false,
+              "category": "C02",
+              "supporting_visitors": 14
+            },
+            {
+              "rank": 2,
+              "item": "L28",
+              "source": "cross_category",
+              "hit": false,
+              "category": "C03",
+              "supporting_visitors": 2
+            },
+            {
+              "rank": 3,
+              "item": "L29",
+              "source": "cross_category",
+              "hit": false,
+              "category": "C04",
+              "supporting_visitors": 2
+            },
+            {
+              "rank": 4,
+              "item": "L30",
+              "source": "cross_category",
+              "hit": false,
+              "category": "C05",
+              "supporting_visitors": 2
+            },
+            {
+              "rank": 5,
+              "item": "L18",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 6,
+              "item": "L19",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 7,
+              "item": "L20",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 8,
+              "item": "L21",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 9,
+              "item": "L22",
+              "source": "category",
+              "hit": false
+            },
+            {
+              "rank": 10,
+              "item": "L23",
+              "source": "category",
+              "hit": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

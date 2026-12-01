@@ -40,6 +40,7 @@
           <button type="button" data-panel="rankings">加購別件的預測</button>
           <button type="button" data-panel="replay">八月案例回放</button>
           <button type="button" data-panel="purchase">加購後下一筆交易</button>
+          <button type="button" data-panel="next-order">下一筆交易回放</button>
         </div>
         <div class="study-content">
           <div class="filters" id="month-filters">
@@ -112,10 +113,31 @@
                 </table>
               </details>
             </div>
-            <p class="purchase-links"><a href="../images/cart-cross-next-order-july-august.png">跨類購買榜命中與區間圖</a> ·
+            <p class="purchase-links"><a href="?panel=next-order&amp;order_case=gain&amp;order_basis=current">回放八月加購後的下一筆交易</a> ·
+              <a href="../images/cart-cross-next-order-july-august.png">跨類購買榜命中與區間圖</a> ·
               <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/main/docs/FIRST_CART_CROSS_PURCHASE.md">加購時計分與單品影響</a> ·
               <a href="../images/cart-to-purchase-july-august.png">首次加購的分母與原三榜對照圖</a> ·
               <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/main/reports/mainline/recommendation_first_cart_next_purchase_20261201.json">完整開發報告</a></p>
+          </section>
+          <section id="next-order" hidden aria-labelledby="next-order-title">
+            <h2 id="next-order-title">八月首次加購後，跨類推薦猜中了什麼？</h2>
+            <div class="filters order-filters">
+              <label>交易案例<select id="order_case"><option value="gain">跨類榜新增命中</option><option value="loss">失去現行榜命中</option></select></label>
+              <label>左側對照榜<select id="order_basis"><option value="current">現行購買榜</option><option value="same">同類購買補位榜</option><option value="cart">共同加購榜</option></select></label>
+            </div>
+            <p id="order-scope" class="scope"></p>
+            <div id="order-content" hidden>
+              <p id="order-hit" class="finding"></p>
+              <table class="metrics replay"><caption class="sr-only">加購時的兩張前十名與推薦來源，命中指下一筆交易買的其他商品</caption>
+                <thead><tr><th scope="col">名次</th><th scope="col" id="order-basis-title">現行購買榜</th><th scope="col">跨類購買補位榜</th></tr></thead>
+                <tbody id="order-rows"></tbody>
+              </table>
+              <p id="order-population" class="note"></p>
+              <p class="note">兩個案例各自使用匿名商品代號。同張訂單的其他商品都算答案。跨類席的人數指八月前曾在同筆交易中買過原商品所屬品類與右榜那件商品的訪客。</p>
+            </div>
+            <p class="purchase-links"><a href="?panel=purchase&amp;month=2015-08&amp;contrast=cross_vs_purchase">八月全部訪客的成效與分母</a> ·
+              <a href="../images/cart-cross-next-order-july-august.png">七、八月命中與區間對照圖</a> ·
+              <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/main/docs/FIRST_CART_CROSS_PURCHASE.md">案例挑選與計分方式</a></p>
           </section>
         </div>
         <p id="announcement" class="sr-only" role="status" aria-atomic="true"></p>

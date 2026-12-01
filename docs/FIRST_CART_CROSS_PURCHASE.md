@@ -16,6 +16,12 @@
 
 ## 七、八月逐人結果
 
+<a id="next-order-replays"></a>
+
+八月有兩個可切換的匿名回放。[跨類新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=gain)顯示加購 G01 到下一筆交易的約 9 分鐘，以及最先猜中 G02 的跨類席。[失去現行榜命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=loss)顯示第 3 名 L04 被擠掉後，下一筆交易的其他三件商品都沒進候選前十。案例名稱以現行購買榜為比較對象，換左榜時會同步顯示該對照的全月新增與失去人數。
+
+從首次加購到下一筆交易，用原始時序重算全部 237 位可評訪客，再核對交易、答案、來源與既有計分程式的首次命中。新增組限第一次猜中就在跨類席的 9 人，失去組只有 1 人。各組優先挑實際其他商品最少的一筆，再取加購最早者，時間相同以訪客代號排序。公開代號只在各自案例內相通。用 `python -m scripts.export_first_cart_purchase_replays --check` 可從本機開發資料重建；`python -m scripts.verify_first_cart_purchase_replays` 只需公開檔即可檢查八張榜的 80 席及整月對照。[回放核對紀錄](../reports/mainline/first_cart_purchase_replays_20261201.json)
+
 同一人在單月只計一次。每列是跨類優先購買榜減去該列的參照榜。「新增」代表只有候選猜中，「失去」代表只有參照榜猜中。兩個月都使用當月月初前的訓練紀錄。MRR@10 取第一件猜中商品名次的倒數，未命中記零。
 
 | 開發月與參照 | 可評人數 | 參照 → 跨類命中 | 新增／失去 | 淨增 | 命中率差及成對 95% 區間（百分點） | MRR@10 差及成對 95% 區間 |
