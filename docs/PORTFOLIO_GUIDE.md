@@ -19,4 +19,8 @@
 
 購買推薦也已用有先後時序的紀錄回測。從當月第一次加購出發，跨類榜七月猜中 54／314 人、八月猜中 30／237 人下一筆訂單內的其他商品。與現行購買榜相比，各淨增 51 人和 18 人。[購物車逐月互動比較](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08&contrast=cross_vs_purchase) · [四榜成效圖](images/cart-cross-next-order-july-august.png)
 
+最初第 10 階段的個人化已在購物車找到另一種可驗的做法。訪客剛加購時，只替最近瀏覽的另一件商品換掉熱門補位第十席，六月、七月、八月分別淨多猜中 37、32、23 人。再用同一批十件商品將它移到直接共同購買席後，三個月首位另淨增 35、30、23 人。兩筆實際交易可逐席看見誰因此提前或後退。[三月成效與適用範圍](FIRST_CART_RECENT_VIEW.md) · [兩例四榜對照](images/first-cart-recent-position-cases.png)
+
+第 3 階段的 Olist 低星分析也有時間上的差別。在三個開發月，逾期後在承諾日翌日查看，能於顧客答評前涵蓋的低星從 109 張增到 1,456 張，當中 349 張始終沒有送達時間。缺少每日即時名冊與承諾日改版紀錄，實際介入效果仍待驗。[逐月低星圖](images/olist-promised-day-low-review-reach.png) · [查核方法](OLIST_DELIVERY_REVIEW.md)
+
 推薦的命中次數衡量歷史下一步是否出現在前十名。原始資料沒有發送推薦的曝光清單或隨機分派，無法估計多帶來多少購買。正式採用仍待獨立名冊，九月保留測試持續封存。[預設推薦的驗收清單](RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)

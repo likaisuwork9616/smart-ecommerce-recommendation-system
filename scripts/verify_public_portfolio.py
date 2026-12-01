@@ -15,6 +15,7 @@ from scripts.verify_public_purchase_comparison import verify_public_cards
 from scripts.verify_first_cart_purchase_replays import verify as verify_next_order_replays
 from scripts import export_first_cart_purchase_products as next_order_products
 from scripts import export_first_cart_recent_position_cases as recent_position_cases
+from scripts.verify_cart_recency_public_evidence import verify as verify_cart_recency
 
 
 REPO = '/likaisuwork9616/smart-ecommerce-recommendation-system'
@@ -309,6 +310,7 @@ def verify():
             'Public cart-time rank comparisons differ from the two example transactions')
     result['first_cart_recent_position_cases'] = {name: [case['before']['first_hit'],case['after']['first_hit']]
                                                  for name,case in examples['cases'].items()}
+    result['paired_cart_recency_development'] = verify_cart_recency()
     panel = read(CART_CROSS_PANEL)
     require(panel == first_cart_cross_panel(), 'Public first-cart cross-purchase data differs from the scored reports')
     result['first_cart_cross_purchase'] = {month: {'scored': row['scored'], 'hits': row['hits']}

@@ -1186,13 +1186,18 @@ python3.12 -m venv .venv
 
 若具備研究資料，可在同一個 Windows x64、Python 3.12 環境同時安裝兩份清單。全新環境實測逐項吻合 116 個研究版本與 14 個 API 版本，兩者共 126 種套件，`pip check` 通過。用這個環境已重新核過 Olist 十條 SQL、UCI 五組顧客活動、公開商品卡及完整訓練模式的五種原規劃路由。[完整研究與 API 的驗證方式](docs/LOCAL_SETUP.md#combined-research-api)
 
-另開終端機，在專案根目錄核對作品集。Windows 執行 `.\.venv\Scripts\python.exe -m scripts.verify_public_portfolio`，Linux 執行 `./.venv/bin/python -m scripts.verify_public_portfolio`。一個指令會啟動臨時公開服務，核對下列三組內容。只需要 Git 內的公開檔案與 14 個 API 套件。[核對程式與範圍](scripts/verify_public_portfolio.py)
+另開終端機，在專案根目錄核對作品集。Windows 執行 `.\.venv\Scripts\python.exe -m scripts.verify_public_portfolio`，Linux 執行 `./.venv/bin/python -m scripts.verify_public_portfolio`。指令會啟動臨時公開服務，逐項核對下列內容。只需要 Git 內的公開檔案與 14 個 API 套件。[核對程式與範圍](scripts/verify_public_portfolio.py)
 
 | 可重現的公開內容 | 核對項目 |
 | --- | --- |
 | 原商品與熱門榜 | 63 張商品卡的 189 張榜、1,890 席推薦，另含熱門三榜 30 席、12 個 HTTP 範例、5 條 OpenAPI 路由及首頁連結 |
 | 商品卡的共同加購補位比較 | 63 件各有原榜與候選榜，共 126 張榜、1,260 席，核對商品、名次與來源 |
 | 六筆購買交易回放 | 共同加購、同類對跨類、現行商品頁換榜各有新增與失去案例，共 14 張榜、140 席。核對同筆交易目標、首次命中、每席來源、跨類支持人數及對應開發月報 |
+| 跨類購買與商品明細 | 核對 63 張主卡的現行、同類與跨類三榜。主卡上的 3,780 個席位可到 544 件商品，其中 485 張新增明細共有 14,550 個名次。 |
+| 加購後下一筆交易 | 兩例四榜各十席，核對 80 席、每一件實際買的其他商品、每月分母與成對增失。案例裡 57 張商品卡再核對 1,710 個名次。 |
+| 最近瀏覽留席與前移 | 以公開報告交叉計算三個月的分母、換席淨增、前十命中、首位增失與 MRR@10，並比對獨立重建的區間與時序指紋。另驗兩筆真實交易的四張前十。單獨核對可用 `python -m scripts.verify_cart_recency_public_evidence`。 |
+
+這輪已在 Windows 通過 51 個相關測試；GitHub Pages 上抽查的 9 個圖檔、資料檔與網頁資源，內容均與倉庫版本一致。公開商品與兩筆交易回放亦在桌面和手機寬度驗過可切換、可回到原席。[原規劃與可操作成果](docs/PORTFOLIO_GUIDE.md)
 
 Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 3.12 x86-64 的套件可取得性與 Bash 語法，尚待實機啟動驗證。要重新從訓練資料計算訪客支持人數，請使用[完整研究模式](docs/LOCAL_SETUP.md#combined-research-api)。
 
