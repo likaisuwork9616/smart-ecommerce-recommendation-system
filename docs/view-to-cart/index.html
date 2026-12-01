@@ -81,19 +81,28 @@
             <h2 id="purchase-title">首次加購後，下一筆交易還買了什麼？</h2>
             <p id="purchase-scope" class="scope"></p>
             <div id="purchase-results" hidden>
-              <h3>三張榜猜中幾人</h3>
+              <h3>各榜猜中幾人</h3>
               <table class="metrics"><caption class="sr-only">同一批訪客的其他交易商品，前十名命中人數、命中率及平均倒數排名</caption>
                 <thead><tr><th scope="col">推薦榜</th><th scope="col">命中人數</th><th scope="col">命中率</th><th scope="col">MRR@10</th></tr></thead>
                 <tbody id="purchase-arms"></tbody>
               </table>
               <p id="purchase-coverage" class="note"></p>
-              <h3>共同加購榜相較共同購買榜</h3>
-              <p id="purchase-paired" class="finding"></p>
-              <table class="metrics"><caption class="sr-only">共同加購補位減共同購買補位的兩項差值及訪客成對重抽區間</caption>
+              <div class="filters purchase-contrast">
+                <label for="contrast">逐人比較
+                  <select id="contrast">
+                    <option value="cart_vs_purchase">共同加購榜 − 現行購買榜</option>
+                    <option value="cross_vs_purchase">跨類購買榜 − 現行購買榜</option>
+                    <option value="cross_vs_cart">跨類購買榜 − 共同加購榜</option>
+                  </select>
+                </label>
+              </div>
+              <p id="purchase-paired" class="finding" aria-live="polite" aria-atomic="true"></p>
+              <table class="metrics" id="purchase-effects-table"><caption class="sr-only">所選兩榜的差值及訪客成對重抽區間</caption>
                 <thead><tr><th scope="col">指標</th><th scope="col">兩榜差值</th><th scope="col">成對 95% 區間</th></tr></thead>
                 <tbody id="purchase-effects"></tbody>
               </table>
               <p class="note">命中率差以個百分點計。MRR@10 取第一件猜中商品的名次倒數，落在十名外計 0。每位訪客兩榜一起重抽 2,000 次。</p>
+              <p class="note" id="purchase-concentration" hidden></p>
               <details class="purchase-roster">
                 <summary>查看分母與排除原因</summary>
                 <p>每位訪客按當月第一次加購分組。需能追滿 30 分鐘，且觀察窗內的首筆交易記錄完整。同一筆交易中，實際買的其他商品都算目標。</p>
@@ -103,7 +112,9 @@
                 </table>
               </details>
             </div>
-            <p class="purchase-links"><a href="../images/cart-to-purchase-july-august.png">七、八月完整對照圖</a> ·
+            <p class="purchase-links"><a href="../images/cart-cross-next-order-july-august.png">跨類購買榜命中與區間圖</a> ·
+              <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/main/docs/FIRST_CART_CROSS_PURCHASE.md">加購時計分與單品影響</a> ·
+              <a href="../images/cart-to-purchase-july-august.png">首次加購的分母與原三榜對照圖</a> ·
               <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/main/reports/mainline/recommendation_first_cart_next_purchase_20261201.json">完整開發報告</a></p>
           </section>
         </div>

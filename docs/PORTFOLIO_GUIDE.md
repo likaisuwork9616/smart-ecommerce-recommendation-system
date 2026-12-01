@@ -17,4 +17,6 @@
 | 11　FastAPI 推薦 API | 兩種模式都能查熱門榜及三種商品推薦。公開模式可操作 63 張匿名卡。完整訓練模式可重現八月訪客的個人瀏覽榜，也可自選商品及時間查跨類購買補位。八月 1,477 筆交易查詢中有 1,396 筆可透過商品端點重看。[訪客歷史與範圍](PROJECT_PROGRESS.md#visitor-history-api) · [本機購買查詢與目錄範圍](../README.md#local-purchase-cross-category) · [公開 API 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) |
 | 12　AJAX 商品展示 | 本機網頁直接向 FastAPI 讀熱門榜或推薦榜，上一頁可回到原席。GitHub Pages 可免安裝切換匿名商品、研究案例和逐月成效。[公開商品查詢](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/) · [跨月成效](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html) · [本機查詢](../README.md#開啟商品推薦網頁) |
 
+購買推薦也已用有先後時序的紀錄回測。從當月第一次加購出發，跨類榜七月猜中 54／314 人、八月猜中 30／237 人下一筆訂單內的其他商品。與現行購買榜相比，各淨增 51 人和 18 人。[購物車逐月互動比較](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08&contrast=cross_vs_purchase) · [四榜成效圖](images/cart-cross-next-order-july-august.png)
+
 推薦的命中次數衡量歷史下一步是否出現在前十名。原始資料沒有發送推薦的曝光清單或隨機分派，無法估計多帶來多少購買。正式採用仍待獨立名冊，九月保留測試持續封存。[預設推薦的驗收清單](RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)

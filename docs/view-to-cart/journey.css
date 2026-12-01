@@ -28,6 +28,9 @@
 .purchase-roster p, .purchase-roster table { margin-bottom: .8rem; }
 .purchase-links { margin-top: 1.2rem; color: var(--forest); }
 .purchase-links a { display: inline-block; padding-block: .3rem; text-underline-offset: .2em; }
+.purchase-contrast { margin: 1.3rem 0 .6rem; }
+.purchase-contrast label { flex-wrap: wrap; }
+.purchase-contrast select { max-width: 100%; }
 #purchase-effects td { white-space: nowrap; }
 @media (max-width: 520px) {
   .metrics th, .metrics td { padding: .55rem .24rem; font-size: .87rem; }

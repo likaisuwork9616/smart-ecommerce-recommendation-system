@@ -8,12 +8,13 @@ from urllib.parse import unquote, urlsplit
 
 from scripts.benchmark_local_recommendation_api import ROOT, ROUTES, fetch, server
 from scripts.export_public_api_reference import capture_at
+from scripts.export_first_cart_cross_panel import OUTPUT as CART_CROSS_PANEL, load as first_cart_cross_panel
 from scripts.verify_public_purchase_comparison import verify_public_cards
 
 
 REPO = '/likaisuwork9616/smart-ecommerce-recommendation-system'
 CARD_GROUPS = ('popular-products', 'returning-home-products', 'returning-home-promotion-products')
-# Canonical public JSON from the four release examples rebuilt against the frozen transaction ledgers.
+# Canonical public JSON from the release examples rebuilt against the frozen transaction ledgers.
 PURCHASE_REPLAY_SHA256 = {
     'august-gain': 'c99326b4ecd10e299863cc7d279e25131bb70c8511c9429baa455d7723ffd281',
     'july-loss': 'aab8bb0faa23b10ac9013a86f8866e5f724ee58d3d25612c4af5272beee79ea5',
@@ -286,6 +287,10 @@ def verify():
     cards = verify_public_cards()
     result['purchase_card_comparison'] = {key: cards[key] for key in ('public_cards', 'paired_lists', 'checked_seats_with_rank_and_source', 'card_outcomes')}
     result['purchase_replays'] = verify_purchase_replays(ROOT)
+    panel = read(CART_CROSS_PANEL)
+    require(panel == first_cart_cross_panel(), 'Public first-cart cross-purchase data differs from the scored reports')
+    result['first_cart_cross_purchase'] = {month: {'scored': row['scored'], 'hits': row['hits']}
+                                         for month, row in panel['months'].items()}
     return result
 
 

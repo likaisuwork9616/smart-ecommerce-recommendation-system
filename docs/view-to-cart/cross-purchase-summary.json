@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "months": {
+    "2015-07": {
+      "scored": 314,
+      "hits": 54,
+      "mrr": 0.11030987766656557,
+      "vs_reference": {
+        "purchase_fill": {
+          "gained": 51,
+          "lost": 0,
+          "hit_rate_ci_pp": [
+            12.420382165605096,
+            20.382165605095544
+          ],
+          "mrr_delta": 0.10075573753917702,
+          "mrr_ci": [
+            0.07232142857142858,
+            0.13123957385501964
+          ],
+          "distinct_gained_products": 29,
+          "most_gained_from_one": 21,
+          "worst_net_without_one": 30
+        },
+        "cart_fill": {
+          "gained": 49,
+          "lost": 3,
+          "hit_rate_ci_pp": [
+            10.820063694267516,
+            18.789808917197455
+          ],
+          "mrr_delta": 0.0890784551612577,
+          "mrr_ci": [
+            0.05822619679506622,
+            0.12248019032453746
+          ],
+          "distinct_gained_products": 28,
+          "most_gained_from_one": 21,
+          "worst_net_without_one": 25
+        }
+      }
+    },
+    "2015-08": {
+      "scored": 237,
+      "hits": 30,
+      "mrr": 0.06994675507333735,
+      "vs_reference": {
+        "purchase_fill": {
+          "gained": 19,
+          "lost": 1,
+          "hit_rate_ci_pp": [
+            4.219409282700422,
+            10.970464135021098
+          ],
+          "mrr_delta": 0.04322382961623468,
+          "mrr_ci": [
+            0.022964762909383162,
+            0.06640144665461117
+          ],
+          "distinct_gained_products": 16,
+          "most_gained_from_one": 2,
+          "worst_net_without_one": 16
+        },
+        "cart_fill": {
+          "gained": 18,
+          "lost": 1,
+          "hit_rate_ci_pp": [
+            3.79746835443038,
+            10.548523206751055
+          ],
+          "mrr_delta": 0.029018485031143258,
+          "mrr_ci": [
+            0.001662773759292747,
+            0.060207705445047215
+          ],
+          "distinct_gained_products": 14,
+          "most_gained_from_one": 4,
+          "worst_net_without_one": 13
+        }
+      }
+    }
+  }
+}

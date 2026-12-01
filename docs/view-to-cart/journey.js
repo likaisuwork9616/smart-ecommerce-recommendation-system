@@ -2,6 +2,11 @@
 
 const element = id => document.getElementById(id);
 const panels = ["funnel", "rankings", "replay", "purchase"];
+const comparisons = {
+  cart_vs_purchase: ["共同加購榜", "現行購買榜"],
+  cross_vs_purchase: ["跨類購買榜", "現行購買榜"],
+  cross_vs_cart: ["跨類購買榜", "共同加購榜"]
+};
 const monthNames = { "2015-07": "七月", "2015-08": "八月" };
 const windowNames = { "30_minutes": "30 分鐘", "24_hours": "24 小時" };
 const sourceNames = {
@@ -17,7 +22,8 @@ function currentState() {
     panel: panels.includes(query.get("panel")) ? query.get("panel") : "funnel",
     month: query.get("month") === "2015-07" ? "2015-07" : "2015-08",
     window: query.get("window") === "30_minutes" ? "30_minutes" : "24_hours",
-    case: query.get("case") === "cart_only" ? "cart_only" : "browse_only"
+    case: query.get("case") === "cart_only" ? "cart_only" : "browse_only",
+    contrast: Object.hasOwn(comparisons, query.get("contrast")) ? query.get("contrast") : "cart_vs_purchase"
   };
 }
 
@@ -63,7 +69,8 @@ function signed(value, digits) {
   return (value > 0 ? "+" : "") + (value === 0 ? 0 : value).toFixed(digits);
 }
 
-function renderPurchase(month, data) {
+function renderPurchase(state, data, extra) {
+  const {month, contrast} = state;
   const study = data?.months?.[month];
   element("purchase-results").hidden = !study;
   if (!study) {
@@ -71,30 +78,44 @@ function renderPurchase(month, data) {
     return;
   }
   const n = study.scored;
+  const cross = extra?.months?.[month];
   element("purchase-scope").textContent = monthNames[month] + "有 " + integer.format(study.first_carts) +
     " 位訪客加購商品，" + integer.format(study.eligible) + " 人的首次單件加購可追滿 30 分鐘。" +
-    "下一筆交易買了其他商品的 " + integer.format(n) + " 人是三榜共同的評分分母。";
+    "下一筆交易買了其他商品的 " + integer.format(n) + " 人是各榜共同的評分分母。";
   const arms = [["熱門購買", "popular_purchase"], ["共同購買＋熱門購買補位", "purchase_fill"],
     ["共同加購＋熱門加購補位", "cart_fill"]];
+  if (cross) arms.push(["跨類購買優先補位", "cross_purchase"]);
   element("purchase-arms").replaceChildren(...arms.map(([label, key]) => {
-    const arm = study.arms[key];
+    const arm = key === "cross_purchase" ? cross : study.arms[key];
     return row(label, [integer.format(arm.hits), percent.format(arm.hits / n), arm.mrr.toFixed(4)]);
   }));
   element("purchase-coverage").textContent = "全部可追蹤者中，" + integer.format(study.covered_eligible) +
     " 人能拿到十件推薦。可評分的 " + integer.format(n) + " 人中，" + integer.format(study.covered_scored) +
-    " 人三榜都有十件，其餘空榜計為未命中。";
-  const pair = study.cart_vs_purchase;
-  const net = pair.gained - pair.lost;
-  element("purchase-paired").textContent = "只有共同加購榜猜中 " + integer.format(pair.gained) +
-    " 人，只有共同購買榜猜中 " + integer.format(pair.lost) + " 人，淨" + (net < 0 ? "減 " : "增 ") +
-    integer.format(Math.abs(net)) + " 人。";
-  function bounds(interval, digits) {
-    return interval.map(value => signed(value, digits)).join(" 至 ");
+    " 人各榜都有十件，其餘空榜計為未命中。";
+  const pair = contrast === "cart_vs_purchase" ? study.cart_vs_purchase :
+    cross?.vs_reference[contrast === "cross_vs_cart" ? "cart_fill" : "purchase_fill"];
+  element("contrast").value = contrast;
+  element("purchase-effects-table").hidden = !pair;
+  element("purchase-concentration").hidden = !pair || contrast === "cart_vs_purchase";
+  if (pair) {
+    const [candidate, baseline] = comparisons[contrast];
+    const net = pair.gained - pair.lost;
+    element("purchase-paired").textContent = "只有" + candidate + "猜中 " + integer.format(pair.gained) +
+      " 人，只有" + baseline + "猜中 " + integer.format(pair.lost) + " 人，淨" + (net < 0 ? "減 " : "增 ") +
+      integer.format(Math.abs(net)) + " 人。";
+    const bounds = (interval, digits) => interval.map(value => signed(value, digits)).join(" 至 ");
+    element("purchase-effects").replaceChildren(
+      row("命中率差", [signed(100 * net / n, 2), bounds(pair.hit_rate_ci_pp, 2)]),
+      row("MRR@10 差", [signed(pair.mrr_delta, 4), bounds(pair.mrr_ci, 4)])
+    );
+    if (contrast !== "cart_vs_purchase") {
+      element("purchase-concentration").textContent = "新增命中分布在 " + pair.distinct_gained_products +
+        " 件首先猜中的商品，單件最多占 " + pair.most_gained_from_one +
+        " 人。輪流從答案中拿掉任一件實際購買商品，最少仍淨增 " + pair.worst_net_without_one + " 人。";
+    }
+  } else {
+    element("purchase-paired").textContent = "跨類榜資料未能載入。請重新整理，或開啟下方的跨類成效圖。";
   }
-  element("purchase-effects").replaceChildren(
-    row("命中率差", [signed(100 * net / n, 2), bounds(pair.hit_rate_ci_pp, 2)]),
-    row("MRR@10 差", [signed(pair.mrr_delta, 4), bounds(pair.mrr_ci, 4)])
-  );
   const groups = [
     ["首次加購同時有多件", "multiple_first_cart_items", false],
     ["月底前不足完整 30 分鐘", "incomplete_follow_up", false],
@@ -165,7 +186,7 @@ function renderReplay(example, state) {
   }));
 }
 
-function activate(data, purchases) {
+function activate(data, purchases, crossPurchase) {
   function render() {
     const state = currentState();
     const month = data.months[state.month];
@@ -181,7 +202,7 @@ function activate(data, purchases) {
     }
     if (state.panel === "funnel") renderFunnel(state, month);
     if (state.panel === "rankings") renderRankings(state, month);
-    if (state.panel === "purchase") renderPurchase(state.month, purchases);
+    if (state.panel === "purchase") renderPurchase(state, purchases, crossPurchase);
     if (state.panel === "replay") {
       renderReplay(data.cases[state.case], state);
       const seat = location.hash.slice(1);
@@ -210,7 +231,7 @@ function activate(data, purchases) {
   for (const button of document.querySelectorAll("[data-panel]")) {
     button.addEventListener("click", () => setChoice("panel", button.dataset.panel));
   }
-  for (const key of ["month", "window", "case"]) {
+  for (const key of ["month", "window", "case", "contrast"]) {
     element(key).addEventListener("change", event => setChoice(key, event.target.value));
   }
   window.addEventListener("popstate", render);
@@ -232,10 +253,11 @@ async function readSummary(url) {
 
 async function load() {
   try {
-    const [data, purchases] = await Promise.all([
-      readSummary("../recommendation-demo/view-cart-journey.json"), readSummary("./purchase-summary.json").catch(() => null)
+    const [data, purchases, crossPurchase] = await Promise.all([
+      readSummary("../recommendation-demo/view-cart-journey.json"), readSummary("./purchase-summary.json").catch(() => null),
+      readSummary("./cross-purchase-summary.json").catch(() => null)
     ]);
-    activate(data, purchases);
+    activate(data, purchases, crossPurchase);
   } catch {
     element("load-message").textContent = "無法載入開發結果。請重新整理，或從頁尾開啟 GitHub 報告。";
   } finally {
