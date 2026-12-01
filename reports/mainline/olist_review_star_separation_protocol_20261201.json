@@ -1,0 +1,75 @@
+{
+  "role": "New retrospective reproduction from the pinned Olist snapshot; historical private scores unavailable.",
+  "public_parents": [
+    {
+      "path": "reports/stage5/review_dataset_specification.json",
+      "bytes": 9865,
+      "sha256": "09d57ce3e30f1b6c9b7ff2ac657a7f6d2ea46c2e70b533548cb973557fa3e1f5"
+    },
+    {
+      "path": "reports/stage5/review_baseline_training.json",
+      "bytes": 41690,
+      "sha256": "4bb7c8844872d81f58bfd85d32f087c0745e467997d394a46414e3e4fa7b0c0b"
+    },
+    {
+      "path": "reports/mainline/olist_review_three_star_denominators_20261201.json",
+      "bytes": 5289,
+      "sha256": "b36c674b99f17dadabe9290327359f1c28de4b4c30aef0ac083251b65a45233a"
+    }
+  ],
+  "reproduction_inputs": [
+    {
+      "bytes": 14451670,
+      "path": "data/raw/olist/olist_order_reviews_dataset.csv",
+      "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7"
+    },
+    {
+      "bytes": 17654914,
+      "path": "data/raw/olist/olist_orders_dataset.csv",
+      "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf"
+    },
+    {
+      "bytes": 33466,
+      "path": "scripts/freeze_review_dataset.py",
+      "sha256": "55366719d6723a2985201a39ac918ed4617f81d3fc87199151bbd741a876d5cc"
+    },
+    {
+      "bytes": 6741,
+      "path": "scripts/review_baseline_evaluation.py",
+      "sha256": "161c8cb3d81c8252b7b5d99308cacd68bd3cd31e16152deb3dfc1bd7adf3ffe3"
+    },
+    {
+      "bytes": 20694,
+      "path": "scripts/review_baseline_pipeline.py",
+      "sha256": "0394ff544c0659ddc05701e4a0fcfeb6612b921eb1dab8567fc47d484c2da145"
+    },
+    {
+      "bytes": 9685,
+      "path": "scripts/review_baseline_sources.py",
+      "sha256": "ad293bbbb57761a83588101b448f592dc485d2025091ba7b8e273202f4c7fbcc"
+    }
+  ],
+  "software_versions": {
+    "python": "3.12.10",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "scikit-learn": "1.9.1"
+  },
+  "development_outer_months_and_C": {
+    "2017-12": 0.1,
+    "2018-02": 0.1,
+    "2018-04": 0.1
+  },
+  "features": [
+    "purchase_month",
+    "purchase_dayofweek",
+    "purchase_hour",
+    "approval_wait_hours"
+  ],
+  "fit": "One guarded outer fit per month using the original usable 1-2 versus 3-5 labels. Only orders approved before 2018-05-01. Training truth uses each original fit cutoff. No inner fitting, new C selection, feature search or calibration.",
+  "score": "Emit scores in memory for the entire original outer order roster after masking the seven future columns. First reproduce all archived outer model and constant metrics and coverage by fold. Exact counts and nulls; absolute tolerance 1e-10 and zero relative tolerance for real-valued metrics.",
+  "readout": "From those same scores, exclude only usable first answers with three stars. Leave unknowns out of both metric denominators. Report monthly and equal-month macro ROC-AUC, AP, observed low-star fraction (constant AP), and AP minus this fraction. Do not pool months, refit the stricter outcome, or infer calibration under the new definition.",
+  "historical_score_identity": "Reproduced aggregates do not certify historical individual scores.",
+  "privacy": "Only aggregates and public source descriptors; no row identifiers, probabilities, ledger digests or fitted models.",
+  "intended_decision": "Assess whether removing neutral responses exposes consistent ranking signal. Development evidence only; operating policy and external validation remain separate."
+}
