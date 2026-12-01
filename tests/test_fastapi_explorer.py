@@ -4,7 +4,7 @@ import json
 import unittest
 
 from api.main import create_app
-from tests.test_local_recommendation_api import local_server
+from tests.http_fixture import local_server
 
 
 class Assets(HTMLParser):

@@ -1009,6 +1009,8 @@ python -m venv .venv
 
 公開 API 的 14 個套件版本獨立列在 [API 安裝清單](api/requirements.txt)。重現早期 Olist 與 RFM 研究時使用[原研究環境清單](requirements-lock.txt)，它的 2,272 位元組與當時的研究收據逐位元組一致。[完整模式的安裝方式](docs/LOCAL_SETUP.md#在另一台電腦重建)
 
+下載後可在專案根目錄用一行核對作品集：`.\.venv\Scripts\python.exe -m scripts.verify_public_portfolio`。它會暫時啟動公開服務，對照全部 **63 張商品卡、189 張榜、1,890 席推薦**與熱門三榜的 30 席，再核對 12 個保存的 HTTP 範例及 OpenAPI。也會沿首頁可到達的展示頁檢查本機檔案和指定的報告連結。只安裝上述 14 個套件即可執行。[核對程式與範圍](scripts/verify_public_portfolio.py)
+
 只想看程式會收到什麼，可以直接切換 [GitHub Pages 的十二個 API 範例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/)。每個範例保留真實 HTTP 狀態、回應及本機重跑指令，包括同一商品的三種推薦、找不到商品的 404 與席數超界的 422。公開網頁展示已保存的回應，本機服務可以查詢全部 63 張商品卡。[OpenAPI 規格](docs/api/openapi.json) · [重新請求並比對範例的程式](scripts/export_public_api_reference.py)
 
 本機實測顯示，完整訓練模式首次建立購物索引的中位數為 81.12 秒，熱門榜為 32.53 秒，共同瀏覽為 2.54 秒。暖機後，成功路由的查詢中位數落在 1.94–4.22 毫秒。公開模式在服務就緒後首次查詢約 2–3 毫秒。[六次程序啟動與 1,218 次查詢的測量方式](docs/PROJECT_PROGRESS.md#fastapi-first-request)

@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from api.public_demo import SNAPSHOTS, PublicCatalog
-from tests.test_local_recommendation_api import local_server, request
+from scripts.verify_public_portfolio import verify_cards
+from tests.http_fixture import local_server, request
 
 
 def public_json(name):
@@ -18,30 +19,9 @@ class PublicRecommendationsTests(unittest.TestCase):
     def test_lookup_every_card_and_popularity_count_over_http(self):
         from api.public_demo import app
 
-        cards = {card['item']: card for card in public_json('cases').values()}
-        for name in ('popular-products', 'returning-home-products', 'returning-home-promotion-products'):
-            group = public_json(name)
-            self.assertFalse(cards.keys() & group.keys())
-            cards.update(group)
-        routes = {'browse': 'also-viewed', 'cart': 'also-added', 'purchase': 'also-bought'}
         with local_server(app) as port:
-            status, info = request(port, '/api/catalog-info')
-            self.assertEqual((status, info['mode'], info['product_count']), (200, 'public_demo', 63))
-            self.assertEqual(set(info['product_ids']), {'pub-' + alias for alias in cards})
-            self.assertIn('匿名代號', info['description'])
-            for scenario, route in routes.items():
-                status, data = request(port, '/api/popular-products?scenario=' + scenario)
-                self.assertEqual(status, 200)
-                self.assertEqual([(row['item_id'], row['count']) for row in data['recommendations']],
-                                 [('pub-' + row['item'], row['count']) for row in public_json('popularity')['rankings'][scenario]])
-                for alias, card in cards.items():
-                    item = 'pub-' + alias
-                    status, data = request(port, f'/api/recommendations/{route}/{item}')
-                    self.assertEqual((status, data['scenario'], data['item_id']), (200, scenario, item))
-                    expected = [{'item_id': 'pub-' + target, 'rank': rank,
-                                 'source': 'popularity' if scenario == 'browse' and source == 'popular' else source}
-                                for rank, (target, source) in enumerate(card['rankings'][scenario], 1)]
-                    self.assertEqual(data['recommendations'], expected)
+            self.assertEqual(verify_cards(port, SNAPSHOTS), {'catalog_aliases': 63, 'product_rankings': 189,
+                             'product_seats': 1890, 'popularity_seats_with_counts': 30})
             for alias in ('23', 'pub-6', 'pub-999999'):
                 self.assertEqual(request(port, '/api/recommendations/also-added/' + alias)[0], 404)
             self.assertEqual(request(port, '/api/recommendations/also-viewed/pub-06?top_k=11')[0], 422)

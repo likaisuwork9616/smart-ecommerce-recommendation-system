@@ -21,18 +21,22 @@ def cases():
     yield 'limit', '錯誤回應', '要求第十一席', '/api/popular-products?top_k=11', 422
 
 
-def capture():
+def capture_at(port):
     examples = []
-    with server('public_demo') as (port, _):
-        _, status, schema = fetch(port, '/openapi.json')
-        if status != 200 or '公開作品集' not in schema['info']['title']:
-            raise ValueError('Expected the public API schema')
-        for key, group, label, path, expected in cases():
-            _, status, body = fetch(port, path)
-            if status != expected:
-                raise ValueError(f'{path}: expected {expected}, got {status}')
-            examples.append({'id': key, 'group': group, 'label': label, 'path': path, 'status': status, 'body': body})
+    _, status, schema = fetch(port, '/openapi.json')
+    if status != 200 or '公開作品集' not in schema['info']['title']:
+        raise ValueError('Expected the public API schema')
+    for key, group, label, path, expected in cases():
+        _, status, body = fetch(port, path)
+        if status != expected:
+            raise ValueError(f'{path}: expected {expected}, got {status}')
+        examples.append({'id': key, 'group': group, 'label': label, 'path': path, 'status': status, 'body': body})
     return {'openapi.json': schema, 'examples.json': examples}
+
+
+def capture():
+    with server('public_demo') as (port, _):
+        return capture_at(port)
 
 
 def main():
