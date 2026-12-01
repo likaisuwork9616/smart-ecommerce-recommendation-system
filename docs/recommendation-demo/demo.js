@@ -33,7 +33,7 @@ let comparePurchase = selectedMode === "purchase" && ["coadd", "cross"].includes
 let crossBasis = params.get("basis") === "same" ? "same" : "current";
 let crossCards, crossRequest, crossError = false;
 const originMode = Object.hasOwn(modeInfo, from) ? from : selectedMode;
-const productOrigin = ["home-first-view", "returning-home", "returning-promotion", "view-to-cart", "product-rank"].includes(from) ? from : originMode;
+const productOrigin = ["home-first-view", "returning-home", "returning-promotion", "view-to-cart", "next-order", "product-rank"].includes(from) ? from : originMode;
 const rankPosition = /^(?:browse|cart|purchase|coadd-before|coadd-after|cross-before|cross-after)-(?:[1-9]|10)$/;
 let returnSeat = location.hash.slice(1);
 let primaryCard = false;
@@ -75,6 +75,23 @@ if (isProduct) {
     const link = element("back-to-first-view");
     link.href = url.href;
     link.textContent = "回新訪客雙榜";
+  } else if (productOrigin === "next-order") {
+    const url = new URL("../view-to-cart/", location.href);
+    const orderCase = params.get("order_case") === "loss" ? "loss" : "gain";
+    const basis = ["current","cart","same"].includes(params.get("order_basis")) ? params.get("order_basis") : "current";
+    url.search = new URLSearchParams({panel: "next-order", order_case: orderCase, order_basis: basis}).toString();
+    const back = element("back-to-view-to-cart");
+    back.textContent = orderCase === "loss" ? "回失去命中的交易" : "回新增命中的交易";
+    const position = params.get("position") || "";
+    const seat = /^order-(before|after)-(10|[1-9])$/.exec(position);
+    if (seat) {
+      url.hash = position;
+      back.textContent += " · " + (seat[1] === "before" ? "左榜" : "右榜") + "第 " + seat[2] + " 名";
+    } else if (position === "order-seed" || /^order-target-[1-9]\d*$/.test(position)) {
+      url.hash = position;
+      back.textContent += position === "order-seed" ? " · 剛加購商品" : " · 實際買入商品";
+    }
+    back.href = url.href;
   } else if (productOrigin === "view-to-cart") {
     const url = new URL("../view-to-cart/", location.href);
     url.searchParams.set("panel", "replay");
@@ -357,14 +374,15 @@ async function load() {
     if (productOrigin === "returning-promotion") extraFiles.reverse();
     const isOriginalCase = isProduct && ["A", "B"].includes(selectedKey);
     const details = "product-rank-details.json";
+    const orders = "next-order-products.json";
     const files = !isProduct || isOriginalCase ? ["cases.json"] : /^[AB]\d{2,}$/.test(selectedKey) ? ["view-cart-products.json"] :
-      /^P-\d+$/.test(selectedKey) ? [details] : ["popular-products.json", ...extraFiles, details];
+      /^[GL]\d{2,}$/.test(selectedKey) ? [orders] : /^P-\d+$/.test(selectedKey) ? [details] : ["popular-products.json", ...extraFiles, details];
     for (const file of files) {
       entries = await readEntries(file);
-      if (file === details) entries = entries.cards;
+      if (file === details || file === orders) entries = entries.cards;
       if (isOriginalCase) entries = Object.fromEntries(Object.values(entries).map(card => [card.item, card]));
       if (Object.hasOwn(entries, selectedKey)) {
-        primaryCard = file !== details && file !== "view-cart-products.json";
+        primaryCard = ![details, orders, "view-cart-products.json"].includes(file);
         break;
       }
     }

@@ -134,7 +134,6 @@ function renderPurchase(state, data, extra) {
 }
 
 function productLink(item, arm, state, position, rank = null) {
-  const link = document.createElement("a");
   const url = new URL("../products/", location.href);
   url.search = new URLSearchParams({
     item, mode: arm === "browse" ? "browse" : "cart", from: "view-to-cart",
@@ -142,6 +141,18 @@ function productLink(item, arm, state, position, rank = null) {
   }).toString();
   if (rank === null) url.searchParams.set("position", position);
   else url.searchParams.set("rank", String(rank));
+  return linkedItem(item, position, url);
+}
+
+function nextOrderLink(item, mode, state, position) {
+  const url = new URL("../products/", location.href);
+  url.search = new URLSearchParams({item, mode, from: "next-order", order_case: state.order_case,
+    order_basis: state.order_basis, position}).toString();
+  return linkedItem(item, position, url);
+}
+
+function linkedItem(item, position, url) {
+  const link = document.createElement("a");
   link.href = url.href;
   link.id = position;
   link.textContent = "商品 " + item;
@@ -202,9 +213,15 @@ function renderNextOrder(state, data) {
   const {rankings, other_purchased, next_order_after_ms} = example;
   const elapsed = Math.floor(next_order_after_ms / 1000);
   const elapsedText = Math.floor(elapsed / 60) + " 分 " + elapsed % 60 + " 秒";
-  element("order-scope").textContent = "訪客先將商品 " + example.cart_item + " 加入購物車，約 " + elapsedText +
-    " 後下單。下一筆交易" + (example.also_bought_cart_item ? "買了原商品，還買了 " : "買了其他商品 ") +
-    other_purchased.map(item => "商品 " + item).join("、") + "。";
+  const scope = element("order-scope");
+  scope.replaceChildren("訪客先將", nextOrderLink(example.cart_item, "cart", state, "order-seed"),
+    " 加入購物車，約 " + elapsedText + " 後下單。下一筆交易" +
+    (example.also_bought_cart_item ? "買了原商品，還買了 " : "買了其他商品 "));
+  other_purchased.forEach((item, index) => {
+    if (index) scope.append("、");
+    scope.append(nextOrderLink(item, "purchase", state, "order-target-" + (index + 1)));
+  });
+  scope.append("。");
   const left = rankings[basis], right = rankings.cross;
   const outcome = rank => rank === null ? "前十名未命中" : "第 " + rank + " 名命中";
   element("order-hit").textContent = orderBasis[basis] + outcome(left.first_hit) + "，跨類購買補位榜" +
@@ -213,7 +230,8 @@ function renderNextOrder(state, data) {
   function cell(td, seat, arm) {
     const labels = {coadd: "共同加購", cobuy: "共同購買", category: "同類熱門購買",
       cross_category: "跨類共同購買", popular: arm === "cart" ? "熱門加購" : "熱門購買"};
-    td.append("商品 " + seat.item);
+    const side = arm === "cross" ? "after" : "before";
+    td.append(nextOrderLink(seat.item, arm === "cart" ? "cart" : "purchase", state, "order-" + side + "-" + seat.rank));
     const source = document.createElement("small");
     source.textContent = labels[seat.source] + (seat.source === "cross_category" ?
       " · " + seat.supporting_visitors + " 位訓練訪客" : "");
@@ -254,10 +272,12 @@ function activate(data, purchases, crossPurchase, nextOrders) {
     if (state.panel === "rankings") renderRankings(state, month);
     if (state.panel === "purchase") renderPurchase(state, purchases, crossPurchase);
     if (state.panel === "next-order") renderNextOrder(state, nextOrders);
-    if (state.panel === "replay") {
-      renderReplay(data.cases[state.case], state);
+    if (state.panel === "replay") renderReplay(data.cases[state.case], state);
+    if (state.panel === "replay" || state.panel === "next-order") {
       const seat = location.hash.slice(1);
-      if (/^((browse|cart_fill)-(10|[1-9])|seed|target-\d+)$/.test(seat)) {
+      const position = state.panel === "replay" ? /^((browse|cart_fill)-(10|[1-9])|seed|target-\d+)$/ :
+        /^order-((before|after)-(10|[1-9])|seed|target-[1-9]\d*)$/;
+      if (position.test(seat)) {
         requestAnimationFrame(() => {
           const link = element(seat);
           if (!link) return;

@@ -34,6 +34,8 @@
 
 八月 19 筆新增中，9 筆第一次猜中的是跨類席。公開回放挑出其中一人：加購 G01 約 9 分鐘後買了 G01、G02，跨類榜第 1 名的 G02 有 5 位訓練訪客支持。唯一失去的那一人，在加購 L01 約 22 分 45 秒後買了 L01、L02、L03、L04。現行榜第 3 名猜中 L04，跨類榜十席都沒猜中其他商品。兩例都能切換現行購買、同類補位、共同加購三種對照，查看兩張前十與每席理由。[新增案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=gain) · [失去案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=loss) · [挑選與重現方式](docs/FIRST_CART_CROSS_PURCHASE.md#next-order-replays)
 
+兩個案例中，剛加購的商品、交易裡另買的商品、四張榜的每一席都能點進商品頁。新增案例有 27 件、失去案例有 30 件可點，每件都能切換瀏覽、加購、購買前十名，再回到原交易的同一席。共 1,710 個名次取自八月前的訓練榜。[從猜中 G02 的右榜第 1 名開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=gain&order_basis=current#order-after-1) · [從失去 L04 的左榜第 3 名開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=loss&order_basis=current#order-before-3) · [商品與來源核對紀錄](reports/mainline/first_cart_purchase_replay_products_20261201.json)
+
 ![首次加購後預測下一筆交易。七月四榜各猜中 0、3、8、54 人，八月為 7、12、13、30 人。跨類候選相對現行購買和共同加購的兩項排名指標差值，七、八月的成對 95% 區間均高於零。](docs/images/cart-cross-next-order-july-august.png)
 
 七月有一件商品占了 51 次新增中的 21 次；八月 19 次新增裡，單件商品最多只占 2 次。從原始事件重算，再輪流從答案中拿掉一件商品，跨類榜相對現行購買榜最少仍各淨多猜中 **30 人、16 人**。[商品集中度與近 30 天互動](docs/FIRST_CART_CROSS_PURCHASE.md#改善集中在哪些商品)

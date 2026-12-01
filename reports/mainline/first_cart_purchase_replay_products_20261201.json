@@ -1,0 +1,28 @@
+{
+  "as_of_utc": "2015-08-01T00:00:00Z",
+  "cards_per_case": {
+    "gain": 27,
+    "loss": 30
+  },
+  "cards": 57,
+  "entry_points": {
+    "cart_item": 2,
+    "other_purchased": 4,
+    "current": 20,
+    "cart": 20,
+    "same": 20,
+    "cross": 20
+  },
+  "available_lists_by_scenario": {
+    "browse": 57,
+    "cart": 57,
+    "purchase": 57
+  },
+  "ranked_seats_by_scenario": {
+    "browse": 570,
+    "cart": 570,
+    "purchase": 570
+  },
+  "public_snapshot_sha256": "6643d04927eb0677e53fdb278953c3fc88fe06467f53e7482927cc5453497e1c",
+  "reserved_test_ranked_queries": 0
+}

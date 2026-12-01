@@ -44,10 +44,10 @@ def anonymous_case(name, record, graph):
         result[arm] = {'first_hit': first(slots, targets), 'seats': public}
     return {'cart_item': aliases[seed], 'cart_category': categories.get(category), 'other_purchased': [aliases[i] for i in targets],
             'also_bought_cart_item': seed in row.purchased, 'next_order_after_ms': row.order_time-row.first,
-            'last_line_after_ms': row.last_line_time-row.first, 'rankings': result}
+            'last_line_after_ms': row.last_line_time-row.first, 'rankings': result}, aliases
 
 
-def build():
+def build_with_bindings():
     reference = json.loads(cart.OUTPUT.read_bytes())['months'][MONTH]
     frozen = json.loads(scored.OUTPUT.read_bytes())['months'][MONTH]
     receipts = {'original': reference['training'], 'candidate': frozen['training']}
@@ -95,7 +95,8 @@ def build():
             if name not in chosen or priority < chosen[name][0]:
                 if graph.rankings(seed,record.version[0]) != (record.current,record.same,record.candidate):
                     raise ValueError('Case rankings differ from the frozen purchase graph')
-                chosen[name] = priority, anonymous_case(name, record, graph)
+                case, aliases = anonymous_case(name, record, graph)
+                chosen[name] = priority, case, aliases
     pair = frozen['paired']['all']['purchase_fill']
     if (unique or population['scored'] != frozen['scored_visitors'] or population['gain'] != pair['candidate_only_gained']
             or population['loss'] != pair['baseline_only_lost'] or reference_hash.hexdigest() != frozen['original_three_rankings_and_target_sha256']
@@ -116,14 +117,14 @@ def build():
                'selection': 'Among gains require an actual cross-category first hit; take fewest other ordered items, then earliest cart, '
                             'then visitor numeric tie. Same simple/early ordering among all losses. Alias namespace per case.',
                'reserved_test_ranked_queries': 0}
-    return public, receipt
+    return public, receipt, {name: chosen[name][2] for name in chosen}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    public, receipt = build()
+    public, receipt, _ = build_with_bindings()
     for path, data in ((OUTPUT,public),(REPORT,receipt)):
         if args.check:
             if data != json.loads(path.read_bytes()):
