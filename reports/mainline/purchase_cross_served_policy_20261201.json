@@ -1,0 +1,20 @@
+{
+  "schema": "served_purchase_cross_policy_v1",
+  "baseline": "cobuy_then_global_purchase",
+  "candidate": "cobuy_then_cross_then_same_then_global_purchase",
+  "scope": "seed_in_frozen_training_views_or_cart_or_purchases",
+  "study_commit": "391f280680be9b26b3a904a666c3a9cd759bf04e",
+  "training_utc_ms": [1430697600000, 1438387200000],
+  "reserved_utc_ms": [1441065600000, 1442534400000],
+  "frozen_spec_sha256": "1e730204d056060bb0db890cb59e1774537fc71a2a9bcace46862581d45a9abb",
+  "training_catalog_sha256": "de4bed97e27f963151292fb183aff99883318d6d167faaafdebcc796e971ee32",
+  "purchase_counts_and_categories_sha256": "583eb4f4eb96479de1f209ef8a52454659676f7526b1b6d825c735f0063f1bb8",
+  "cross_directions_sha256": "954f2c5c9f66de7ca04ad592d8d2e2f18db060a83d784cacce959fc61b430f68",
+  "top_k": 10,
+  "minimum_full_ten_rate_each_arm": 1,
+  "minimum_hit_rate_delta": "0.010",
+  "minimum_mrr_delta": "0.010",
+  "minimum_rank_one_net_hits": 0,
+  "minimum_scorable_visitors_for_interval": 2,
+  "bootstrap": {"replicates": 2000, "seed": 20261120, "bit_generator": "PCG64", "percentiles": [2.5, 97.5], "quantile_method": "linear", "lower_bound_strictly_greater_than": 0}
+}
