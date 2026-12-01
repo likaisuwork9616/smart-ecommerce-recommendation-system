@@ -142,20 +142,26 @@ def frozen_august_graph(policy):
     return graph
 
 
-def evaluate_packet(path, *, approval_ref=None):
+def score_packet_files(path, raw, policy, window, *, development_model=None):
     path = Path(path).resolve()
-    raw = path.read_bytes()
     header = json.loads(raw)
-    policy = load_policy()
-    window = packet_scope(header, policy, approval_ref)
+    require((header['role'] == 'development') == (development_model is not None), 'Wrong training model for the packet role')
     with packet_rows(path, header['categories_file']) as records:
         history = read_category_versions(records, window, policy['reserved_utc_ms'])
-    model = frozen_august_graph(policy)
+    model = development_model if development_model is not None else frozen_august_graph(policy)
     counts = tuple(header[k] for k in ('transactions', 'opportunities', 'scorable_queries'))
     with packet_rows(path, header['transactions_file']) as records:
         result = score_transactions(records, history, model, policy, window=window, role=header['role'], expected=counts)
     return {**result, 'schema': SCHEMA, 'source_version': header['source_version'], 'window_utc_ms': list(window),
             'manifest_sha256': sha256(raw).hexdigest(), 'training': model.receipt, 'reserved_test_ranked_queries': 0}
+
+
+def evaluate_packet(path, *, approval_ref=None):
+    path = Path(path).resolve()
+    raw = path.read_bytes()
+    policy = load_policy()
+    window = packet_scope(json.loads(raw), policy, approval_ref)
+    return score_packet_files(path, raw, policy, window)
 
 
 def main():

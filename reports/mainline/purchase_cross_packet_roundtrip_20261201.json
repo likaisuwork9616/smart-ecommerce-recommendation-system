@@ -1,0 +1,62 @@
+{
+  "scope": "Historical development packets scored through the same JSONL reader, category cutoff and ranking functions as the independent entry point.",
+  "reference": "reports/mainline/purchase_cross_served_development_20261201.json",
+  "months": {
+    "2015-06": {
+      "transactions": 4037,
+      "events": 5043,
+      "distinct_seed_items_with_category_history": 3589,
+      "within_month_category_versions": 1481,
+      "opportunities": 5008,
+      "scorable_queries": 1556,
+      "inside_scorable": 1360,
+      "outside_scorable": 196,
+      "ranked_seats_compared": 100160,
+      "manifest_sha256": "401318c7778a5e22bbefe64748d20be558945a1478e8e888360cfc3dd728f009",
+      "private_transaction_file_sha256": "9d7f9ce0175fa7af1e6280d53b69eab3c14426e80f4c2d4f0c6e04071ab1ce95",
+      "private_category_file_sha256": "b4ed138500f41ee06ac379134badd65ec2c888431590679f27724e2215f29c0c",
+      "roster_sha256": "a3754d3a1a74648b8e309bd8f9893ce59de0c907d88c25242c35bdf1888ef7e0",
+      "rankings_sha256": "35ba4ffc6ce751f75da1175073c00071964d4683e12a4a8d52442987421cb34a",
+      "all_individual_gates_and_both_visitor_intervals_match": true,
+      "independent_gates_met": null
+    },
+    "2015-07": {
+      "transactions": 4441,
+      "events": 5802,
+      "distinct_seed_items_with_category_history": 4024,
+      "within_month_category_versions": 982,
+      "opportunities": 5761,
+      "scorable_queries": 2051,
+      "inside_scorable": 1895,
+      "outside_scorable": 156,
+      "ranked_seats_compared": 115220,
+      "manifest_sha256": "d1fe09cbb09cacb704d3b30477a166c293dafdd961ec10d02ca6cb97bfe91bb7",
+      "private_transaction_file_sha256": "1600852b9032fdece862efb6cc014ef35d98380ac223b929c2f4f4c0622c2e55",
+      "private_category_file_sha256": "16624355e4bac441301a9f12e795a8ae7bfa9df9a0b2f167290da6343c8838e9",
+      "roster_sha256": "3675239a4d78056c5146ac8f79344fa8ae780b089072f8b74710b135be65312d",
+      "rankings_sha256": "b62f60e3e143855b561874f3ba4674dfd57f14bb16bb2240933b0dee6d008b1f",
+      "all_individual_gates_and_both_visitor_intervals_match": true,
+      "independent_gates_met": null
+    },
+    "2015-08": {
+      "transactions": 3660,
+      "events": 4632,
+      "distinct_seed_items_with_category_history": 3324,
+      "within_month_category_versions": 1077,
+      "opportunities": 4613,
+      "scorable_queries": 1477,
+      "inside_scorable": 1396,
+      "outside_scorable": 81,
+      "ranked_seats_compared": 92260,
+      "manifest_sha256": "346d01df42e2a5fda8a66f2b5b32744294e8a99e0617b51b402de2b8f071787a",
+      "private_transaction_file_sha256": "d5a3fce690c1aa31444ca2630e58a8dc8eb29ff4404cc427adcf07cdfe5d6780",
+      "private_category_file_sha256": "e71a4a678610b05ec4585fa9bf0d1dd4524ed08eec240c537426fb9232fb3246",
+      "roster_sha256": "d6533fa35ed9e6d2a1996a494aa117baf675e332d470f35030c548663bb9d765",
+      "rankings_sha256": "3366a3ac2db5806ff584276a186dae836d4fa318c0b8490893f9087571917e30",
+      "all_individual_gates_and_both_visitor_intervals_match": true,
+      "independent_gates_met": null
+    }
+  },
+  "formal_scored_queries": 0,
+  "reserved_test_ranked_queries": 0
+}
