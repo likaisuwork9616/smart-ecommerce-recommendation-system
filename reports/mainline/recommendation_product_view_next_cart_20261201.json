@@ -1,0 +1,485 @@
+{
+  "role": "July and August 2015 retrospective development backtest of product recommendations for later cart actions",
+  "rules": {
+    "cohort": "One earliest qualified view timestamp per visitor per calendar month including new and returning visitors. Exclude multiple distinct first-view products, then anchors without the entire subsequent 30 minutes inside the month.",
+    "next_cart": "Take all distinct products at the earliest strictly later qualified addtocart timestamp within 30 minutes inclusive. Exclude the viewed product from the target. A seed-only first cart is recorded as such; later carts are not substituted.",
+    "browse": "The existing product-page C1 positive co-view ordering followed by training popular views. An untrained view seed returns no browse list. The deployed browse fallback can include the seed; observed targets always exclude it.",
+    "cart": "Preserve existing co-add ranking trained on pairs added in a session by at least 2 distinct visitors. Fill to ten with training popular-cart items. Reference uses only popular-cart items. Both exclude the seed and apply the product-page training catalog gate (viewed, carted or purchased items).",
+    "denominators": "Score HR@10, MRR@10 and paired gains/losses on every eligible visitor whose next cart contains another product, including empty rankings and previously unseen targets. Across all eligible anchors, report observed matches per anchor separately; the absence of a later cart supplies no relevance label.",
+    "uncertainty": "Monthly 95% percentile bootstrap for cart-fill minus browse HR@10, paired by visitor with one scored anchor per person."
+  },
+  "cart_training_reference_august": "reports/stage13/retailrocket_cart_next_add_201508.json",
+  "months": {
+    "2015-07": {
+      "utc_windows_ms_start_inclusive_end_exclusive": {
+        "train": [
+          1430697600000,
+          1435708800000
+        ],
+        "observed": [
+          1435708800000,
+          1438387200000
+        ]
+      },
+      "event_ledger_roles": {
+        "train": "train",
+        "observed": "train"
+      },
+      "training": {
+        "browse_reference": "reports/mainline/recommendation_july_returning_home_paired_slots_20261127.json",
+        "browse_items": 161912,
+        "store_catalog_items": 162081,
+        "purchase_items": 6180,
+        "cart": {
+          "visitors": 600070,
+          "sessions": 736763,
+          "cart_sessions": 18745,
+          "events": {
+            "view": 1148591,
+            "addtocart": 29053
+          },
+          "distinct_items": {
+            "view": 161912,
+            "addtocart": 13368
+          },
+          "distinct_pairs_before_threshold": 31429,
+          "qualifying_pairs": 955,
+          "seeds_with_neighbors": 619,
+          "seeds_with_ten_neighbors": 49,
+          "qualifying_pairs_sha256": "a18076b10d994bf4430ffb1703a3ef3ef4736613aba47bc9b95104fe7f0bd522",
+          "popular_counts_sha256": "ab120b47cec4e027c3a588ffe70296769d2f03b98a13c289fa2297db2df866b0"
+        }
+      },
+      "visitors": {
+        "with_qualified_view": 376336,
+        "multiple_first_view_items": 11,
+        "incomplete_follow_up": 248,
+        "eligible": 376077,
+        "no_observed_next_cart": 369771,
+        "next_cart_only_seed": 4588,
+        "next_cart_contains_other_items": 1718,
+        "next_cart_contains_seed_and_other_items": 0,
+        "next_cart_has_multiple_other_items": 0
+      },
+      "eligible_anchor_and_first_cart_sha256": "85636fe947b7673f413dcd42a8f7a892ed152b5204886f4581f85a9bc2f3e554",
+      "scored_targets_and_rankings_sha256": "a68b2c1d774d5bbffb5b5a42770ddbfeb08e3b8b3a805166bfe9af650701ba91",
+      "all_eligible": {
+        "visitors": 376077,
+        "seed_outside_store_catalog": 42393,
+        "seed_outside_browse_catalog": 42439,
+        "arms": {
+          "browse": {
+            "with_recommendations": 333638,
+            "coverage": 0.8871534286861468,
+            "matched_visitors": 412,
+            "observed_matches_per_eligible_anchor": 0.0010955203322723804
+          },
+          "cart_fill": {
+            "with_recommendations": 333684,
+            "coverage": 0.8872757440630509,
+            "matched_visitors": 24,
+            "observed_matches_per_eligible_anchor": 6.381671838479886e-05
+          },
+          "cart_popular": {
+            "with_recommendations": 333684,
+            "coverage": 0.8872757440630509,
+            "matched_visitors": 10,
+            "observed_matches_per_eligible_anchor": 2.6590299326999525e-05
+          }
+        }
+      },
+      "with_other_cart_items": {
+        "visitors": 1718,
+        "seed_outside_store_catalog": 123,
+        "seed_outside_browse_catalog": 123,
+        "all_targets_outside_training_view_items": 82,
+        "all_targets_outside_training_cart_items": 761,
+        "all_targets_outside_store_catalog": 80,
+        "arms": {
+          "browse": {
+            "with_recommendations": 1595,
+            "coverage": 0.9284051222351571,
+            "hits": 412,
+            "hr_at_10": 0.239813736903376,
+            "first_hit_counts_rank_1_to_10": [
+              153,
+              73,
+              63,
+              34,
+              25,
+              17,
+              10,
+              15,
+              14,
+              8
+            ],
+            "mrr_at_10": 0.13532739250143208
+          },
+          "cart_fill": {
+            "with_recommendations": 1595,
+            "coverage": 0.9284051222351571,
+            "hits": 24,
+            "hr_at_10": 0.013969732246798603,
+            "first_hit_counts_rank_1_to_10": [
+              6,
+              2,
+              3,
+              6,
+              1,
+              1,
+              0,
+              3,
+              1,
+              1
+            ],
+            "mrr_at_10": 0.006084271116285086
+          },
+          "cart_popular": {
+            "with_recommendations": 1595,
+            "coverage": 0.9284051222351571,
+            "hits": 10,
+            "hr_at_10": 0.005820721769499418,
+            "first_hit_counts_rank_1_to_10": [
+              1,
+              0,
+              1,
+              2,
+              1,
+              0,
+              0,
+              3,
+              1,
+              1
+            ],
+            "mrr_at_10": 0.0015247057301772087
+          }
+        },
+        "cart_fill_vs_browse": {
+          "scored_visitors": 1718,
+          "both_hit": 20,
+          "candidate_only_gained": 4,
+          "baseline_only_lost": 392,
+          "both_missed": 1302,
+          "net_hits": -388,
+          "gained_by_candidate_rank_1_to_10": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            2,
+            0,
+            0
+          ],
+          "lost_by_baseline_rank_1_to_10": [
+            143,
+            69,
+            61,
+            34,
+            22,
+            17,
+            10,
+            14,
+            14,
+            8
+          ],
+          "baseline": {
+            "hits_at_10": 412,
+            "hit_rate_at_10": 0.239813736903376,
+            "first_hit_counts_rank_1_to_10": [
+              153,
+              73,
+              63,
+              34,
+              25,
+              17,
+              10,
+              15,
+              14,
+              8
+            ],
+            "mrr_at_10": 0.13532739250143208
+          },
+          "candidate": {
+            "hits_at_10": 24,
+            "hit_rate_at_10": 0.013969732246798603,
+            "first_hit_counts_rank_1_to_10": [
+              6,
+              2,
+              3,
+              6,
+              1,
+              1,
+              0,
+              3,
+              1,
+              1
+            ],
+            "mrr_at_10": 0.006084271116285086
+          },
+          "hit_rate_change_percentage_points": -22.58440046565774,
+          "mrr_at_10_delta": -0.129243121385147,
+          "visitor_bootstrap": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 1718,
+            "hit_rate_delta_95_percentile": [
+              -0.24621653084982537,
+              -0.2060535506402794
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              -24.621653084982537,
+              -20.60535506402794
+            ]
+          }
+        }
+      }
+    },
+    "2015-08": {
+      "utc_windows_ms_start_inclusive_end_exclusive": {
+        "train": [
+          1430697600000,
+          1438387200000
+        ],
+        "observed": [
+          1438387200000,
+          1441065600000
+        ]
+      },
+      "event_ledger_roles": {
+        "train": "train",
+        "observed": "validation"
+      },
+      "training": {
+        "browse_reference": "reports/stage10/retailrocket_c1_p0_v1_research_release.json",
+        "browse_items": 198946,
+        "store_catalog_items": 199125,
+        "purchase_items": 8957,
+        "cart": {
+          "visitors": 955923,
+          "sessions": 1183241,
+          "cart_sessions": 29467,
+          "events": {
+            "view": 1823388,
+            "addtocart": 46303
+          },
+          "distinct_items": {
+            "view": 198946,
+            "addtocart": 18303
+          },
+          "distinct_pairs_before_threshold": 47768,
+          "qualifying_pairs": 1511,
+          "seeds_with_neighbors": 1056,
+          "seeds_with_ten_neighbors": 68,
+          "qualifying_pairs_sha256": "121f9c7451d8b562baa8ed7ab0b460f48a9bd97a1f4be02d3f730acd523afad0",
+          "popular_counts_sha256": "0741cfa8df0334035424300edead1a45c10687bb761762a164bb4be4635b3b7e"
+        }
+      },
+      "visitors": {
+        "with_qualified_view": 310203,
+        "multiple_first_view_items": 14,
+        "incomplete_follow_up": 270,
+        "eligible": 309919,
+        "no_observed_next_cart": 304440,
+        "next_cart_only_seed": 3874,
+        "next_cart_contains_other_items": 1605,
+        "next_cart_contains_seed_and_other_items": 0,
+        "next_cart_has_multiple_other_items": 0
+      },
+      "eligible_anchor_and_first_cart_sha256": "f3a93d62e8421042fbc8c02aa2e7e944e77908e0563544ed5df5e21aaf071ed5",
+      "scored_targets_and_rankings_sha256": "71f75f90452dddb217aae0db2d0195062ed4ad2ecf1d25dfb5d56c72e9c1cb19",
+      "all_eligible": {
+        "visitors": 309919,
+        "seed_outside_store_catalog": 22888,
+        "seed_outside_browse_catalog": 22908,
+        "arms": {
+          "browse": {
+            "with_recommendations": 287011,
+            "coverage": 0.926083912248039,
+            "matched_visitors": 425,
+            "observed_matches_per_eligible_anchor": 0.001371326056163062
+          },
+          "cart_fill": {
+            "with_recommendations": 287031,
+            "coverage": 0.9261484452389173,
+            "matched_visitors": 31,
+            "observed_matches_per_eligible_anchor": 0.00010002613586130569
+          },
+          "cart_popular": {
+            "with_recommendations": 287031,
+            "coverage": 0.9261484452389173,
+            "matched_visitors": 6,
+            "observed_matches_per_eligible_anchor": 1.9359897263478522e-05
+          }
+        }
+      },
+      "with_other_cart_items": {
+        "visitors": 1605,
+        "seed_outside_store_catalog": 96,
+        "seed_outside_browse_catalog": 97,
+        "all_targets_outside_training_view_items": 88,
+        "all_targets_outside_training_cart_items": 604,
+        "all_targets_outside_store_catalog": 88,
+        "arms": {
+          "browse": {
+            "with_recommendations": 1508,
+            "coverage": 0.9395638629283489,
+            "hits": 425,
+            "hr_at_10": 0.26479750778816197,
+            "first_hit_counts_rank_1_to_10": [
+              150,
+              68,
+              61,
+              33,
+              21,
+              18,
+              24,
+              18,
+              16,
+              16
+            ],
+            "mrr_at_10": 0.14257924145774614
+          },
+          "cart_fill": {
+            "with_recommendations": 1509,
+            "coverage": 0.9401869158878504,
+            "hits": 31,
+            "hr_at_10": 0.019314641744548288,
+            "first_hit_counts_rank_1_to_10": [
+              19,
+              5,
+              1,
+              4,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            "mrr_at_10": 0.014420214607130496
+          },
+          "cart_popular": {
+            "with_recommendations": 1509,
+            "coverage": 0.9401869158878504,
+            "hits": 6,
+            "hr_at_10": 0.003738317757009346,
+            "first_hit_counts_rank_1_to_10": [
+              2,
+              1,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            "mrr_at_10": 0.001907234337140879
+          }
+        },
+        "cart_fill_vs_browse": {
+          "scored_visitors": 1605,
+          "both_hit": 28,
+          "candidate_only_gained": 3,
+          "baseline_only_lost": 397,
+          "both_missed": 1177,
+          "net_hits": -394,
+          "gained_by_candidate_rank_1_to_10": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "lost_by_baseline_rank_1_to_10": [
+            136,
+            61,
+            58,
+            32,
+            20,
+            17,
+            23,
+            18,
+            16,
+            16
+          ],
+          "baseline": {
+            "hits_at_10": 425,
+            "hit_rate_at_10": 0.26479750778816197,
+            "first_hit_counts_rank_1_to_10": [
+              150,
+              68,
+              61,
+              33,
+              21,
+              18,
+              24,
+              18,
+              16,
+              16
+            ],
+            "mrr_at_10": 0.14257924145774614
+          },
+          "candidate": {
+            "hits_at_10": 31,
+            "hit_rate_at_10": 0.019314641744548288,
+            "first_hit_counts_rank_1_to_10": [
+              19,
+              5,
+              1,
+              4,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            "mrr_at_10": 0.014420214607130496
+          },
+          "hit_rate_change_percentage_points": -24.54828660436137,
+          "mrr_at_10_delta": -0.12815902685061564,
+          "visitor_bootstrap": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 1605,
+            "hit_rate_delta_95_percentile": [
+              -0.2672897196261682,
+              -0.22429906542056074
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              -26.72897196261682,
+              -22.429906542056074
+            ]
+          }
+        }
+      }
+    }
+  },
+  "limits": "Offline matches to recorded cart events; recommendation exposures, causal lift and independent acceptance are unavailable.",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
