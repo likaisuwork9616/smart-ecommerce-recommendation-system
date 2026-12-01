@@ -35,7 +35,8 @@ class PopularFillOnlySlotTests(unittest.TestCase):
             },
         }
 
-        def replay(*args, observe_slots):
+        def replay(*args, observe_slots, inspect_fill_choice=None):
+            self.assertIsNone(inspect_fill_choice)
             for i, (source, a, b, targets) in enumerate(visits):
                 observe_slots(str(i), "20", targets, source, a, b, first_hit(a, targets), first_hit(b, targets))
             return prior

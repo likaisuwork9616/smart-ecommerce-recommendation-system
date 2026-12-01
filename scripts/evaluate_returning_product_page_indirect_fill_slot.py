@@ -31,7 +31,8 @@ def comparison(pairs):
             "mrr_at_10_delta": changes["net"] / (TOP_K * n)}
 
 
-def compare_month(month, replay, journey_path, coverage, archived, *, on_gain=None, on_change=None):
+def compare_month(month, replay, journey_path, coverage, archived, *, on_gain=None, on_change=None,
+                  inspect_fill_choice=None):
     actions = Counter()
     versus_baseline = Counter()
     versus_unrestricted = Counter()
@@ -64,7 +65,8 @@ def compare_month(month, replay, journey_path, coverage, archived, *, on_gain=No
         seats = [ranking[-1] if ranking else None for ranking in (original, unrestricted, guarded)]
         digest_row(slots, [visitor, seed, source, *seats, baseline_rank, unrestricted_rank, guarded_rank])
 
-    prior = replay_unrestricted(month, replay, journey_path, coverage, observe_slots=observe)
+    prior = replay_unrestricted(month, replay, journey_path, coverage, observe_slots=observe,
+                                inspect_fill_choice=inspect_fill_choice)
     if prior != archived:
         raise ValueError(f"{month} original unrestricted-seat replay differs from the archived report")
     n = prior["eligible_visitors"]

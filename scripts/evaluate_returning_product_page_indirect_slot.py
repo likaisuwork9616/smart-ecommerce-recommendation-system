@@ -19,7 +19,7 @@ OUTPUT = ROOT / "reports/mainline/recommendation_returning_product_page_indirect
 SOURCES = ("direct_co_browse", "popularity_fill")
 
 
-def replace_tenth(seed, original, neighbors, views):
+def replace_tenth(seed, original, neighbors, views, *, inspect_fill_choice=None):
     """Choose using training data alone. Neighbors are sets of distinct positive-pair items."""
     if not original:
         return original
@@ -34,10 +34,12 @@ def replace_tenth(seed, original, neighbors, views):
     if not bridges:
         return original
     replacement = min(bridges, key=lambda item: (-bridges[item], -views[item], int(item)))
+    if inspect_fill_choice is not None and original[-1] not in direct:
+        inspect_fill_choice(seed, replacement, bridges, views)
     return (*original[:-1], replacement)
 
 
-def compare_month(month, replay, journey_path, previous, *, observe_slots=None):
+def compare_month(month, replay, journey_path, previous, *, observe_slots=None, inspect_fill_choice=None):
     baseline_ranks = []
     candidate_ranks = []
     pairs = Counter()
@@ -60,7 +62,7 @@ def compare_month(month, replay, journey_path, previous, *, observe_slots=None):
 
         @lru_cache(maxsize=None)
         def candidate(seed, original):
-            return replace_tenth(seed, original, neighbors, views)
+            return replace_tenth(seed, original, neighbors, views, inspect_fill_choice=inspect_fill_choice)
 
         def record(visitor, seed, targets, home_rank, original):
             ranking = candidate(seed, original)

@@ -27,7 +27,7 @@
 
 單看商品頁，讓間接配對替換第十席，七月多猜中 5 人的下一件，八月少猜中 13 人。若原第十席是熱門補位才換，七月比原榜多猜中 14 人，八月多 4 人，兩月都保住原有命中。[商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs) · [不分來源換第十席](#returning-product-page-indirect-slot) · [只換熱門補位的第十席](#returning-product-page-indirect-fill-slot)
 
-這 18 次新增分別猜中 18 件不同商品。把沒猜中的也算進來，兩月共換入 1,164 件不同商品，最常入選的三件合計占了 123 次，三件都沒猜中。[新增命中的商品分布](#returning-product-page-fill-gain-concentration) · [全部換席的商品分布](#returning-product-page-fill-selection-distribution)
+這 18 次新增分別猜中 18 件不同商品。把沒猜中的也算進來，兩月共換入 1,164 件不同商品。最常入選的三件合計占了 123 次，三件都沒猜中。其中 110 次是共同中介商品數打平後，靠訓練期瀏覽量勝出。[新增命中的商品分布](#returning-product-page-fill-gain-concentration) · [全部換席的商品分布](#returning-product-page-fill-selection-distribution) · [三件商品為什麼反覆入選](#returning-product-page-fill-top-three-decisions)
 
 **新增首位命中。** 訪客上次看商品 303，距八月初約 43.86 天，回訪時又先看了它。兩榜原本都在第十名猜中，前移後都在第一名猜中。
 
@@ -458,7 +458,24 @@
 | 八月 | 846 | 601 件 | 4（0.47%） | 123（14.54%） | 97 件 |
 | 兩月合計 | 1,844 | 1,164 件 | 18（0.98%） | 223（12.09%） | 246 件 |
 
-**兩月最常入選的三件商品都沒命中。** S287 在七月入選 29 次、八月 38 次，共 67 次。其次是 S012（35 次）與 S065（21 次）。合計有 246 件商品入選至少兩次卻從未命中，占去 893 次換席（48.43%）。下一步值得查這三件是從哪些首看商品被選出，以及多少次是靠共同中介商品數領先、多少次是靠同分時的熱門度勝出。[統計口徑、分布與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-fill-selection-distribution) · [彙總報告](reports/mainline/recommendation_returning_product_page_fill_selection_distribution_20261130.json)
+**兩月最常入選的三件商品都沒命中。** S287 在七月入選 29 次、八月 38 次，共 67 次。其次是 S012（35 次）與 S065（21 次）。合計有 246 件商品入選至少兩次卻從未命中，占去 893 次換席（48.43%）。[統計口徑、分布與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-fill-selection-distribution) · [彙總報告](reports/mainline/recommendation_returning_product_page_fill_selection_distribution_20261130.json)
+
+<a id="returning-product-page-fill-top-three-decisions"></a>
+
+### S287、S012、S065 為什麼反覆排到第十席？
+
+**七、八月合計，三件商品有 110 次（89.43%）是在共同中介商品數並列第一時，靠訓練期瀏覽量拿到第十席。** 剩下 13 次由中介數單獨領先。每次都有其他候選，沒有一次需要用商品編號打破平手。這裡的「中介商品」指在月初前的共同瀏覽紀錄裡，同時和首看商品、候選商品都有直接配對的商品。
+
+| 換入商品 | 入選次數 | 不同首看商品 | 中介數單獨領先 | 同分後靠瀏覽量勝出 | 猜中下一件 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S287 | 67 | 57 | 9 | 58 | 0 |
+| S012 | 35 | 34 | 2 | 33 | 0 |
+| S065 | 21 | 20 | 2 | 19 | 0 |
+| 合計（首看商品去重） | **123** | **110** | **13** | **110** | **0** |
+
+同一組「首看商品 → 換入商品」最多只出現 3 次。熱門度能在許多不同的商品頁把同一件候選推到第十席。例如八月首看 R073 時，1,549 件候選都只有 1 件共同中介。S012 憑訓練期的 1,002 次瀏覽勝出，這位訪客接著看了別件商品。
+
+目前商品頁沿用原榜。下一步可把全部 1,844 次換席按決勝原因分組，看 18 次新增命中分別出自哪一組，再判斷是否值得改同分規則。[逐月結果與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-fill-top-three-decisions) · [匿名首看商品與決勝明細](reports/mainline/recommendation_returning_product_page_fill_top_three_routes_20261201.csv)
 
 <a id="returning-home-acceptance"></a>
 

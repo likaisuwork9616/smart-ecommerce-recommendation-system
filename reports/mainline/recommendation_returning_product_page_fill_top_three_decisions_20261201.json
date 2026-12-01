@@ -1,0 +1,377 @@
+{
+  "role": "July and August 2015 development diagnosis of the three most selected fill-only tenth seats",
+  "selection_reference": "reports/mainline/recommendation_returning_product_page_fill_selection_distribution_20261130.json",
+  "selection_detail_csv_sha256": "affed3042e562104b2f49e9dc1daa60d659ac5b32d08b3d39d33e57e7d182f03",
+  "detail_csv": "reports/mainline/recommendation_returning_product_page_fill_top_three_routes_20261201.csv",
+  "detail_csv_sha256": "0597c0112291a99f5d48c814c0c35ea61663e7adaa71623da52438ec50228e94",
+  "rules": {
+    "focus": "Three most selected inserted products in the pooled development fill-only replay.",
+    "population": "One selection per actual replacement with a focused winner per eligible returning visitor per month. Pooling adds visitor-months. Each monthly seed-to-winner route uses the frozen training graph.",
+    "eligibility": "Positive two-hop candidates excluding the seed, direct neighbors and the original ten. The original tenth must be popularity fill.",
+    "deciding_rule": "only_candidate: no eligible alternative; bridge_count: sole maximum number of distinct common training neighbors among multiple candidates; popularity: multiple bridge leaders, unique highest training view count; numeric_id: smallest numeric item ID among highest-view bridge leaders.",
+    "route_columns": "best_other_bridges is empty when no alternative exists. top_bridge_candidates and top_popularity_finalists include the winner. Counts of deciding rules and bridge strengths are weighted by selections.",
+    "aliases": "Reuse P and S item aliases from the all-selection report. R aliases index remaining focused-route seeds by ascending numeric ID across both months. CSV uses UTF-8 and canonical LF."
+  },
+  "focus_items": [
+    "S287",
+    "S012",
+    "S065"
+  ],
+  "months": {
+    "2015-07": {
+      "all_three": {
+        "selections": 56,
+        "inserted_hits": 0,
+        "distinct_seeds": 50,
+        "largest_seed_selections": 3,
+        "largest_seeds": [
+          "R090"
+        ],
+        "deciding_rule_counts": {
+          "only_candidate": 0,
+          "bridge_count": 6,
+          "popularity": 50,
+          "numeric_id": 0
+        },
+        "winning_bridge_counts": {
+          "1": 20,
+          "2": 13,
+          "3": 16,
+          "4": 3,
+          "6": 1,
+          "7": 3
+        }
+      },
+      "items": {
+        "S287": {
+          "selections": 29,
+          "inserted_hits": 0,
+          "distinct_seeds": 24,
+          "largest_seed_selections": 3,
+          "largest_seeds": [
+            "R090"
+          ],
+          "deciding_rule_counts": {
+            "only_candidate": 0,
+            "bridge_count": 4,
+            "popularity": 25,
+            "numeric_id": 0
+          },
+          "winning_bridge_counts": {
+            "1": 2,
+            "2": 8,
+            "3": 13,
+            "4": 2,
+            "6": 1,
+            "7": 3
+          }
+        },
+        "S012": {
+          "selections": 20,
+          "inserted_hits": 0,
+          "distinct_seeds": 19,
+          "largest_seed_selections": 2,
+          "largest_seeds": [
+            "R085"
+          ],
+          "deciding_rule_counts": {
+            "only_candidate": 0,
+            "bridge_count": 2,
+            "popularity": 18,
+            "numeric_id": 0
+          },
+          "winning_bridge_counts": {
+            "1": 15,
+            "2": 2,
+            "3": 2,
+            "4": 1
+          }
+        },
+        "S065": {
+          "selections": 7,
+          "inserted_hits": 0,
+          "distinct_seeds": 7,
+          "largest_seed_selections": 1,
+          "largest_seeds": [
+            "R002",
+            "R009",
+            "R027",
+            "R031",
+            "R046",
+            "R057",
+            "R066"
+          ],
+          "deciding_rule_counts": {
+            "only_candidate": 0,
+            "bridge_count": 0,
+            "popularity": 7,
+            "numeric_id": 0
+          },
+          "winning_bridge_counts": {
+            "1": 3,
+            "2": 3,
+            "3": 1
+          }
+        }
+      },
+      "eligible_visitors": 5110,
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "three_rank_tens_and_first_hits_sha256": "6934976b4551884cbbe2411ac72332a91c09fe2e7f3106267b16f84b26b4b888",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      }
+    },
+    "2015-08": {
+      "all_three": {
+        "selections": 67,
+        "inserted_hits": 0,
+        "distinct_seeds": 63,
+        "largest_seed_selections": 2,
+        "largest_seeds": [
+          "R015",
+          "R033",
+          "R055",
+          "R105"
+        ],
+        "deciding_rule_counts": {
+          "only_candidate": 0,
+          "bridge_count": 7,
+          "popularity": 60,
+          "numeric_id": 0
+        },
+        "winning_bridge_counts": {
+          "1": 28,
+          "2": 17,
+          "3": 11,
+          "4": 8,
+          "5": 1,
+          "6": 1,
+          "7": 1
+        }
+      },
+      "items": {
+        "S287": {
+          "selections": 38,
+          "inserted_hits": 0,
+          "distinct_seeds": 34,
+          "largest_seed_selections": 2,
+          "largest_seeds": [
+            "R015",
+            "R033",
+            "R055",
+            "R105"
+          ],
+          "deciding_rule_counts": {
+            "only_candidate": 0,
+            "bridge_count": 5,
+            "popularity": 33,
+            "numeric_id": 0
+          },
+          "winning_bridge_counts": {
+            "1": 6,
+            "2": 15,
+            "3": 9,
+            "4": 6,
+            "5": 1,
+            "6": 1
+          }
+        },
+        "S012": {
+          "selections": 15,
+          "inserted_hits": 0,
+          "distinct_seeds": 15,
+          "largest_seed_selections": 1,
+          "largest_seeds": [
+            "R011",
+            "R019",
+            "R023",
+            "R029",
+            "R035",
+            "R037",
+            "R041",
+            "R044",
+            "R072",
+            "R073",
+            "R082",
+            "R086",
+            "R094",
+            "R096",
+            "R098"
+          ],
+          "deciding_rule_counts": {
+            "only_candidate": 0,
+            "bridge_count": 0,
+            "popularity": 15,
+            "numeric_id": 0
+          },
+          "winning_bridge_counts": {
+            "1": 14,
+            "2": 1
+          }
+        },
+        "S065": {
+          "selections": 14,
+          "inserted_hits": 0,
+          "distinct_seeds": 14,
+          "largest_seed_selections": 1,
+          "largest_seeds": [
+            "R026",
+            "R027",
+            "R034",
+            "R036",
+            "R051",
+            "R061",
+            "R074",
+            "R076",
+            "R087",
+            "R089",
+            "R091",
+            "R099",
+            "R102",
+            "R106"
+          ],
+          "deciding_rule_counts": {
+            "only_candidate": 0,
+            "bridge_count": 2,
+            "popularity": 12,
+            "numeric_id": 0
+          },
+          "winning_bridge_counts": {
+            "1": 8,
+            "2": 1,
+            "3": 2,
+            "4": 2,
+            "7": 1
+          }
+        }
+      },
+      "eligible_visitors": 5045,
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "three_rank_tens_and_first_hits_sha256": "83b8af1e3e4904f92f2a3f07603d76d35f9898f8711623ec7772050fcf9fabeb",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      }
+    }
+  },
+  "pooled_visitor_months": {
+    "all_three": {
+      "selections": 123,
+      "inserted_hits": 0,
+      "distinct_seeds": 110,
+      "largest_seed_selections": 3,
+      "largest_seeds": [
+        "R090"
+      ],
+      "deciding_rule_counts": {
+        "only_candidate": 0,
+        "bridge_count": 13,
+        "popularity": 110,
+        "numeric_id": 0
+      },
+      "winning_bridge_counts": {
+        "1": 48,
+        "2": 30,
+        "3": 27,
+        "4": 11,
+        "5": 1,
+        "6": 2,
+        "7": 4
+      }
+    },
+    "items": {
+      "S287": {
+        "selections": 67,
+        "inserted_hits": 0,
+        "distinct_seeds": 57,
+        "largest_seed_selections": 3,
+        "largest_seeds": [
+          "R090"
+        ],
+        "deciding_rule_counts": {
+          "only_candidate": 0,
+          "bridge_count": 9,
+          "popularity": 58,
+          "numeric_id": 0
+        },
+        "winning_bridge_counts": {
+          "1": 8,
+          "2": 23,
+          "3": 22,
+          "4": 8,
+          "5": 1,
+          "6": 2,
+          "7": 3
+        }
+      },
+      "S012": {
+        "selections": 35,
+        "inserted_hits": 0,
+        "distinct_seeds": 34,
+        "largest_seed_selections": 2,
+        "largest_seeds": [
+          "R085"
+        ],
+        "deciding_rule_counts": {
+          "only_candidate": 0,
+          "bridge_count": 2,
+          "popularity": 33,
+          "numeric_id": 0
+        },
+        "winning_bridge_counts": {
+          "1": 29,
+          "2": 3,
+          "3": 2,
+          "4": 1
+        }
+      },
+      "S065": {
+        "selections": 21,
+        "inserted_hits": 0,
+        "distinct_seeds": 20,
+        "largest_seed_selections": 2,
+        "largest_seeds": [
+          "R027"
+        ],
+        "deciding_rule_counts": {
+          "only_candidate": 0,
+          "bridge_count": 2,
+          "popularity": 19,
+          "numeric_id": 0
+        },
+        "winning_bridge_counts": {
+          "1": 11,
+          "2": 4,
+          "3": 3,
+          "4": 2,
+          "7": 1
+        }
+      }
+    }
+  },
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
