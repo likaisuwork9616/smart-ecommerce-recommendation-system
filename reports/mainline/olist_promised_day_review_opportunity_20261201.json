@@ -1,0 +1,111 @@
+{
+  "role": "Retrospective snapshot event-time opportunity before evaluating review scores; no contact or dispatch.",
+  "months": {
+    "2017-12": {
+      "original_approval_orders": 5832,
+      "checkpoint_states": {
+        "no_promise": 0,
+        "before_approval": 0,
+        "at_or_after_h60": 13,
+        "invalid_delivery_clock": 0,
+        "unpositionable_answer_clock": 0,
+        "delivered_by_checkpoint": 5217,
+        "answered_by_checkpoint": 3,
+        "no_delivery_by_checkpoint": 599
+      },
+      "opportunities": {
+        "promised_day": 599,
+        "late_at_delivery": 140
+      },
+      "both_flags_on_same_orders": {
+        "both": 140,
+        "promised_day_only": 459,
+        "delivery_only": 0,
+        "neither": 5233
+      },
+      "promised_day_with_no_delivery_timestamp": 156
+    },
+    "2018-02": {
+      "original_approval_orders": 6706,
+      "checkpoint_states": {
+        "no_promise": 0,
+        "before_approval": 1,
+        "at_or_after_h60": 11,
+        "invalid_delivery_clock": 2,
+        "unpositionable_answer_clock": 0,
+        "delivered_by_checkpoint": 5634,
+        "answered_by_checkpoint": 13,
+        "no_delivery_by_checkpoint": 1045
+      },
+      "opportunities": {
+        "promised_day": 1045,
+        "late_at_delivery": 202
+      },
+      "both_flags_on_same_orders": {
+        "both": 202,
+        "promised_day_only": 843,
+        "delivery_only": 0,
+        "neither": 5661
+      },
+      "promised_day_with_no_delivery_timestamp": 163
+    },
+    "2018-04": {
+      "original_approval_orders": 6778,
+      "checkpoint_states": {
+        "no_promise": 0,
+        "before_approval": 0,
+        "at_or_after_h60": 2,
+        "invalid_delivery_clock": 15,
+        "unpositionable_answer_clock": 0,
+        "delivered_by_checkpoint": 6316,
+        "answered_by_checkpoint": 4,
+        "no_delivery_by_checkpoint": 441
+      },
+      "opportunities": {
+        "promised_day": 441,
+        "late_at_delivery": 106
+      },
+      "both_flags_on_same_orders": {
+        "both": 106,
+        "promised_day_only": 335,
+        "delivery_only": 0,
+        "neither": 6337
+      },
+      "promised_day_with_no_delivery_timestamp": 135
+    }
+  },
+  "all_three_months": {
+    "original_approval_orders": 19316,
+    "checkpoint_states": {
+      "no_promise": 0,
+      "before_approval": 1,
+      "at_or_after_h60": 26,
+      "invalid_delivery_clock": 17,
+      "unpositionable_answer_clock": 0,
+      "delivered_by_checkpoint": 17167,
+      "answered_by_checkpoint": 20,
+      "no_delivery_by_checkpoint": 2085
+    },
+    "opportunities": {
+      "promised_day": 2085,
+      "late_at_delivery": 448
+    },
+    "both_flags_on_same_orders": {
+      "both": 448,
+      "promised_day_only": 1637,
+      "delivery_only": 0,
+      "neither": 17231
+    },
+    "promised_day_with_no_delivery_timestamp": 454
+  },
+  "comparison": {
+    "original": "At recorded delivery, strictly after the promised calendar date, unanswered and inside H60.",
+    "candidate": "First local midnight after the snapshot promised date. Must be at or after approval and before approval+60 days, with no delivery or answer recorded on or before that instant. Exclude unpositionable answer clocks and delivery-before-approval anomalies. Missing delivery timestamps mean no recorded delivery; report separately.",
+    "future_truth": "Same original first usable answer, 1-2 vs 4-5; report all opportunities separately from known binary outcomes. Count the added and lost low-star orders on the same complete approval-month roster.",
+    "time_and_sensitivity": "Compare time earlier among known low stars with both flags and time remaining for added low stars. Report how many extra low and high stars have no delivery timestamp, and the net with them removed.",
+    "interpretation": "The final promised date and event timestamps lack historical revision and ingestion evidence. Neither flag is a notification budget, a causal service effect, or approval-time prediction."
+  },
+  "fitted_models": 0,
+  "outcome_comparisons_scored": 0,
+  "holdout_orders_scored": 0
+}
