@@ -1,0 +1,556 @@
+{
+  "study": "Distinct products and concentration of ranked slots across all frozen single-product development queries",
+  "contract": "docs/contracts/product_page_category_development_v1.json",
+  "paired_score_reference": "reports/mainline/recommendation_product_page_category_scoring_development_20261201.json",
+  "rules": {
+    "opportunity": "One appearance on a ten-item list for one historical query. Each item occurs at most once per list. Repeated visits count again. These are offline ranking opportunities, not logged impressions.",
+    "G": "Training-period global popularity for cold seeds; original C1 direct ranks followed by global popularity for warm seeds.",
+    "W": "Preserve direct co-view ranks; then use same-category popularity followed by global popularity.",
+    "denominator": "All distinct items with a qualified training-period view in the frozen monthly catalog. The seed may be outside this catalog. Coverage uses distinct recommended products, not seed counts.",
+    "head": "Take exactly min(K, observed products) in descending appearance count. Only counts are used. Choosing different products tied at the boundary cannot change the sum. The reported tie count includes all products at the boundary frequency. Source-specific fractions use slots for that source as their denominator.",
+    "source_overlap": "One product can appear from different sources across different queries."
+  },
+  "months": {
+    "2015-06": {
+      "scored_queries": 214724,
+      "distinct_input_seeds": 53954,
+      "distinct_cold_input_seeds": 15662,
+      "distinct_warm_input_seeds": 38292,
+      "trained_view_products": 113345,
+      "arms": {
+        "G": {
+          "slot_occurrences": 2147240,
+          "distinct_ranked_products": 31576,
+          "fraction_of_training_catalog_ever_ranked": 0.27858308703515816,
+          "top_10": {
+            "items_counted": 10,
+            "slot_occurrences": 783872,
+            "share_of_slots": 0.3650602634079097,
+            "cutoff_occurrences_per_item": 49908,
+            "items_tied_at_cutoff": 1
+          },
+          "top_100": {
+            "items_counted": 100,
+            "slot_occurrences": 955093,
+            "share_of_slots": 0.44480030178275365,
+            "cutoff_occurrences_per_item": 1147,
+            "items_tied_at_cutoff": 2
+          },
+          "by_source": {
+            "direct_co_view": {
+              "slot_occurrences": 1383298,
+              "share_of_arm_slots": 0.6442214191240849,
+              "distinct_ranked_products": 31576,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 47185,
+                "share_of_slots": 0.03411050981061203,
+                "cutoff_occurrences_per_item": 3395,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 195362,
+                "share_of_slots": 0.14122914946743217,
+                "cutoff_occurrences_per_item": 1137,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "category_popularity": {
+              "slot_occurrences": 0,
+              "share_of_arm_slots": 0.0,
+              "distinct_ranked_products": 0,
+              "top_10_within_source": {
+                "items_counted": 0,
+                "slot_occurrences": 0,
+                "share_of_slots": null,
+                "cutoff_occurrences_per_item": null,
+                "items_tied_at_cutoff": 0
+              },
+              "top_100_within_source": {
+                "items_counted": 0,
+                "slot_occurrences": 0,
+                "share_of_slots": null,
+                "cutoff_occurrences_per_item": null,
+                "items_tied_at_cutoff": 0
+              }
+            },
+            "global_popularity": {
+              "slot_occurrences": 763942,
+              "share_of_arm_slots": 0.35577858087591513,
+              "distinct_ranked_products": 10,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 763942,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 49780,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 763942,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 49780,
+                "items_tied_at_cutoff": 1
+              }
+            }
+          }
+        },
+        "W": {
+          "slot_occurrences": 2147240,
+          "distinct_ranked_products": 34545,
+          "fraction_of_training_catalog_ever_ranked": 0.30477744938021084,
+          "top_10": {
+            "items_counted": 10,
+            "slot_occurrences": 217065,
+            "share_of_slots": 0.10109023676906168,
+            "cutoff_occurrences_per_item": 14009,
+            "items_tied_at_cutoff": 1
+          },
+          "top_100": {
+            "items_counted": 100,
+            "slot_occurrences": 419518,
+            "share_of_slots": 0.19537545872841414,
+            "cutoff_occurrences_per_item": 1469,
+            "items_tied_at_cutoff": 1
+          },
+          "by_source": {
+            "direct_co_view": {
+              "slot_occurrences": 1383298,
+              "share_of_arm_slots": 0.6442214191240849,
+              "distinct_ranked_products": 31576,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 47185,
+                "share_of_slots": 0.03411050981061203,
+                "cutoff_occurrences_per_item": 3395,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 195362,
+                "share_of_slots": 0.14122914946743217,
+                "cutoff_occurrences_per_item": 1137,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "category_popularity": {
+              "slot_occurrences": 568813,
+              "share_of_arm_slots": 0.264904249175686,
+              "distinct_ranked_products": 7874,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 10229,
+                "share_of_slots": 0.01798306297500233,
+                "cutoff_occurrences_per_item": 959,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 73248,
+                "share_of_slots": 0.12877342817410994,
+                "cutoff_occurrences_per_item": 573,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "global_popularity": {
+              "slot_occurrences": 195129,
+              "share_of_arm_slots": 0.09087433170022913,
+              "distinct_ranked_products": 10,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 195129,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 13881,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 195129,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 13881,
+                "items_tied_at_cutoff": 1
+              }
+            }
+          }
+        }
+      },
+      "distinct_product_overlap": {
+        "G_only": 0,
+        "W_only": 2969,
+        "both": 31576,
+        "union": 34545
+      },
+      "distinct_visitors": 70779,
+      "verification": {
+        "paired_file_sha256": "eb0e5897df53ec7f141603be756689338a1d2bd6cbc9796a7ce5f394a23fc1ba",
+        "single_page_roster_sha256": "72164bd033ffd2d7c864394b1ba7d8d7cd504188e9f8de41978da83d89155e66",
+        "temperature_sha256": "aca1c4177c40ed7752e2ef9e4eb9402436aee24f01fe6b94a30379f1d4701c88",
+        "ordered_rankings_sources_and_first_hits_sha256": "d2250d4f00703c1dbfc500758acba237887f29da92843dbda567ab95bc8ead33",
+        "training_catalog_sha256": "c59aed30254db81436ba31033e5347fd38e7ee50926b5d1a9855a2de9438c5c4"
+      }
+    },
+    "2015-07": {
+      "scored_queries": 229186,
+      "distinct_input_seeds": 58433,
+      "distinct_cold_input_seeds": 12142,
+      "distinct_warm_input_seeds": 46291,
+      "trained_view_products": 161912,
+      "arms": {
+        "G": {
+          "slot_occurrences": 2291860,
+          "distinct_ranked_products": 41662,
+          "fraction_of_training_catalog_ever_ranked": 0.2573126142595978,
+          "top_10": {
+            "items_counted": 10,
+            "slot_occurrences": 708833,
+            "share_of_slots": 0.30928285322838217,
+            "cutoff_occurrences_per_item": 47906,
+            "items_tied_at_cutoff": 1
+          },
+          "top_100": {
+            "items_counted": 100,
+            "slot_occurrences": 898065,
+            "share_of_slots": 0.3918498512125522,
+            "cutoff_occurrences_per_item": 1258,
+            "items_tied_at_cutoff": 1
+          },
+          "by_source": {
+            "direct_co_view": {
+              "slot_occurrences": 1602168,
+              "share_of_arm_slots": 0.6990688785527912,
+              "distinct_ranked_products": 41662,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 52924,
+                "share_of_slots": 0.03303274063643763,
+                "cutoff_occurrences_per_item": 3121,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 212305,
+                "share_of_slots": 0.13251107249676689,
+                "cutoff_occurrences_per_item": 1212,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "category_popularity": {
+              "slot_occurrences": 0,
+              "share_of_arm_slots": 0.0,
+              "distinct_ranked_products": 0,
+              "top_10_within_source": {
+                "items_counted": 0,
+                "slot_occurrences": 0,
+                "share_of_slots": null,
+                "cutoff_occurrences_per_item": null,
+                "items_tied_at_cutoff": 0
+              },
+              "top_100_within_source": {
+                "items_counted": 0,
+                "slot_occurrences": 0,
+                "share_of_slots": null,
+                "cutoff_occurrences_per_item": null,
+                "items_tied_at_cutoff": 0
+              }
+            },
+            "global_popularity": {
+              "slot_occurrences": 689692,
+              "share_of_arm_slots": 0.3009311214472088,
+              "distinct_ranked_products": 10,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 689692,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 43406,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 689692,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 43406,
+                "items_tied_at_cutoff": 1
+              }
+            }
+          }
+        },
+        "W": {
+          "slot_occurrences": 2291860,
+          "distinct_ranked_products": 44345,
+          "fraction_of_training_catalog_ever_ranked": 0.2738833440387371,
+          "top_10": {
+            "items_counted": 10,
+            "slot_occurrences": 132270,
+            "share_of_slots": 0.057712949307549326,
+            "cutoff_occurrences_per_item": 11062,
+            "items_tied_at_cutoff": 1
+          },
+          "top_100": {
+            "items_counted": 100,
+            "slot_occurrences": 391575,
+            "share_of_slots": 0.17085467698725054,
+            "cutoff_occurrences_per_item": 1679,
+            "items_tied_at_cutoff": 1
+          },
+          "by_source": {
+            "direct_co_view": {
+              "slot_occurrences": 1602168,
+              "share_of_arm_slots": 0.6990688785527912,
+              "distinct_ranked_products": 41662,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 52924,
+                "share_of_slots": 0.03303274063643763,
+                "cutoff_occurrences_per_item": 3121,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 212305,
+                "share_of_slots": 0.13251107249676689,
+                "cutoff_occurrences_per_item": 1212,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "category_popularity": {
+              "slot_occurrences": 586985,
+              "share_of_arm_slots": 0.25611730210396794,
+              "distinct_ranked_products": 8344,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 38141,
+                "share_of_slots": 0.06497781033586889,
+                "cutoff_occurrences_per_item": 2839,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 121786,
+                "share_of_slots": 0.20747719277323953,
+                "cutoff_occurrences_per_item": 640,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "global_popularity": {
+              "slot_occurrences": 102707,
+              "share_of_arm_slots": 0.044813819343240864,
+              "distinct_ranked_products": 10,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 102707,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 8329,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 102707,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 8329,
+                "items_tied_at_cutoff": 1
+              }
+            }
+          }
+        }
+      },
+      "distinct_product_overlap": {
+        "G_only": 0,
+        "W_only": 2683,
+        "both": 41662,
+        "union": 44345
+      },
+      "distinct_visitors": 78127,
+      "verification": {
+        "paired_file_sha256": "09dff9ab76e2194e2575da628c2080cb7a984c754ffe482ecf950c58efd8877e",
+        "single_page_roster_sha256": "8fca583d267c54fd55a3b34450dee005c8e0b55301a688af7efdb32264568661",
+        "temperature_sha256": "086f5f8df66a78a169b12fcef473ec65c6dc3fad1661cd4377d888c34c43985d",
+        "ordered_rankings_sources_and_first_hits_sha256": "0226255b0012a1607527c649522cdc68b453ee1e5e6c8c375cadc0f9c0d594a4",
+        "training_catalog_sha256": "4a8bc0bd96a2f412b2ecaff2e88c34913234e2ab8bf961bf00731c29e311f773"
+      }
+    },
+    "2015-08": {
+      "scored_queries": 166841,
+      "distinct_input_seeds": 48551,
+      "distinct_cold_input_seeds": 6729,
+      "distinct_warm_input_seeds": 41822,
+      "trained_view_products": 198946,
+      "arms": {
+        "G": {
+          "slot_occurrences": 1668410,
+          "distinct_ranked_products": 45337,
+          "fraction_of_training_catalog_ever_ranked": 0.2278859590039508,
+          "top_10": {
+            "items_counted": 10,
+            "slot_occurrences": 396641,
+            "share_of_slots": 0.23773592821908285,
+            "cutoff_occurrences_per_item": 25007,
+            "items_tied_at_cutoff": 1
+          },
+          "top_100": {
+            "items_counted": 100,
+            "slot_occurrences": 544321,
+            "share_of_slots": 0.3262513410972123,
+            "cutoff_occurrences_per_item": 898,
+            "items_tied_at_cutoff": 1
+          },
+          "by_source": {
+            "direct_co_view": {
+              "slot_occurrences": 1283289,
+              "share_of_arm_slots": 0.7691688493835448,
+              "distinct_ranked_products": 45337,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 43636,
+                "share_of_slots": 0.03400325257989432,
+                "cutoff_occurrences_per_item": 2627,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 162307,
+                "share_of_slots": 0.1264773562307477,
+                "cutoff_occurrences_per_item": 877,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "category_popularity": {
+              "slot_occurrences": 0,
+              "share_of_arm_slots": 0.0,
+              "distinct_ranked_products": 0,
+              "top_10_within_source": {
+                "items_counted": 0,
+                "slot_occurrences": 0,
+                "share_of_slots": null,
+                "cutoff_occurrences_per_item": null,
+                "items_tied_at_cutoff": 0
+              },
+              "top_100_within_source": {
+                "items_counted": 0,
+                "slot_occurrences": 0,
+                "share_of_slots": null,
+                "cutoff_occurrences_per_item": null,
+                "items_tied_at_cutoff": 0
+              }
+            },
+            "global_popularity": {
+              "slot_occurrences": 385121,
+              "share_of_arm_slots": 0.23083115061645518,
+              "distinct_ranked_products": 10,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 385121,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 23513,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 385121,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 23513,
+                "items_tied_at_cutoff": 1
+              }
+            }
+          }
+        },
+        "W": {
+          "slot_occurrences": 1668410,
+          "distinct_ranked_products": 47783,
+          "fraction_of_training_catalog_ever_ranked": 0.24018075256602295,
+          "top_10": {
+            "items_counted": 10,
+            "slot_occurrences": 105217,
+            "share_of_slots": 0.06306423481038834,
+            "cutoff_occurrences_per_item": 8661,
+            "items_tied_at_cutoff": 1
+          },
+          "top_100": {
+            "items_counted": 100,
+            "slot_occurrences": 268809,
+            "share_of_slots": 0.16111687175214726,
+            "cutoff_occurrences_per_item": 1055,
+            "items_tied_at_cutoff": 1
+          },
+          "by_source": {
+            "direct_co_view": {
+              "slot_occurrences": 1283289,
+              "share_of_arm_slots": 0.7691688493835448,
+              "distinct_ranked_products": 45337,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 43636,
+                "share_of_slots": 0.03400325257989432,
+                "cutoff_occurrences_per_item": 2627,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 162307,
+                "share_of_slots": 0.1264773562307477,
+                "cutoff_occurrences_per_item": 877,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "category_popularity": {
+              "slot_occurrences": 297435,
+              "share_of_arm_slots": 0.17827452484701004,
+              "distinct_ranked_products": 8074,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 8166,
+                "share_of_slots": 0.027454738009985376,
+                "cutoff_occurrences_per_item": 723,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 100,
+                "slot_occurrences": 50881,
+                "share_of_slots": 0.17106594718173718,
+                "cutoff_occurrences_per_item": 348,
+                "items_tied_at_cutoff": 1
+              }
+            },
+            "global_popularity": {
+              "slot_occurrences": 87686,
+              "share_of_arm_slots": 0.05255662576944516,
+              "distinct_ranked_products": 10,
+              "top_10_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 87686,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 6914,
+                "items_tied_at_cutoff": 1
+              },
+              "top_100_within_source": {
+                "items_counted": 10,
+                "slot_occurrences": 87686,
+                "share_of_slots": 1.0,
+                "cutoff_occurrences_per_item": 6914,
+                "items_tied_at_cutoff": 1
+              }
+            }
+          }
+        }
+      },
+      "distinct_product_overlap": {
+        "G_only": 0,
+        "W_only": 2446,
+        "both": 45337,
+        "union": 47783
+      },
+      "distinct_visitors": 62231,
+      "verification": {
+        "paired_file_sha256": "1a989af9acd709dda962af76d2297a98d7b08da5a3b81c38ceace00a9348824e",
+        "single_page_roster_sha256": "b1c02b7c553c97abb4f3526893339d696f0575aae4e5c0e23169ae0bb28f3dc4",
+        "temperature_sha256": "7f83d2fc00e13dce9277af36f7c8b6242831f4b7a2ad24d6a3828712237e4bf1",
+        "ordered_rankings_sources_and_first_hits_sha256": "81d19305649ca7f2c4a5183a1791c96afe7a031d1a1bafe1a0112690696601a8",
+        "training_catalog_sha256": "c0a631ba34051f85f4e3f5c74c328192538b07414f0933accec8a1286d08f6eb"
+      }
+    }
+  },
+  "new_fits": 0,
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
