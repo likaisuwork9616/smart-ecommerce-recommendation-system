@@ -93,7 +93,7 @@ def observations(events, end):
         yield make_observation(visitor, t, item_order(added), end, matches)
 
 
-def raw_roster(db, bounds):
+def raw_observations(db, bounds):
     """Independently group raw rows in SQL, choose the earliest transaction clock, and audit each label."""
     if bounds not in MONTHS.values():
         raise ValueError("Raw development window must be the fixed July or August ledger")
@@ -115,7 +115,6 @@ def raw_roster(db, bounds):
         SELECT a.v,a.t,a.seeds,f.opened,b.x,b.last,b.items FROM anchor a LEFT JOIN first_order f ON f.v=a.v
         LEFT JOIN baskets b ON b.v=a.v AND b.opened=f.opened ORDER BY a.v,b.x
     """, (role, start, end, GAP_MS, end, GAP_MS))
-    digest, counts = sha256(), Counter()
     for visitor, group in groupby(rows, key=itemgetter(0)):
         selected = list(group)
         _, t, raw_seeds, opened, _, _, _ = selected[0]
@@ -138,8 +137,14 @@ def raw_roster(db, bounds):
                 targets = item_order(selected[0][6].split(","))
                 has_seed = seeds[0] in targets
                 reason = "only_seed" if has_seed and len(targets) == 1 else "seed_and_other" if has_seed else "other_only"
-        counts[reason] += 1
-        digest_row(digest, [visitor, t, seeds, reason, opened, keys, last, targets])
+        yield Observation(visitor, t, seeds, reason, opened, keys, last, targets)
+
+
+def raw_roster(db, bounds):
+    digest, counts = sha256(), Counter()
+    for row in raw_observations(db, bounds):
+        counts[row.outcome] += 1
+        digest_row(digest, row.evidence())
     return {"all_visitors": sum(counts.values()), "outcomes": {k: counts[k] for k in REASONS}, "sha256": digest.hexdigest()}
 
 

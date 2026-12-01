@@ -1,0 +1,167 @@
+{
+  "scope": "First cart to next complete transaction, July and August historical development visitors.",
+  "definitions": {
+    "first_gained": "First ranked candidate hit when the reference missed every other purchased item.",
+    "remove_one": "Ignore one target product everywhere, retain all rankings and denominators, repeat for every observed target.",
+    "history": "Canonical events for the same visitor in [cart time minus 30 days, cart time). Action types can overlap."
+  },
+  "months": {
+    "2015-07": {
+      "eligible": 9429,
+      "scored": 314,
+      "cart_time_rankings_sources_targets_sha256": "fb41aff88431747f0528c30a8f05c9347b1880a2e82627d63558da2ae0ce512c",
+      "vs_reference": {
+        "purchase_fill": {
+          "gained": 51,
+          "lost": 0,
+          "net": 51,
+          "distinct_actual_other_products": 410,
+          "distinct_first_gained_products": 29,
+          "distinct_gained_seeds": 35,
+          "largest_five_first_gained_product_counts": [
+            21,
+            2,
+            2,
+            1,
+            1
+          ],
+          "largest_five_gained_seed_counts": [
+            17,
+            1,
+            1,
+            1,
+            1
+          ],
+          "gained_first_hit_source": {
+            "category": 23,
+            "cross_category": 28
+          },
+          "gained_first_target_seen_in_past_30_days": {
+            "any_action": 9,
+            "view": 9,
+            "addtocart": 0,
+            "transaction": 0
+          },
+          "gained_first_target_unseen_in_past_30_days": 42,
+          "worst_net_after_excluding_one_actual_product": 30,
+          "best_net_after_excluding_one_actual_product": 51
+        },
+        "cart_fill": {
+          "gained": 49,
+          "lost": 3,
+          "net": 46,
+          "distinct_actual_other_products": 410,
+          "distinct_first_gained_products": 28,
+          "distinct_gained_seeds": 33,
+          "largest_five_first_gained_product_counts": [
+            21,
+            2,
+            1,
+            1,
+            1
+          ],
+          "largest_five_gained_seed_counts": [
+            17,
+            1,
+            1,
+            1,
+            1
+          ],
+          "gained_first_hit_source": {
+            "category": 22,
+            "cross_category": 27
+          },
+          "gained_first_target_seen_in_past_30_days": {
+            "any_action": 9,
+            "view": 9,
+            "addtocart": 0,
+            "transaction": 0
+          },
+          "gained_first_target_unseen_in_past_30_days": 40,
+          "worst_net_after_excluding_one_actual_product": 25,
+          "best_net_after_excluding_one_actual_product": 47
+        }
+      }
+    },
+    "2015-08": {
+      "eligible": 8307,
+      "scored": 237,
+      "cart_time_rankings_sources_targets_sha256": "4d31f41d572fd87f525dc53f0e847f1a8fc5cfad69b3c0064ce538fa6867eced",
+      "vs_reference": {
+        "purchase_fill": {
+          "gained": 19,
+          "lost": 1,
+          "net": 18,
+          "distinct_actual_other_products": 386,
+          "distinct_first_gained_products": 16,
+          "distinct_gained_seeds": 19,
+          "largest_five_first_gained_product_counts": [
+            2,
+            2,
+            2,
+            1,
+            1
+          ],
+          "largest_five_gained_seed_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "gained_first_hit_source": {
+            "category": 10,
+            "cross_category": 9
+          },
+          "gained_first_target_seen_in_past_30_days": {
+            "any_action": 5,
+            "view": 4,
+            "addtocart": 2,
+            "transaction": 0
+          },
+          "gained_first_target_unseen_in_past_30_days": 14,
+          "worst_net_after_excluding_one_actual_product": 16,
+          "best_net_after_excluding_one_actual_product": 19
+        },
+        "cart_fill": {
+          "gained": 18,
+          "lost": 1,
+          "net": 17,
+          "distinct_actual_other_products": 386,
+          "distinct_first_gained_products": 14,
+          "distinct_gained_seeds": 18,
+          "largest_five_first_gained_product_counts": [
+            4,
+            2,
+            1,
+            1,
+            1
+          ],
+          "largest_five_gained_seed_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "gained_first_hit_source": {
+            "category": 5,
+            "cobuy": 1,
+            "cross_category": 12
+          },
+          "gained_first_target_seen_in_past_30_days": {
+            "any_action": 5,
+            "view": 5,
+            "addtocart": 0,
+            "transaction": 0
+          },
+          "gained_first_target_unseen_in_past_30_days": 13,
+          "worst_net_after_excluding_one_actual_product": 13,
+          "best_net_after_excluding_one_actual_product": 18
+        }
+      }
+    }
+  },
+  "formal_queries": 0,
+  "reserved_test_queries": 0
+}

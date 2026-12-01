@@ -27,6 +27,8 @@
 
 **在加購當下改用跨類優先的購買榜，七月猜中 54／314 人，八月猜中 30／237 人。** 與現行購買榜逐人比，七月新增 51、失去 0，八月新增 19、失去 1。和購物車的共同加購榜比較，也各淨多猜中 46 人和 17 人。兩個月的首次命中排名平均都有改善，八月優勢較小。這是歷史加購後的交易命中；實際增加多少成交仍需推薦曝光與分派紀錄。[逐月成對 95% 區間、比較規格與可服務範圍](docs/FIRST_CART_CROSS_PURCHASE.md#七八月逐人結果)
 
+七月有一件商品占了 51 次新增中的 21 次；八月 19 次新增裡，單件商品最多只占 2 次。從原始事件重算，再輪流從答案中拿掉一件商品，跨類榜相對現行購買榜最少仍各淨多猜中 **30 人、16 人**。[商品集中度與近 30 天互動](docs/FIRST_CART_CROSS_PURCHASE.md#改善集中在哪些商品)
+
 在公開頁籤切換月份，可以看各有多少人只買原商品、哪些交易超過觀察窗，以及三張榜各猜中幾人。八月還能逐項對照共同加購相較共同購買的新增、失去、命中率差與排名差。[七月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07) · [八月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08)
 
 ## 商品頁如何補滿十席

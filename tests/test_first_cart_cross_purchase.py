@@ -1,5 +1,6 @@
 import unittest
 
+from scripts.audit_first_cart_cross_gains import dependence
 from scripts.evaluate_first_cart_cross_purchase import compare, score_month
 from scripts.evaluate_first_cart_next_purchase import Observation
 from scripts.frozen_purchase_cross_model import FrozenPurchaseGraph
@@ -44,6 +45,21 @@ class FirstCartCrossPurchaseTests(unittest.TestCase):
             compare(self.records, self.graph, self.reference, lambda _, first: ('8', 'known', first))
         with self.assertRaisesRegex(ValueError, 'July or August'):
             score_month(None, '2015-09', {})
+
+    def test_removing_one_target_keeps_the_other_matching_items_and_all_visitors(self):
+        records = [
+            ('1', {'33', '34'}, [], [('33','cross_category'), ('34','category')], {'33': {'view','addtocart'}}),
+            ('2', {'33'}, [], [('33','cross_category')], {}),
+            ('3', {'34'}, [('34','popular')], [], {}),
+            ('4', {'34', '35'}, [('34','cobuy')], [('35','cross_category')], {}),
+        ]
+        audit = dependence(records)
+        self.assertEqual((audit['gained'], audit['lost'], audit['net']), (2, 1, 1))
+        self.assertEqual(audit['largest_five_first_gained_product_counts'], [2])
+        self.assertEqual(audit['worst_net_after_excluding_one_actual_product'], 0)
+        self.assertEqual(audit['best_net_after_excluding_one_actual_product'], 3)
+        self.assertEqual(audit['gained_first_target_seen_in_past_30_days'],
+                         {'any_action': 1, 'view': 1, 'addtocart': 1, 'transaction': 0})
 
 
 if __name__ == '__main__':
