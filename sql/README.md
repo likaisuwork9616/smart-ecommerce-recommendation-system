@@ -9,6 +9,7 @@ Olist 分析使用本機 MySQL 的 `olist_ecommerce` 資料庫。先依[環境�
 | [01_create_database.sql](01_create_database.sql) | 建立資料庫；資料表由CSV匯入程式建立 |
 | [02_basic_check.sql](02_basic_check.sql) | 確認目前資料表與九張表的筆數 |
 | [03_business_analysis.sql](03_business_analysis.sql) | 十項商業查詢：月份、營收、品類、付款、評論、配送、延遲、地區及平均客單價 |
+| [04_delivery_review_opportunity.sql](04_delivery_review_opportunity.sql) | 從訂單與評論重建首答、送達前後順序、晚到組與回答時間。MySQL 實際執行三列，共 51 個逐月計數與 CSV 分析相符。[分母與核對指令](../docs/OLIST_DELIVERY_REVIEW.md#delivery-review-sql) |
 
 啟動DBeaver：
 

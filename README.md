@@ -9,7 +9,7 @@
 | 跨類購買補進哪一席？ | [商品 21](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=21&mode=purchase&compare=cross)保留前六席共同購買，末四席各由兩位曾跨類購買的訓練訪客支持。[商品 94](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=94&mode=purchase&compare=cross&basis=same)沒有直接共同購買席，右榜前六席都靠跨類購買。左榜可切換現行購買或同類補位。 |
 | 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)列出新增、失去和區間。從[八月跨類救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)開始，可逐席切換跨類或共同加購的命中與擠失。 |
 | 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
-| SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
+| SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[送達與低星的 SQL](docs/OLIST_DELIVERY_REVIEW.md#delivery-review-sql)可重建 51 個逐月數字。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
 | 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [自選商品查跨類補位與可查範圍](#local-purchase-cross-category) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
 
 ## 從首頁熱門榜逛到商品頁

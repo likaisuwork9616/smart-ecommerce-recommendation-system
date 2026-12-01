@@ -52,3 +52,11 @@
 三個月合併後，1,807 張低星從送達到首答的中位時間是 **47.52 小時**。1 張在一小時內回答，76 張在一至 24 小時內，1,026 張在 24 至 72 小時內，704 張超過 72 小時。這是紀錄間的時間差，實際通知可用時間還取決於送達資料何時入庫。
 
 只看可評的低星與高星，晚到的 339 張裡有 109 張低星（32.15%），提早或承諾當日送達的 15,545 張裡有 1,698 張低星（10.92%）。晚到組的低星比例較高，但只涵蓋可觀察低星的 **109／1,807（6.03%）**。可執行 `python -m scripts.audit_delivery_review_reach --check` 核對。[逐月低星去向、回覆時間及兩組分母](../reports/mainline/olist_delivery_review_reach_20261201.json)
+
+<a id="delivery-review-sql"></a>
+
+## 用 MySQL 重建送達與首答順序
+
+查詢只用 `orders` 和 `order_reviews`。先依核准月選訂單，按訂單找第一筆可見回答，檢查 60 天內的重複評論鍵、評分、時間及同時首答，再把送達時間與回答時間逐單比對。最終每月回傳一列 17 個計數，包含原低星、送達後仍可觀察的低星、晚到組分母及四個回答時間區間。
+
+已在 MySQL 8.4.11 的唯讀一致快照執行三列。51 個數字與從原始 CSV 獨立重建的結果全部相同。可在 `olist_ecommerce` 執行 SQL，或在已啟動的專案資料庫執行 `python -m scripts.verify_delivery_review_sql --check`。[完整 SQL](../sql/04_delivery_review_opportunity.sql) · [三列實際結果](../reports/mainline/olist_delivery_review_sql_20261201.json)
