@@ -1,0 +1,86 @@
+{
+  "role": "Already-inspected Olist approval months; roster audit only, no ranking metric or model fit.",
+  "verified_sources": [
+    {
+      "bytes": 9033957,
+      "path": "data/raw/olist/olist_customers_dataset.csv",
+      "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2"
+    },
+    {
+      "bytes": 14451670,
+      "path": "data/raw/olist/olist_order_reviews_dataset.csv",
+      "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7"
+    },
+    {
+      "bytes": 17654914,
+      "path": "data/raw/olist/olist_orders_dataset.csv",
+      "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf"
+    }
+  ],
+  "months": {
+    "2017-12": {
+      "original_approval_orders": 5832,
+      "exclusive_order_states": {
+        "no_delivery_timestamp": 157,
+        "delivery_before_approval": 0,
+        "delivery_at_or_after_h60": 26,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 291,
+        "eligible_at_delivery": 5358
+      },
+      "eligible_known_low_1_2": 555,
+      "eligible_known_neutral_3": 447,
+      "eligible_known_high_4_5": 4282,
+      "eligible_unknown": 74,
+      "strict_scored_orders": 4837,
+      "strict_distinct_customers": 4794
+    },
+    "2018-02": {
+      "original_approval_orders": 6706,
+      "exclusive_order_states": {
+        "no_delivery_timestamp": 169,
+        "delivery_before_approval": 2,
+        "delivery_at_or_after_h60": 54,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 679,
+        "eligible_at_delivery": 5802
+      },
+      "eligible_known_low_1_2": 638,
+      "eligible_known_neutral_3": 551,
+      "eligible_known_high_4_5": 4531,
+      "eligible_unknown": 82,
+      "strict_scored_orders": 5169,
+      "strict_distinct_customers": 5094
+    },
+    "2018-04": {
+      "original_approval_orders": 6778,
+      "exclusive_order_states": {
+        "no_delivery_timestamp": 139,
+        "delivery_before_approval": 15,
+        "delivery_at_or_after_h60": 17,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 189,
+        "eligible_at_delivery": 6418
+      },
+      "eligible_known_low_1_2": 614,
+      "eligible_known_neutral_3": 482,
+      "eligible_known_high_4_5": 5264,
+      "eligible_unknown": 58,
+      "strict_scored_orders": 5878,
+      "strict_distinct_customers": 5833
+    }
+  },
+  "rules_for_following_score": {
+    "time": "At recorded customer delivery, before approval + 60 elapsed days, before any recorded answer. Orders with unpositionable answer timestamps are counted separately. Retain unknowns in the opportunity roster.",
+    "target": "Original first usable answer up to approval + 60 days, strictly after delivery. Low (1-2) versus high (4-5); neutral and unknown excluded only from rank metrics.",
+    "arms": "Frozen four-feature approval score carried to delivery versus signed calendar days: delivery date minus promised date. Larger scores rank earlier in both arms. No fitting of the delivery rule.",
+    "metrics": "For identical orders per approval month report AP, ROC-AUC, prevalence and paired deltas. Keep ties; use 2000 paired percentile resamples of customer_unique_id within each month, drawing clusters with replacement using NumPy default_rng(42), sorted customer keys. Report each month separately. Retain both negative and positive signed day values.",
+    "scope": "Estimate versions and first ingestion times are absent. The recorded delivery analysis describes a later decision point on a selected population. It cannot score undelivered orders or measure service intervention effects."
+  },
+  "ranking_metrics_computed": 0,
+  "new_fits": 0,
+  "holdout_orders_scored": 0
+}
