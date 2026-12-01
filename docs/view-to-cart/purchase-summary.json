@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "months": {
+    "2015-07": {
+      "first_carts": 9434,
+      "eligible": 9429,
+      "scored": 314,
+      "outcomes": {
+        "multiple_first_cart_items": 0,
+        "incomplete_follow_up": 5,
+        "no_next_transaction": 7211,
+        "tied_first_transactions": 0,
+        "transaction_extends_past_horizon": 1,
+        "only_seed": 1903,
+        "seed_and_other": 259,
+        "other_only": 55
+      },
+      "covered_eligible": 8900,
+      "covered_scored": 292,
+      "arms": {
+        "popular_purchase": {
+          "hits": 0,
+          "mrr": 0.0
+        },
+        "purchase_fill": {
+          "hits": 3,
+          "mrr": 0.009554140127388535
+        },
+        "cart_fill": {
+          "hits": 8,
+          "mrr": 0.021231422505307858
+        }
+      },
+      "cart_vs_purchase": {
+        "gained": 5,
+        "lost": 0,
+        "hit_rate_ci_pp": [
+          0.3184713375796179,
+          3.1847133757961785
+        ],
+        "mrr_delta": 0.011677282377919323,
+        "mrr_ci": [
+          -0.0,
+          0.025477707006369428
+        ]
+      }
+    },
+    "2015-08": {
+      "first_carts": 8315,
+      "eligible": 8307,
+      "scored": 237,
+      "outcomes": {
+        "multiple_first_cart_items": 0,
+        "incomplete_follow_up": 8,
+        "no_next_transaction": 6459,
+        "tied_first_transactions": 0,
+        "transaction_extends_past_horizon": 0,
+        "only_seed": 1611,
+        "seed_and_other": 196,
+        "other_only": 41
+      },
+      "covered_eligible": 7908,
+      "covered_scored": 225,
+      "arms": {
+        "popular_purchase": {
+          "hits": 7,
+          "mrr": 0.013361462728551337
+        },
+        "purchase_fill": {
+          "hits": 12,
+          "mrr": 0.026722925457102673
+        },
+        "cart_fill": {
+          "hits": 13,
+          "mrr": 0.04092827004219409
+        }
+      },
+      "cart_vs_purchase": {
+        "gained": 7,
+        "lost": 6,
+        "hit_rate_ci_pp": [
+          -2.5316455696202533,
+          3.375527426160337
+        ],
+        "mrr_delta": 0.014205344585091418,
+        "mrr_ci": [
+          -0.007735583684950774,
+          0.038124120956399436
+        ]
+      }
+    }
+  }
+}

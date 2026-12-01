@@ -22,8 +22,16 @@
 .replay .hit strong { display: block; color: var(--shared-text); }
 .finding { padding: .75rem 1rem; margin: .9rem 0; background: #edf3e4; border-left: 3px solid var(--forest); }
 .note { margin-top: .75rem; color: var(--muted); font-size: .92rem; }
+#purchase h3 { margin: 1.4rem 0 .55rem; color: var(--forest); font-size: 1.12rem; }
+.purchase-roster { margin-top: 1.25rem; border-block: 1px solid var(--line); }
+.purchase-roster summary { padding: .8rem 0; cursor: pointer; color: var(--forest); font-weight: 650; }
+.purchase-roster p, .purchase-roster table { margin-bottom: .8rem; }
+.purchase-links { margin-top: 1.2rem; color: var(--forest); }
+.purchase-links a { display: inline-block; padding-block: .3rem; text-underline-offset: .2em; }
+#purchase-effects td { white-space: nowrap; }
 @media (max-width: 520px) {
   .metrics th, .metrics td { padding: .55rem .24rem; font-size: .87rem; }
   .metrics th:first-child { max-width: 8em; }
   .view-picker button { padding: .42rem .52rem; font-size: .91rem; }
+  #purchase-effects td { white-space: normal; }
 }

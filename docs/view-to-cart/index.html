@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用七、八月資料查看同商品購物漏斗，並回放訪客首看後加購別件商品時兩張推薦榜的表現。">
+  <meta name="description" content="查看七、八月同商品購物漏斗、首看後加購的歷史回放，以及加購後下一筆交易的三榜成效。">
   <meta name="theme-color" content="#f3f6ee">
   <title>從瀏覽到加購｜Retailrocket 互動推薦展示</title>
   <link rel="stylesheet" href="../recommendation-demo/demo.css">
@@ -28,17 +28,18 @@
       <a href="../category-fill/">商品頁同類補位</a>
     </nav>
     <section class="intro" aria-labelledby="page-title">
-      <div><h1 id="page-title">從瀏覽到加購</h1><p class="intro-copy">訪客看了商品，後來加購的是同一件，還是推薦榜上的另一件？</p></div>
+      <div><h1 id="page-title">從瀏覽到加購</h1><p class="intro-copy">從首次瀏覽和首次加購兩個起點，看訪客接著加了什麼、買了什麼。</p></div>
       <div class="snapshot"><span>歷史事件開發回測</span><strong>2015 年 7、8 月</strong></div>
     </section>
     <section id="study" aria-labelledby="page-title" aria-busy="true">
       <p id="load-message" class="message" role="status">正在載入已核對的開發結果…</p>
-      <noscript><p>請開啟 JavaScript 切換結果，或從頁尾閱讀 GitHub 報告。</p></noscript>
+      <noscript><p>請開啟 JavaScript 切換結果。亦可直接查看<a href="../images/cart-to-purchase-july-august.png">加購後下一筆交易的兩月對照圖</a>，或從頁尾閱讀 GitHub 報告。</p></noscript>
       <div id="interactive" hidden>
         <div class="view-picker" role="group" aria-label="選擇分析">
           <button type="button" data-panel="funnel">同商品漏斗</button>
           <button type="button" data-panel="rankings">加購別件的預測</button>
           <button type="button" data-panel="replay">八月案例回放</button>
+          <button type="button" data-panel="purchase">加購後下一筆交易</button>
         </div>
         <div class="study-content">
           <div class="filters" id="month-filters">
@@ -75,6 +76,35 @@
               <tbody id="replay-rows"></tbody>
             </table>
             <p class="note">點任一席的商品可切換瀏覽、加購與購買推薦，再回到這一席。兩個案例各自使用匿名商品代號。</p>
+          </section>
+          <section id="purchase" hidden aria-labelledby="purchase-title">
+            <h2 id="purchase-title">首次加購後，下一筆交易還買了什麼？</h2>
+            <p id="purchase-scope" class="scope"></p>
+            <div id="purchase-results" hidden>
+              <h3>三張榜猜中幾人</h3>
+              <table class="metrics"><caption class="sr-only">同一批訪客的其他交易商品，前十名命中人數、命中率及平均倒數排名</caption>
+                <thead><tr><th scope="col">推薦榜</th><th scope="col">命中人數</th><th scope="col">命中率</th><th scope="col">MRR@10</th></tr></thead>
+                <tbody id="purchase-arms"></tbody>
+              </table>
+              <p id="purchase-coverage" class="note"></p>
+              <h3>共同加購榜相較共同購買榜</h3>
+              <p id="purchase-paired" class="finding"></p>
+              <table class="metrics"><caption class="sr-only">共同加購補位減共同購買補位的兩項差值及訪客成對重抽區間</caption>
+                <thead><tr><th scope="col">指標</th><th scope="col">兩榜差值</th><th scope="col">成對 95% 區間</th></tr></thead>
+                <tbody id="purchase-effects"></tbody>
+              </table>
+              <p class="note">命中率差以個百分點計。MRR@10 取第一件猜中商品的名次倒數，落在十名外計 0。每位訪客兩榜一起重抽 2,000 次。</p>
+              <details class="purchase-roster">
+                <summary>查看分母與排除原因</summary>
+                <p>每位訪客按當月第一次加購分組。需能追滿 30 分鐘，且觀察窗內的首筆交易記錄完整。同一筆交易中，實際買的其他商品都算目標。</p>
+                <table class="metrics"><caption class="sr-only">該月所有首次加購訪客的互斥分組，各人只計一次</caption>
+                  <thead><tr><th scope="col">首次加購與下一筆交易</th><th scope="col">人數</th><th scope="col">列入評分</th></tr></thead>
+                  <tbody id="purchase-roster"></tbody>
+                </table>
+              </details>
+            </div>
+            <p class="purchase-links"><a href="../images/cart-to-purchase-july-august.png">七、八月完整對照圖</a> ·
+              <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/main/reports/mainline/recommendation_first_cart_next_purchase_20261201.json">完整開發報告</a></p>
           </section>
         </div>
         <p id="announcement" class="sr-only" role="status" aria-atomic="true"></p>

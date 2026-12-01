@@ -19,6 +19,8 @@
 
 ![首次加購後的下一筆交易。七、八月分別有 314、237 位訪客買了其他商品，三種榜單各猜中 0、3、8 人及 7、12、13 人。](docs/images/cart-to-purchase-july-august.png)
 
+在公開頁籤切換月份，可以看各有多少人只買原商品、哪些交易超過觀察窗，以及三張榜各猜中幾人。八月還能逐項對照共同加購相較共同購買的新增、失去、命中率差與排名差。[七月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07) · [八月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08)
+
 **商品頁只有部分商品找得到直接配對，剩下的席位該放什麼？** 保留直接共同瀏覽的名次，空位優先補同類熱門。對原本已有榜單的商品，六月、七月、八月分別淨增 3,058、2,748、1,546 次命中。原本沒有榜單的商品，在兩邊都補滿十席後，三個月也都由同類補位勝出。圖中的命中率差以各組所有查詢為分母。[六月的訓練與回測範圍](docs/PROJECT_PROGRESS.md#june-single-product-category-fill) · [七、八月四種補位規則](#single-product-category-fill)
 
 ![六月至八月商品頁同類補位成效。冷商品相對全站熱門淨增 1,172、854、393 次。暖商品相對原榜淨增 3,058、2,748、1,546 次。六組的命中率差區間下限均高於零。](docs/images/product-category-fill-june-august.png)

@@ -1,7 +1,7 @@
 "use strict";
 
 const element = id => document.getElementById(id);
-const panels = ["funnel", "rankings", "replay"];
+const panels = ["funnel", "rankings", "replay", "purchase"];
 const monthNames = { "2015-07": "七月", "2015-08": "八月" };
 const windowNames = { "30_minutes": "30 分鐘", "24_hours": "24 小時" };
 const sourceNames = {
@@ -57,6 +57,56 @@ function renderRankings(state, month) {
   ].map(([label, arm]) => row(label, [integer.format(arm.hits), percent.format(arm.hr_at_10), arm.mrr_at_10.toFixed(4)])));
   element("rankings-partition").textContent = "其餘人當中，" + integer.format(cohort.no_observed_next_cart) +
     " 人在觀察時間內沒有加購，" + integer.format(cohort.next_cart_only_seed) + " 人只加購首看商品。";
+}
+
+function signed(value, digits) {
+  return (value > 0 ? "+" : "") + (value === 0 ? 0 : value).toFixed(digits);
+}
+
+function renderPurchase(month, data) {
+  const study = data?.months?.[month];
+  element("purchase-results").hidden = !study;
+  if (!study) {
+    element("purchase-scope").textContent = "交易結果載入失敗。可重新整理，或開啟下方的對照圖與報告。";
+    return;
+  }
+  const n = study.scored;
+  element("purchase-scope").textContent = monthNames[month] + "有 " + integer.format(study.first_carts) +
+    " 位訪客加購商品，" + integer.format(study.eligible) + " 人的首次單件加購可追滿 30 分鐘。" +
+    "下一筆交易買了其他商品的 " + integer.format(n) + " 人是三榜共同的評分分母。";
+  const arms = [["熱門購買", "popular_purchase"], ["共同購買＋熱門購買補位", "purchase_fill"],
+    ["共同加購＋熱門加購補位", "cart_fill"]];
+  element("purchase-arms").replaceChildren(...arms.map(([label, key]) => {
+    const arm = study.arms[key];
+    return row(label, [integer.format(arm.hits), percent.format(arm.hits / n), arm.mrr.toFixed(4)]);
+  }));
+  element("purchase-coverage").textContent = "全部可追蹤者中，" + integer.format(study.covered_eligible) +
+    " 人能拿到十件推薦。可評分的 " + integer.format(n) + " 人中，" + integer.format(study.covered_scored) +
+    " 人三榜都有十件，其餘空榜計為未命中。";
+  const pair = study.cart_vs_purchase;
+  const net = pair.gained - pair.lost;
+  element("purchase-paired").textContent = "只有共同加購榜猜中 " + integer.format(pair.gained) +
+    " 人，只有共同購買榜猜中 " + integer.format(pair.lost) + " 人，淨" + (net < 0 ? "減 " : "增 ") +
+    integer.format(Math.abs(net)) + " 人。";
+  function bounds(interval, digits) {
+    return interval.map(value => signed(value, digits)).join(" 至 ");
+  }
+  element("purchase-effects").replaceChildren(
+    row("命中率差", [signed(100 * net / n, 2), bounds(pair.hit_rate_ci_pp, 2)]),
+    row("MRR@10 差", [signed(pair.mrr_delta, 4), bounds(pair.mrr_ci, 4)])
+  );
+  const groups = [
+    ["首次加購同時有多件", "multiple_first_cart_items", false],
+    ["月底前不足完整 30 分鐘", "incomplete_follow_up", false],
+    ["30 分鐘內沒有下一筆交易", "no_next_transaction", false],
+    ["多筆交易同時開始", "tied_first_transactions", false],
+    ["第一筆交易的末件跨過觀察窗", "transaction_extends_past_horizon", false],
+    ["只買加購原商品", "only_seed", false],
+    ["原商品與其他商品一起買", "seed_and_other", true],
+    ["只買其他商品", "other_only", true]
+  ];
+  element("purchase-roster").replaceChildren(...groups.map(([label, key, scored]) =>
+    row(label, [integer.format(study.outcomes[key]), scored ? "是" : "否"])));
 }
 
 function productLink(item, arm, state, position, rank = null) {
@@ -115,7 +165,7 @@ function renderReplay(example, state) {
   }));
 }
 
-function activate(data) {
+function activate(data, purchases) {
   function render() {
     const state = currentState();
     const month = data.months[state.month];
@@ -131,6 +181,7 @@ function activate(data) {
     }
     if (state.panel === "funnel") renderFunnel(state, month);
     if (state.panel === "rankings") renderRankings(state, month);
+    if (state.panel === "purchase") renderPurchase(state.month, purchases);
     if (state.panel === "replay") {
       renderReplay(data.cases[state.case], state);
       const seat = location.hash.slice(1);
@@ -171,13 +222,20 @@ function activate(data) {
   element("interactive").hidden = false;
 }
 
+async function readSummary(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Could not load development results");
+  const data = await response.json();
+  if (data.schema_version !== 1) throw new Error("Unsupported data version");
+  return data;
+}
+
 async function load() {
   try {
-    const response = await fetch("../recommendation-demo/view-cart-journey.json");
-    if (!response.ok) throw new Error("Could not load development results");
-    const data = await response.json();
-    if (data.schema_version !== 1) throw new Error("Unsupported data version");
-    activate(data);
+    const [data, purchases] = await Promise.all([
+      readSummary("../recommendation-demo/view-cart-journey.json"), readSummary("./purchase-summary.json").catch(() => null)
+    ]);
+    activate(data, purchases);
   } catch {
     element("load-message").textContent = "無法載入開發結果。請重新整理，或從頁尾開啟 GitHub 報告。";
   } finally {
