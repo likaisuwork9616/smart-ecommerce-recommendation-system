@@ -134,6 +134,12 @@ h2 { font-size: 22px; line-height: 1.35; font-weight: 750; letter-spacing: -.045
 .credits { padding: 23px 0 30px; margin-top: 32px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.8; }
 .credits a { text-underline-offset: 3px; }
 .separator { margin: 0 4px; }
+.query-note a { color: inherit; text-underline-offset: .2em; }
+.query-panel .preview-form { display: grid; grid-template-columns: minmax(0,1fr); gap: .35rem; }
+.preview-form .field { margin: 0 0 .55rem; }
+.preview-ranks { table-layout: fixed; }
+.preview-ranks small { display: block; color: var(--muted); }
+.preview-ranks td { overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   .container { width: calc(100% - 40px); }
   .workspace { grid-template-columns: minmax(210px, .8fr) minmax(0, 1.6fr); gap: 14px; }

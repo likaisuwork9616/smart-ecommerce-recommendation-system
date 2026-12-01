@@ -4,6 +4,21 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="local-category-preview"></a>
+
+## 在本機輸入任一商品與八月時點，比較同類補位
+
+沿用商品查詢服務，在商品頁點「比較這件商品的同類補位候選」，或開啟 `/category-preview`。填入匿名商品編號和 UTC 時間即可逐席比對，網址可重新開啟。「回商品查詢」會帶回同一編號。研究頁允許手動輸入冷商品；若該編號在訓練期沒有瀏覽且當時也沒有類別，兩邊都顯示全站熱門，不能憑此證明該編號當時在售。
+
+後端 `GET /api/category-preview?item_id=...&at=...` 接受含時區的 ISO 時間，限 2015 年八月的 UTC 時間窗。原始配對與熱門度取自已核對的月初模型，首件類別只讀嚴格早於輸入時點的版本。第一次有效研究查詢才建立共用索引，並核對訓練商品排名和類別指紋。每個請求用獨立唯讀資料庫連線，原熱門、加購、購買查詢可照常使用。
+
+用三個公開案例各自的原商品與毫秒時間實際呼叫本機 API，兩榜的 60 席、來源及下一件命中名次逐席吻合。三筆同時首次查詢只建一次索引。另以桌面、390 及 320 像素寬度實際從原商品頁點進，再返回同一商品。[已核對的案例](category-fill/data.json) · [查詢實作](../scripts/category_preview_model.py)
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.serve_c1_demo --port 8765
+.\.venv\Scripts\python.exe -B -m unittest tests.test_category_preview_model tests.test_serve_c1_replay
+```
+
 <a id="purchase-category-rank-attribution"></a>
 
 ## 八月購買榜為何多猜中、MRR 卻下降？

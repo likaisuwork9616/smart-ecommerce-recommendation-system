@@ -566,6 +566,8 @@
 
 冷組兩種補位都有十席，表中的差來自排序。暖組的原榜也已有十席，少數原本靠熱門補位猜中的查詢會失去命中。兩月都是開發回測，現行商品推薦仍沿用原榜。[四種政策的命中、覆蓋與 MRR](docs/PROJECT_PROGRESS.md#single-product-category-fill) · [開發報告](reports/mainline/recommendation_single_product_category_fill_20261201.json)
 
+本機商品查詢頁可點「比較這件商品的同類補位候選」，自選八月 UTC 瀏覽時間，並排查看基準和同類候選的十席及推薦依據。也可直接輸入訓練期沒有瀏覽的商品編號，觀察有類別和缺少類別時的補位差異。研究頁與預設查詢共用同一個本機服務。[開啟本機研究查詢](http://127.0.0.1:8765/category-preview) · [服務啟動方式](#開啟商品推薦網頁) · [輸入與核對方式](docs/PROJECT_PROGRESS.md#local-category-preview)
+
 商品類別多久更新一次，也會影響結果。把查詢商品的類別固定在月初，其餘排名規則相同，六月、七月、八月分別少猜中 317、14、79 次。單看冷商品，三個月都以查詢前已知的最新類別較準。[月初快照與當時類別的成對比較](docs/PROJECT_PROGRESS.md#monthly-category-snapshot)
 
 <a id="returning-home-acceptance"></a>

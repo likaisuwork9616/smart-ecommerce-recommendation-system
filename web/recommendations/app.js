@@ -120,6 +120,9 @@ function renderResults(data, scenario) {
 }
 
 function syncAddress(itemId, scenario) {
+  const preview = new URL("/category-preview", window.location.origin);
+  preview.searchParams.set("item_id", itemId);
+  element("open-category-preview").href = preview.href;
   const url = new URL(window.location.href);
   url.searchParams.set("item_id", itemId);
   if (scenario === "browse") url.searchParams.delete("scenario");

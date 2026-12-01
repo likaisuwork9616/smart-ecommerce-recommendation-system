@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>同類補位研究查詢 · Retailrocket</title>
+  <link rel="stylesheet" href="/styles.css"><script src="/category-preview.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#form">跳到查詢</a>
+  <header class="site-header"><div class="container header-inner">
+    <a class="wordmark" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Retailrocket</a>
+    <nav class="site-pages"><a href="/" id="return">回商品查詢</a></nav>
+  </div></header>
+  <main class="container">
+    <section class="intro"><div><h1>同類補位研究查詢</h1><p>輸入商品與八月的一個時間，比較兩張十席瀏覽榜。候選商品與瀏覽熱度固定在八月初。</p></div></section>
+    <div class="workspace">
+      <section class="query-panel" aria-labelledby="query-heading">
+        <h2 id="query-heading">查詢條件</h2>
+        <form id="form" class="preview-form">
+          <label for="seed">商品編號</label>
+          <div class="field"><span aria-hidden="true">#</span><input id="seed" required maxlength="20" pattern="[0-9]{1,20}" inputmode="numeric" autocomplete="off"></div>
+          <label for="at">瀏覽時間（UTC）</label>
+          <div class="field"><input type="datetime-local" id="at" step="0.001" min="2015-08-01T00:00" max="2015-08-31T23:59:59.999" value="2015-08-15T12:00" required></div>
+          <button class="submit" type="submit">比較兩張榜 <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="query-note">查詢時間只影響目前這件商品可用的類別。首次查詢需核對本機類別索引。</p>
+      </section>
+      <section class="results-panel" id="results" aria-busy="false" aria-labelledby="result-title">
+        <div class="results-header"><div><h2 id="result-title">前十名比較</h2><p id="status" class="results-caption" role="status">等待查詢</p></div></div>
+        <table id="ranks" class="ranking preview-ranks" hidden>
+          <caption class="sr-only">基準與同類補位候選各席的商品編號和來源</caption>
+          <thead><tr><th scope="col">排名</th><th scope="col" id="baseline">基準</th><th scope="col">同類優先</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="table-note" id="summary"></p>
+      </section>
+    </div>
+  </main>
+  <footer class="container credits"><p>此頁使用八月開發研究的排序規則。<a href="https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/">查看有實際下一件的三個案例</a> · <a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p></footer>
+</body>
+</html>

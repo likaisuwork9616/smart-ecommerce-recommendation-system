@@ -7,6 +7,7 @@ from bisect import bisect_left
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
 from scripts.basket_demo_model import BasketDemoModel
@@ -24,6 +25,9 @@ ASSETS = {
     "/index.html": ("index.html", "text/html"),
     "/styles.css": ("styles.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/category-preview": ("category.html", "text/html"),
+    "/category-preview/": ("category.html", "text/html"),
+    "/category-preview.js": ("category.js", "text/javascript"),
     "/replay": ("replay.html", "text/html"),
     "/replay/": ("replay.html", "text/html"),
     "/replay.css": ("replay.css", "text/css"),
@@ -32,7 +36,10 @@ ASSETS = {
 
 
 def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets: BasketDemoModel | None = None,
-                *, k1_recency=None):
+                *, k1_recency=None, category_factory=None):
+    preview = None
+    preview_lock = Lock()
+
     def seen_in_browse(item_id):
         return any(item["item_id"] == item_id for item in model.search(item_id, limit=1))
 
@@ -74,6 +81,9 @@ def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets
                 return
 
             query = parse_qs(url.query, keep_blank_values=True)
+            if url.path == "/api/category-preview":
+                self.category_preview(query)
+                return
             if url.path == "/api/catalog":
                 prefix = query.get("prefix", [""])[0]
                 items = model.search(prefix)
@@ -123,6 +133,33 @@ def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets
                 return
             self.json_response(HTTPStatus.OK, {"as_of": AS_OF, **result})
 
+        def category_preview(self, query):
+            from scripts.category_preview_model import parse_preview_timestamp
+
+            nonlocal preview
+            ids, times = query.get("item_id", []), query.get("at", [])
+            if len(ids) != 1 or not ids[0].isascii() or not ids[0].isdigit() or len(ids[0]) > 20:
+                self.json_response(HTTPStatus.BAD_REQUEST, {"error": "請輸入一個 1 至 20 碼的數字商品 ID。"})
+                return
+            try:
+                if len(times) != 1:
+                    raise ValueError("請指定一個八月開發查詢時點。")
+                timestamp = parse_preview_timestamp(times[0])
+            except ValueError as exc:
+                self.json_response(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            try:
+                with preview_lock:
+                    if preview is None:
+                        if category_factory is None:
+                            raise ValueError("研究索引未載入。")
+                        preview = category_factory()
+                result = preview.recommend(ids[0], timestamp)
+            except (OSError, ValueError, KeyError, sqlite3.Error):
+                self.json_response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "無法讀取已核對的商品類別索引，請確認本機 Stage 8 資料庫與八月開發報告。"})
+                return
+            self.json_response(HTTPStatus.OK, result)
+
     return Handler
 
 
@@ -148,8 +185,12 @@ def main():
         except (OSError, ValueError, KeyError, TypeError) as exc:
             k1_recency = None
             print(f"K1 留一席回放無法載入：{exc}", file=sys.stderr)
-        server = ThreadingHTTPServer(("127.0.0.1", args.port),
-                                     handler_for(model, replay, baskets, k1_recency=k1_recency))
+        def load_category_preview():
+            from scripts.category_preview_model import CategoryPreview
+            return CategoryPreview.load(ROOT, model)
+
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(
+            model, replay, baskets, k1_recency=k1_recency, category_factory=load_category_preview))
     except (OSError, ValueError, KeyError) as exc:
         sys.exit(f"無法啟動推薦展示。請確認 Stage 10 研究檔案與連接埠。\n{exc}")
     with server:
