@@ -8,6 +8,8 @@
 
 另外兩個[匿名商品案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/)可對照有共同配對和全靠熱門補位的差異。[K1 留一席回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/k1-recency/)可比較換掉第十名後新增與失去命中的兩筆案例。
 
+**訪客看過商品後，會加購或購買嗎？** 七、八月約有 2% 的「訪客 × 商品」在瀏覽後 24 小時內出現同商品加購，約 0.7% 依序出現加購與購買。[看兩個月的購物漏斗](#development-item-funnel)
+
 <a id="returning-home-promotion-figure"></a>
 
 ### 回訪者上次看的商品從第十名提到第一名，值得嗎？
@@ -839,6 +841,22 @@ K1 漏掉的查詢中，有 2,635 筆的最近合格商品就是實際目標。�
 | 只有兩種行為一起加權才出現 | 9 | 57 |
 
 按訪客成對重抽樣 2,000 次，只加購相對只用瀏覽的全體命中率差 95% 區間為 −0.238 至 −0.133 個百分點，只購買為 −0.118 至 −0.053 個百分點。這批資料支持以只用瀏覽作為這項個人化比較的基準。正式驗收待獨立名冊，九月保留測試繼續封存。[完整報告](reports/mainline/recommendation_august_action_ablation_20261124.json) · [重跑與核對方式](docs/PROJECT_PROGRESS.md#august-action-ablation-check)
+
+<a id="development-item-funnel"></a>
+
+## 看過同一件商品後，多少訪客接著加購、購買？
+
+每位訪客對每件商品每月只計一次，從第一次瀏覽起追 24 小時。七月有 534,999 組「訪客 × 商品」能追滿一天，八月有 421,288 組。同一訪客看三件商品會貢獻三組。
+
+![七月 534,999 組瀏覽中有 10,552 組加購、3,845 組加購後購買。八月 421,288 組中有 8,590 組加購、2,970 組加購後購買。](docs/images/retailrocket-item-funnel-july-august.png)
+
+| 24 小時內，同一位訪客對同一商品 | 七月 | 八月 |
+| --- | ---: | ---: |
+| 瀏覽後加購，占可觀察瀏覽組數 | 10,552（1.97%） | 8,590（2.04%） |
+| 加購後再購買，占可觀察瀏覽組數 | 3,845（0.72%） | 2,970（0.70%） |
+| 上一列占已加購組數 | 36.44% | 34.58% |
+
+另外有 448 組與 390 組在瀏覽後出現購買，期間沒有觀察到嚴格早於購買的加購。這些數字描述商品行為，資料缺少推薦曝光與點擊來源，無法估計推薦帶來多少訂單。[30 分鐘與 24 小時的比較](docs/PROJECT_PROGRESS.md#development-item-funnel) · [SQL 查詢](sql/retailrocket_item_funnel.sql) · [完整人數與組數](reports/mainline/retailrocket_development_item_funnel_20261201.json)
 
 ## 從訂單到顧客，三個分析問題
 

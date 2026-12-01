@@ -1,6 +1,8 @@
 # SQL導覽
 
-SQL分析使用本機MySQL的`olist_ecommerce`資料庫。先依[環境指南](../docs/LOCAL_SETUP.md)完成資料庫與九張Olist表，再於DBeaver或[SQL Notebook](../notebooks/02_olist_sql_analysis.ipynb)執行查詢。
+Retailrocket 的[同商品購物漏斗](retailrocket_item_funnel.sql)使用本機 SQLite 合格事件帳本。以 `:month` 綁定 `2015-07` 或 `2015-08`，可按訪客與商品查 30 分鐘和 24 小時的瀏覽、加購、購買順序。[核對指令與實際結果](../docs/PROJECT_PROGRESS.md#development-item-funnel)
+
+Olist 分析使用本機 MySQL 的 `olist_ecommerce` 資料庫。先依[環境指南](../docs/LOCAL_SETUP.md)完成資料庫與九張 Olist 表，再於 DBeaver 或 [SQL Notebook](../notebooks/02_olist_sql_analysis.ipynb) 執行查詢。
 
 | 檔案 | 用途 |
 | --- | --- |

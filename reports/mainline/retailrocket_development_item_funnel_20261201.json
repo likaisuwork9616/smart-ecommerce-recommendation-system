@@ -1,0 +1,98 @@
+{
+  "scope": "Descriptive July and August 2015 development event cohorts",
+  "source_contract": "docs/contracts/retailrocket_recommendation_v1.json",
+  "unit": "One visitor-item pair per month anchored at its earliest qualified view in that month.",
+  "eligibility": "Both horizons use anchors with a full 24 hours observable inside the month. The month end is exclusive.",
+  "ordering": "Cart and purchases must follow the anchor strictly. The ordered purchase must also be strictly later than the cart. Horizon endpoints are inclusive and measured from the view.",
+  "interpretation": "Observed actions on the same item. No recommendation exposure, attribution, order value or cross-device identity. Separate visitor counts can overlap across pathways.",
+  "months": {
+    "july": {
+      "ledger_role": "train",
+      "utc_ms_start_inclusive_end_exclusive": [
+        1435708800000,
+        1438387200000
+      ],
+      "viewed_visitor_item_pairs": 549768,
+      "excluded_incomplete_24_hour_followup": 14769,
+      "eligible_visitor_item_pairs": 534999,
+      "horizons": {
+        "30_minutes": {
+          "visitor_item_pairs": {
+            "view": 534999,
+            "cart_after_view": 9566,
+            "purchase_after_view": 3339,
+            "purchase_after_cart": 2984,
+            "purchase_without_ordered_cart": 355
+          },
+          "distinct_visitors": {
+            "view": 366192,
+            "cart_after_view": 6445,
+            "purchase_after_view": 1883,
+            "purchase_after_cart": 1641,
+            "purchase_without_ordered_cart": 296
+          }
+        },
+        "24_hours": {
+          "visitor_item_pairs": {
+            "view": 534999,
+            "cart_after_view": 10552,
+            "purchase_after_view": 4293,
+            "purchase_after_cart": 3845,
+            "purchase_without_ordered_cart": 448
+          },
+          "distinct_visitors": {
+            "view": 366192,
+            "cart_after_view": 7121,
+            "purchase_after_view": 2487,
+            "purchase_after_cart": 2211,
+            "purchase_without_ordered_cart": 367
+          }
+        }
+      }
+    },
+    "august": {
+      "ledger_role": "validation",
+      "utc_ms_start_inclusive_end_exclusive": [
+        1438387200000,
+        1441065600000
+      ],
+      "viewed_visitor_item_pairs": 435782,
+      "excluded_incomplete_24_hour_followup": 14494,
+      "eligible_visitor_item_pairs": 421288,
+      "horizons": {
+        "30_minutes": {
+          "visitor_item_pairs": {
+            "view": 421288,
+            "cart_after_view": 7791,
+            "purchase_after_view": 2613,
+            "purchase_after_cart": 2305,
+            "purchase_without_ordered_cart": 308
+          },
+          "distinct_visitors": {
+            "view": 299975,
+            "cart_after_view": 5352,
+            "purchase_after_view": 1543,
+            "purchase_after_cart": 1315,
+            "purchase_without_ordered_cart": 269
+          }
+        },
+        "24_hours": {
+          "visitor_item_pairs": {
+            "view": 421288,
+            "cart_after_view": 8590,
+            "purchase_after_view": 3360,
+            "purchase_after_cart": 2970,
+            "purchase_without_ordered_cart": 390
+          },
+          "distinct_visitors": {
+            "view": 299975,
+            "cart_after_view": 5907,
+            "purchase_after_view": 2054,
+            "purchase_after_cart": 1784,
+            "purchase_without_ordered_cart": 336
+          }
+        }
+      }
+    }
+  }
+}
