@@ -66,7 +66,22 @@ def verify():
         return data['months']
     scores,audit,promoted=(read(name) for name in ('first_cart_recent_view_20261201.json',
                            'first_cart_recent_view_reach_20261201.json','first_cart_recent_position_20261201.json'))
-    return {m:check_month(scores[m],audit[m],promoted[m]) for m in MONTHS}
+    direct=read('first_cart_served_to_personal_20261201.json')
+    layers=read('first_cart_purchase_category_increment_20261201.json')
+    result={}
+    for m in MONTHS:
+        result[m]=check_month(scores[m],audit[m],promoted[m])
+        row=direct[m]
+        p=row['paired']
+        served=layers[m]['arms']['current']['hit_queries']
+        personal=scores[m]['recent']['hit_queries']
+        require(row['served_hits']==served and row['personal_hits']==personal
+                and row['scored']==p['scored_queries']==result[m]['scored']
+                and p['both_hit']+p['baseline_only_lost']==served and p['both_hit']+p['candidate_only_gained']==personal
+                and p['net_hits']==personal-served and row['personal_ranked_hash']==promoted[m]['ranked_hash'],
+                'Direct served-to-personal paired comparison differs from the verified endpoints')
+        result[m]['served_to_personal_net_hits']=p['net_hits']
+    return result
 
 
 if __name__=='__main__':

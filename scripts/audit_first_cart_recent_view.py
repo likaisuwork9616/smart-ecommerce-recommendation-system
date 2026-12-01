@@ -76,7 +76,7 @@ def miss_group(reason, history, latest, targets, new_rank):
     return 'only_older_target'
 
 
-def month_audit(db,month,expected,observe=None):
+def month_audit(db,month,expected,observe=None,compare_served=None):
     bounds = cart.CART_MONTHS[month]
     role,start,end = bounds
     graph = FrozenPurchaseGraph.load(db,month)
@@ -92,7 +92,7 @@ def month_audit(db,month,expected,observe=None):
         seed = r.added[0]
         served = seed in graph.registry
         version = category_as_of(db,seed,r.first) if served else (None,'outside_catalog',None)
-        old = graph.rankings(seed,version[0])[2] if served else []
+        served_slots, _, old = graph.rankings(seed,version[0]) if served else ([],[],[])
         history = histories.get(r.visitor,{})
         new, why, clock, latest = replay(old,history)
         answers = tuple(i for i in r.purchased if i != seed) if r.outcome in cart.SCORED else None
@@ -101,6 +101,8 @@ def month_audit(db,month,expected,observe=None):
         digest_row(new_hash,[r.visitor,r.first,seed,why,clock,new,answers,current])
         if observe is not None:
             observe(r,new,why,answers,current)
+        if compare_served is not None:
+            compare_served(r,served_slots,new,why,answers)
         all_reasons[why] += 1
         if answers is None:
             continue
