@@ -70,6 +70,7 @@ class SnapshotAudit:
             if consulted:
                 self.consulted[group][state] += 1
             self.pairs[group].add(visitor, before, after, changed)
+        return direct, month_category, query_category, as_of, monthly, before, after
 
     def report(self, prior):
         if self.old_digest.hexdigest() != prior["fallback_rankings_first_hits_and_sources_sha256"]:
@@ -102,7 +103,7 @@ class SnapshotAudit:
         }
 
 
-def study():
+def study(*, observer_factory=None):
     june_original = json.loads(JUNE_REPORT.read_bytes())
     previous = {"2015-06": june_original["june"], **json.loads(LATER_REPORT.read_bytes())["months"]}
     cutoffs = {"2015-06": window_ms(june_original["windows_utc_start_inclusive_end_exclusive"]["train"])[1],
@@ -110,7 +111,7 @@ def study():
     pages = json.loads(PAGE_REPORT.read_bytes())["months"]
     audits = {}
 
-    def observer_factory(month, db, training):
+    def make_month_observer(month, db, training):
         start = cutoffs[month]
         items, popular, by_category, catalog_fit = training_catalog(db, (TRAIN_START, start))
         expected = previous[month]["training"]
@@ -127,16 +128,24 @@ def study():
         audit = SnapshotAudit(popular, by_category, category_at_cutoff,
                               lambda seed, timestamp: category_as_of(db, seed, timestamp)[0], training.direct_count)
         audits[month] = audit
-        return audit.observe
+        if observer_factory is None:
+            return audit.observe
+        extra = observer_factory(month, db, popular, by_category)
+
+        def observe(visitor, timestamp, seed, targets, popular_list, original):
+            clocks = audit.observe(visitor, timestamp, seed, targets, popular_list, original)
+            extra(visitor, timestamp, seed, targets, original, clocks)
+
+        return observe
 
     months = {}
-    if june_study(observer_factory=observer_factory) != june_original:
+    if june_study(observer_factory=make_month_observer) != june_original:
         raise ValueError("June reconstruction differs from the earlier development report")
     months["2015-06"] = audits.pop("2015-06").report(previous["2015-06"])
     uri = (ROOT / DB).resolve().as_uri() + "?mode=ro&immutable=1"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         for month in MONTHS:
-            if evaluate_month(db, month, observer_factory=observer_factory) != pages[month]:
+            if evaluate_month(db, month, observer_factory=make_month_observer) != pages[month]:
                 raise ValueError(f"{month} single-product query roster or references changed")
             months[month] = audits.pop(month).report(previous[month])
     return {
