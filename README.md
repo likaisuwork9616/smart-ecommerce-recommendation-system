@@ -8,7 +8,7 @@
 
 另外兩個[匿名商品案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/)可對照有共同配對和全靠熱門補位的差異。[K1 留一席回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/k1-recency/)可比較換掉第十名後新增與失去命中的兩筆案例。
 
-**訪客看過商品後，會加購或購買嗎？** 七、八月約有 2% 的「訪客 × 商品」在瀏覽後 24 小時內出現同商品加購，約 0.7% 依序出現加購與購買。[看兩個月的購物漏斗](#development-item-funnel)
+**訪客看過商品後，會加購或購買嗎？** 七、八月約有 2% 的「訪客 × 商品」在瀏覽後 24 小時內出現同商品加購，約 0.7% 依序出現加購與購買。公開展示可切換月份、觀察時間，也能回放訪客加購其他商品時，瀏覽榜和加購榜各自猜中的案例。[開啟「從瀏覽到加購」](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/) · [在 README 看漏斗圖](#development-item-funnel)
 
 <a id="returning-home-promotion-figure"></a>
 
@@ -870,6 +870,8 @@ K1 漏掉的查詢中，有 2,635 筆的最近合格商品就是實際目標。�
 | 八月 | 1,605 人 | 425 | 31 | 6 |
 
 每人從當月第一件瀏覽的商品開始計。七、八月各有 376,077、309,919 位訪客可追滿 30 分鐘，只有表中這批人的下一次加購含其他商品。在這個商品頁情境，後續候選優先跟共同瀏覽榜比較。從已經加購一件商品出發的購物車推薦，另有[加購後猜下一件的回測](#cart-fill-replay-cards)。[名冊、配對增失與 95% 區間](docs/PROJECT_PROGRESS.md#product-view-next-cart) · [三榜完整報告](reports/mainline/recommendation_product_view_next_cart_20261201.json)
+
+**在兩個八月案例裡，命中的席位來源不同。** 案例 A 首看 A01，接著加購 A02，只有瀏覽榜的第 7 名直接共同瀏覽猜中。案例 B 首看 B01，接著加購 B02，只有加購榜的第 4 名熱門補位猜中。可並排看兩榜十席、各席來源與實際目標。[看瀏覽榜第 7 名](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=replay&case=browse_only) · [看加購榜第 4 名](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=replay&case=cart_only)
 
 <a id="directional-view-cart"></a>
 

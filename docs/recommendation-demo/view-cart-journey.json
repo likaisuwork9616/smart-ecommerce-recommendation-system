@@ -1,0 +1,333 @@
+{
+  "schema_version": 1,
+  "months": {
+    "2015-07": {
+      "funnel": {
+        "30_minutes": {
+          "view": 534999,
+          "cart_after_view": 9566,
+          "purchase_after_view": 3339,
+          "purchase_after_cart": 2984,
+          "purchase_without_ordered_cart": 355
+        },
+        "24_hours": {
+          "view": 534999,
+          "cart_after_view": 10552,
+          "purchase_after_view": 4293,
+          "purchase_after_cart": 3845,
+          "purchase_without_ordered_cart": 448
+        }
+      },
+      "first_view": {
+        "with_qualified_view": 376336,
+        "multiple_first_view_items": 11,
+        "incomplete_follow_up": 248,
+        "eligible": 376077,
+        "no_observed_next_cart": 369771,
+        "next_cart_only_seed": 4588,
+        "next_cart_contains_other_items": 1718
+      },
+      "arms": {
+        "browse": {
+          "hits": 412,
+          "denominator": 1718,
+          "hr_at_10": 0.239813736903376,
+          "mrr_at_10": 0.13532739250143208
+        },
+        "cart_fill": {
+          "hits": 24,
+          "denominator": 1718,
+          "hr_at_10": 0.013969732246798603,
+          "mrr_at_10": 0.006084271116285086
+        },
+        "cart_popular": {
+          "hits": 10,
+          "denominator": 1718,
+          "hr_at_10": 0.005820721769499418,
+          "mrr_at_10": 0.0015247057301772087
+        }
+      }
+    },
+    "2015-08": {
+      "funnel": {
+        "30_minutes": {
+          "view": 421288,
+          "cart_after_view": 7791,
+          "purchase_after_view": 2613,
+          "purchase_after_cart": 2305,
+          "purchase_without_ordered_cart": 308
+        },
+        "24_hours": {
+          "view": 421288,
+          "cart_after_view": 8590,
+          "purchase_after_view": 3360,
+          "purchase_after_cart": 2970,
+          "purchase_without_ordered_cart": 390
+        }
+      },
+      "first_view": {
+        "with_qualified_view": 310203,
+        "multiple_first_view_items": 14,
+        "incomplete_follow_up": 270,
+        "eligible": 309919,
+        "no_observed_next_cart": 304440,
+        "next_cart_only_seed": 3874,
+        "next_cart_contains_other_items": 1605
+      },
+      "arms": {
+        "browse": {
+          "hits": 425,
+          "denominator": 1605,
+          "hr_at_10": 0.26479750778816197,
+          "mrr_at_10": 0.14257924145774614
+        },
+        "cart_fill": {
+          "hits": 31,
+          "denominator": 1605,
+          "hr_at_10": 0.019314641744548288,
+          "mrr_at_10": 0.014420214607130496
+        },
+        "cart_popular": {
+          "hits": 6,
+          "denominator": 1605,
+          "hr_at_10": 0.003738317757009346,
+          "mrr_at_10": 0.001907234337140879
+        }
+      }
+    }
+  },
+  "cases": {
+    "browse_only": {
+      "seed": "A01",
+      "targets": [
+        "A02"
+      ],
+      "browse": {
+        "hit_rank": 7,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "A03",
+            "source": "co_browse"
+          },
+          {
+            "rank": 2,
+            "item": "A04",
+            "source": "co_browse"
+          },
+          {
+            "rank": 3,
+            "item": "A05",
+            "source": "co_browse"
+          },
+          {
+            "rank": 4,
+            "item": "A06",
+            "source": "co_browse"
+          },
+          {
+            "rank": 5,
+            "item": "A07",
+            "source": "co_browse"
+          },
+          {
+            "rank": 6,
+            "item": "A08",
+            "source": "co_browse"
+          },
+          {
+            "rank": 7,
+            "item": "A02",
+            "source": "co_browse"
+          },
+          {
+            "rank": 8,
+            "item": "A09",
+            "source": "co_browse"
+          },
+          {
+            "rank": 9,
+            "item": "A10",
+            "source": "co_browse"
+          },
+          {
+            "rank": 10,
+            "item": "A11",
+            "source": "co_browse"
+          }
+        ]
+      },
+      "cart_fill": {
+        "hit_rank": null,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "A12",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 2,
+            "item": "A13",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 3,
+            "item": "A14",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 4,
+            "item": "A15",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 5,
+            "item": "A16",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 6,
+            "item": "A17",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 7,
+            "item": "A18",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 8,
+            "item": "A19",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 9,
+            "item": "A20",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 10,
+            "item": "A21",
+            "source": "popular_cart"
+          }
+        ]
+      }
+    },
+    "cart_only": {
+      "seed": "B01",
+      "targets": [
+        "B02"
+      ],
+      "browse": {
+        "hit_rank": null,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "B03",
+            "source": "co_browse"
+          },
+          {
+            "rank": 2,
+            "item": "B04",
+            "source": "co_browse"
+          },
+          {
+            "rank": 3,
+            "item": "B05",
+            "source": "co_browse"
+          },
+          {
+            "rank": 4,
+            "item": "B06",
+            "source": "co_browse"
+          },
+          {
+            "rank": 5,
+            "item": "B07",
+            "source": "co_browse"
+          },
+          {
+            "rank": 6,
+            "item": "B08",
+            "source": "co_browse"
+          },
+          {
+            "rank": 7,
+            "item": "B09",
+            "source": "co_browse"
+          },
+          {
+            "rank": 8,
+            "item": "B10",
+            "source": "co_browse"
+          },
+          {
+            "rank": 9,
+            "item": "B11",
+            "source": "co_browse"
+          },
+          {
+            "rank": 10,
+            "item": "B12",
+            "source": "co_browse"
+          }
+        ]
+      },
+      "cart_fill": {
+        "hit_rank": 4,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "B13",
+            "source": "co_add"
+          },
+          {
+            "rank": 2,
+            "item": "B07",
+            "source": "co_add"
+          },
+          {
+            "rank": 3,
+            "item": "B14",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 4,
+            "item": "B02",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 5,
+            "item": "B15",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 6,
+            "item": "B16",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 7,
+            "item": "B17",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 8,
+            "item": "B18",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 9,
+            "item": "B19",
+            "source": "popular_cart"
+          },
+          {
+            "rank": 10,
+            "item": "B20",
+            "source": "popular_cart"
+          }
+        ]
+      }
+    }
+  }
+}

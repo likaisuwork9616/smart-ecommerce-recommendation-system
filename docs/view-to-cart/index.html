@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="用七、八月資料查看同商品購物漏斗，並回放訪客首看後加購別件商品時兩張推薦榜的表現。">
+  <meta name="theme-color" content="#f3f6ee">
+  <title>從瀏覽到加購｜Retailrocket 互動推薦展示</title>
+  <link rel="stylesheet" href="../recommendation-demo/demo.css">
+  <link rel="stylesheet" href="./journey.css">
+  <script src="./journey.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#study">跳到開發結果</a>
+  <header class="masthead"><div class="frame masthead-inner">
+    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Retailrocket</a>
+    <a class="repo-link" href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system">GitHub 專案</a>
+  </div></header>
+  <main class="frame">
+    <nav class="showcase-nav" aria-label="互動推薦展示">
+      <a href="../">首頁熱門商品</a>
+      <a href="../home-first-view/">新訪客首看榜</a>
+      <a href="../returning-home/">回訪者首頁留席榜</a>
+      <a href="../returning-promotion/">回訪者第十席前移</a>
+      <a href="../products/">商品推薦案例</a>
+      <a href="../k1-recency/">K1 也留一席</a>
+      <a href="./" aria-current="page">從瀏覽到加購</a>
+    </nav>
+    <section class="intro" aria-labelledby="page-title">
+      <div><h1 id="page-title">從瀏覽到加購</h1><p class="intro-copy">訪客看了商品，後來加購的是同一件，還是推薦榜上的另一件？</p></div>
+      <div class="snapshot"><span>歷史事件開發回測</span><strong>2015 年 7、8 月</strong></div>
+    </section>
+    <section id="study" aria-labelledby="page-title" aria-busy="true">
+      <p id="load-message" class="message" role="status">正在載入已核對的開發結果…</p>
+      <noscript><p>請開啟 JavaScript 切換結果，或從頁尾閱讀 GitHub 報告。</p></noscript>
+      <div id="interactive" hidden>
+        <div class="view-picker" role="group" aria-label="選擇分析">
+          <button type="button" data-panel="funnel">同商品漏斗</button>
+          <button type="button" data-panel="rankings">加購別件的預測</button>
+          <button type="button" data-panel="replay">八月案例回放</button>
+        </div>
+        <div class="study-content">
+          <div class="filters" id="month-filters">
+            <label>開發月份<select id="month"><option value="2015-07">七月</option><option value="2015-08" selected>八月</option></select></label>
+            <label id="window-filter">瀏覽後觀察時間<select id="window"><option value="30_minutes">30 分鐘</option><option value="24_hours" selected>24 小時</option></select></label>
+          </div>
+          <section id="funnel" hidden aria-labelledby="funnel-title">
+            <h2 id="funnel-title">同一件商品的購物漏斗</h2>
+            <p id="funnel-scope" class="scope"></p>
+            <table class="metrics"><caption class="sr-only">每一階段的訪客與商品組數，以同月首次瀏覽組數為分母</caption>
+              <thead><tr><th scope="col">同商品的行為順序</th><th scope="col">訪客 × 商品</th><th scope="col">占瀏覽組數</th></tr></thead>
+              <tbody id="funnel-rows"></tbody>
+            </table>
+            <p id="funnel-interpretation" class="finding"></p>
+            <p class="note">每人每件商品當月只計一次。兩種觀察時間都使用能追滿 24 小時的同一批瀏覽，並要求每一步都有先後順序。</p>
+          </section>
+          <section id="rankings" hidden aria-labelledby="rankings-title">
+            <h2 id="rankings-title">首看後 30 分鐘內，哪張榜猜中接著加購的其他商品？</h2>
+            <p id="rankings-scope" class="scope"></p>
+            <table class="metrics"><caption class="sr-only">各榜前十名命中人數、命中率、平均倒數排名</caption>
+              <thead><tr><th scope="col">商品頁推薦榜</th><th scope="col">命中人數</th><th scope="col">命中率</th><th scope="col">MRR@10</th></tr></thead>
+              <tbody id="arm-rows"></tbody>
+            </table>
+            <p id="rankings-partition" class="note"></p>
+            <p class="note">每位訪客只用當月首個瀏覽時點。MRR@10 是首次命中名次的倒數平均，沒進前十計 0。</p>
+          </section>
+          <section id="replay" hidden aria-labelledby="replay-title">
+            <h2 id="replay-title">哪一席猜中了訪客接著加購的商品？</h2>
+            <div class="filters"><label>八月案例<select id="case"><option value="browse_only">只有瀏覽榜命中</option><option value="cart_only">只有加購榜命中</option></select></label></div>
+            <p id="replay-scope" class="scope"></p>
+            <p id="replay-hit" class="finding"></p>
+            <table class="metrics replay"><caption class="sr-only">兩張榜的前十名及每席來源，命中項目另有文字標示</caption>
+              <thead><tr><th scope="col">名次</th><th scope="col">共同瀏覽＋熱門補位</th><th scope="col">共同加購＋熱門補位</th></tr></thead>
+              <tbody id="replay-rows"></tbody>
+            </table>
+            <p class="note">兩個案例各自使用匿名商品代號。榜單使用八月開始前的紀錄，來源標示該席的共同配對或熱門補位。</p>
+          </section>
+        </div>
+        <p id="announcement" class="sr-only" role="status" aria-atomic="true"></p>
+      </div>
+    </section>
+  </main>
+  <footer class="frame credits">
+    <p>歷史資料只有商品行為紀錄，缺少推薦曝光與點擊來源。</p>
+    <p><a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system#development-item-funnel">購物漏斗圖與 SQL</a> · <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system#product-view-next-cart">三榜成效與限制</a></p>
+    <p><a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC BY-NC-SA 4.0</a></p>
+  </footer>
+</body>
+</html>

@@ -4,6 +4,26 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="view-cart-public"></a>
+
+## 2026-12-01｜公開切換七、八月漏斗與加購案例
+
+[從瀏覽到加購](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/)可切換當月首看之後的兩個問題。「同商品漏斗」按訪客與商品各計一次，可切換 30 分鐘及 24 小時。「加購別件的預測」每位訪客計一次，只在第一個後續加購時點含其他商品者上計算三榜命中率。頁面分別顯示兩種分母。
+
+| 八月回放 | 首看 → 實際加購 | 瀏覽榜 | 加購榜 |
+| --- | --- | --- | --- |
+| [只有瀏覽榜命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=replay&case=browse_only) | A01 → A02 | 第 7 名，直接共同瀏覽 | 前十皆失 |
+| [只有加購榜命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=replay&case=cart_only) | B01 → B02 | 前十皆失 | 第 4 名，熱門加購補位 |
+
+公開資料只含彙總及兩組各自編碼的商品。依八月固定名冊順序選例，兩張榜都須滿十席，優先展示直接配對命中。在只有加購榜命中的三例裡，命中席位全部來自熱門補位，因此展示第一例。兩個案例共 40 席，兩個月四組漏斗資料與六組榜單成效都已在桌面與手機寬度核對，分享網址、重新載入與瀏覽器返回鍵皆可還原所選內容。[匿名資料](../docs/recommendation-demo/view-cart-journey.json)
+
+在備有開發資料的專案根目錄，可重放兩月名冊、核對 SQL 漏斗並比對展示資料。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.export_view_cart_journey --check
+.\.venv\Scripts\python.exe -B -m unittest tests.test_export_view_cart_journey
+```
+
 <a id="directional-view-cart"></a>
 
 ## 2026-12-01｜把「看 A 後加購 B」的直接紀錄排在共同瀏覽榜前面
