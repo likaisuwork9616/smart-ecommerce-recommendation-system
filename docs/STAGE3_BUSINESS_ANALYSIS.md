@@ -1,10 +1,12 @@
 # Stage 3：Olist商業分析
 
-重新執行專案原有的十條 SELECT，再獨立讀取 Olist 八份來源檔核對訂單、明細與金額。這一輪在記憶體 SQLite 執行原查詢，補上原 SQL 使用的月份函數。下方八張圖沿用當時 MySQL Notebook 的輸出。[原始 SQL](../sql/03_business_analysis.sql) · [原始 Notebook](../notebooks/03_olist_business_analysis.ipynb)
+重新執行專案原有的十條 SELECT，再獨立讀取 Olist 八份來源檔核對訂單、明細與金額。十題先在記憶體 SQLite 重算（支援原查詢使用的月份函數），再連線至原有 MySQL 8.4.11 資料庫，用同一份唯讀快照重播。兩種引擎與來源的十項結果都相符。下方八張圖沿用當時 MySQL Notebook 的輸出。[原始 SQL](../sql/03_business_analysis.sql) · [原始 Notebook](../notebooks/03_olist_business_analysis.ipynb)
 
 <a id="ten-queries"></a>
 
 ## 十個問題與實際結果
+
+要在既有本機資料庫核對，先按[專案環境說明](LOCAL_SETUP.md)啟動 MySQL，再執行 `python -m scripts.verify_olist_mysql_results --check`。程式逐筆核對時間戳、逐組核對金額與數量，檢查完成後結束唯讀交易。報告記錄每題回傳列數及彙總指紋。[MySQL 核對收據](../reports/mainline/olist_business_mysql_20261201.json)
 
 | 查詢 | 問題 | 結果與分母 |
 | --- | --- | --- |

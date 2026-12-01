@@ -11,6 +11,8 @@
 
 **Olist 的平均一單多少錢？** 96,478 筆已送達訂單合計 R$15,419,773.75，含運平均每單 R$159.83。準時率則取決於承諾怎麼定義。估計送達時間全部記在午夜，若以承諾日期結束為界，有 1,292 單會從「延遲」改算為「當日送達」。[十個 SQL 問題、分母及原始圖表](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)
 
+上述十條原始查詢也已在專案的 **MySQL 8.4.11** 以唯讀交易驗過。送達天數和延遲兩題各核對 96,470 筆訂單，其餘八題按月、品類、付款、評分、州別或訂單金額逐一對回來源。[各查詢列數與結果指紋](reports/mainline/olist_business_mysql_20261201.json)
+
 **[從八月新訪客雙榜點進商品推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/)**。兩榜共 13 件商品，每一席都能點開。試著勾選「只看有增減的名次」，點首看榜第 6 名的商品 221，切換瀏覽、加購或購買，看前十名的每一席來自共同配對還是熱門補位。按「回新訪客雙榜」可回到同一席，並保留篩選。[從已篩選的雙榜開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/?changes=1)
 
 另外兩個[匿名商品案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/)可對照有共同配對和全靠熱門補位的差異。[K1 留一席回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/k1-recency/)可比較換掉第十名後新增與失去命中的兩筆案例。

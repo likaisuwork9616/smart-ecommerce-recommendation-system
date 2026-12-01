@@ -1,0 +1,60 @@
+{
+  "server_version": "8.4.11",
+  "transaction": "REPEATABLE READ, WITH CONSISTENT SNAPSHOT, READ ONLY; rollback",
+  "source_sql": "sql/03_business_analysis.sql",
+  "sql_sha256_utf8_lf": "0742fa095e9503757b4b8d76b60930a1932f5a32d882452790186d4ce9350f8a",
+  "portable_reference": "reports/mainline/olist_business_sql_20261201.json",
+  "queries": [
+    {
+      "query": "q01_delivered_orders_by_purchase_month",
+      "returned_rows": 23,
+      "summary_sha256": "622205687018546e8a54b1dd042c1a3f754fcba2e5019e923c5cb36c93a4b451"
+    },
+    {
+      "query": "q02_delivered_price_plus_freight",
+      "returned_rows": 23,
+      "summary_sha256": "60e5bdd96d2d8c418c3fc4b76cde0a2c2c788b1e1f200b2216626f20e4ba422c"
+    },
+    {
+      "query": "q03_top_categories_by_merchandise_all_statuses",
+      "returned_rows": 10,
+      "summary_sha256": "fe527212921b68c5589f4998eaf1c4561b3532cb74dd69a4743b5c6464e6db18"
+    },
+    {
+      "query": "q04_payment_records",
+      "returned_rows": 5,
+      "summary_sha256": "c39b46fcb2df191eaefda859b6b0b63b71c5024c32dc9e2e0bbb2089b58bafe0"
+    },
+    {
+      "query": "q05_review_records",
+      "returned_rows": 5,
+      "summary_sha256": "69cf6235c3c5f91006d4868650be812fe0c9fbbb2516cc9e92a08820d929f1e8"
+    },
+    {
+      "query": "q06_delivery_elapsed_whole_days",
+      "returned_rows": 96470,
+      "summary_sha256": "a7f678d0a6497ef80fdae3e0ae1446e68001fdde4b326862eb23e5c1df279660"
+    },
+    {
+      "query": "q07_delivered_after_estimate",
+      "returned_rows": 96470,
+      "summary_sha256": "818a401e9bd665d1e05a55c5f678146e24e550be2713b6b02a80572aedd82b64"
+    },
+    {
+      "query": "q08_delivered_orders_by_customer_state",
+      "returned_rows": 27,
+      "summary_sha256": "5b643ce7c897465206c48ddcb3db476e44edf58f410ff0f9b125d4769d75d2c7"
+    },
+    {
+      "query": "q09_sellers_by_state",
+      "returned_rows": 23,
+      "summary_sha256": "8f8d1bc7e21230a2f1299c9f161812b9b871faf3e5ca46c6de2227df4055965a"
+    },
+    {
+      "query": "q10_average_delivered_order_value",
+      "returned_rows": 1,
+      "summary_sha256": "700642ddcd96f3d102ba17df417765032e02bbb9b859751fcfef418dd6c81428"
+    }
+  ],
+  "matching_queries": 10
+}

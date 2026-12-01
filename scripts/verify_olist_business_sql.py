@@ -175,12 +175,14 @@ def summarize(db, statements, ref):
 
     durations, seen = Counter(), set()
     for oid, purchase, delivered, estimated in run(6):
+        purchase, delivered, estimated = (str(v) if isinstance(v, datetime) else v for v in (purchase, delivered, estimated))
         check(oid not in seen and ref['delivered_dates'].get(oid) == (purchase, delivered, estimated), 'Query 6 row mismatch')
         seen.add(oid)
         durations[(datetime.fromisoformat(delivered) - datetime.fromisoformat(purchase)).days] += 1
     check(seen == ref['delivered_dates'].keys() and durations == ref['duration'], 'Query 6 delivery population differs')
     lateness, timed = Counter(), set()
     for oid, purchase, delivered, estimated, flag in run(7):
+        purchase, delivered, estimated = (str(v) if isinstance(v, datetime) else v for v in (purchase, delivered, estimated))
         check(oid not in timed and ref['delivered_dates'].get(oid) == (purchase, delivered, estimated), 'Query 7 row mismatch')
         timed.add(oid)
         lateness['total'] += 1
