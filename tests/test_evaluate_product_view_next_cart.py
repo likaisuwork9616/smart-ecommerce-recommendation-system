@@ -59,10 +59,14 @@ class ProductViewNextCartTests(unittest.TestCase):
     def test_no_labeled_visitors_has_undefined_rates(self):
         cart = CartModel({}, [], set(), {})
         captured = []
+        timed = []
         result = score([('a', 0, 'view', '1')], GAP_MS + 1, set(), set(), lambda seed: (), cart,
                        observe_anchor=lambda visitor, seed, targets, lists: captured.append(
-                           (visitor, seed, targets, lists(seed))))
+                           (visitor, seed, targets, lists(seed))),
+                       observe_timed_anchor=lambda visitor, first, seed, targets, lists: timed.append(
+                           (visitor, first, seed, targets, lists(seed))))
         self.assertEqual(captured, [('a', '1', set(), ((), (), ()))])
+        self.assertEqual(timed, [('a', 0, '1', set(), ((), (), ()))])
         self.assertEqual(result['visitors']['no_observed_next_cart'], 1)
         self.assertIsNone(result['with_other_cart_items']['arms']['browse']['hr_at_10'])
         self.assertIsNone(result['with_other_cart_items']['cart_fill_vs_browse']['visitor_bootstrap'])

@@ -53,7 +53,8 @@ def product_lists(seed, browse_catalog, store_catalog, browse_lookup, cart):
     return browse, filled, tuple(popular)
 
 
-def score(rows, month_end, browse_catalog, store_catalog, browse_lookup, cart, *, observe_anchor=None):
+def score(rows, month_end, browse_catalog, store_catalog, browse_lookup, cart, *, observe_anchor=None,
+          observe_timed_anchor=None):
     partition = Counter()
     cold = Counter()
     all_coverage = Counter()
@@ -92,6 +93,8 @@ def score(rows, month_end, browse_catalog, store_catalog, browse_lookup, cart, *
         targets = added - {seed}
         if observe_anchor is not None:
             observe_anchor(visitor, seed, targets, lists)
+        if observe_timed_anchor is not None:
+            observe_timed_anchor(visitor, first, seed, targets, lists)
         if not targets:
             partition['next_cart_only_seed' if added else 'no_observed_next_cart'] += 1
             continue
@@ -151,7 +154,7 @@ def score(rows, month_end, browse_catalog, store_catalog, browse_lookup, cart, *
     }
 
 
-def evaluate_month(db, month, cart_reference, *, observe_anchor=None):
+def evaluate_month(db, month, cart_reference, *, observe_anchor=None, timed_observer_factory=None):
     role, start, end = MONTHS[month]
     train = (TRAIN_START, start)
     if month == '2015-07':
@@ -160,11 +163,13 @@ def evaluate_month(db, month, cart_reference, *, observe_anchor=None):
             raise ValueError('July C1 training differs from the frozen homepage study')
         browse_catalog = set(browse.model.support)
         lookup = july_product_top_ten
+        direct_count = lambda seed: min(TOP_K, len(browse.neighbors.get(seed, ())))
         browse_reference = JULY_HOME.relative_to(ROOT).as_posix()
     else:
         browse = C1DemoModel.load(ROOT)
         browse_catalog = set(read_counts(ROOT / SUPPORT, 'support'))
         lookup = product_top_ten
+        direct_count = lambda seed: min(TOP_K, len(browse.ranked_pairs(seed)))
         browse_reference = RELEASE
     cart = build_model(activity_rows(db, 'train', *train))
     if month == '2015-08' and cart.training != cart_reference['training']:
@@ -173,13 +178,14 @@ def evaluate_month(db, month, cart_reference, *, observe_anchor=None):
         SELECT DISTINCT i FROM qualified WHERE role='train' AND e='transaction' AND t>=? AND t<?
     """, train)}
     store_catalog = browse_catalog | cart.cart_items | purchased
+    timed_observer = timed_observer_factory(month, db, browse_catalog, direct_count) if timed_observer_factory else None
     return {
         'utc_windows_ms_start_inclusive_end_exclusive': {'train': list(train), 'observed': [start, end]},
         'event_ledger_roles': {'train': 'train', 'observed': role},
         'training': {'browse_reference': browse_reference, 'browse_items': len(browse_catalog),
                      'store_catalog_items': len(store_catalog), 'purchase_items': len(purchased), 'cart': cart.training},
         **score(activity_rows(db, role, start, end), end, browse_catalog, store_catalog,
-                lambda seed: lookup(browse, seed), cart, observe_anchor=observe_anchor),
+                lambda seed: lookup(browse, seed), cart, observe_anchor=observe_anchor, observe_timed_anchor=timed_observer),
     }
 
 
