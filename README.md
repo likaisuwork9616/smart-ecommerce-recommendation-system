@@ -577,6 +577,8 @@
 
 用來計分的名冊、來源與冷暖分組已固定。若讓基準也對所有冷商品補滿熱門十件，全體每筆都有十席可比，同類優先在六月淨增 4,230 筆、七月 3,602 筆、八月 1,939 筆。八月命中率差的訪客成對 95% 區間為 +1.100～+1.232 個百分點。這個場景的商業採用門檻仍待確認。[凍結規則與重跑入口](docs/PRODUCT_PAGE_CATEGORY_DEVELOPMENT.md) · [三個月成對計分報告](reports/mainline/recommendation_product_page_category_scoring_development_20261201.json)
 
+商品屬性的 `available` 來自每週快照，相同的連續版本會合併。八月 4,632 筆購買商品事件中，352 筆（7.60%）發生在該商品最近一次紀錄為 0 之後，涉及 246 位訪客、289 件商品。這個欄位適合用來研究歷史狀態；要在前台判斷能否下單，仍需要當時可查的庫存資料。[六月至八月的加購與購買核對](docs/PRODUCT_PAGE_CATEGORY_DEVELOPMENT.md#historical-commerce-availability)
+
 商品類別多久更新一次，也會影響結果。把查詢商品的類別固定在月初，其餘排名規則相同，六月、七月、八月分別少猜中 317、14、79 次。單看冷商品，三個月都以查詢前已知的最新類別較準。[月初快照與當時類別的成對比較](docs/PROJECT_PROGRESS.md#monthly-category-snapshot)
 
 若改成每天 UTC 零點更新，與查詢當下的完整十席相同率分別為 **99.765%、99.967%、99.941%**。月初版本原本漏掉的 328、49、126 筆，日版實際救回 300、49、123 筆。六月仍比逐次讀取少猜中 28 筆。[逐月救回、覆蓋與快取資料](docs/PROJECT_PROGRESS.md#daily-category-snapshot)

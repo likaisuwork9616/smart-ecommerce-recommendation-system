@@ -1,0 +1,497 @@
+{
+  "role": "retrospective source diagnostic on observed June-August 2015 addtocart and transaction events",
+  "source": {
+    "contract": "docs/contracts/retailrocket_recommendation_v1.json",
+    "publisher": "Roman Zykov",
+    "dataset_id": 1031,
+    "dataset_version": 2,
+    "url": "https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset",
+    "publisher_description_sha256": "23900c6c11c70c425ca83f2892b80de00188132c9d8e38959e9d238d3f7aebe7",
+    "original_catalog_diagnostic": "optional separately labelled catalog restriction using latest available strictly before query; require value 1, exclude 0 and unknown, report lost targets; does not replace primary",
+    "available": "The publisher describes a binary availability observation (1 or 0) in weekly property snapshots. Consecutive equal values are compressed. Age is measured since the last recorded property version; there is no continuous inventory feed."
+  },
+  "rules": {
+    "anchor": "Within each month and action, count a visitor, UTC millisecond, item once after canonical exact-event deduplication. The same product in another millisecond or another visitor is another event. Simultaneous different product IDs each receive a separate observation.",
+    "purchase": "A source transaction event is an observed purchase action. At one visitor, timestamp and item, coalesce even different transaction IDs and separately report the count of such anchors and all distinct visitor/transaction pairs. These are not payment or delivery records.",
+    "as_of": "Use only the latest available version strictly before the event. Missing, conflicting or invalid values remain unknown. Never substitute an earlier known or later corrected value.",
+    "denominators": "Shares use visitor/time/item anchors. Both all-event and known-state denominators are provided for zero. Distinct visitors and items can appear under multiple states.",
+    "age": "Positive milliseconds since the latest strictly preceding recorded version. Buckets end at 1, 7 and 30 exact days, inclusive. Unknown with no prior version has no age."
+  },
+  "months": {
+    "2015-06": {
+      "ledger_role": "train",
+      "development_ms": [
+        1433116800000,
+        1435708800000
+      ],
+      "addtocart": {
+        "raw_events_with_valid_keys": 15095,
+        "qualified_events": 15031,
+        "canonical_duplicates_removed": 64,
+        "visitor_time_item_anchors": 15031,
+        "distinct_visitors": 8595,
+        "distinct_items": 8144,
+        "distinct_visitor_transaction_pairs": null,
+        "anchors_with_multiple_transaction_keys": null,
+        "zero_share_of_all_anchors": 0.06067460581464972,
+        "zero_share_of_known_anchors": 0.06472216308281882,
+        "by_available": {
+          "known_zero": {
+            "events": 912,
+            "distinct_visitors": 706,
+            "distinct_items": 619,
+            "event_share": 0.06067460581464972,
+            "share_of_visitors_with_this_state": 0.08214077952297848,
+            "share_of_items_with_this_state": 0.07600687622789784,
+            "last_version_age": {
+              "with_prior_version": 912,
+              "median_ms": 513004635.5,
+              "median_days": 5.93755365162037,
+              "buckets": {
+                "through_1_day": 10,
+                "over_1_through_7_days": 531,
+                "over_7_through_30_days": 309,
+                "over_30_days": 62
+              }
+            }
+          },
+          "known_one": {
+            "events": 13179,
+            "distinct_visitors": 7704,
+            "distinct_items": 7147,
+            "event_share": 0.8767879715255139,
+            "share_of_visitors_with_this_state": 0.8963350785340314,
+            "share_of_items_with_this_state": 0.8775785854616895,
+            "last_version_age": {
+              "with_prior_version": 13179,
+              "median_ms": 471222979,
+              "median_days": 5.453969664351852,
+              "buckets": {
+                "through_1_day": 856,
+                "over_1_through_7_days": 6909,
+                "over_7_through_30_days": 3738,
+                "over_30_days": 1676
+              }
+            }
+          },
+          "unknown": {
+            "events": 940,
+            "distinct_visitors": 696,
+            "distinct_items": 578,
+            "event_share": 0.06253742265983633,
+            "share_of_visitors_with_this_state": 0.08097731239092495,
+            "share_of_items_with_this_state": 0.07097249508840864,
+            "last_version_age": {
+              "with_prior_version": 0,
+              "median_ms": null,
+              "median_days": null,
+              "buckets": {
+                "through_1_day": 0,
+                "over_1_through_7_days": 0,
+                "over_7_through_30_days": 0,
+                "over_30_days": 0
+              }
+            }
+          }
+        },
+        "unknown_reasons": {
+          "no_prior_version": 940
+        },
+        "event_key_and_prior_property_sha256": "f63c0de01f7e80421cedfc50f80287c3d7e645da7c770a8e9d819f98f80e3985"
+      },
+      "transaction": {
+        "raw_events_with_valid_keys": 5043,
+        "qualified_events": 5043,
+        "canonical_duplicates_removed": 0,
+        "visitor_time_item_anchors": 5043,
+        "distinct_visitors": 2728,
+        "distinct_items": 3589,
+        "distinct_visitor_transaction_pairs": 4037,
+        "anchors_with_multiple_transaction_keys": 0,
+        "zero_share_of_all_anchors": 0.06920483838984731,
+        "zero_share_of_known_anchors": 0.07446127586942607,
+        "by_available": {
+          "known_zero": {
+            "events": 349,
+            "distinct_visitors": 256,
+            "distinct_items": 257,
+            "event_share": 0.06920483838984731,
+            "share_of_visitors_with_this_state": 0.093841642228739,
+            "share_of_items_with_this_state": 0.0716076901643912,
+            "last_version_age": {
+              "with_prior_version": 349,
+              "median_ms": 513270023,
+              "median_days": 5.940625266203703,
+              "buckets": {
+                "through_1_day": 8,
+                "over_1_through_7_days": 190,
+                "over_7_through_30_days": 126,
+                "over_30_days": 25
+              }
+            }
+          },
+          "known_one": {
+            "events": 4338,
+            "distinct_visitors": 2418,
+            "distinct_items": 3125,
+            "event_share": 0.8602022605591909,
+            "share_of_visitors_with_this_state": 0.8863636363636364,
+            "share_of_items_with_this_state": 0.8707160769016439,
+            "last_version_age": {
+              "with_prior_version": 4338,
+              "median_ms": 434064304.5,
+              "median_days": 5.023892413194444,
+              "buckets": {
+                "through_1_day": 251,
+                "over_1_through_7_days": 2312,
+                "over_7_through_30_days": 1277,
+                "over_30_days": 498
+              }
+            }
+          },
+          "unknown": {
+            "events": 356,
+            "distinct_visitors": 232,
+            "distinct_items": 264,
+            "event_share": 0.07059290105096173,
+            "share_of_visitors_with_this_state": 0.08504398826979472,
+            "share_of_items_with_this_state": 0.07355809417665088,
+            "last_version_age": {
+              "with_prior_version": 0,
+              "median_ms": null,
+              "median_days": null,
+              "buckets": {
+                "through_1_day": 0,
+                "over_1_through_7_days": 0,
+                "over_7_through_30_days": 0,
+                "over_30_days": 0
+              }
+            }
+          }
+        },
+        "unknown_reasons": {
+          "no_prior_version": 356
+        },
+        "event_key_and_prior_property_sha256": "b22a06d4609bf6e8cc9fc8d0bcc8bca74a617e4ea853ff36844a2dc536dce934"
+      }
+    },
+    "2015-07": {
+      "ledger_role": "train",
+      "development_ms": [
+        1435708800000,
+        1438387200000
+      ],
+      "addtocart": {
+        "raw_events_with_valid_keys": 17362,
+        "qualified_events": 17250,
+        "canonical_duplicates_removed": 112,
+        "visitor_time_item_anchors": 17250,
+        "distinct_visitors": 9434,
+        "distinct_items": 8937,
+        "distinct_visitor_transaction_pairs": null,
+        "anchors_with_multiple_transaction_keys": null,
+        "zero_share_of_all_anchors": 0.058202898550724635,
+        "zero_share_of_known_anchors": 0.059517458059161775,
+        "by_available": {
+          "known_zero": {
+            "events": 1004,
+            "distinct_visitors": 718,
+            "distinct_items": 702,
+            "event_share": 0.058202898550724635,
+            "share_of_visitors_with_this_state": 0.07610769556921772,
+            "share_of_items_with_this_state": 0.07854984894259819,
+            "last_version_age": {
+              "with_prior_version": 1004,
+              "median_ms": 405916779.0,
+              "median_days": 4.698110868055555,
+              "buckets": {
+                "through_1_day": 20,
+                "over_1_through_7_days": 959,
+                "over_7_through_30_days": 0,
+                "over_30_days": 25
+              }
+            }
+          },
+          "known_one": {
+            "events": 15865,
+            "distinct_visitors": 8784,
+            "distinct_items": 8199,
+            "event_share": 0.9197101449275362,
+            "share_of_visitors_with_this_state": 0.9311002755988976,
+            "share_of_items_with_this_state": 0.9174219536757301,
+            "last_version_age": {
+              "with_prior_version": 15865,
+              "median_ms": 425583943,
+              "median_days": 4.925740081018518,
+              "buckets": {
+                "through_1_day": 1042,
+                "over_1_through_7_days": 9251,
+                "over_7_through_30_days": 766,
+                "over_30_days": 4806
+              }
+            }
+          },
+          "unknown": {
+            "events": 381,
+            "distinct_visitors": 259,
+            "distinct_items": 271,
+            "event_share": 0.02208695652173913,
+            "share_of_visitors_with_this_state": 0.02745389018443926,
+            "share_of_items_with_this_state": 0.03032337473425087,
+            "last_version_age": {
+              "with_prior_version": 0,
+              "median_ms": null,
+              "median_days": null,
+              "buckets": {
+                "through_1_day": 0,
+                "over_1_through_7_days": 0,
+                "over_7_through_30_days": 0,
+                "over_30_days": 0
+              }
+            }
+          }
+        },
+        "unknown_reasons": {
+          "no_prior_version": 381
+        },
+        "event_key_and_prior_property_sha256": "0ac743646bbca512d9404f40a2284e1fbfb7dd58edaa524e3e79d7818b066ece"
+      },
+      "transaction": {
+        "raw_events_with_valid_keys": 5802,
+        "qualified_events": 5802,
+        "canonical_duplicates_removed": 0,
+        "visitor_time_item_anchors": 5802,
+        "distinct_visitors": 2971,
+        "distinct_items": 4024,
+        "distinct_visitor_transaction_pairs": 4441,
+        "anchors_with_multiple_transaction_keys": 0,
+        "zero_share_of_all_anchors": 0.06480523957256118,
+        "zero_share_of_known_anchors": 0.06732318710832587,
+        "by_available": {
+          "known_zero": {
+            "events": 376,
+            "distinct_visitors": 238,
+            "distinct_items": 300,
+            "event_share": 0.06480523957256118,
+            "share_of_visitors_with_this_state": 0.08010770784247728,
+            "share_of_items_with_this_state": 0.07455268389662027,
+            "last_version_age": {
+              "with_prior_version": 376,
+              "median_ms": 397259619.5,
+              "median_days": 4.597912262731482,
+              "buckets": {
+                "through_1_day": 14,
+                "over_1_through_7_days": 334,
+                "over_7_through_30_days": 6,
+                "over_30_days": 22
+              }
+            }
+          },
+          "known_one": {
+            "events": 5209,
+            "distinct_visitors": 2750,
+            "distinct_items": 3609,
+            "event_share": 0.8977938641847639,
+            "share_of_visitors_with_this_state": 0.9256142712891282,
+            "share_of_items_with_this_state": 0.8968687872763419,
+            "last_version_age": {
+              "with_prior_version": 5209,
+              "median_ms": 403319255,
+              "median_days": 4.668046932870371,
+              "buckets": {
+                "through_1_day": 305,
+                "over_1_through_7_days": 3241,
+                "over_7_through_30_days": 246,
+                "over_30_days": 1417
+              }
+            }
+          },
+          "unknown": {
+            "events": 217,
+            "distinct_visitors": 111,
+            "distinct_items": 170,
+            "event_share": 0.03740089624267494,
+            "share_of_visitors_with_this_state": 0.03736115785930663,
+            "share_of_items_with_this_state": 0.04224652087475149,
+            "last_version_age": {
+              "with_prior_version": 0,
+              "median_ms": null,
+              "median_days": null,
+              "buckets": {
+                "through_1_day": 0,
+                "over_1_through_7_days": 0,
+                "over_7_through_30_days": 0,
+                "over_30_days": 0
+              }
+            }
+          }
+        },
+        "unknown_reasons": {
+          "no_prior_version": 217
+        },
+        "event_key_and_prior_property_sha256": "dc4781c0528d2092d2e3b99f3b93310761741effd6d784ba228aa0fea65bda8c"
+      }
+    },
+    "2015-08": {
+      "ledger_role": "validation",
+      "development_ms": [
+        1438387200000,
+        1441065600000
+      ],
+      "addtocart": {
+        "raw_events_with_valid_keys": 14825,
+        "qualified_events": 14725,
+        "canonical_duplicates_removed": 100,
+        "visitor_time_item_anchors": 14725,
+        "distinct_visitors": 8315,
+        "distinct_items": 7920,
+        "distinct_visitor_transaction_pairs": null,
+        "anchors_with_multiple_transaction_keys": null,
+        "zero_share_of_all_anchors": 0.06546689303904923,
+        "zero_share_of_known_anchors": 0.06754484304932735,
+        "by_available": {
+          "known_zero": {
+            "events": 964,
+            "distinct_visitors": 673,
+            "distinct_items": 668,
+            "event_share": 0.06546689303904923,
+            "share_of_visitors_with_this_state": 0.08093806374022851,
+            "share_of_items_with_this_state": 0.08434343434343435,
+            "last_version_age": {
+              "with_prior_version": 964,
+              "median_ms": 474177697.5,
+              "median_days": 5.488167795138889,
+              "buckets": {
+                "through_1_day": 35,
+                "over_1_through_7_days": 746,
+                "over_7_through_30_days": 2,
+                "over_30_days": 181
+              }
+            }
+          },
+          "known_one": {
+            "events": 13308,
+            "distinct_visitors": 7639,
+            "distinct_items": 7175,
+            "event_share": 0.9037691001697793,
+            "share_of_visitors_with_this_state": 0.9187011425135297,
+            "share_of_items_with_this_state": 0.9059343434343434,
+            "last_version_age": {
+              "with_prior_version": 13308,
+              "median_ms": 492729262.5,
+              "median_days": 5.7028849826388885,
+              "buckets": {
+                "through_1_day": 1049,
+                "over_1_through_7_days": 6828,
+                "over_7_through_30_days": 188,
+                "over_30_days": 5243
+              }
+            }
+          },
+          "unknown": {
+            "events": 453,
+            "distinct_visitors": 313,
+            "distinct_items": 308,
+            "event_share": 0.030764006791171476,
+            "share_of_visitors_with_this_state": 0.03764281419122069,
+            "share_of_items_with_this_state": 0.03888888888888889,
+            "last_version_age": {
+              "with_prior_version": 0,
+              "median_ms": null,
+              "median_days": null,
+              "buckets": {
+                "through_1_day": 0,
+                "over_1_through_7_days": 0,
+                "over_7_through_30_days": 0,
+                "over_30_days": 0
+              }
+            }
+          }
+        },
+        "unknown_reasons": {
+          "no_prior_version": 453
+        },
+        "event_key_and_prior_property_sha256": "616f32fcd5ac0145f890efd253afa34f5fbd6960e864d57e7b2368391e2b3dfe"
+      },
+      "transaction": {
+        "raw_events_with_valid_keys": 4632,
+        "qualified_events": 4632,
+        "canonical_duplicates_removed": 0,
+        "visitor_time_item_anchors": 4632,
+        "distinct_visitors": 2498,
+        "distinct_items": 3324,
+        "distinct_visitor_transaction_pairs": 3660,
+        "anchors_with_multiple_transaction_keys": 0,
+        "zero_share_of_all_anchors": 0.07599309153713299,
+        "zero_share_of_known_anchors": 0.07926142760639496,
+        "by_available": {
+          "known_zero": {
+            "events": 352,
+            "distinct_visitors": 246,
+            "distinct_items": 289,
+            "event_share": 0.07599309153713299,
+            "share_of_visitors_with_this_state": 0.09847878302642114,
+            "share_of_items_with_this_state": 0.08694344163658244,
+            "last_version_age": {
+              "with_prior_version": 352,
+              "median_ms": 408645169.0,
+              "median_days": 4.7296894560185185,
+              "buckets": {
+                "through_1_day": 33,
+                "over_1_through_7_days": 256,
+                "over_7_through_30_days": 1,
+                "over_30_days": 62
+              }
+            }
+          },
+          "known_one": {
+            "events": 4089,
+            "distinct_visitors": 2238,
+            "distinct_items": 2944,
+            "event_share": 0.8827720207253886,
+            "share_of_visitors_with_this_state": 0.8959167333867094,
+            "share_of_items_with_this_state": 0.8856799037304453,
+            "last_version_age": {
+              "with_prior_version": 4089,
+              "median_ms": 430892326,
+              "median_days": 4.987179699074074,
+              "buckets": {
+                "through_1_day": 256,
+                "over_1_through_7_days": 2256,
+                "over_7_through_30_days": 70,
+                "over_30_days": 1507
+              }
+            }
+          },
+          "unknown": {
+            "events": 191,
+            "distinct_visitors": 121,
+            "distinct_items": 157,
+            "event_share": 0.04123488773747841,
+            "share_of_visitors_with_this_state": 0.04843875100080064,
+            "share_of_items_with_this_state": 0.04723225030084236,
+            "last_version_age": {
+              "with_prior_version": 0,
+              "median_ms": null,
+              "median_days": null,
+              "buckets": {
+                "through_1_day": 0,
+                "over_1_through_7_days": 0,
+                "over_7_through_30_days": 0,
+                "over_30_days": 0
+              }
+            }
+          }
+        },
+        "unknown_reasons": {
+          "no_prior_version": 191
+        },
+        "event_key_and_prior_property_sha256": "62e86da85a261116aea2134ac32d0593e46faad0a5033ff2d2214245e9238c8e"
+      }
+    }
+  },
+  "models_trained": 0,
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
