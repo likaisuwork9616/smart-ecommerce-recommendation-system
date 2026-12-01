@@ -1,0 +1,153 @@
+{
+  "role": "Historical development; same ten products in each pair",
+  "specification_commit": "edf2c70ce7c6d75c48f60f3fe186f07e58259438",
+  "months": {
+    "2015-06": {
+      "opportunities": 8588,
+      "scored": 254,
+      "actually_moved": {
+        "opportunities": 1968,
+        "scored": 87
+      },
+      "destination_among_personalized_all": {
+        "1": 1955,
+        "2": 13
+      },
+      "destination_among_personalized_scored": {
+        "1": 87
+      },
+      "hit_at_10_both_arms": 49,
+      "first_hit_directions": {
+        "both_miss": 205,
+        "earlier": 37,
+        "later": 4,
+        "same_first_hit": 8
+      },
+      "first_rank": {
+        "baseline": 5,
+        "promoted": 40,
+        "gained": 37,
+        "lost": 2,
+        "net": 35,
+        "hit_rate_delta_pp": 13.779527559055119,
+        "paired_ci_pp": [
+          9.448818897637794,
+          18.503937007874015
+        ],
+        "lost_by_previously_first_source": {
+          "category": 1,
+          "cross_category": 1
+        }
+      },
+      "baseline_mrr": 0.04215879265091863,
+      "promoted_mrr": 0.16861329833770777,
+      "mrr_delta": 0.12645450568678912,
+      "mrr_delta_paired_ci": [
+        0.08655812554680664,
+        0.16800087489063867
+      ],
+      "ranked_hash": "f911994579759cbd5d412006f6a7026a6dc050010020b4b836ae7a93e1d14b3b",
+      "baseline_hash": "aacbd7366772d780b9d5be6c21a454d4674769394dfd696356817f7b06ff94c4"
+    },
+    "2015-07": {
+      "opportunities": 9429,
+      "scored": 314,
+      "actually_moved": {
+        "opportunities": 1989,
+        "scored": 106
+      },
+      "destination_among_personalized_all": {
+        "1": 1968,
+        "2": 10,
+        "3": 11
+      },
+      "destination_among_personalized_scored": {
+        "1": 102,
+        "2": 2,
+        "3": 2
+      },
+      "hit_at_10_both_arms": 86,
+      "first_hit_directions": {
+        "both_miss": 228,
+        "earlier": 35,
+        "later": 6,
+        "same_first_hit": 45
+      },
+      "first_rank": {
+        "baseline": 28,
+        "promoted": 58,
+        "gained": 34,
+        "lost": 4,
+        "net": 30,
+        "hit_rate_delta_pp": 9.554140127388536,
+        "paired_ci_pp": [
+          5.7324840764331215,
+          13.375796178343949
+        ],
+        "lost_by_previously_first_source": {
+          "cross_category": 4
+        }
+      },
+      "baseline_mrr": 0.12050096046911334,
+      "promoted_mrr": 0.21160651096956828,
+      "mrr_delta": 0.09110555050045495,
+      "mrr_delta_paired_ci": [
+        0.060243403093721566,
+        0.12250796178343948
+      ],
+      "ranked_hash": "ca1d465f4a5f0f1e27b1ad419d6b2cd4aa4a03fed0b120d6e70f36a7b0106df3",
+      "baseline_hash": "0ee6dbc9904ad61984a13347a8296dcfdbb46e81824c785f460111078339a6cf"
+    },
+    "2015-08": {
+      "opportunities": 8307,
+      "scored": 237,
+      "actually_moved": {
+        "opportunities": 1733,
+        "scored": 68
+      },
+      "destination_among_personalized_all": {
+        "1": 1709,
+        "2": 17,
+        "3": 2,
+        "4": 2,
+        "9": 3
+      },
+      "destination_among_personalized_scored": {
+        "1": 65,
+        "2": 2,
+        "9": 1
+      },
+      "hit_at_10_both_arms": 53,
+      "first_hit_directions": {
+        "both_miss": 184,
+        "earlier": 24,
+        "later": 2,
+        "same_first_hit": 27
+      },
+      "first_rank": {
+        "baseline": 11,
+        "promoted": 34,
+        "gained": 23,
+        "lost": 0,
+        "net": 23,
+        "hit_rate_delta_pp": 9.70464135021097,
+        "paired_ci_pp": [
+          6.329113924050633,
+          13.502109704641349
+        ],
+        "lost_by_previously_first_source": {}
+      },
+      "baseline_mrr": 0.07965139642354832,
+      "promoted_mrr": 0.16790737392003216,
+      "mrr_delta": 0.08825597749648381,
+      "mrr_delta_paired_ci": [
+        0.05668073136427567,
+        0.12236814345991559
+      ],
+      "ranked_hash": "25754f2a151df6a5130c770362dc4416b2ef8747f95e8db1785cba3e1d6a2808",
+      "baseline_hash": "ee4ba829e5ebe0206c6bff1d5b783e518489cff1c7f51e5ebd1f0a8e42059353"
+    }
+  },
+  "formal_scored_visitors": 0,
+  "reserved_test_ranked_queries": 0
+}

@@ -76,7 +76,7 @@ def miss_group(reason, history, latest, targets, new_rank):
     return 'only_older_target'
 
 
-def month_audit(db,month,expected):
+def month_audit(db,month,expected,observe=None):
     bounds = cart.CART_MONTHS[month]
     role,start,end = bounds
     graph = FrozenPurchaseGraph.load(db,month)
@@ -99,6 +99,8 @@ def month_audit(db,month,expected):
         previous, current = (first(old,answers),first(new,answers)) if answers is not None else (None,None)
         digest_row(old_hash,[r.visitor,r.first,seed,served,*version,old,answers,previous])
         digest_row(new_hash,[r.visitor,r.first,seed,why,clock,new,answers,current])
+        if observe is not None:
+            observe(r,new,why,answers,current)
         all_reasons[why] += 1
         if answers is None:
             continue
