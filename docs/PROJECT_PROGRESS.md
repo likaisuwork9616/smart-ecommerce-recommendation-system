@@ -12,6 +12,22 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 匯出程式只需要公開聚合報告與 Python 標準函式庫。執行 `python -m scripts.export_category_scorecards --check` 可核對展示資料，桌面及兩種手機寬度亦已把所有數值、來源連結、網址重開與上一頁逐項比對。[公開成效頁](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html) · [成效卡資料](category-fill/scores.json)
 
+<a id="fastapi-first-request"></a>
+
+## 第一次開商品頁，要等多久？
+
+在同一台開發機的兩種模式各開三個新服務程序，輪替熱門、瀏覽與購物索引的首次請求順序，再隨機交錯請求已暖機的路由。每次重新建立本機 TCP 連線，計到回應本文收完；HTTP 狀態、商品、次數、名次和來源的核對時間另外計算。未清除作業系統磁碟快取，當時另有開發作業在執行。
+
+| 程序就緒後首查，三輪中位數 | 完整訓練模式 | 公開商品卡模式 |
+| --- | ---: | ---: |
+| 熱門榜 | 32.53 秒 | 2.96 毫秒 |
+| 商品共同瀏覽 | 2.54 秒 | 2.58 毫秒 |
+| 商品加購（與購買共用索引） | 81.12 秒 | 2.31 毫秒 |
+
+兩種模式共 18 次首查、1,200 次暖查，全部符合預期；另有 6 次服務就緒確認。完整訓練模式的成功暖查路由中位數介於 1.94 與 4.22 毫秒。公開模式在就緒前已讀入商品卡，因此表中的毫秒數只代表開始接受請求後的耗時。本次量單一使用者的本機查詢，並行流量和部署環境仍待實測。[每輪原始時間、測量時的程式指紋與各路由分位數](../reports/mainline/local_recommendation_api_latency_20261201.json)
+
+同一台機器可用 `python -m scripts.benchmark_local_recommendation_api` 重跑，預設另寫到本機 `.runtime/benchmarks/`。核對已發布報告可執行 `python -m scripts.benchmark_local_recommendation_api --check --output reports/mainline/local_recommendation_api_latency_20261201.json`。
+
 <a id="fastapi-public-demo"></a>
 
 ## 只用公開商品卡啟動 FastAPI 與網頁
