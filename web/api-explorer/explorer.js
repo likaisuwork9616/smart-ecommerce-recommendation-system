@@ -18,6 +18,7 @@ function loadCatalog() {
       if (!response.ok) throw new Error("無法讀取目前資料模式，請重新整理。");
       const info = await response.json();
       const publicDemo = info.mode === "public_demo";
+      el("visitor-link").hidden = publicDemo;
       el("catalog-description").textContent = publicDemo
         ? `公開作品集模式 · ${info.product_count} 張商品卡。使用 pub- 展示代號，有連結的商品可繼續點入。`
         : info.description;

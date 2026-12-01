@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>訪客的瀏覽推薦｜Retailrocket 本機回放</title>
+  <link rel="stylesheet" href="/assets/store.css"><link rel="stylesheet" href="/assets/explorer.css">
+  <link rel="stylesheet" href="./visitor.css"><script src="./visitor.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#list">跳到推薦榜</a>
+  <header class="masthead"><div class="frame masthead-inner">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Retailrocket</a>
+    <a class="repo-link" href="/docs">API 文件</a>
+  </div></header>
+  <main class="frame">
+    <nav class="showcase-nav" aria-label="本機推薦服務"><a href="/">熱門榜與商品推薦</a><a aria-current="page" href="./">訪客瀏覽推薦</a></nav>
+    <section class="intro"><div><h1>訪客的瀏覽推薦</h1>
+      <p class="intro-copy">同一位訪客，第一眼看商品前後，十席會怎麼變？切換案例，或輸入訪客與時間重建當時的榜單。</p></div>
+      <div class="snapshot"><span>歷史開發回放</span><strong>2015 年 8 月 · UTC</strong></div>
+    </section>
+    <div class="explorer">
+      <section class="case-picker" aria-label="選擇回放">
+        <h2>首看前後</h2>
+        <div class="example-buttons" role="group" aria-label="同一訪客的兩個時點">
+          <button type="button" data-case="before" disabled>首看前一毫秒</button>
+          <button type="button" data-case="after" disabled>剛看完首件商品</button>
+        </div>
+        <p id="example-status" role="status"></p>
+        <form id="lookup">
+          <label for="visitor">本機匿名訪客編號</label>
+          <input id="visitor" required type="text" inputmode="numeric" pattern="0|[1-9][0-9]*" maxlength="32" autocomplete="off">
+          <label for="clock">觀察時點（UTC）</label>
+          <input id="clock" required type="datetime-local" step=".001" min="2015-08-01T00:00" max="2015-08-31T23:59:59.999">
+          <button type="submit">查這個時點</button>
+        </form>
+      </section>
+      <section id="list" class="results" aria-labelledby="title" aria-busy="true">
+        <div class="results-header"><h2 id="title">瀏覽推薦前十名</h2></div>
+        <p class="message" id="status" role="status" aria-live="polite">正在讀取本機歷史…</p>
+        <table class="ranking" id="table" hidden><thead><tr><th scope="col">名次</th><th scope="col">商品</th><th scope="col">推薦依據</th></tr></thead><tbody id="rows"></tbody></table>
+        <p class="api-note" id="basis"></p>
+        <noscript><p class="message">啟用 JavaScript 可操作榜單，或從 API 文件輸入訪客與查詢時間。</p></noscript>
+      </section>
+    </div>
+  </main>
+  <footer class="frame credits"><p>本機讀取截至查詢毫秒的瀏覽，包含同時看的所有商品。每種商品只計一次，無可用配對的席位以訓練期熱門瀏覽補滿。<a id="json" hidden>查看這張榜的 JSON</a></p>
+    <p><a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC BY-NC-SA 4.0</a></p></footer>
+</body></html>

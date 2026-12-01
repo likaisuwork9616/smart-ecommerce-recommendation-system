@@ -10,6 +10,7 @@ from fastapi import HTTPException, Path as ApiPath
 
 from api.routes import create_service
 from api.serving_cache import load_if_prepared
+from api.visitor_explorer import mount_visitor_explorer
 from api.visitor_history import mount_visitor_history
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.c1_demo_model import C1DemoModel
@@ -82,6 +83,7 @@ def create_app(catalog=None):
     data = catalog if catalog is not None else Catalog()
     service = create_service(data, title='本機商品推薦 API', description=DESCRIPTION, as_of=AS_OF, item_id_type=ItemId)
     mount_visitor_history(service, data)
+    mount_visitor_explorer(service, data)
     return service
 
 

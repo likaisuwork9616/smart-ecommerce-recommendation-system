@@ -1,0 +1,6 @@
+.example-buttons { display: grid; gap: .45rem; margin-block: .8rem 1rem; }
+.example-buttons button { text-align: left; min-height: 44px; border: 1px solid var(--line); border-radius: .5rem; padding: .45rem .7rem; background: var(--surface); color: var(--forest); }
+.example-buttons button[aria-pressed="true"] { background: var(--leaf); font-weight: 750; }
+.case-picker input { width: 100%; }
+#example-status { font-size: .85rem; }
+@media (max-width: 700px) { .case-picker { min-width: 0; } }
