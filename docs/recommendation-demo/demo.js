@@ -19,6 +19,8 @@ const sourceLabels = {
   cooccurrence: "共同瀏覽",
   coadd: "共同加購",
   cobuy: "共同購買",
+  cross_category: "跨類購買",
+  category: "同類熱門",
   popular: "熱門補位",
 };
 const caseButtons = [...element("case-buttons").querySelectorAll("button")];
@@ -27,7 +29,9 @@ const params = new URLSearchParams(window.location.search);
 const isProduct = params.has("item");
 const from = params.get("from");
 let selectedMode = [params.get("mode"), from, "browse"].find((mode) => Object.hasOwn(modeInfo, mode));
-let comparePurchase = selectedMode === "purchase" && params.get("compare") === "coadd";
+let comparePurchase = selectedMode === "purchase" && ["coadd", "cross"].includes(params.get("compare")) ? params.get("compare") : null;
+let crossBasis = params.get("basis") === "same" ? "same" : "current";
+let crossCards, crossRequest, crossError = false;
 const originMode = Object.hasOwn(modeInfo, from) ? from : selectedMode;
 const productOrigin = ["home-first-view", "returning-home", "returning-promotion", "view-to-cart"].includes(from) ? from : originMode;
 let selectedKey = isProduct ? params.get("item") :
@@ -121,22 +125,46 @@ function purchaseWithCoadd(seed, purchase, cart) {
 
 function renderPurchaseComparison(item, rankings) {
   const available = selectedMode === "purchase" && /^(?:[0-9]+|A|B)$/.test(item);
-  const active = available && comparePurchase;
+  const coaddActive = available && comparePurchase === "coadd";
+  const crossActive = available && comparePurchase === "cross";
+  const alternate = crossActive ? crossCards?.[item] : null;
+  const active = Boolean(coaddActive || alternate);
   element("purchase-compare-action").hidden = !available;
-  const toggle = element("purchase-compare-toggle");
-  toggle.setAttribute("aria-pressed", String(active));
+  element("purchase-compare-toggle").setAttribute("aria-pressed", String(coaddActive));
+  element("purchase-cross-toggle").setAttribute("aria-pressed", String(crossActive));
+  const status = element("cross-load-status");
+  status.hidden = !crossActive || active;
+  if (!status.hidden) status.textContent = crossError ? "跨類榜暫時無法載入。可再按一次跨類購買補位重試。" : "正在載入跨類購買榜…";
   element("single-ranking").hidden = active;
   element("purchase-comparison").hidden = !active;
   if (!active) return;
 
-  const original = rankings.purchase;
-  const candidate = purchaseWithCoadd(item, original, rankings.cart);
+  element("cross-card-basis").hidden = !crossActive;
+  element("purchase-cross-evidence").hidden = !crossActive;
+  for (const button of element("cross-card-basis").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.basis === crossBasis));
+  }
+  const sameBasis = crossActive && crossBasis === "same";
+  const original = sameBasis ? alternate.same : rankings.purchase;
+  const candidate = crossActive ? alternate.cross : purchaseWithCoadd(item, original, rankings.cart);
   const originalItems = new Set(original.map(([id]) => id));
   const newItems = candidate.filter(([id]) => !originalItems.has(id)).length;
-  const coadd = candidate.filter(([, source]) => source === "coadd").length;
+  const countSource = (name) => candidate.filter(([, source]) => source === name).length;
   const same = original.every(([id, source], i) => candidate[i][0] === id && candidate[i][1] === source);
-  const summary = same ? "兩榜十席的商品、名次與來源完全相同。"
-    : `右榜有 ${coadd} 席來自直接共同加購配對，${newItems} 件商品原本沒有進入前十名。`;
+  let summary;
+  if (crossActive) {
+    const category = alternate.seed_category ? "查詢商品屬於 " + alternate.seed_category + "。" : "查詢時沒有可用的商品分類。";
+    summary = category + "右榜保留 " + countSource("cobuy") + " 席共同購買，列入 " + countSource("cross_category") + " 席跨類購買。"
+      + (same ? "兩榜十席的商品、名次與來源相同。" : "右榜有 " + newItems + " 件商品沒進左榜前十名。");
+  } else {
+    summary = same ? "兩榜十席的商品、名次與來源完全相同。"
+      : `右榜有 ${countSource("coadd")} 席來自直接共同加購配對，${newItems} 件商品原本沒有進入前十名。`;
+  }
+  element("purchase-left-title").textContent = sameBasis ? "同類補位榜" : "原購買榜";
+  element("purchase-right-title").textContent = crossActive ? "跨類優先補位榜" : "共同加購補位榜";
+  element("purchase-comparison-method").textContent = crossActive
+    ? "右榜先保留共同購買，再放入至少兩位訓練訪客曾與查詢類別同筆購買的其他類別商品，餘位依序補同類熱門與全站熱門。每個商品只占一席。"
+    : "兩榜先保留共同購買的原名次。右榜接著放入至少兩位訪客曾在各自一次造訪中一起加購的商品，再以熱門購買補滿。";
   element("purchase-compare-summary").textContent = summary;
   const body = document.createDocumentFragment();
   original.forEach((slot, i) => {
@@ -144,10 +172,11 @@ function renderPurchaseComparison(item, rankings) {
     const rank = make("th", "rank-number", String(i + 1).padStart(2, "0"));
     rank.scope = "row";
     row.append(rank);
-    for (const [id, source] of [slot, candidate[i]]) {
+    for (const [id, source, category, support] of [slot, candidate[i]]) {
       const cell = row.insertCell();
       cell.append(make("span", "rank-item", "商品 " + id),
         make("span", "source " + source, source === "popular" ? "熱門購買" : sourceLabels[source]));
+      if (source === "cross_category") cell.append(make("small", "seat-support", category + " · " + support + " 位訓練訪客"));
     }
     body.append(row);
   });
@@ -216,15 +245,40 @@ function syncAddress() {
     url.searchParams.set("case", selectedKey);
   }
   url.searchParams.set("mode", selectedMode);
-  if (selectedMode === "purchase" && comparePurchase) url.searchParams.set("compare", "coadd");
+  if (selectedMode === "purchase" && comparePurchase) url.searchParams.set("compare", comparePurchase);
   else url.searchParams.delete("compare");
+  if (comparePurchase === "cross" && crossBasis === "same") url.searchParams.set("basis", "same");
+  else url.searchParams.delete("basis");
   window.history.replaceState(null, "", url);
 }
-element("purchase-compare-toggle").addEventListener("click", () => {
-  comparePurchase = !comparePurchase;
+function requestCrossCards() {
+  if (comparePurchase !== "cross" || crossCards || crossRequest) return;
+  crossError = false;
+  crossRequest = readEntries("purchase-cross-cards.json").then((data) => {
+    crossCards = data.cards;
+  }).catch(() => {
+    crossError = true;
+  }).finally(() => {
+    crossRequest = null;
+    if (comparePurchase === "cross") render();
+  });
+}
+
+function selectComparison(name) {
+  comparePurchase = comparePurchase === name && !(name === "cross" && crossError) ? null : name;
+  requestCrossCards();
   render();
   syncAddress();
-});
+}
+element("purchase-compare-toggle").addEventListener("click", () => selectComparison("coadd"));
+element("purchase-cross-toggle").addEventListener("click", () => selectComparison("cross"));
+for (const button of element("cross-card-basis").querySelectorAll("button")) {
+  button.addEventListener("click", () => {
+    crossBasis = button.dataset.basis;
+    render();
+    syncAddress();
+  });
+}
 
 for (const button of caseButtons) {
   button.addEventListener("click", () => {
@@ -235,7 +289,7 @@ for (const button of caseButtons) {
 }
 for (const button of modeButtons) {
   button.addEventListener("click", () => {
-    if (selectedMode !== button.dataset.mode) comparePurchase = false;
+    if (selectedMode !== button.dataset.mode) comparePurchase = null;
     selectedMode = button.dataset.mode;
     render();
     syncAddress();
@@ -265,6 +319,7 @@ async function load() {
       element("results").querySelector(".results-header").hidden = true;
       return;
     }
+    requestCrossCards();
     render();
     element("ranking-content").hidden = false;
     element("message").hidden = true;

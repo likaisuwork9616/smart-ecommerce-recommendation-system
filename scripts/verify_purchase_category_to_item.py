@@ -30,7 +30,7 @@ def orders(db, role, start, end):
         yield visitor, transaction, when, sorted(products.split(','), key=int)
 
 
-def train(orders_iter, lookup):
+def train(orders_iter, lookup, *, qualified_support=None):
     likes, direct_votes, directions = Counter(), Counter(), Counter()
     catalog = {}
     for _, visitor_orders in groupby(orders_iter, itemgetter(0)):
@@ -60,6 +60,8 @@ def train(orders_iter, lookup):
         if count >= 2:
             digest_row(fit_sha, [category, product, count, likes[product]])
             cross[category].append(product)
+            if qualified_support is not None:
+                qualified_support[category, product] = count
     for category, items in cross.items():
         items.sort(key=lambda item: (-directions[category,item], -likes[item], int(item)))
     return buy, popular, same, cross, fit_sha.hexdigest()

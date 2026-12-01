@@ -1,0 +1,16 @@
+{
+  "cards": 63,
+  "ranks_in_three_lists": 1890,
+  "new_public_item_aliases": 173,
+  "with_cross_seats": 30,
+  "changed_items_or_order_vs_current": 55,
+  "changed_items_or_order_vs_same": 30,
+  "candidate_seats_by_source": {
+    "category": 405,
+    "cobuy": 27,
+    "cross_category": 49,
+    "popular": 149
+  },
+  "public_snapshot_sha256": "c1fb45c6aff492d7dde4312a66120ed7c8da2596d8e50e1e3c052cf0a3173f3a",
+  "reserved_test_ranked_queries": 0
+}

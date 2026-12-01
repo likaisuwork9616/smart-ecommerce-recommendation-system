@@ -6,6 +6,7 @@
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
 | 商品頁比較購買補位 | [商品 11 的兩張購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&compare=coadd)會保留前八席，第 9、10 名從熱門購買的 20、21 換成共同加購的 02、39。切到[商品 B](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=B&mode=purchase&compare=coadd)，可看全靠熱門、兩榜相同的情況。 |
+| 跨類購買補進哪一席？ | [商品 21](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=21&mode=purchase&compare=cross)保留前六席共同購買，末四席各由兩位曾跨類購買的訓練訪客支持。[商品 94](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=94&mode=purchase&compare=cross&basis=same)沒有直接共同購買席，右榜前六席都靠跨類購買。左榜可切換現行購買或同類補位。 |
 | 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)列出新增、失去和區間。從[八月跨類救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)開始，可逐席切換跨類或共同加購的命中與擠失。 |
 | 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
@@ -16,6 +17,8 @@
 **[從八月新訪客雙榜點進商品推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/)**。兩榜共 13 件商品，每一席都能點開。試著勾選「只看有增減的名次」，點首看榜第 6 名的商品 221，切換瀏覽、加購或購買，看前十名的每一席來自共同配對還是熱門補位。按「回新訪客雙榜」可回到同一席，並保留篩選。[從已篩選的雙榜開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/?changes=1)
 
 另外兩個[匿名商品案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/)可對照有共同配對和全靠熱門補位的差異。[K1 留一席回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/k1-recency/)可比較換掉第十名後新增與失去命中的兩筆案例。
+
+63 張公開商品卡都能比較三種購買榜。跨類優先榜相對現行榜有 55 張換了商品或順序；如果左榜已先補同類，只有 30 張再出現跨類席，合計 49 席。這些數字描述 8 月 1 日的固定榜單，每張商品卡只算一次。每一席的商品、名次、來源與跨類訪客數都已用訓練資料重建，可執行 `python -m scripts.export_public_cross_purchase_cards --check` 核對。[63 張榜單核對報告](reports/mainline/public_cross_purchase_cards_20261201.json) · [開發交易實際命中幾次](#purchase-cross-served-gates)
 
 ## 從瀏覽到加購、再到下一筆交易
 
