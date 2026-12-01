@@ -1,30 +1,23 @@
 # 電商智慧推薦系統
 
-一位訪客看完一件商品，接下來會點哪一件？這個專案用 Retailrocket 的歷史瀏覽紀錄比較熱門榜、共現與近鄰推薦，也用 Olist 訂單與 UCI 零售資料研究品類銷售與顧客行為。
+一位訪客看完一件商品，接下來會點哪一件？現在可以在公開商品頁查瀏覽、加購和購買推薦，再用歷史交易對照模型猜中了什麼。專案最初只有十二階段規劃；目前推薦服務、Olist 商業 SQL 和 UCI 顧客分群都可重現。推薦正式採用仍等獨立名冊，每日延遲提醒則等營運對帳資料。[最初規劃與目前十二階段對照](docs/PORTFOLIO_GUIDE.md)
 
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
 | 商品頁比較購買補位 | [商品 11 的兩張購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&compare=coadd)會保留前八席，第 9、10 名從熱門購買的 20、21 換成共同加購的 02、39。切到[商品 B](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=B&mode=purchase&compare=coadd)，可看全靠熱門、兩榜相同的情況。 |
-| 模型成效與代價 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
-| SQL、商業分析與顧客分群 | [十個商業 SQL 查詢](sql/03_business_analysis.sql)、[Olist 品類與訂單圖表](docs/STAGE3_BUSINESS_ANALYSIS.md)及 [RFM 顧客跨年分群](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md)。 |
+| 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)可直接看新增、失去和區間。[共同加購補位交易回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/)可切換命中與擠失案例。 |
+| 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
+| SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
 | 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
 
-**Olist 的平均一單多少錢？** 96,478 筆已送達訂單合計 R$15,419,773.75，含運平均每單 R$159.83。準時率則取決於承諾怎麼定義。估計送達時間全部記在午夜，若以承諾日期結束為界，有 1,292 單會從「延遲」改算為「當日送達」。[十個 SQL 問題、分母及原始圖表](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)
-
-上述十條原始查詢也已在專案的 **MySQL 8.4.11** 以唯讀交易驗過。送達天數和延遲兩題各核對 96,470 筆訂單，其餘八題按月、品類、付款、評分、州別或訂單金額逐一對回來源。[各查詢列數與結果指紋](reports/mainline/olist_business_mysql_20261201.json)
-
-**評論的「好壞」如何定義？** 最初規劃比較 1–2 星與 4–5 星，後來的低星模型把 3 星也當作非低星。回看三個已見開發月，把 1,598 筆三星分開後，可評訂單從 19,055 降到 17,457。低星仍為 3,166 筆，占比從 16.62% 升至 18.14%。舊模型的逐單分數目前無法取得，因此只核對了分母差。[逐月星等與原模型的適用範圍](docs/STAGE5_MODEL_APPLICABILITY.md#three-star-denominators)
-
-**第一年買得越常，隔年還買的比例有差嗎？** UCI 零售資料中，第一年只有一張合格發票的 1,427 位顧客，有 548 位（38.40%）隔年仍完整活躍；第一年至少七張的 691 位中則有 633 位（91.61%）。兩組之間的三個購買頻率級距也依序上升。全體另有 23 位隔年資料需隔離，不能歸為零活動。[五組分母、隔離人數與跨年條件](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md#next-year-by-frequency)
-
-<a id="rfm-frequency-figure"></a>
-
-![UCI 顧客跨年活動。第一年有一、二、三、四至六、七張以上合格購買發票者，次年完整活躍率依序為 38.40%、57.94%、72.94%、80.58%、91.61%。每組分別標示完整活躍、零活動與品質隔離人數。](docs/images/uci-rfm-frequency-next-year-activity.png)
+## 從首頁熱門榜逛到商品頁
 
 **[從八月新訪客雙榜點進商品推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/)**。兩榜共 13 件商品，每一席都能點開。試著勾選「只看有增減的名次」，點首看榜第 6 名的商品 221，切換瀏覽、加購或購買，看前十名的每一席來自共同配對還是熱門補位。按「回新訪客雙榜」可回到同一席，並保留篩選。[從已篩選的雙榜開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/?changes=1)
 
 另外兩個[匿名商品案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/)可對照有共同配對和全靠熱門補位的差異。[K1 留一席回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/k1-recency/)可比較換掉第十名後新增與失去命中的兩筆案例。
+
+## 從瀏覽到加購、再到下一筆交易
 
 **訪客看過商品後，會加購或購買嗎？** 七、八月約有 2% 的「訪客 × 商品」在瀏覽後 24 小時內出現同商品加購，約 0.7% 依序出現加購與購買。公開展示可切換月份、觀察時間，也能回放訪客加購其他商品時，瀏覽榜和加購榜各自猜中的案例。[開啟「從瀏覽到加購」](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/) · [在 README 看漏斗圖](#development-item-funnel)
 
@@ -33,6 +26,8 @@
 ![首次加購後的下一筆交易。七、八月分別有 314、237 位訪客買了其他商品，三種榜單各猜中 0、3、8 人及 7、12、13 人。](docs/images/cart-to-purchase-july-august.png)
 
 在公開頁籤切換月份，可以看各有多少人只買原商品、哪些交易超過觀察窗，以及三張榜各猜中幾人。八月還能逐項對照共同加購相較共同購買的新增、失去、命中率差與排名差。[七月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07) · [八月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08)
+
+## 商品頁如何補滿十席
 
 **商品頁只有部分商品找得到直接配對，剩下的席位該放什麼？** 保留直接共同瀏覽的名次，空位優先補同類熱門。對原本已有榜單的商品，六月、七月、八月分別淨增 3,058、2,748、1,546 次命中。原本沒有榜單的商品，在兩邊都補滿十席後，三個月也都由同類補位勝出。圖中的命中率差以各組所有查詢為分母。[六月的訓練與回測範圍](docs/PROJECT_PROGRESS.md#june-single-product-category-fill) · [七、八月四種補位規則](#single-product-category-fill)
 
@@ -49,6 +44,8 @@
 ![加購榜和購買榜的同類補位成效。七月、八月加購命中從 144 到 413、130 到 337。購買從 117 到 203、113 到 137，但八月命中率差和 MRR 差的區間都跨過零。](docs/images/basket-category-fill-july-august.png)
 
 八月購買多猜中 24 筆，名次為什麼反而變差？新增的 87 筆有 18 筆在第 1 名，失去的 63 筆卻有 31 筆原本排第 1。這些靠前的損失足以抵銷新增命中的名次收益。[按首次命中拆開算 MRR](docs/PROJECT_PROGRESS.md#purchase-category-rank-attribution)
+
+## 同筆買了什麼，哪種補位猜得中？
 
 **購買資料稀疏時，用加購配對補位有幫助嗎？** 保留原共同購買席，其餘先放至少兩位不同訪客共同加購過的商品，再用熱門購買補滿。對照原榜，七月同筆交易的其他商品由 117 次命中升到 151 次，八月由 113 次升到 152 次。兩月 MRR@10 各增加 0.01407、0.01423，七月失去 1 次原有命中，八月為 0。此規則保留為購買頁開發候選。[固定配對、可評分分母與區間](docs/PROJECT_PROGRESS.md#purchase-coadd-fallback)
 
@@ -1022,6 +1019,18 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | **SQL｜每筆已送達訂單平均多少錢？** | 先把同一張訂單的各商品售價與運費加總，再對訂單取平均。這樣一張有三件商品的訂單也只計一次。這是十個商業查詢之一。 | [MySQL 查詢原文](sql/03_business_analysis.sql) · [Olist 資料表關聯圖](docs/olist_core_erd.png) |
 | **商業分析｜哪些品類的商品銷售金額最高？** | Olist 的前三名依序是健康美容、鐘錶禮品、寢具衛浴與餐桌用品。排名按訂單明細的商品售價加總，運費另計。 | [前十品類實際圖表](reports/images/olist_top10_categories_revenue.png) · [八張圖與統計口徑](docs/STAGE3_BUSINESS_ANALYSIS.md) |
 | **顧客分群｜隔一年，顧客還在同一群嗎？** | 在另一份 UCI 零售資料中，以第一年的門檻，按距上次購買的時間、購買頻率與金額（RFM）分級。兩年都活躍且資料完整的 2,663 人中，只有 289 人（10.85%）三項分級都相同。這項結果描述跨年變動，行銷成效仍待驗證。 | [跨年分群與分母](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md) · [Olist 與 UCI 分群研究](docs/STAGE6_RFM_RESEARCH_HANDOFF.md) |
+
+**Olist 的平均一單多少錢？** 96,478 筆已送達訂單合計 R$15,419,773.75，含運平均每單 R$159.83。準時率則取決於承諾怎麼定義。估計送達時間全部記在午夜，若以承諾日期結束為界，有 1,292 單會從「延遲」改算為「當日送達」。[十個 SQL 問題、分母及原始圖表](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)
+
+上述十條原始查詢也已在專案的 **MySQL 8.4.11** 以唯讀交易驗過。送達天數和延遲兩題各核對 96,470 筆訂單，其餘八題按月、品類、付款、評分、州別或訂單金額逐一對回來源。[各查詢列數與結果指紋](reports/mainline/olist_business_mysql_20261201.json)
+
+**評論的「好壞」如何定義？** 最初規劃比較 1–2 星與 4–5 星，後來的低星模型把 3 星也當作非低星。回看三個已見開發月，把 1,598 筆三星分開後，可評訂單從 19,055 降到 17,457。低星仍為 3,166 筆，占比從 16.62% 升至 18.14%。舊模型的逐單分數目前無法取得，因此只核對了分母差。[逐月星等與原模型的適用範圍](docs/STAGE5_MODEL_APPLICABILITY.md#three-star-denominators)
+
+**第一年買得越常，隔年還買的比例有差嗎？** UCI 零售資料中，第一年只有一張合格發票的 1,427 位顧客，有 548 位（38.40%）隔年仍完整活躍；第一年至少七張的 691 位中則有 633 位（91.61%）。兩組之間的三個購買頻率級距也依序上升。全體另有 23 位隔年資料需隔離，不能歸為零活動。[五組分母、隔離人數與跨年條件](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md#next-year-by-frequency)
+
+<a id="rfm-frequency-figure"></a>
+
+![UCI 顧客跨年活動。第一年有一、二、三、四至六、七張以上合格購買發票者，次年完整活躍率依序為 38.40%、57.94%、72.94%、80.58%、91.61%。每組分別標示完整活躍、零活動與品質隔離人數。](docs/images/uci-rfm-frequency-next-year-activity.png)
 
 ## 目前進度
 
