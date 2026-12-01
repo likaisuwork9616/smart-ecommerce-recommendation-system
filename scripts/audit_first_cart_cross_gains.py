@@ -30,9 +30,9 @@ def category_version(db, seed, before):
 
 
 def raw_rows(db, month, receipt):
-    if month not in cart.MONTHS:
-        raise ValueError('Cart observations require the preselected July or August development window')
-    bounds = cart.MONTHS[month]
+    if month not in cart.CART_MONTHS:
+        raise ValueError('Cart observations require a fixed June, July or August development window')
+    bounds = cart.CART_MONTHS[month]
     _, cutoff, _ = bounds
     train_bounds = cart.TRAIN_START, cutoff
     registry = {i for i, in db.execute("""SELECT DISTINCT i FROM raw WHERE role='train' AND bad=''
@@ -59,7 +59,7 @@ def raw_rows(db, month, receipt):
             continue
         seed = row.added[0]
         if seed not in registry:
-            yield row, False, (None, 'outside_catalog', None), [], [], []
+            yield row, False, (None, 'outside_catalog', None), [], [], [], []
             continue
         version = category_version(db, seed, row.first)
         cat = version[0]
@@ -68,7 +68,7 @@ def raw_rows(db, month, receipt):
         basket = raw_rank(seed, [('coadd', add.get(seed, ())), ('popular', prefix)])
         candidate = raw_rank(seed, [direct, ('cross_category', cross.get(cat, ())),
                                     ('category', same.get(cat, ())), global_buy])
-        yield row, True, version, original, basket, candidate
+        yield row, True, version, raw_rank(seed, [global_buy]), original, basket, candidate
 
 
 def dependence(pairs):
@@ -87,14 +87,17 @@ def dependence(pairs):
             new_single[new_hits[0][0]] += 1
         if new_hits and not old_hits:
             item, source = new_hits[0]
-            gained_prior = history.get(item, set())
             gains += 1
             gain_products[item] += 1
             gain_seeds[seed] += 1
             gain_sources[source] += 1
-            seen['any_action'] += bool(gained_prior)
-            for action in gained_prior:
-                seen[action] += 1
+            if history is None:
+                seen['incomplete_window'] += 1
+            else:
+                gained_prior = history.get(item, set())
+                seen['any_action'] += bool(gained_prior)
+                for action in gained_prior:
+                    seen[action] += 1
         losses += bool(old_hits and not new_hits)
     net = gains - losses
     after = [net - new_single[item] + old_single[item] for item in all_targets]
@@ -105,7 +108,8 @@ def dependence(pairs):
         'largest_five_gained_seed_counts': sorted(gain_seeds.values(), reverse=True)[:5],
         'gained_first_hit_source': dict(sorted(gain_sources.items())),
         'gained_first_target_seen_in_past_30_days': {k: seen[k] for k in ('any_action','view','addtocart','transaction')},
-        'gained_first_target_unseen_in_past_30_days': gains - seen['any_action'],
+        'gained_first_target_unseen_in_past_30_days': gains - seen['any_action'] - seen['incomplete_window'],
+        **({'gained_first_target_with_incomplete_30_day_history': seen['incomplete_window']} if seen['incomplete_window'] else {}),
         'worst_net_after_excluding_one_actual_product': min(after) if after else None,
         'best_net_after_excluding_one_actual_product': max(after) if after else None,
     }
@@ -113,9 +117,10 @@ def dependence(pairs):
 
 def study_month(db, month, scored, original):
     signature, expected = sha256(), scored['paired']['all']
+    reference_signature = sha256()
     pairs, clusters = {k: [] for k in REFERENCES}, {k: {} for k in REFERENCES}
     ranks, counts = Counter(), Counter()
-    for row, served, version, current, coadd, candidate in raw_rows(
+    for row, served, version, popular, current, coadd, candidate in raw_rows(
             db, month, {'candidate': scored['training'], 'original': original['training']}):
         seed = row.added[0]
         targets = tuple(i for i in row.purchased if i != seed) if row.outcome in cart.SCORED else None
@@ -125,12 +130,19 @@ def study_month(db, month, scored, original):
         counts['served'] += served
         if targets is None:
             continue
+        references = (popular, current, coadd)
+        digest_row(reference_signature, [row.visitor, row.first, seed, row.order_time, row.orders[0], targets,
+                                        *[[item for item, _ in slots] for slots in references],
+                                        [first(slots, targets) for slots in references]])
         ranks[hit] += 1
-        history = {}
-        for item, action in db.execute("""SELECT DISTINCT i,e FROM qualified WHERE v=? AND t>=? AND t<?
-                                          AND role IN ('train','validation') AND e IN ('view','addtocart','transaction')""",
-                                       (row.visitor, row.first - 30 * DAY_MS, row.first)):
-            history.setdefault(item, set()).add(action)
+        history = None
+        lookback = row.first - 30 * DAY_MS
+        if lookback >= cart.TRAIN_START:
+            history = {}
+            for item, action in db.execute("""SELECT DISTINCT i,e FROM qualified WHERE v=? AND t>=? AND t<?
+                                              AND role IN ('train','validation') AND e IN ('view','addtocart','transaction')""",
+                                           (row.visitor, lookback, row.first)):
+                history.setdefault(item, set()).add(action)
         for name, slots in zip(REFERENCES, (current, coadd), strict=True):
             old = first(slots, targets)
             if row.visitor in clusters[name]:
@@ -139,6 +151,7 @@ def study_month(db, month, scored, original):
             clusters[name][row.visitor] = [1, int(hit is not None) - int(old is not None), units]
             pairs[name].append((seed, set(targets), slots, candidate, history))
     if (signature.hexdigest() != scored['cart_time_rankings_sources_targets_sha256']
+            or reference_signature.hexdigest() != original['three_rankings_and_target_sha256']
             or counts['eligible'] != scored['eligible_first_carts'] or counts['served'] != scored['eligible_inside_catalog']
             or [ranks[i] for i in range(1, 11)] != scored['candidate']['first_hit_counts_rank_1_to_10']):
         raise ValueError('Raw cart-time ranking, label, eligibility or first position differs')

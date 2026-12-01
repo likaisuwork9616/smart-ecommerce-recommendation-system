@@ -16,6 +16,7 @@ from scripts.evaluate_basket_category_fill import OUTPUTS as AUGUST_CATEGORY_REP
 from scripts.evaluate_cart_popular_fill import first_hit, popular_fill
 from scripts.evaluate_cart_recommendations import TOP_K, activity_rows, build_model, digest_row
 from scripts.evaluate_july_basket_category_fill import OUTPUTS as JULY_REPORTS
+from scripts.evaluate_june_purchase_fallbacks import JUNE
 from scripts.evaluate_product_view_next_cart import MONTHS, OUTPUT as STORE_REFERENCE, TRAIN_START
 from scripts.evaluate_purchase_baskets import build_baskets, build_lists, purchase_rows
 from scripts.evaluate_single_product_category_fill import PairedQueries
@@ -27,6 +28,7 @@ CONTRASTS = ((0, 1), (0, 2), (2, 1))
 REASONS = ("multiple_first_cart_items", "incomplete_follow_up", "no_next_transaction",
            "tied_first_transactions", "transaction_extends_past_horizon", "only_seed", "seed_and_other", "other_only")
 SCORED = {"seed_and_other", "other_only"}
+CART_MONTHS = {"2015-06": ("train", *JUNE), **MONTHS}
 
 
 def item_order(items):
@@ -95,8 +97,8 @@ def observations(events, end):
 
 def raw_observations(db, bounds):
     """Independently group raw rows in SQL, choose the earliest transaction clock, and audit each label."""
-    if bounds not in MONTHS.values():
-        raise ValueError("Raw development window must be the fixed July or August ledger")
+    if bounds not in CART_MONTHS.values():
+        raise ValueError("Raw development window must be the fixed June, July or August ledger")
     role, start, end = bounds
     rows = db.execute("""
         WITH e AS MATERIALIZED (
@@ -141,6 +143,8 @@ def raw_observations(db, bounds):
 
 
 def raw_roster(db, bounds):
+    if bounds not in MONTHS.values():
+        raise ValueError("The original comparison uses the fixed July or August ledger")
     digest, counts = sha256(), Counter()
     for row in raw_observations(db, bounds):
         counts[row.outcome] += 1

@@ -60,6 +60,9 @@ class FirstCartCrossPurchaseTests(unittest.TestCase):
         self.assertEqual(audit['best_net_after_excluding_one_actual_product'], 3)
         self.assertEqual(audit['gained_first_target_seen_in_past_30_days'],
                          {'any_action': 1, 'view': 1, 'addtocart': 1, 'transaction': 0})
+        short = dependence([('1', {'33'}, [], [('33', 'category')], None)])
+        self.assertEqual(short['gained_first_target_with_incomplete_30_day_history'], 1)
+        self.assertEqual(short['gained_first_target_unseen_in_past_30_days'], 0)
 
 
 if __name__ == '__main__':
