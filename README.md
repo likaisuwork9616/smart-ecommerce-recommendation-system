@@ -9,6 +9,8 @@
 | SQL、商業分析與顧客分群 | [十個商業 SQL 查詢](sql/03_business_analysis.sql)、[Olist 品類與訂單圖表](docs/STAGE3_BUSINESS_ANALYSIS.md)及 [RFM 顧客跨年分群](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md)。 |
 | 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
 
+**Olist 的平均一單多少錢？** 96,478 筆已送達訂單合計 R$15,419,773.75，含運平均每單 R$159.83。準時率則取決於承諾怎麼定義。估計送達時間全部記在午夜，若以承諾日期結束為界，有 1,292 單會從「延遲」改算為「當日送達」。[十個 SQL 問題、分母及原始圖表](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)
+
 **[從八月新訪客雙榜點進商品推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/)**。兩榜共 13 件商品，每一席都能點開。試著勾選「只看有增減的名次」，點首看榜第 6 名的商品 221，切換瀏覽、加購或購買，看前十名的每一席來自共同配對還是熱門補位。按「回新訪客雙榜」可回到同一席，並保留篩選。[從已篩選的雙榜開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/?changes=1)
 
 另外兩個[匿名商品案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/)可對照有共同配對和全靠熱門補位的差異。[K1 留一席回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/k1-recency/)可比較換掉第十名後新增與失去命中的兩筆案例。
