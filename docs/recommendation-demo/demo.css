@@ -241,6 +241,8 @@ h1 { margin-top: .35rem; font-size: clamp(2rem, 4.7vw, 3.65rem); letter-spacing:
 .purchase-compare-table .source.cross_category { background: #e8e0f1; color: #503669; }
 .purchase-compare-table .source.category { background: #f3e9d5; color: #63461c; }
 .purchase-compare-table .seat-support { display: block; margin-top: .24rem; color: var(--muted); line-height: 1.35; }
+.product-seat-link { color: var(--forest); text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.product-seat-link:focus-visible { outline: 2px solid var(--forest); outline-offset: 3px; }
 .message { border-top: 1px solid var(--line); }
 .credits { color: var(--muted); font-size: .875rem; padding: 1.3rem 0 1.85rem; }
 .credits p + p { margin-top: .25rem; }

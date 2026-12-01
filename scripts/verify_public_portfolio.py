@@ -10,6 +10,7 @@ from scripts.benchmark_local_recommendation_api import ROOT, ROUTES, fetch, serv
 from scripts.export_public_api_reference import capture_at
 from scripts.export_first_cart_cross_panel import OUTPUT as CART_CROSS_PANEL, load as first_cart_cross_panel
 from scripts import export_public_cross_purchase_cards as cross_cards
+from scripts import export_public_product_rank_details as rank_details
 from scripts.verify_public_purchase_comparison import verify_public_cards
 
 
@@ -287,9 +288,14 @@ def verify():
     result['local_published_links'] = static_files(ROOT)
     cards = verify_public_cards()
     result['purchase_card_comparison'] = {key: cards[key] for key in ('public_cards', 'paired_lists', 'checked_seats_with_rank_and_source', 'card_outcomes')}
-    cross = cross_cards.public_receipt(read(cross_cards.OUTPUT), cross_cards.load_snapshots(cross_cards.SNAPSHOTS)[1])
+    primary = cross_cards.load_snapshots(cross_cards.SNAPSHOTS)[1]
+    alternatives = read(cross_cards.OUTPUT)
+    cross = cross_cards.public_receipt(alternatives, primary)
     require(cross == read(cross_cards.REPORT), 'Public cross-purchase cards differ from the frozen training receipt')
     result['purchase_cross_cards'] = cross
+    links = rank_details.public_receipt(read(rank_details.OUTPUT), primary, alternatives)
+    require(links == read(rank_details.REPORT), 'Product detail destinations or their ranked seats differ')
+    result['linked_product_details'] = links
     result['purchase_replays'] = verify_purchase_replays(ROOT)
     panel = read(CART_CROSS_PANEL)
     require(panel == first_cart_cross_panel(), 'Public first-cart cross-purchase data differs from the scored reports')

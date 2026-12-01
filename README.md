@@ -20,6 +20,8 @@
 
 63 張公開商品卡都能比較三種購買榜。跨類優先榜相對現行榜有 55 張換了商品或順序；如果左榜已先補同類，只有 30 張再出現跨類席，合計 49 席。這些數字描述 8 月 1 日的固定榜單，每張商品卡只算一次。每一席的商品、名次、來源與跨類訪客數都已用訓練資料重建，可執行 `python -m scripts.export_public_cross_purchase_cards --check` 核對。[63 張榜單核對報告](reports/mainline/public_cross_purchase_cards_20261201.json) · [開發交易實際命中幾次](#purchase-cross-served-gates)
 
+**點任一席，再回到同一席。** 例如在商品 21 的右榜點第 10 名「商品 P-082」，可查看它自己的瀏覽、加購和購買前十，再按「回商品 21 · 右榜第 10 名」。63 張主卡上的瀏覽、加購、現行購買和三種購買補位榜，共 3,780 席連到 544 件不同商品。其中 59 件已有主卡，另外 485 件各有三張實際推薦榜，共新增 14,550 個可查名次。明細顯示到這一層，匿名代號在這批商品間一致。[從商品 21 開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=21&mode=purchase&compare=cross#cross-after-10) · [商品與名次核對報告](reports/mainline/public_product_rank_details_20261201.json)
+
 ## 從瀏覽到加購、再到下一筆交易
 
 **訪客看過商品後，會加購或購買嗎？** 七、八月約有 2% 的「訪客 × 商品」在瀏覽後 24 小時內出現同商品加購，約 0.7% 依序出現加購與購買。公開展示可切換月份、觀察時間，也能回放訪客加購其他商品時，瀏覽榜和加購榜各自猜中的案例。[開啟「從瀏覽到加購」](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/) · [在 README 看漏斗圖](#development-item-funnel)

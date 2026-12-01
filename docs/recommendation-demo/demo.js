@@ -33,7 +33,10 @@ let comparePurchase = selectedMode === "purchase" && ["coadd", "cross"].includes
 let crossBasis = params.get("basis") === "same" ? "same" : "current";
 let crossCards, crossRequest, crossError = false;
 const originMode = Object.hasOwn(modeInfo, from) ? from : selectedMode;
-const productOrigin = ["home-first-view", "returning-home", "returning-promotion", "view-to-cart"].includes(from) ? from : originMode;
+const productOrigin = ["home-first-view", "returning-home", "returning-promotion", "view-to-cart", "product-rank"].includes(from) ? from : originMode;
+const rankPosition = /^(?:browse|cart|purchase|coadd-before|coadd-after|cross-before|cross-after)-(?:[1-9]|10)$/;
+let returnSeat = location.hash.slice(1);
+let primaryCard = false;
 let selectedKey = isProduct ? params.get("item") :
   caseButtons.find((button) => button.dataset.case === params.get("case"))?.dataset.case ?? "paired";
 let entries;
@@ -46,7 +49,25 @@ if (isProduct) {
   element("title").textContent = "商品推薦";
   element("intro-copy").textContent = "切換瀏覽、加購與購買，查看這件商品的相關推薦。";
   element("selected-product").hidden = true;
-  if (productOrigin === "home-first-view") {
+  if (productOrigin === "product-rank") {
+    const parent = new URLSearchParams(params.get("parent") || "");
+    const seat = params.get("seat");
+    const validParent = /^(?:[AB]|[0-9]+)$/.test(parent.get("item")) || ["paired", "popular"].includes(parent.get("case"));
+    if (validParent && rankPosition.test(seat)) {
+      const destination = new URL("./", location.href);
+      for (const key of ["item","case","from","mode","compare","basis","changes","arm","stage","rank","month","window","position"]) {
+        if (parent.has(key)) destination.searchParams.set(key, parent.get(key));
+      }
+      destination.hash = seat;
+      const origin = parent.get("item") || (parent.get("case") === "popular" ? "B" : "A");
+      const parts = seat.split("-");
+      const label = parts.length === 3 ? (parts[1] === "before" ? "左榜" : "右榜") : modeInfo[parts[0]].shared.replace("共同", "") + "榜";
+      const back = element("back-to-product-seat");
+      back.href = destination.href;
+      back.textContent = "回商品 " + origin + " · " + label + "第 " + parts.at(-1) + " 名";
+      back.hidden = false;
+    }
+  } else if (productOrigin === "home-first-view") {
     const url = new URL("../home-first-view/", location.href);
     if (params.get("changes") === "1") url.searchParams.set("changes", "1");
     const arm = params.get("arm");
@@ -109,6 +130,29 @@ function make(tag, className, text) {
   return node;
 }
 
+function productAtSeat(id, position) {
+  if (!primaryCard || productOrigin === "product-rank") return make("span", "rank-item", "商品 " + id);
+  const url = new URL("./", location.href);
+  url.searchParams.set("item", id);
+  url.searchParams.set("mode", selectedMode);
+  url.searchParams.set("from", "product-rank");
+  url.searchParams.set("parent", currentAddress().searchParams.toString());
+  url.searchParams.set("seat", position);
+  const link = make("a", "rank-item product-seat-link", "商品 " + id);
+  link.href = url.href;
+  link.id = position;
+  return link;
+}
+
+function restoreSeat() {
+  if (!rankPosition.test(returnSeat)) return;
+  const target = element(returnSeat);
+  if (!target || !target.getClientRects().length) return;
+  target.focus({preventScroll: true});
+  target.scrollIntoView({block: "center"});
+  returnSeat = "";
+}
+
 function purchaseWithCoadd(seed, purchase, cart) {
   const used = new Set([seed]);
   const result = [];
@@ -124,7 +168,7 @@ function purchaseWithCoadd(seed, purchase, cart) {
 }
 
 function renderPurchaseComparison(item, rankings) {
-  const available = selectedMode === "purchase" && /^(?:[0-9]+|A|B)$/.test(item);
+  const available = selectedMode === "purchase" && primaryCard;
   const coaddActive = available && comparePurchase === "coadd";
   const crossActive = available && comparePurchase === "cross";
   const alternate = crossActive ? crossCards?.[item] : null;
@@ -172,9 +216,9 @@ function renderPurchaseComparison(item, rankings) {
     const rank = make("th", "rank-number", String(i + 1).padStart(2, "0"));
     rank.scope = "row";
     row.append(rank);
-    for (const [id, source, category, support] of [slot, candidate[i]]) {
+    for (const [side, [id, source, category, support]] of [["before", slot], ["after", candidate[i]]]) {
       const cell = row.insertCell();
-      cell.append(make("span", "rank-item", "商品 " + id),
+      cell.append(productAtSeat(id, comparePurchase + "-" + side + "-" + (i + 1)),
         make("span", "source " + source, source === "popular" ? "熱門購買" : sourceLabels[source]));
       if (source === "cross_category") cell.append(make("small", "seat-support", category + " · " + support + " 位訓練訪客"));
     }
@@ -217,7 +261,7 @@ function render() {
     mix.append(make("span", cssClass, ""));
     const row = document.createElement("tr");
     row.insertCell().append(make("span", "rank-number", String(index + 1).padStart(2, "0")));
-    row.insertCell().append(make("span", "rank-item", "商品 " + alias));
+    row.insertCell().append(productAtSeat(alias, selectedMode + "-" + (index + 1)));
     row.insertCell().append(make("span", "source " + cssClass, sourceLabels[source]));
     body.append(row);
   });
@@ -235,9 +279,10 @@ function render() {
   element("ranking-note").textContent = note;
   element("announcement").textContent = product + "的" + mode.title + "已顯示，" + note;
   renderPurchaseComparison(item, rankings);
+  restoreSeat();
 }
 
-function syncAddress() {
+function currentAddress() {
   const url = new URL(window.location.href);
   if (isProduct) {
     url.searchParams.set("from", productOrigin);
@@ -249,7 +294,11 @@ function syncAddress() {
   else url.searchParams.delete("compare");
   if (comparePurchase === "cross" && crossBasis === "same") url.searchParams.set("basis", "same");
   else url.searchParams.delete("basis");
-  window.history.replaceState(null, "", url);
+  return url;
+}
+
+function syncAddress() {
+  window.history.replaceState(null, "", currentAddress());
 }
 function requestCrossCards() {
   if (comparePurchase !== "cross" || crossCards || crossRequest) return;
@@ -307,22 +356,29 @@ async function load() {
     const extraFiles = ["returning-home-products.json", "returning-home-promotion-products.json"];
     if (productOrigin === "returning-promotion") extraFiles.reverse();
     const isOriginalCase = isProduct && ["A", "B"].includes(selectedKey);
-    const files = !isProduct || isOriginalCase ? ["cases.json"] :
-      (/^[AB]\d{2,}$/.test(selectedKey) ? ["view-cart-products.json"] : ["popular-products.json", ...extraFiles]);
+    const details = "product-rank-details.json";
+    const files = !isProduct || isOriginalCase ? ["cases.json"] : /^[AB]\d{2,}$/.test(selectedKey) ? ["view-cart-products.json"] :
+      /^P-\d+$/.test(selectedKey) ? [details] : ["popular-products.json", ...extraFiles, details];
     for (const file of files) {
       entries = await readEntries(file);
+      if (file === details) entries = entries.cards;
       if (isOriginalCase) entries = Object.fromEntries(Object.values(entries).map(card => [card.item, card]));
-      if (Object.hasOwn(entries, selectedKey)) break;
+      if (Object.hasOwn(entries, selectedKey)) {
+        primaryCard = file !== details && file !== "view-cart-products.json";
+        break;
+      }
     }
     if (!Object.hasOwn(entries, selectedKey)) {
       element("message").textContent = "找不到這件商品的公開推薦。請回到榜單選擇商品。";
       element("results").querySelector(".results-header").hidden = true;
       return;
     }
+    if (!primaryCard) comparePurchase = null;
     requestCrossCards();
     render();
     element("ranking-content").hidden = false;
     element("message").hidden = true;
+    restoreSeat();
     for (const button of [...caseButtons, ...modeButtons]) button.disabled = false;
   } catch {
     element("message").textContent = "暫時無法載入展示榜單。請重新整理，或點開八月成效對照圖。";

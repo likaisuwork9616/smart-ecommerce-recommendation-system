@@ -1,0 +1,27 @@
+{
+  "primary_cards": 63,
+  "listing_slots_by_strategy": {
+    "browse": 630,
+    "cart": 630,
+    "purchase": 630,
+    "purchase_coadd": 630,
+    "purchase_cross": 630,
+    "purchase_same": 630
+  },
+  "distinct_linked_products": 544,
+  "existing_primary_destinations": 59,
+  "additional_detail_cards": 485,
+  "available_detail_lists": {
+    "browse": 485,
+    "cart": 485,
+    "purchase": 485
+  },
+  "new_detail_seats": {
+    "browse": 4850,
+    "cart": 4850,
+    "purchase": 4850
+  },
+  "new_secondary_aliases": 1570,
+  "details_sha256": "c6aa5b2a130e76f5ddf14884a3810cab0ea09966bf953d46a7eb9701139de791",
+  "reserved_test_ranked_queries": 0
+}
