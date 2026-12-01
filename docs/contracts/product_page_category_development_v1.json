@@ -1,0 +1,63 @@
+{
+  "schema": "single_product_category_development_v1",
+  "role": "development_replay",
+  "population": "Each labelled one-product view timestamp. Keep the next strictly later same-visitor view basket within 30 minutes in the same UTC month. The current timestamp must have a complete 30-minute window. Retain repeats and out-of-catalog targets.",
+  "cold_baseline": "For a seed absent from the training view catalog: monthly global view popularity, excluding the seed.",
+  "cold_candidate": "Same-category monthly view popularity, then the cold baseline in its original order, skipping duplicates.",
+  "warm_baseline": "For a seed present in the training view catalog: the frozen product-page C1 list, including its global-popularity suffix.",
+  "warm_candidate": "Preserve every direct C1 item and rank, fill with same-category monthly view popularity excluding the seed and direct items, then use the original global suffix in order, skipping selected items. An original popular suffix can include the seed.",
+  "category_clock": "Seed: last categoryid version strictly before the query. Candidate: last version strictly before the training cutoff. A missing, conflicting, or orphan latest version has no category. Keep only items with training views; sort by descending qualified training views, then ascending numeric item ID.",
+  "source_versions": {
+    "july_august_policy_commit": "612a81778d6d3b2dcba3d57951acad3129ef922d",
+    "june_replication_commit": "63e26f690c0ed425a5a78398d30b25b57d563664",
+    "roster_program": "scripts/evaluate_single_product_next_view.py",
+    "ranking_program": "scripts/evaluate_single_product_category_fill.py",
+    "june_program": "scripts/evaluate_june_single_product_category_fill.py"
+  },
+  "metrics": "First matching rank among all products viewed together next. Report query-weighted HR@10 and MRR@10, gains and losses, and percentile 95% intervals from 2,000 paired visitor-cluster draws with replacement, seed 20261120. Keep all of a sampled visitor's queries.",
+  "adoption_thresholds": null,
+  "adoption_decision": "pending_business_thresholds_and_authorized_independent_roster",
+  "production_default": "existing product-page C1",
+  "holdout": "September remains sealed. This development entry does not score any independent, retained, synthetic, or September roster.",
+  "development_months": {
+    "2015-06": {
+      "reference": "reports/mainline/recommendation_june_single_product_category_fill_20261201.json",
+      "ledger_role": "train",
+      "train_ms": [1430697600000, 1433116800000],
+      "development_ms": [1433116800000, 1435708800000],
+      "cold_queries": 28964,
+      "warm_queries": 185760,
+      "query_temperature_sha256": "aca1c4177c40ed7752e2ef9e4eb9402436aee24f01fe6b94a30379f1d4701c88",
+      "training_catalog_sha256": "c59aed30254db81436ba31033e5347fd38e7ee50926b5d1a9855a2de9438c5c4",
+      "single_page_roster_sha256": "72164bd033ffd2d7c864394b1ba7d8d7cd504188e9f8de41978da83d89155e66",
+      "original_p0_c1_rankings_sha256": "169e1a863ca01444c0da2992954a9f0a352480b7aa0cfdb7a8b6ace4a2901020",
+      "fallback_rankings_first_hits_and_sources_sha256": "d2250d4f00703c1dbfc500758acba237887f29da92843dbda567ab95bc8ead33"
+    },
+    "2015-07": {
+      "reference": "reports/mainline/recommendation_single_product_category_fill_20261201.json",
+      "ledger_role": "train",
+      "train_ms": [1430697600000, 1435708800000],
+      "development_ms": [1435708800000, 1438387200000],
+      "cold_queries": 23243,
+      "warm_queries": 205943,
+      "query_temperature_sha256": "086f5f8df66a78a169b12fcef473ec65c6dc3fad1661cd4377d888c34c43985d",
+      "training_catalog_sha256": "4a8bc0bd96a2f412b2ecaff2e88c34913234e2ab8bf961bf00731c29e311f773",
+      "single_page_roster_sha256": "8fca583d267c54fd55a3b34450dee005c8e0b55301a688af7efdb32264568661",
+      "original_p0_c1_rankings_sha256": "1bbc9ee4079e7dfa9b1d9e7601ee9474dfdfd08daf7d610ec42c3bec1389a0e3",
+      "fallback_rankings_first_hits_and_sources_sha256": "0226255b0012a1607527c649522cdc68b453ee1e5e6c8c375cadc0f9c0d594a4"
+    },
+    "2015-08": {
+      "reference": "reports/mainline/recommendation_single_product_category_fill_20261201.json",
+      "ledger_role": "validation",
+      "train_ms": [1430697600000, 1438387200000],
+      "development_ms": [1438387200000, 1441065600000],
+      "cold_queries": 11978,
+      "warm_queries": 154863,
+      "query_temperature_sha256": "7f83d2fc00e13dce9277af36f7c8b6242831f4b7a2ad24d6a3828712237e4bf1",
+      "training_catalog_sha256": "c0a631ba34051f85f4e3f5c74c328192538b07414f0933accec8a1286d08f6eb",
+      "single_page_roster_sha256": "b1c02b7c553c97abb4f3526893339d696f0575aae4e5c0e23169ae0bb28f3dc4",
+      "original_p0_c1_rankings_sha256": "ab2d34f2c0f88008a2d2aaa030718c5e5142e0fe48d44dfe31e305e79dc3ff12",
+      "fallback_rankings_first_hits_and_sources_sha256": "81d19305649ca7f2c4a5183a1791c96afe7a031d1a1bafe1a0112690696601a8"
+    }
+  }
+}
