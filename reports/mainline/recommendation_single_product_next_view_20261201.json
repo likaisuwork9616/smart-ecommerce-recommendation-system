@@ -1,0 +1,299 @@
+{
+  "role": "July and August 2015 retrospective development backtest of the single-item product page",
+  "contract": "docs/contracts/retailrocket_recommendation_v1.json",
+  "rules": {
+    "population": "Each distinct qualified view timestamp per visitor in the month. Collapse repeated views of the same item at one millisecond; retain simultaneous distinct items as one basket. All current views are counted before eligibility.",
+    "eligibility": "Apply the frozen v1 maturity rule query+30min <= month end. Then require the immediately next strictly later same-month view within 30 minutes inclusive. Right-censored, absent and late next observations are reported separately.",
+    "ranking": "Score only single-product current baskets against all distinct items at the next timestamp including repeats and unseen targets. The product-page candidate uses C1 with just the current item, then training-view popularity. Both arms serve empty rankings for a seed not in the pre-month training view catalog. The baseline uses only training-view popularity; the current seed can appear in either list.",
+    "historical_comparison": "Historical August C1 instead used every distinct product in the same session up to the current view and a causal catalog. All archived (visitor,time,current basket size class,target set) are checked in order including multi-item current baskets. The two original rankings are also checked for warm seed queries with one unique history item.",
+    "interval": "Metrics are query-weighted. The paired percentile bootstrap samples whole visitors, carrying each visitor\u2019s scored query count and net gained hits. Each month is computed separately.",
+    "digests": "In visitor/time order hash compact JSON lines: all labels [visitor,time,current size class,targets]; single-page cohort [visitor,time,seed,next time,targets]; ranked single pages [visitor,time,seed,targets,popular,C1]. Targets are ordered by numeric item ID."
+  },
+  "months": {
+    "2015-07": {
+      "utc_windows_ms_start_inclusive_end_exclusive": {
+        "training": [
+          1430697600000,
+          1435708800000
+        ],
+        "development": [
+          1435708800000,
+          1438387200000
+        ]
+      },
+      "ledger_role": "train",
+      "training_reference": "reports/mainline/recommendation_july_returning_home_paired_slots_20261127.json",
+      "training_view_items": 161912,
+      "monthly_visitors_with_view": 376336,
+      "current_baskets": {
+        "single": {
+          "all_view_timestamps": 674570,
+          "right_censored": 468,
+          "no_later_monthly_view": 375987,
+          "next_monthly_view_beyond_horizon": 68929,
+          "labelled": 229186
+        },
+        "multiple": {
+          "all_view_timestamps": 111,
+          "right_censored": 0,
+          "no_later_monthly_view": 24,
+          "next_monthly_view_beyond_horizon": 25,
+          "labelled": 62
+        }
+      },
+      "all_labelled": {
+        "queries": 229248,
+        "distinct_visitors": 78128,
+        "multiple_target_items": 71,
+        "roster_sha256": "c2a3d968aef2a093e542fe944147f5533e97f28c5c72b865dff5a1ec7917e272"
+      },
+      "single_product_pages": {
+        "queries": 229186,
+        "distinct_visitors": 78127,
+        "with_top_ten": 205943,
+        "multiple_target_items": 70,
+        "target_includes_seed": 54080,
+        "repeat_only_next_view": 54069,
+        "all_targets_outside_training_view_catalog": 22603,
+        "outside_training_view_catalog": 23243,
+        "coverage": 0.8985845557756582,
+        "roster_sha256": "8fca583d267c54fd55a3b34450dee005c8e0b55301a688af7efdb32264568661",
+        "rankings_sha256": "1bbc9ee4079e7dfa9b1d9e7601ee9474dfdfd08daf7d610ec42c3bec1389a0e3",
+        "paired": {
+          "both_hit": 366,
+          "candidate_only_gained": 35339,
+          "baseline_only_lost": 344,
+          "both_missed": 193137,
+          "net_hits": 34995,
+          "gained_by_candidate_rank_1_to_10": [
+            10786,
+            6314,
+            4413,
+            3413,
+            2584,
+            2078,
+            1774,
+            1523,
+            1300,
+            1154
+          ],
+          "lost_by_baseline_rank_1_to_10": [
+            31,
+            68,
+            11,
+            15,
+            9,
+            61,
+            44,
+            19,
+            40,
+            46
+          ],
+          "baseline": {
+            "hits_at_10": 710,
+            "hit_rate_at_10": 0.003097920466346112,
+            "first_hit_counts_rank_1_to_10": [
+              79,
+              142,
+              30,
+              28,
+              14,
+              168,
+              79,
+              33,
+              77,
+              60
+            ],
+            "mrr_at_10": 0.0009938053364571564
+          },
+          "candidate": {
+            "hits_at_10": 35705,
+            "hit_rate_at_10": 0.15579049331110975,
+            "first_hit_counts_rank_1_to_10": [
+              10969,
+              6419,
+              4439,
+              3430,
+              2596,
+              2083,
+              1777,
+              1525,
+              1305,
+              1162
+            ],
+            "mrr_at_10": 0.07892155487765604
+          },
+          "hit_rate_change_percentage_points": 15.269257284476364,
+          "mrr_at_10_delta": 0.07792774954119888,
+          "scored_queries": 229186,
+          "visitor_bootstrap": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 78127,
+            "hit_rate_delta_95_percentile": [
+              0.14805515215293827,
+              0.15717229111094397
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              14.805515215293827,
+              15.717229111094397
+            ]
+          }
+        }
+      }
+    },
+    "2015-08": {
+      "utc_windows_ms_start_inclusive_end_exclusive": {
+        "training": [
+          1430697600000,
+          1438387200000
+        ],
+        "development": [
+          1438387200000,
+          1441065600000
+        ]
+      },
+      "ledger_role": "validation",
+      "training_reference": "reports/stage10/retailrocket_c1_p0_v1_research_release.json",
+      "training_view_items": 198946,
+      "monthly_visitors_with_view": 310203,
+      "current_baskets": {
+        "single": {
+          "all_view_timestamps": 533706,
+          "right_censored": 470,
+          "no_later_monthly_view": 309845,
+          "next_monthly_view_beyond_horizon": 56550,
+          "labelled": 166841
+        },
+        "multiple": {
+          "all_view_timestamps": 84,
+          "right_censored": 0,
+          "no_later_monthly_view": 9,
+          "next_monthly_view_beyond_horizon": 19,
+          "labelled": 56
+        }
+      },
+      "all_labelled": {
+        "queries": 166897,
+        "distinct_visitors": 62235,
+        "multiple_target_items": 53,
+        "roster_sha256": "5b81b222f315742ac76e9d3531facde97c748add1677556bd44eedb193c34dc9"
+      },
+      "single_product_pages": {
+        "queries": 166841,
+        "distinct_visitors": 62231,
+        "with_top_ten": 154863,
+        "multiple_target_items": 52,
+        "target_includes_seed": 43116,
+        "repeat_only_next_view": 43113,
+        "all_targets_outside_training_view_catalog": 11941,
+        "outside_training_view_catalog": 11978,
+        "coverage": 0.9282070953782343,
+        "roster_sha256": "b1c02b7c553c97abb4f3526893339d696f0575aae4e5c0e23169ae0bb28f3dc4",
+        "rankings_sha256": "ab2d34f2c0f88008a2d2aaa030718c5e5142e0fe48d44dfe31e305e79dc3ff12",
+        "paired": {
+          "both_hit": 308,
+          "candidate_only_gained": 28537,
+          "baseline_only_lost": 384,
+          "both_missed": 137612,
+          "net_hits": 28153,
+          "gained_by_candidate_rank_1_to_10": [
+            8422,
+            5339,
+            3601,
+            2777,
+            2203,
+            1594,
+            1396,
+            1158,
+            1081,
+            966
+          ],
+          "lost_by_baseline_rank_1_to_10": [
+            21,
+            9,
+            19,
+            14,
+            173,
+            14,
+            74,
+            23,
+            4,
+            33
+          ],
+          "baseline": {
+            "hits_at_10": 692,
+            "hit_rate_at_10": 0.00414766154602286,
+            "first_hit_counts_rank_1_to_10": [
+              33,
+              19,
+              34,
+              20,
+              286,
+              51,
+              134,
+              51,
+              5,
+              59
+            ],
+            "mrr_at_10": 0.0009380592661980331
+          },
+          "candidate": {
+            "hits_at_10": 28845,
+            "hit_rate_at_10": 0.17288915794079393,
+            "first_hit_counts_rank_1_to_10": [
+              8633,
+              5396,
+              3608,
+              2781,
+              2214,
+              1598,
+              1396,
+              1163,
+              1084,
+              972
+            ],
+            "mrr_at_10": 0.08691207806158567
+          },
+          "hit_rate_change_percentage_points": 16.874149639477107,
+          "mrr_at_10_delta": 0.08597401879538764,
+          "scored_queries": 166841,
+          "visitor_bootstrap": {
+            "replicates": 2000,
+            "seed": 20261120,
+            "bit_generator": "NumPy PCG64",
+            "percentiles": [
+              2.5,
+              97.5
+            ],
+            "quantile_method": "linear",
+            "visitors": 62231,
+            "hit_rate_delta_95_percentile": [
+              0.16360749444379447,
+              0.17404832230364842
+            ],
+            "hit_rate_delta_95_percentage_points": [
+              16.360749444379447,
+              17.404832230364843
+            ]
+          }
+        }
+      },
+      "august_archive_checks": {
+        "single_current_with_multiple_session_history_items": 83565,
+        "warm_single_history_matched_archived_two_rankings": 77797,
+        "archived_queries_sha256": "2218dc863ed5770f0f481c4e99d53c1744f72fb692a8fbc8c97300ef4ff0e1f3"
+      }
+    }
+  },
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
