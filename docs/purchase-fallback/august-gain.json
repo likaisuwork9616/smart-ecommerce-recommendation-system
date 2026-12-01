@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "month": "2015-08",
+  "case": "august-gain",
+  "seed": "A01",
+  "transaction_targets": [
+    "A02"
+  ],
+  "preserved_purchase_seats": 8,
+  "inserted_cart_seats": 2,
+  "baseline": {
+    "first_hit_rank": null,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "A03",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 2,
+        "item": "A04",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 3,
+        "item": "A05",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 4,
+        "item": "A06",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 5,
+        "item": "A07",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 6,
+        "item": "A08",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "A09",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 8,
+        "item": "A10",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "A11",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "A12",
+        "source": "popular",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "candidate": {
+    "first_hit_rank": 9,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "A03",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 2,
+        "item": "A04",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 3,
+        "item": "A05",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 4,
+        "item": "A06",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 5,
+        "item": "A07",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 6,
+        "item": "A08",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "A09",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 8,
+        "item": "A10",
+        "source": "cobuy",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "A02",
+        "source": "coadd",
+        "in_transaction_targets": true
+      },
+      {
+        "rank": 10,
+        "item": "A13",
+        "source": "coadd",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "development_month": {
+    "scored_queries": 1477,
+    "gained": 39,
+    "lost": 0,
+    "eligible_examples": 7,
+    "original_rankings_sha256": "d9b63f8d13a873627f780b733c61926e7e45ca830e47df209cdcef60d608b2a9",
+    "paired_roster_rankings_sha256": "623f67286b85b83c4b7e774ed7b9acc463f98587f24c589065fee3e14c593442"
+  }
+}

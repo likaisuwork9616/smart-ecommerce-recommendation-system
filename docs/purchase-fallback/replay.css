@@ -1,0 +1,14 @@
+.basket {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .8rem 2.4rem;
+  margin: .7rem 0 1rem;
+}
+
+.basket dt { font-size: .9rem; color: var(--muted); }
+.basket dd { margin: .15rem 0 0; font-size: 1.12rem; font-weight: 700; }
+.replay .rank-column { width: 13%; }
+.replay th:first-child { width: auto; }
+.replay .cart-source { color: #704426; }
+.replay small { font-size: .875rem; }
+.replay .hit strong { font-size: .875rem; }

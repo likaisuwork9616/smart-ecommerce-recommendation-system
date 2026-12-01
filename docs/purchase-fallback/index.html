@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="比較兩筆歷史交易的購買推薦，逐席查看共同加購補進了哪件商品，以及哪件原有命中被擠出前十。">
+  <title>共同加購補購買榜｜Retailrocket 推薦回放</title>
+  <link rel="stylesheet" href="../recommendation-demo/demo.css">
+  <link rel="stylesheet" href="../view-to-cart/journey.css">
+  <link rel="stylesheet" href="./replay.css">
+  <script src="./replay.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#cases">跳到交易案例</a>
+  <header class="masthead"><div class="frame masthead-inner">
+    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Retailrocket</a>
+    <a class="repo-link" href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system">GitHub 專案</a>
+  </div></header>
+  <main class="frame">
+    <nav class="showcase-nav" aria-label="推薦展示">
+      <a href="../">首頁熱門商品</a><a href="../products/">商品推薦案例</a>
+      <a href="../view-to-cart/?panel=purchase&amp;month=2015-08">加購後的下一筆交易</a><a href="./" aria-current="page">共同加購補購買榜</a>
+    </nav>
+    <section class="intro" aria-labelledby="page-title">
+      <div><h1 id="page-title">用共同加購補購買榜</h1>
+        <p class="intro-copy">先保留共同購買配對，再把共同加購排在熱門購買之前。看兩筆交易裡，哪些商品因此進入或離開前十名。</p>
+      </div>
+      <div class="snapshot"><span>同筆交易開發回放</span><strong>2015 年 7、8 月</strong></div>
+    </section>
+    <section id="cases" aria-label="切換交易案例">
+      <div class="view-picker" role="group" aria-label="交易回放案例">
+        <button type="button" data-case="august-gain" aria-pressed="false">八月 · 新增命中</button>
+        <button type="button" data-case="july-loss" aria-pressed="false">七月 · 擠掉命中</button>
+      </div>
+      <p class="message" id="message" role="status">正在載入匿名交易…</p>
+      <article class="study-content" id="viewer" aria-labelledby="case-title" hidden>
+        <h2 id="case-title"></h2>
+        <dl class="basket">
+          <div><dt>查詢商品</dt><dd id="seed"></dd></div>
+          <div><dt>同筆交易還買了</dt><dd id="targets"></dd></div>
+        </dl>
+        <p id="finding" class="finding" aria-live="polite" aria-atomic="true"></p>
+        <p id="layers" class="scope"></p>
+        <table class="metrics replay">
+          <caption class="sr-only">兩榜逐席對照，每一席標出商品、推薦來源及同筆交易是否購買</caption>
+          <colgroup><col class="rank-column"><col><col></colgroup>
+          <thead><tr><th scope="col">名次</th><th scope="col">原購買榜</th><th scope="col">加購補位榜</th></tr></thead>
+          <tbody id="ranks"></tbody>
+        </table>
+        <p class="note" id="month-result"></p>
+      </article>
+      <noscript><p>匿名案例可直接下載。<a href="./august-gain.json">八月新增命中</a> · <a href="./july-loss.json">七月擠掉命中</a></p></noscript>
+    </section>
+    <footer class="credits">
+      <p>同一案例內，相同代號代表同一商品。每個案例獨立編碼。交易紀錄只說明同筆買了哪些商品，沒有商品間的購買先後。</p>
+      <p><a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/main/reports/mainline/recommendation_purchase_coadd_fallback_20261201.json">七、八月完整成效報告</a> · <a href="../images/purchase-fill-short-gain-replay.png">原購買短榜補位案例</a> · <a href="../images/purchase-fill-popular-later-replay.png">原熱門購買榜命中後移案例</a></p>
+      <p><a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p>
+    </footer>
+  </main>
+</body>
+</html>

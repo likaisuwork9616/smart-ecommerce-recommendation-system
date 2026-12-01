@@ -69,7 +69,7 @@ class Group:
                 'paired': self.paired.report()}
 
 
-def evaluate(rows, cart_neighbors):
+def evaluate(rows, cart_neighbors, *, on_query=None):
     groups = {band: Group() for band in BANDS}
     baseline, alternative = Arm(), Arm()
     original_signature, candidate_signature = sha256(), sha256()
@@ -83,6 +83,8 @@ def evaluate(rows, cart_neighbors):
         candidate, direct, added = fill_with_coadd(seed, original, cart_neighbors.get(seed, ()))
         old = baseline.add(original, targets)
         new = alternative.add(candidate, targets)
+        if on_query is not None and targets:
+            on_query(seed, targets, original, candidate, direct, added, old, new)
         digest_row(candidate_signature, [key, sorted(targets or (), key=int), original, candidate])
         if targets:
             for rank, (item, source) in enumerate(original, 1):
@@ -98,7 +100,7 @@ def evaluate(rows, cart_neighbors):
             'paired_query_targets_slots_sources_sha256': candidate_signature.hexdigest()}
 
 
-def study_month(db, month):
+def study_month(db, month, *, on_query=None):
     role, start, end = MONTHS[month]
     window = (TRAIN_START, start)
     train, counts = purchase.build_baskets(purchase.purchase_rows(db, 'train', window=window))
@@ -118,7 +120,8 @@ def study_month(db, month):
         raise ValueError('Original purchase or cart pair training disagrees with the frozen model')
     all_rows, scored_rows = sha256(), sha256()
     opportunities = purchase_opportunities(development, purchase_pairs, popularity)
-    result = evaluate(ranked_basket_rows(opportunities, 'cobuy', all_rows, scored_rows), adds.neighbors)
+    result = evaluate(ranked_basket_rows(opportunities, 'cobuy', all_rows, scored_rows), adds.neighbors,
+                      on_query=on_query)
     raw = raw_reconstruction(db, month)
     if raw != {'coverage_queries': result['all_opportunities'], 'scorable_queries': result['scorable_queries'],
                'qualifying_cobuy_pairs_sha256': support['qualified_pairs_sha256'],

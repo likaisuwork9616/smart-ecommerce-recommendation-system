@@ -43,6 +43,8 @@
 
 同一筆交易也能用「同類熱門」補位。七月它猜中 203 次，比共同加購多 52 次；八月猜中 137 次，比共同加購少 15 次。共同加購較能保住原熱門榜的命中，同類熱門則找到更多原榜漏掉的搭配。兩個月的勝負互換，購買頁預設繼續使用原榜。[三榜逐筆對照、命中名次與成對區間](docs/PROJECT_PROGRESS.md#purchase-fallback-comparison)
 
+在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
+
 <a id="returning-home-promotion-figure"></a>
 
 ### 回訪者上次看的商品從第十名提到第一名，值得嗎？
