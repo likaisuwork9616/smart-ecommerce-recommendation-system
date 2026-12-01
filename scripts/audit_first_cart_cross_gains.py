@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 import math
 import sqlite3
+from typing import NamedTuple
 
 from scripts import evaluate_first_cart_next_purchase as cart
 from scripts.evaluate_cart_recommendations import DB, ROOT, digest_row
@@ -15,6 +16,17 @@ from scripts.verify_purchase_category_to_item import first, interval, orders, ra
 
 OUTPUT = ROOT / 'reports/mainline/first_cart_cross_gain_audit_20261201.json'
 DAY_MS = 86_400_000
+
+
+class RawCartLists(NamedTuple):
+    row: cart.Observation
+    served: bool
+    version: tuple
+    popular: list
+    current: list
+    basket: list
+    same: list
+    candidate: list
 
 
 def category_version(db, seed, before):
@@ -59,16 +71,17 @@ def raw_rows(db, month, receipt):
             continue
         seed = row.added[0]
         if seed not in registry:
-            yield row, False, (None, 'outside_catalog', None), [], [], [], []
+            yield RawCartLists(row, False, (None, 'outside_catalog', None), [], [], [], [], [])
             continue
         version = category_version(db, seed, row.first)
         cat = version[0]
         direct, global_buy = ('cobuy', buy.get(seed, ())), ('popular', popular)
         original = raw_rank(seed, [direct, global_buy])
         basket = raw_rank(seed, [('coadd', add.get(seed, ())), ('popular', prefix)])
-        candidate = raw_rank(seed, [direct, ('cross_category', cross.get(cat, ())),
-                                    ('category', same.get(cat, ())), global_buy])
-        yield row, True, version, raw_rank(seed, [global_buy]), original, basket, candidate
+        category_layer = ('category', same.get(cat, ()))
+        local = raw_rank(seed, [direct, category_layer, global_buy])
+        candidate = raw_rank(seed, [direct, ('cross_category', cross.get(cat, ())), category_layer, global_buy])
+        yield RawCartLists(row, True, version, raw_rank(seed, [global_buy]), original, basket, local, candidate)
 
 
 def dependence(pairs):
@@ -120,7 +133,7 @@ def study_month(db, month, scored, original):
     reference_signature = sha256()
     pairs, clusters = {k: [] for k in REFERENCES}, {k: {} for k in REFERENCES}
     ranks, counts = Counter(), Counter()
-    for row, served, version, popular, current, coadd, candidate in raw_rows(
+    for row, served, version, popular, current, coadd, _, candidate in raw_rows(
             db, month, {'candidate': scored['training'], 'original': original['training']}):
         seed = row.added[0]
         targets = tuple(i for i in row.purchased if i != seed) if row.outcome in cart.SCORED else None
