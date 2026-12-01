@@ -1,0 +1,45 @@
+{
+  "scope": "All distinct products in the verified pre-August cart/purchase index, each checked once. Counts describe possible rankings per product, not visitor queries or historical conversions.",
+  "input_manifest": "reports/mainline/local_recommendation_serving_manifest_v1.json",
+  "prepared_artifact_sha256": "eaefc26bba30b82dd249b16ff4e2e101c0432988bde3a47768a09910d9d2064f",
+  "as_of": "2015-08-01T00:00:00Z",
+  "basket_products_checked": 18626,
+  "rankings_checked": 37252,
+  "rank_item_source_seats_checked": 372520,
+  "frozen_basket_product_counts": {
+    "any_coadd": 995,
+    "only_sources_change": 1,
+    "product_membership_changes": 983,
+    "ranked_product_ids_change": 994
+  },
+  "candidate_seat_sources": {
+    "coadd": 2585,
+    "cobuy": 372,
+    "popular": 183303
+  },
+  "ordered_groups_of_256_all_products_and_both_rankings_sha256": "f576da86013f6e8638d9a07f916fb954d09404ada9e4f7c2059a6d24f0a1ada7",
+  "homepage_popular_purchase_ranks_that_open_a_product_with_coadd_seats": [
+    1,
+    2,
+    4,
+    5,
+    7,
+    8,
+    9
+  ],
+  "additional_controls": {
+    "browse_only_products": 1,
+    "direct_coadd_products": 1,
+    "checked_top_k": [
+      1,
+      4,
+      10
+    ],
+    "default_purchase_lists_compared": 2,
+    "missing_training_product_404": 1,
+    "invalid_training_requests_422": 3,
+    "public_mode_comparison_route_404": 1
+  },
+  "formal_scored_queries": 0,
+  "reserved_test_ranked_queries": 0
+}

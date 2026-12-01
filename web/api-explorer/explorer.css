@@ -10,6 +10,11 @@
 .api-note { margin: .8rem 1rem; color: var(--muted); }
 .catalog-description { margin: 0 0 1rem; padding: .7rem 1rem; background: var(--shared-bg); border-left: 3px solid var(--forest); }
 .snapshot-item { font-family: var(--mono); }
+.compare-action { margin: 0 1.3rem .65rem; }
+.compare-action a { color: var(--forest); font-weight: 650; text-underline-offset: .2em; }
+.purchase-comparison th, .purchase-comparison td { text-align: left; }
+.purchase-comparison .comparison-source { display: block; color: var(--muted); font-size: .83rem; }
+.purchase-comparison .coadd-source { color: var(--shared-text); font-weight: 750; }
 @media (max-width: 700px) {
   .explorer { grid-template-columns: 1fr; }
   .results-header { flex-wrap: wrap; }

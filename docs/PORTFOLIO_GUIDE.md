@@ -12,7 +12,7 @@
 | 6　首頁熱門商品 | 瀏覽、加購與購買熱門前十名已公開，可直接點商品。新訪客首看榜與回訪者榜有成對開發回測，首頁預設仍用原榜。[熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) · [新訪客雙榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/) |
 | 7　其他人也看了 | 共同瀏覽商品頁、近鄰模型與匿名回放均可查看。保留直接共同瀏覽席、其餘優先補同類，冷暖兩組在六月至八月都增加下一件瀏覽命中。[三個月成效圖](images/product-category-fill-june-august.png) · [新增與失去案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/) |
 | 8　其他人也加入購物車 | 同一對商品至少由兩位不同訪客共同加購才建立直接配對。保留直接席、以同類代替全站熱門補位，七月淨增 269 次、八月淨增 207 次。[兩月成效圖](images/basket-category-fill-july-august.png) |
-| 9　其他人也買了 | 用同一訪客同筆交易的其他商品當目標。改補同類在八月多中 24 次，但原本的首名命中損失較多，MRR@10 差為 −0.00769。[購買名次與集中度](PROJECT_PROGRESS.md#purchase-category-rank-attribution) |
+| 9　其他人也買了 | 以同一筆交易的其他商品為目標。保留共同購買席後，六月、七月用同類熱門補位命中較多，八月用共同加購補位命中較多。可在本機選訓練商品逐席比較，也能免安裝看新增與擠失兩例。[三榜月度成效](images/purchase-fallback-june-august.png) · [公開回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/) |
 | 10　個人化推薦 | 原定瀏覽、加購、購買權重 1、3、5 已回測。八月 166,897 筆查詢中，比只用瀏覽少中 394 筆，該固定配方已收尾。[成對結果](../README.md#august-personalization-pair) |
 | 11　FastAPI 推薦 API | 兩種模式都能查熱門榜及三種商品推薦。完整訓練模式也能依指定時點重現八月訪客的個人瀏覽榜。公開模式提供 63 張商品卡及可直接查看的 HTTP 範例。[訪客歷史與範圍](PROJECT_PROGRESS.md#visitor-history-api) · [API 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) |
 | 12　AJAX 商品展示 | 本機網頁直接向 FastAPI 讀熱門榜或推薦榜，上一頁可回到原席。GitHub Pages 可免安裝切換匿名商品、研究案例和逐月成效。[公開商品查詢](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/) · [跨月成效](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html) · [本機查詢](../README.md#開啟商品推薦網頁) |

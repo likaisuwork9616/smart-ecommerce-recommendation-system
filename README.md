@@ -1039,6 +1039,8 @@ python -m venv .venv
 
 常用完整訓練模式時，可先執行 `python -m api.serving_cache --prepare` 再啟動服務。三輪實測中，同一程序首次查熱門榜和購物榜的合計等待，中位數由 111.23 秒降到 5.60 秒。18,626 件目錄商品的兩種購物榜與原模型逐席相同。[準備方式、範圍與前後比較](docs/PROJECT_PROGRESS.md#fastapi-prepared-index)
 
+**用自己選的商品比較購買補位。** 完整訓練模式開啟[本機熱門購買榜](http://127.0.0.1:8000/?scenario=purchase)，點第一名，再選「比較共同加購補位」。兩榜逐席顯示名次、商品與來源，點進任一席看其他商品後，按上一頁可回到同一席。18,626 件訓練購物商品已逐一透過 HTTP 比對，995 件用到共同加購，其中 983 件換了前十成員、11 件只換名次、1 件只換了推薦來源。這些數字衡量可查榜單的改變。正式購買頁仍先顯示原共同購買榜。[完整 HTTP 核對](reports/mainline/local_purchase_comparison_api_verification_20261201.json) · [免安裝看兩筆交易案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/)
+
 想看個人化從哪一刻開始，啟動完整模式後開啟[訪客瀏覽推薦](http://127.0.0.1:8000/visitor/)。頁面會從本機八月資料找出同一位新訪客，讓你切換「首看前一毫秒」與「剛看完首件商品」。前者十席全由熱門補位，後者至少一席有直接共同瀏覽配對。也可手動查其他訪客和時間，點入商品後按上一頁會回到原席。[使用範圍與 HTTP 核對](docs/PROJECT_PROGRESS.md#visitor-history-api)
 
 原規劃中的 FastAPI 已有本機入口。熱門榜可選瀏覽、加購、購買，三種商品推薦共用固定的八月初訓練模型。需要原始匿名商品編號時，先從熱門榜取得一件，再查它的推薦。若直接使用線上作品集，則可從本文開頭進入公開展示。

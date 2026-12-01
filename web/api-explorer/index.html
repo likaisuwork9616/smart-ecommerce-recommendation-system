@@ -37,11 +37,17 @@
             <button type="button" data-mode="purchase">購買</button>
           </div>
         </div>
+        <p class="compare-action" hidden id="compare-action"><a id="compare-link" href="/">比較共同加購補位</a></p>
         <p id="message" class="message" role="status" aria-atomic="true">正在載入熱門榜…</p>
         <table id="table" class="ranking" hidden>
           <caption class="sr-only">按商品編號，可查看該商品在相同場景的推薦。</caption>
           <thead><tr><th scope="col">名次</th><th scope="col">商品編號</th><th id="basis" scope="col"></th></tr></thead>
           <tbody id="rows"></tbody>
+        </table>
+        <table id="comparison" class="ranking purchase-comparison" hidden>
+          <caption class="sr-only">原購買榜與優先用共同加購補位的購買榜，依名次並列。每件商品下方標出推薦來源。</caption>
+          <thead><tr><th scope="col">名次</th><th scope="col">原購買榜</th><th scope="col">共同加購補位榜</th></tr></thead>
+          <tbody id="compare-rows"></tbody>
         </table>
         <p id="note" class="api-note"></p>
         <noscript><p class="message">啟用 JavaScript 可切換商品，或直接<a href="/api/popular-products">讀取熱門榜 JSON</a>。</p></noscript>
