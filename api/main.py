@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, HTTPException, Path as ApiPath, Query
 from pydantic import BaseModel
 
+from api.explorer import mount_explorer
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.c1_demo_model import C1DemoModel
 from scripts.evaluate_cart_recommendations import ROOT, TOP_K, WINDOWS
@@ -116,6 +117,7 @@ def create_app(catalog=None):
     def also_bought(item_id: ItemId, top_k: TopK = TOP_K):
         return recommend('purchase', item_id, top_k)
 
+    mount_explorer(service)
     return service
 
 

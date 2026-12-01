@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>熱門榜與商品推薦｜Retailrocket 本機 API</title>
+  <link rel="stylesheet" href="/assets/store.css"><link rel="stylesheet" href="/assets/explorer.css">
+  <script src="/assets/explorer.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#ranking">跳到榜單</a>
+  <header class="masthead"><div class="frame masthead-inner">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Retailrocket</a>
+    <a class="repo-link" href="/docs">API 文件</a>
+  </div></header>
+  <main class="frame">
+    <section class="intro">
+      <div><h1>熱門榜與商品推薦</h1><p class="intro-copy">點選熱門商品或輸入商品編號，看看其他訪客也瀏覽、加購或買了什麼。</p></div>
+      <div class="snapshot"><span>歷史訓練資料截點</span><strong id="as-of">2015-08-01 UTC</strong></div>
+    </section>
+    <div class="explorer">
+      <section class="case-picker" aria-label="查詢商品">
+        <h2>查詢商品</h2>
+        <form id="lookup"><label for="item">商品編號</label>
+          <input id="item" type="text" required inputmode="numeric" maxlength="20" pattern="[0-9]{1,20}" autocomplete="off">
+          <button type="submit">看商品推薦</button>
+        </form>
+        <a id="home" href="/">看熱門榜</a>
+      </section>
+      <section class="results" id="ranking" aria-labelledby="title" aria-busy="true">
+        <div class="results-header"><h2 id="title">熱門瀏覽榜</h2>
+          <div class="mode-buttons" role="group" aria-label="榜單種類">
+            <button type="button" data-mode="browse">瀏覽</button>
+            <button type="button" data-mode="cart">加購</button>
+            <button type="button" data-mode="purchase">購買</button>
+          </div>
+        </div>
+        <p id="message" class="message" role="status" aria-atomic="true">正在載入熱門榜…</p>
+        <table id="table" class="ranking" hidden>
+          <caption class="sr-only">按商品編號，可查看該商品在相同場景的推薦。</caption>
+          <thead><tr><th scope="col">名次</th><th scope="col">商品編號</th><th id="basis" scope="col"></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="note" class="api-note"></p>
+        <noscript><p class="message">啟用 JavaScript 可切換商品，或直接<a href="/api/popular-products">讀取熱門榜 JSON</a>。</p></noscript>
+      </section>
+    </div>
+  </main>
+  <footer class="frame credits"><p>本頁即時讀取本機 FastAPI 的歷史訓練榜單。<a id="json-link" href="/api/popular-products">查看這張榜的 JSON</a> · <a href="/openapi.json">OpenAPI 規格</a></p>
+    <p><a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC BY-NC-SA 4.0</a></p>
+  </footer>
+</body>
+</html>

@@ -979,7 +979,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 .\.venv\Scripts\python.exe -m api.main --port 8000
 ```
 
-[本機 FastAPI 文件](http://127.0.0.1:8000/docs) · [熱門加購前三件](http://127.0.0.1:8000/api/popular-products?scenario=cart&top_k=3) · [四個端點與錯誤回應](docs/PROJECT_PROGRESS.md#local-fastapi)
+啟動後開啟服務首頁，即可從三張熱門榜點進商品，或手動輸入編號；切換瀏覽、加購與購買時，網頁會直接向 FastAPI 取得對應的名次與來源。瀏覽器上一頁可回到點入前的榜單及席次。[本機推薦首頁](http://127.0.0.1:8000/) · [API 文件](http://127.0.0.1:8000/docs) · [熱門加購前三件 JSON](http://127.0.0.1:8000/api/popular-products?scenario=cart&top_k=3) · [四個端點與錯誤回應](docs/PROJECT_PROGRESS.md#local-fastapi)
 
 先備妥專案虛擬環境與 Stage 10 商品查詢模型。[模型檔案與啟動說明](docs/PROJECT_ARCHIVE.md#開啟商品推薦網頁)
 
