@@ -28,6 +28,7 @@ FRONT = "co_browse_rank_ten_promoted"
 
 
 JOURNEY_MONTHS = {
+    "june": ("train", 1433116800000, JULY_CUTOFF_MS),
     "july": ("train", JULY_CUTOFF_MS, WINDOWS["validation"][0]),
     "august": ("validation", *WINDOWS["validation"]),
 }

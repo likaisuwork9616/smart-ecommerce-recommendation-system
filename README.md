@@ -491,7 +491,21 @@
 | 中介數與瀏覽量皆平手，由商品編號決勝 | 21 | 0 | 0 | 0.00% |
 | **合計** | **1,844** | **14** | **4** | **0.98%** |
 
-四組都沒有擠掉原有命中。三件最常換入的商品雖然都沒猜中，但全部換席的結果支持保留熱門度這項候選規則，繼續用其他開發月份檢驗。[逐月分母與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-fill-decision-outcomes) · [完整數字](reports/mainline/recommendation_returning_product_page_fill_decision_outcomes_20261201.json)
+四組都沒有擠掉原有命中。三件最常換入的商品雖然都沒猜中，其他商品仍從熱門度決勝得到新增命中。[逐月分母與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-fill-decision-outcomes) · [完整數字](reports/mainline/recommendation_returning_product_page_fill_decision_outcomes_20261201.json)
+
+<a id="june-product-fill-replication"></a>
+
+### 商品頁只換熱門補位的第十席，在六月也有用嗎？
+
+**六月 3,628 位可觀察兩步瀏覽的回訪者中，實際換了 763 席，從命中 565 人提高到 576 人。** 新增 11 人、擠掉 0 人，命中率差為 +0.303 個百分點，成對 95% 區間為 +0.138 至 +0.496 個百分點。前九名相同，MRR@10 從 0.084363 升到 0.084666。
+
+| 開發月 | 可評分回訪者 | 實際換席 | 原榜命中 → 候選命中 | 新增／擠掉 |
+| --- | ---: | ---: | ---: | ---: |
+| 六月 | 3,628 | 763 | 565 → 576 | 11／0 |
+| 七月 | 5,110 | 998 | 885 → 899 | 14／0 |
+| 八月 | 5,045 | 846 | 927 → 931 | 4／0 |
+
+三個月都多猜中幾人，增幅以八月最小。六月只用五月資料產榜，但六月紀錄也曾用於七、八月的訓練。這是回溯性開發複驗，商品頁預設仍用原榜，換榜等獨立名冊。[六月訓練、名冊與核對方式](docs/PROJECT_PROGRESS.md#june-product-fill-replication) · [逐名次彙總](reports/mainline/recommendation_june_returning_product_page_fill_slot_20261201.json)
 
 <a id="returning-home-acceptance"></a>
 

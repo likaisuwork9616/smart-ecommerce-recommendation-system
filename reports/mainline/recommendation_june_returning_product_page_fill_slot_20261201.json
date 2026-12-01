@@ -1,0 +1,162 @@
+{
+  "role": "Retrospective June 2015 development replication of the rule selected on July and August.",
+  "utc_windows_start_inclusive_end_exclusive": {
+    "warmup": [
+      "2015-05-03T00:00:00Z",
+      "2015-05-04T00:00:00Z"
+    ],
+    "train": [
+      "2015-05-04T00:00:00Z",
+      "2015-06-01T00:00:00Z"
+    ],
+    "validation": [
+      "2015-06-01T00:00:00Z",
+      "2015-07-01T00:00:00Z"
+    ]
+  },
+  "event_ledger_roles": {
+    "warmup": "warmup",
+    "train": "train",
+    "validation": "train"
+  },
+  "training": {
+    "qualified_view_events": 558352,
+    "baseline_rank_item_counts_sha256": "0e5f814166714cd010723951d312348b84bb359b1fed777f2210c2e82f358893",
+    "c1_fit": {
+      "train_sessions": 359850,
+      "singleton_sessions": 302820,
+      "train_baskets": 558218,
+      "basket_item_memberships": 558352,
+      "distinct_session_item_memberships": 485020,
+      "exact_unordered_pair_emissions": 582162,
+      "unique_pairs": 516564,
+      "positive_support_items": 113345,
+      "start_ms": 1430697600000,
+      "end_ms": 1433116800000,
+      "fit_id": "2fbed59d57c285529fdfa652c6880081ec38cd20773d5cc9abc8d14fc98cd1bb"
+    }
+  },
+  "frozen_rule_reference": "reports/mainline/recommendation_returning_product_page_indirect_fill_slot_20261130.json",
+  "policy": "Use the unrestricted two-hop candidate only when the original tenth product came from popularity fill. Keep a direct tenth, an empty list or a filled seat without an eligible candidate. The first nine seats always stay fixed.",
+  "candidate_order": "Exclude the seed, its direct neighbors and the original full ten. Sort by distinct common training neighbors descending, training views descending and numeric item ID ascending.",
+  "roster": "June first view of a returning visitor with any qualified pre-June warm-up or training event. Keep a single first item and the entire next strictly later view-time basket within June and 30 minutes inclusive. Retain unsupported seeds as two empty lists.",
+  "roster_check": "All four June visitor partition counts match a separate SQL window query over raw valid events, grouping by visitor and distinct view time and counting distinct items at that time.",
+  "returning_visitors": 14624,
+  "cohort_partition": {
+    "multiple_first_items": 4,
+    "no_later_june_view": 7869,
+    "next_view_after_30_minutes": 3123,
+    "eligible_two_view_visitors": 3628
+  },
+  "eligible_visitors": 3628,
+  "eligible_two_view_roster_sha256": "ccf95b98318f6930da2a2ca55f8f2aadef015464878c338baa9ac2574ad62657",
+  "rankings_and_first_hits_sha256": "305a3fcabff23194678c2853e13e7e7e38d471cb1722bee3d8303971eae4004c",
+  "with_top_ten_on_both_arms": 3211,
+  "top_ten_coverage_rate": 0.8850606394707828,
+  "slot_actions": {
+    "kept_direct_tenth": 1912,
+    "replaced_popularity_fill": 763,
+    "no_candidate_for_popularity_fill": 536,
+    "outside_training_catalog": 417
+  },
+  "baseline": {
+    "hit_queries": 565,
+    "hit_rate_at_10": 0.15573318632855568,
+    "mrr_at_10": 0.08436269491258465,
+    "first_hit_counts_rank_1_to_10": [
+      195,
+      119,
+      51,
+      51,
+      36,
+      24,
+      22,
+      23,
+      18,
+      26
+    ]
+  },
+  "candidate": {
+    "hit_queries": 576,
+    "hit_rate_at_10": 0.1587651598676957,
+    "mrr_at_10": 0.08466589226649866,
+    "first_hit_counts_rank_1_to_10": [
+      195,
+      119,
+      51,
+      51,
+      36,
+      24,
+      22,
+      23,
+      18,
+      37
+    ]
+  },
+  "paired_vs_baseline": {
+    "both": 565,
+    "candidate_only_gained": 11,
+    "baseline_only_lost": 0,
+    "neither": 3052,
+    "net": 11,
+    "hit_rate_at_10_delta": 0.003031973539140022,
+    "mrr_at_10_delta": 0.0003031973539140022
+  },
+  "paired_hit_rate_interval": {
+    "replicates": 2000,
+    "seed": 20261120,
+    "bit_generator": "NumPy PCG64",
+    "percentiles": [
+      2.5,
+      97.5
+    ],
+    "quantile_method": "linear",
+    "visitors": 3628,
+    "hit_rate_delta_95_percentile": [
+      0.0013781697905181918,
+      0.004961411245865491
+    ],
+    "hit_rate_delta_95_percentage_points": [
+      0.13781697905181917,
+      0.4961411245865491
+    ]
+  },
+  "previous_development_months": {
+    "2015-07": {
+      "eligible_visitors": 5110,
+      "changed_seats": 998,
+      "baseline_hits": 885,
+      "candidate_hits": 899,
+      "paired_vs_baseline": {
+        "both": 885,
+        "candidate_only_gained": 14,
+        "baseline_only_lost": 0,
+        "neither": 4211,
+        "net": 14,
+        "hit_rate_at_10_delta": 0.0027397260273972603,
+        "mrr_at_10_delta": 0.000273972602739726
+      }
+    },
+    "2015-08": {
+      "eligible_visitors": 5045,
+      "changed_seats": 846,
+      "baseline_hits": 927,
+      "candidate_hits": 931,
+      "paired_vs_baseline": {
+        "both": 927,
+        "candidate_only_gained": 4,
+        "baseline_only_lost": 0,
+        "neither": 4114,
+        "net": 4,
+        "hit_rate_at_10_delta": 0.0007928642220019821,
+        "mrr_at_10_delta": 7.928642220019821e-05
+      }
+    }
+  },
+  "limits": "June uses only May training. June also contributes to the July and August fits. The three retrospective development cohorts cannot establish prospective or online lift.",
+  "product_default": "original single-seed C1 with popularity fill",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
