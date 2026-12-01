@@ -1,0 +1,112 @@
+{
+  "scope": "Three retrospective Olist approval months, scored only for later first reviews after recorded delivery. Strict 1-2 versus 4-5 first answer within the original approval-based 60-day window.",
+  "roster_protocol_sha256": "d11f2311c15d1ce8f92673eb7aff5471c6bc1d12509460511dcac46813d44505",
+  "approval_reproduction_sha256": "b9b9cbcfd33468b8f771b5c16628247d868b443f82f551a2f79fcc7d73dad082",
+  "paired_interval": {
+    "unit": "customer_unique_id within month, replacement, same draws for both rankings",
+    "replicates": 2000,
+    "numpy_default_rng_seed_per_month": 42,
+    "quantile_method": "linear percentile"
+  },
+  "months": {
+    "2017-12": {
+      "orders": 4837,
+      "low_orders": 555,
+      "distinct_customers": 4794,
+      "low_fraction": 0.11474054165805252,
+      "approval_carried_forward": {
+        "average_precision": 0.11913822359157396,
+        "roc_auc": 0.5091499720177908,
+        "ap_above_constant": 0.004397681933521441
+      },
+      "signed_delivery_days": {
+        "average_precision": 0.16527159274471698,
+        "roc_auc": 0.563235584954408,
+        "ap_above_constant": 0.05053105108666446
+      },
+      "paired_difference": {
+        "average_precision": {
+          "estimate": 0.04613336915314302,
+          "customer_percentile_95": [
+            0.024240338106579863,
+            0.06955598559913252
+          ]
+        },
+        "roc_auc": {
+          "estimate": 0.05408561293661718,
+          "customer_percentile_95": [
+            0.018561076040935234,
+            0.08991961585454337
+          ]
+        }
+      }
+    },
+    "2018-02": {
+      "orders": 5169,
+      "low_orders": 638,
+      "distinct_customers": 5094,
+      "low_fraction": 0.12342812923195975,
+      "approval_carried_forward": {
+        "average_precision": 0.12288233566741434,
+        "roc_auc": 0.4918589390122659,
+        "ap_above_constant": -0.0005457935645454132
+      },
+      "signed_delivery_days": {
+        "average_precision": 0.16867611672877625,
+        "roc_auc": 0.5660291105024322,
+        "ap_above_constant": 0.045247987496816494
+      },
+      "paired_difference": {
+        "average_precision": {
+          "estimate": 0.04579378106136191,
+          "customer_percentile_95": [
+            0.026070360494425925,
+            0.06572572545660851
+          ]
+        },
+        "roc_auc": {
+          "estimate": 0.0741701714901663,
+          "customer_percentile_95": [
+            0.04031596129415038,
+            0.10797390858173914
+          ]
+        }
+      }
+    },
+    "2018-04": {
+      "orders": 5878,
+      "low_orders": 614,
+      "distinct_customers": 5833,
+      "low_fraction": 0.1044572984008166,
+      "approval_carried_forward": {
+        "average_precision": 0.11422361241584661,
+        "roc_auc": 0.525472789174579,
+        "ap_above_constant": 0.009766314015030003
+      },
+      "signed_delivery_days": {
+        "average_precision": 0.13249451490892397,
+        "roc_auc": 0.5210123709196757,
+        "ap_above_constant": 0.028037216508107365
+      },
+      "paired_difference": {
+        "average_precision": {
+          "estimate": 0.018270902493077362,
+          "customer_percentile_95": [
+            0.0005853934639437784,
+            0.03730598995458276
+          ]
+        },
+        "roc_auc": {
+          "estimate": -0.004460418254903287,
+          "customer_percentile_95": [
+            -0.03994300703909691,
+            0.030015270245048544
+          ]
+        }
+      }
+    }
+  },
+  "delivery_rule_fits": 0,
+  "reproduced_approval_outer_fits": 3,
+  "holdout_orders_scored": 0
+}

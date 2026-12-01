@@ -85,6 +85,17 @@ def rank_metrics(scores, stars):
             'average_precision': ap, 'low_fraction': rate, 'ap_above_constant': ap - rate}
 
 
+def reproduce_outer_scores(raw, context, train, query, old):
+    month = old['outer_fold']
+    model = GuardedReviewBaseline(old['selection']['selected_C'], context=context)
+    model.fit_orders(raw, train, outer_fold=month, role='outer_train_pool')
+    scores = model.predict_orders(raw, without_truth(query), outer_fold=month, role='outer_evaluation')
+    baseline = pd.Series(evaluation.constant_reference_probability(train), index=scores.index, dtype='float64')
+    matches_archived(evaluation.evaluate_role(scores, query), old['outer_selected'])
+    matches_archived(evaluation.evaluate_role(baseline, query), old['outer_reference'])
+    return scores
+
+
 def study():
     raw, cohort, reviews, context = inputs()
     original = frozen.read_json(frozen.ROOT / plan.historical.REPORT)['results']
@@ -100,13 +111,7 @@ def study():
         if (support['full_orders'], support['known_labels'], support['known_low_1_2']) != (
                 fit['train_pool_orders'], fit['eligible_orders'], fit['eligible_low_1_2']):
             raise ValueError('Historical outer training coverage differs')
-        model = GuardedReviewBaseline(old['selection']['selected_C'], context=context)
-        model.fit_orders(raw, train, outer_fold=month, role='outer_train_pool')
-        scores = model.predict_orders(raw, without_truth(query), outer_fold=month, role='outer_evaluation')
-        prior = evaluation.constant_reference_probability(train)
-        baseline = pd.Series(prior, index=scores.index, dtype='float64')
-        matches_archived(evaluation.evaluate_role(scores, query), old['outer_selected'])
-        matches_archived(evaluation.evaluate_role(baseline, query), old['outer_reference'])
+        scores = reproduce_outer_scores(raw, context, train, query, old)
         stars, query_support = known_first_stars(query, reviews)
         full, strict = rank_metrics(scores, stars), rank_metrics(scores, stars.loc[stars.ne(3)])
         n = counts[month]
