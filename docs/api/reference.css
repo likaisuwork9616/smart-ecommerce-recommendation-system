@@ -1,0 +1,14 @@
+#example { padding-block: 0 2rem; }
+#example label { display: block; font-weight: 700; margin-bottom: .35rem; }
+#case { max-width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: .5rem; color: var(--ink); background: var(--surface); padding: .45rem 1rem; font: inherit; }
+#status { margin: .8rem 0; color: var(--muted); }
+.reference-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1rem; align-items: start; }
+.panel { min-width: 0; padding: clamp(1rem, 3vw, 1.8rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); }
+.panel h3 { margin: 1.75rem 0 .25rem; }
+.panel pre { margin: .65rem 0; max-height: 32rem; overflow: auto; background: var(--paper); border-radius: .5rem; padding: .8rem; }
+.panel code { font: .9rem/1.6 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+.panel a { text-underline-offset: .2rem; }
+.method, #http-status { color: var(--forest); font: 700 .9rem var(--mono); }
+.method { margin: .8rem 0 .3rem; }
+.response-title { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+@media (max-width: 700px) { .reference-grid { grid-template-columns: minmax(0, 1fr); } }

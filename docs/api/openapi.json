@@ -1,0 +1,536 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "公開作品集推薦 API",
+    "description": "公開作品集。pub- 開頭的是展示用匿名代號，保留前置零。僅有商品卡的代號可查三種推薦。",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/catalog-info": {
+      "get": {
+        "summary": "商品代號種類與查詢範圍",
+        "operationId": "catalog_info_api_catalog_info_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/popular-products": {
+      "get": {
+        "summary": "依瀏覽、加購或購買取得熱門商品",
+        "operationId": "popular_products_api_popular_products_get",
+        "parameters": [
+          {
+            "name": "scenario",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "browse",
+                "cart",
+                "purchase"
+              ],
+              "type": "string",
+              "default": "browse",
+              "title": "Scenario"
+            }
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "傳回的席數",
+              "default": 10,
+              "title": "Top K"
+            },
+            "description": "傳回的席數"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recommendations"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "推薦資料無法載入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recommendations/also-viewed/{item_id}": {
+      "get": {
+        "summary": "其他人也看了",
+        "operationId": "also_viewed_api_recommendations_also_viewed__item_id__get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "公開商品卡的完整代號，例如 pub-06 或 pub-A",
+              "title": "Item Id"
+            },
+            "description": "公開商品卡的完整代號，例如 pub-06 或 pub-A"
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "傳回的席數",
+              "default": 10,
+              "title": "Top K"
+            },
+            "description": "傳回的席數"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recommendations"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "目前目錄中找不到該商品",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "推薦資料無法載入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recommendations/also-added/{item_id}": {
+      "get": {
+        "summary": "其他人也加入購物車",
+        "operationId": "also_added_api_recommendations_also_added__item_id__get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "公開商品卡的完整代號，例如 pub-06 或 pub-A",
+              "title": "Item Id"
+            },
+            "description": "公開商品卡的完整代號，例如 pub-06 或 pub-A"
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "傳回的席數",
+              "default": 10,
+              "title": "Top K"
+            },
+            "description": "傳回的席數"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recommendations"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "目前目錄中找不到該商品",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "推薦資料無法載入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recommendations/also-bought/{item_id}": {
+      "get": {
+        "summary": "其他人也買了",
+        "operationId": "also_bought_api_recommendations_also_bought__item_id__get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "公開商品卡的完整代號，例如 pub-06 或 pub-A",
+              "title": "Item Id"
+            },
+            "description": "公開商品卡的完整代號，例如 pub-06 或 pub-A"
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 1,
+              "description": "傳回的席數",
+              "default": 10,
+              "title": "Top K"
+            },
+            "description": "傳回的席數"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recommendations"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "目前目錄中找不到該商品",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "推薦資料無法載入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CatalogInfo": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "training",
+              "public_demo"
+            ],
+            "title": "Mode"
+          },
+          "product_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Count"
+          },
+          "product_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Ids"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "product_count",
+          "product_ids",
+          "description"
+        ],
+        "title": "CatalogInfo"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorDetail"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "RankedItem": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "cooccurrence",
+              "popularity",
+              "coadd",
+              "cobuy",
+              "popular"
+            ],
+            "title": "Source"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "item_id",
+          "source"
+        ],
+        "title": "RankedItem"
+      },
+      "Recommendations": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "title": "As Of"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "popular",
+              "also_viewed",
+              "also_added",
+              "also_bought"
+            ],
+            "title": "Strategy"
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "browse",
+              "cart",
+              "purchase"
+            ],
+            "title": "Scenario"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "recommendations": {
+            "items": {
+              "$ref": "#/components/schemas/RankedItem"
+            },
+            "type": "array",
+            "title": "Recommendations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "strategy",
+          "scenario",
+          "item_id",
+          "recommendations"
+        ],
+        "title": "Recommendations"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>推薦 API 請求與回應｜Retailrocket</title>
+  <meta name="description" content="免安裝查看公開商品目錄、三種熱門榜、商品推薦和錯誤回應，並下載 OpenAPI 規格。">
+  <link rel="stylesheet" href="../recommendation-demo/demo.css"><link rel="stylesheet" href="reference.css">
+  <script src="reference.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#example">跳到 API 範例</a>
+  <header class="masthead"><div class="frame masthead-inner">
+    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Retailrocket</a>
+    <a class="repo-link" href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system">GitHub 專案</a>
+  </div></header>
+  <main class="frame">
+    <nav class="showcase-nav" aria-label="推薦服務"><a href="../">首頁熱門商品</a><a href="../products/">商品推薦案例</a><a aria-current="page" href="./">API 請求與回應</a></nav>
+    <section class="intro"><div><h1>推薦 API 請求與回應</h1>
+      <p class="intro-copy">選一個請求，看 FastAPI 實際送回的商品、名次與來源。這裡保存公開模式的回應，免安裝即可閱讀。</p></div>
+    </section>
+    <section id="example" aria-label="查詢範例" aria-busy="true">
+      <label for="case">選擇請求</label><select id="case" disabled><option>載入中…</option></select>
+      <p id="status" role="status">正在讀取已保存的回應…</p>
+      <div class="reference-grid" id="result" hidden>
+        <section class="panel"><h2>請求</h2><p class="method">GET</p><code id="path"></code>
+          <h3>在本機重跑</h3><p>先啟動公開模式，再執行下列指令。</p><pre><code id="command"></code></pre>
+          <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system#開啟商品推薦網頁">查看啟動方式</a>
+        </section>
+        <section class="panel"><div class="response-title"><h2>回應</h2><strong id="http-status"></strong></div><pre tabindex="0" aria-label="JSON 回應"><code id="payload"></code></pre></section>
+      </div>
+      <noscript><p>下方「全部範例 JSON」包含每個請求、HTTP 狀態與完整回應。</p></noscript>
+    </section>
+    <footer class="credits"><p><a href="./openapi.json">OpenAPI 規格</a> · <a href="./examples.json">全部範例 JSON</a> · <a href="../products/">看商品 A、B 的榜單</a></p>
+      <p>公開模式使用 63 張匿名商品卡。商品代號保留前置零。榜單使用 2015 年 8 月 1 日零時（UTC）前的行為資料。</p>
+      <p><a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC BY-NC-SA 4.0</a></p></footer>
+  </main>
+</body></html>

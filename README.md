@@ -7,7 +7,7 @@
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
 | 模型成效與代價 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個商業 SQL 查詢](sql/03_business_analysis.sql)、[Olist 品類與訂單圖表](docs/STAGE3_BUSINESS_ANALYSIS.md)及 [RFM 顧客跨年分群](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md)。 |
-| 執行程式或核對整體進度 | [63 張公開商品卡的 FastAPI 最小安裝](#開啟商品推薦網頁) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
+| 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
 
 **[從八月新訪客雙榜點進商品推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/)**。兩榜共 13 件商品，每一席都能點開。試著勾選「只看有增減的名次」，點首看榜第 6 名的商品 221，切換瀏覽、加購或購買，看前十名的每一席來自共同配對還是熱門補位。按「回新訪客雙榜」可回到同一席，並保留篩選。[從已篩選的雙榜開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/?changes=1)
 
@@ -998,6 +998,8 @@ py -3.12 -m venv .venv
 ```
 
 [開啟本機公開模式](http://127.0.0.1:8001/) · [直接看 pub-A 的瀏覽榜](http://127.0.0.1:8001/?item_id=pub-A) · [可查商品清單](http://127.0.0.1:8001/api/catalog-info) · [公開模式的範圍](docs/PROJECT_PROGRESS.md#fastapi-public-demo)
+
+只想看程式會收到什麼，可以直接切換 [GitHub Pages 的十二個 API 範例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/)。每個範例保留真實 HTTP 狀態、回應及本機重跑指令，包括同一商品的三種推薦、找不到商品的 404 與席數超界的 422。公開網頁展示已保存的回應，本機服務可以查詢全部 63 張商品卡。[OpenAPI 規格](docs/api/openapi.json) · [重新請求並比對範例的程式](scripts/export_public_api_reference.py)
 
 本機實測顯示，完整訓練模式首次建立購物索引的中位數為 81.12 秒，熱門榜為 32.53 秒，共同瀏覽為 2.54 秒。暖機後，成功路由的查詢中位數落在 1.94–4.22 毫秒。公開模式在服務就緒後首次查詢約 2–3 毫秒。[六次程序啟動與 1,218 次查詢的測量方式](docs/PROJECT_PROGRESS.md#fastapi-first-request)
 

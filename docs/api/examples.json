@@ -1,0 +1,601 @@
+[
+  {
+    "id": "catalog",
+    "group": "商品名冊",
+    "label": "所有可查商品",
+    "path": "/api/catalog-info",
+    "status": 200,
+    "body": {
+      "mode": "public_demo",
+      "product_count": 63,
+      "product_ids": [
+        "pub-A",
+        "pub-B",
+        "pub-06",
+        "pub-11",
+        "pub-12",
+        "pub-13",
+        "pub-14",
+        "pub-15",
+        "pub-16",
+        "pub-17",
+        "pub-18",
+        "pub-19",
+        "pub-20",
+        "pub-21",
+        "pub-22",
+        "pub-23",
+        "pub-24",
+        "pub-25",
+        "pub-26",
+        "pub-27",
+        "pub-28",
+        "pub-29",
+        "pub-30",
+        "pub-31",
+        "pub-32",
+        "pub-94",
+        "pub-139",
+        "pub-147",
+        "pub-150",
+        "pub-154",
+        "pub-157",
+        "pub-221",
+        "pub-222",
+        "pub-244",
+        "pub-245",
+        "pub-246",
+        "pub-247",
+        "pub-248",
+        "pub-249",
+        "pub-250",
+        "pub-251",
+        "pub-252",
+        "pub-253",
+        "pub-254",
+        "pub-255",
+        "pub-256",
+        "pub-257",
+        "pub-258",
+        "pub-259",
+        "pub-260",
+        "pub-261",
+        "pub-303",
+        "pub-304",
+        "pub-305",
+        "pub-306",
+        "pub-307",
+        "pub-308",
+        "pub-309",
+        "pub-310",
+        "pub-311",
+        "pub-312",
+        "pub-313",
+        "pub-314"
+      ],
+      "description": "公開作品集。pub- 開頭的是展示用匿名代號，保留前置零。僅有商品卡的代號可查三種推薦。"
+    }
+  },
+  {
+    "id": "popular-browse",
+    "group": "熱門商品",
+    "label": "熱門瀏覽前三名",
+    "path": "/api/popular-products?scenario=browse&top_k=3",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "popular",
+      "scenario": "browse",
+      "item_id": null,
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-23",
+          "source": "popularity",
+          "count": 1876
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-24",
+          "source": "popularity",
+          "count": 1517
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-25",
+          "source": "popularity",
+          "count": 1449
+        }
+      ]
+    }
+  },
+  {
+    "id": "popular-cart",
+    "group": "熱門商品",
+    "label": "熱門加購前三名",
+    "path": "/api/popular-products?scenario=cart&top_k=3",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "popular",
+      "scenario": "cart",
+      "item_id": null,
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-11",
+          "source": "popular",
+          "count": 160
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-12",
+          "source": "popular",
+          "count": 123
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-13",
+          "source": "popular",
+          "count": 121
+        }
+      ]
+    }
+  },
+  {
+    "id": "popular-purchase",
+    "group": "熱門商品",
+    "label": "熱門購買前三名",
+    "path": "/api/popular-products?scenario=purchase&top_k=3",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "popular",
+      "scenario": "purchase",
+      "item_id": null,
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-20",
+          "source": "popular",
+          "count": 63
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-11",
+          "source": "popular",
+          "count": 63
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-21",
+          "source": "popular",
+          "count": 54
+        }
+      ]
+    }
+  },
+  {
+    "id": "browse-A",
+    "group": "商品 A · 有共同配對",
+    "label": "商品 A 的瀏覽前十名",
+    "path": "/api/recommendations/also-viewed/pub-A",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "also_viewed",
+      "scenario": "browse",
+      "item_id": "pub-A",
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-01",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-02",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-03",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 4,
+          "item_id": "pub-04",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 5,
+          "item_id": "pub-05",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 6,
+          "item_id": "pub-06",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 7,
+          "item_id": "pub-07",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 8,
+          "item_id": "pub-08",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 9,
+          "item_id": "pub-09",
+          "source": "cooccurrence"
+        },
+        {
+          "rank": 10,
+          "item_id": "pub-10",
+          "source": "cooccurrence"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cart-A",
+    "group": "商品 A · 有共同配對",
+    "label": "商品 A 的加購前十名",
+    "path": "/api/recommendations/also-added/pub-A",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "also_added",
+      "scenario": "cart",
+      "item_id": "pub-A",
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-02",
+          "source": "coadd"
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-11",
+          "source": "popular"
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-12",
+          "source": "popular"
+        },
+        {
+          "rank": 4,
+          "item_id": "pub-13",
+          "source": "popular"
+        },
+        {
+          "rank": 5,
+          "item_id": "pub-14",
+          "source": "popular"
+        },
+        {
+          "rank": 6,
+          "item_id": "pub-15",
+          "source": "popular"
+        },
+        {
+          "rank": 7,
+          "item_id": "pub-16",
+          "source": "popular"
+        },
+        {
+          "rank": 8,
+          "item_id": "pub-17",
+          "source": "popular"
+        },
+        {
+          "rank": 9,
+          "item_id": "pub-18",
+          "source": "popular"
+        },
+        {
+          "rank": 10,
+          "item_id": "pub-19",
+          "source": "popular"
+        }
+      ]
+    }
+  },
+  {
+    "id": "purchase-A",
+    "group": "商品 A · 有共同配對",
+    "label": "商品 A 的購買前十名",
+    "path": "/api/recommendations/also-bought/pub-A",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "also_bought",
+      "scenario": "purchase",
+      "item_id": "pub-A",
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-02",
+          "source": "cobuy"
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-20",
+          "source": "popular"
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-11",
+          "source": "popular"
+        },
+        {
+          "rank": 4,
+          "item_id": "pub-21",
+          "source": "popular"
+        },
+        {
+          "rank": 5,
+          "item_id": "pub-17",
+          "source": "popular"
+        },
+        {
+          "rank": 6,
+          "item_id": "pub-15",
+          "source": "popular"
+        },
+        {
+          "rank": 7,
+          "item_id": "pub-18",
+          "source": "popular"
+        },
+        {
+          "rank": 8,
+          "item_id": "pub-22",
+          "source": "popular"
+        },
+        {
+          "rank": 9,
+          "item_id": "pub-16",
+          "source": "popular"
+        },
+        {
+          "rank": 10,
+          "item_id": "pub-12",
+          "source": "popular"
+        }
+      ]
+    }
+  },
+  {
+    "id": "browse-B",
+    "group": "商品 B · 熱門補位",
+    "label": "商品 B 的瀏覽前十名",
+    "path": "/api/recommendations/also-viewed/pub-B",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "also_viewed",
+      "scenario": "browse",
+      "item_id": "pub-B",
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-23",
+          "source": "popularity"
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-24",
+          "source": "popularity"
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-25",
+          "source": "popularity"
+        },
+        {
+          "rank": 4,
+          "item_id": "pub-26",
+          "source": "popularity"
+        },
+        {
+          "rank": 5,
+          "item_id": "pub-11",
+          "source": "popularity"
+        },
+        {
+          "rank": 6,
+          "item_id": "pub-27",
+          "source": "popularity"
+        },
+        {
+          "rank": 7,
+          "item_id": "pub-28",
+          "source": "popularity"
+        },
+        {
+          "rank": 8,
+          "item_id": "pub-29",
+          "source": "popularity"
+        },
+        {
+          "rank": 9,
+          "item_id": "pub-16",
+          "source": "popularity"
+        },
+        {
+          "rank": 10,
+          "item_id": "pub-30",
+          "source": "popularity"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cart-B",
+    "group": "商品 B · 熱門補位",
+    "label": "商品 B 的加購前十名",
+    "path": "/api/recommendations/also-added/pub-B",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "also_added",
+      "scenario": "cart",
+      "item_id": "pub-B",
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-11",
+          "source": "popular"
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-12",
+          "source": "popular"
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-13",
+          "source": "popular"
+        },
+        {
+          "rank": 4,
+          "item_id": "pub-14",
+          "source": "popular"
+        },
+        {
+          "rank": 5,
+          "item_id": "pub-15",
+          "source": "popular"
+        },
+        {
+          "rank": 6,
+          "item_id": "pub-16",
+          "source": "popular"
+        },
+        {
+          "rank": 7,
+          "item_id": "pub-17",
+          "source": "popular"
+        },
+        {
+          "rank": 8,
+          "item_id": "pub-18",
+          "source": "popular"
+        },
+        {
+          "rank": 9,
+          "item_id": "pub-19",
+          "source": "popular"
+        },
+        {
+          "rank": 10,
+          "item_id": "pub-31",
+          "source": "popular"
+        }
+      ]
+    }
+  },
+  {
+    "id": "purchase-B",
+    "group": "商品 B · 熱門補位",
+    "label": "商品 B 的購買前十名",
+    "path": "/api/recommendations/also-bought/pub-B",
+    "status": 200,
+    "body": {
+      "as_of": "2015-08-01T00:00:00Z",
+      "strategy": "also_bought",
+      "scenario": "purchase",
+      "item_id": "pub-B",
+      "recommendations": [
+        {
+          "rank": 1,
+          "item_id": "pub-20",
+          "source": "popular"
+        },
+        {
+          "rank": 2,
+          "item_id": "pub-11",
+          "source": "popular"
+        },
+        {
+          "rank": 3,
+          "item_id": "pub-21",
+          "source": "popular"
+        },
+        {
+          "rank": 4,
+          "item_id": "pub-17",
+          "source": "popular"
+        },
+        {
+          "rank": 5,
+          "item_id": "pub-15",
+          "source": "popular"
+        },
+        {
+          "rank": 6,
+          "item_id": "pub-18",
+          "source": "popular"
+        },
+        {
+          "rank": 7,
+          "item_id": "pub-22",
+          "source": "popular"
+        },
+        {
+          "rank": 8,
+          "item_id": "pub-16",
+          "source": "popular"
+        },
+        {
+          "rank": 9,
+          "item_id": "pub-12",
+          "source": "popular"
+        },
+        {
+          "rank": 10,
+          "item_id": "pub-32",
+          "source": "popular"
+        }
+      ]
+    }
+  },
+  {
+    "id": "missing",
+    "group": "錯誤回應",
+    "label": "查詢沒有商品卡的代號",
+    "path": "/api/recommendations/also-viewed/pub-missing",
+    "status": 404,
+    "body": {
+      "detail": "這個代號沒有公開商品卡。請查詢公開名冊列出的 pub- 代號。"
+    }
+  },
+  {
+    "id": "limit",
+    "group": "錯誤回應",
+    "label": "要求第十一席",
+    "path": "/api/popular-products?top_k=11",
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "less_than_equal",
+          "loc": [
+            "query",
+            "top_k"
+          ],
+          "msg": "Input should be less than or equal to 10",
+          "input": "11",
+          "ctx": {
+            "le": 10
+          }
+        }
+      ]
+    }
+  }
+]
