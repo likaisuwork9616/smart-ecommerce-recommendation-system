@@ -13,6 +13,8 @@
 
 上述十條原始查詢也已在專案的 **MySQL 8.4.11** 以唯讀交易驗過。送達天數和延遲兩題各核對 96,470 筆訂單，其餘八題按月、品類、付款、評分、州別或訂單金額逐一對回來源。[各查詢列數與結果指紋](reports/mainline/olist_business_mysql_20261201.json)
 
+**第一年買得越常，隔年還買的比例有差嗎？** UCI 零售資料中，第一年只有一張合格發票的 1,427 位顧客，有 548 位（38.40%）隔年仍完整活躍；第一年至少七張的 691 位中則有 633 位（91.61%）。兩組之間的三個購買頻率級距也依序上升。全體另有 23 位隔年資料需隔離，不能歸為零活動。[五組分母、隔離人數與跨年條件](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md#next-year-by-frequency)
+
 **[從八月新訪客雙榜點進商品推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/)**。兩榜共 13 件商品，每一席都能點開。試著勾選「只看有增減的名次」，點首看榜第 6 名的商品 221，切換瀏覽、加購或購買，看前十名的每一席來自共同配對還是熱門補位。按「回新訪客雙榜」可回到同一席，並保留篩選。[從已篩選的雙榜開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/?changes=1)
 
 另外兩個[匿名商品案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/)可對照有共同配對和全靠熱門補位的差異。[K1 留一席回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/k1-recency/)可比較換掉第十名後新增與失去命中的兩筆案例。

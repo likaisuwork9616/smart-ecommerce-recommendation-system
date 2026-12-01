@@ -1,0 +1,311 @@
+{
+  "role": "Retrospective description of second-year observed activity among identified T1/main complete-active customers",
+  "dataset": "UCI Online Retail II",
+  "source_doi": "https://doi.org/10.24432/C5CG6D",
+  "release": "reports/stage6/uci_rfm_v1_research_release.json",
+  "verified_sources": [
+    {
+      "path": "data/raw/online_retail_ii/online_retail_II.xlsx",
+      "bytes": 45622278,
+      "sha256": "bcbe73b35f5b7babf197fb0cb983a11f5d9ff929078d4aa53d171b1f2df2e980"
+    },
+    {
+      "path": "shop-mysql-runtime/uci_rfm_temporal_v1/main/T1/scores.csv",
+      "bytes": 295884,
+      "sha256": "128aef6f4368f021c619829dccadd2c535200b9ac89a4bc9777cac905a91ab11"
+    },
+    {
+      "path": "shop-mysql-runtime/uci_rfm_dataset_v1/main/T2/customers.csv",
+      "bytes": 728133,
+      "sha256": "5bb2c50c477b4c545620fbc6a07db83f6851c837051ff91b040cde3763102cb4"
+    },
+    {
+      "path": "shop-mysql-runtime/uci_rfm_temporal_v1/cutpoints.json",
+      "bytes": 1514,
+      "sha256": "d61c7f7c455b84117f794dcdcc734f9dab300157fb882ac4fb39d60f48b5dbbc"
+    },
+    {
+      "path": "reports/stage6/uci_rfm_temporal_v1.json",
+      "bytes": 1343723,
+      "sha256": "008870d464ad9a97305821e92053aed463df36fd01130daddb07222338106144"
+    }
+  ],
+  "windows_start_inclusive_end_exclusive": {
+    "T1": [
+      "2009-12-01",
+      "2010-12-01"
+    ],
+    "T2": [
+      "2010-12-01",
+      "2011-12-01"
+    ]
+  },
+  "t1_main_roster_customers": 4336,
+  "t2_main_roster_customers": 5914,
+  "t1_complete_active_by_t2_outcome": {
+    "customers": 4232,
+    "complete_active": 2663,
+    "clean_zero_activity": 1546,
+    "quality_quarantine": 23,
+    "complete_active_rate": 0.6292533081285444,
+    "clean_zero_activity_rate": 0.3653119092627599,
+    "quality_quarantine_rate": 0.005434782608695652,
+    "quality_quarantine_with_partial_activity": 23,
+    "quality_quarantine_without_observed_eligible_activity": 0,
+    "complete_or_clean_zero_customers": 4209,
+    "complete_active_rate_among_complete_or_clean_zero": 0.6326918507959135
+  },
+  "joined_customer_t1_scores_and_t2_state_sha256": "ffe5fa7af37bcafd1b7fe83be7d385d86b30200318cc5fd639bd503803b3df2b",
+  "axes": {
+    "R": {
+      "raw_unit": "seconds",
+      "fixed_raw_cutpoints": [
+        1072380,
+        2907420,
+        5655720,
+        14732460
+      ],
+      "score_order": "less recent to more recent",
+      "levels": [
+        {
+          "score": 1,
+          "customers": 846,
+          "complete_active": 291,
+          "clean_zero_activity": 553,
+          "quality_quarantine": 2,
+          "complete_active_rate": 0.34397163120567376,
+          "clean_zero_activity_rate": 0.6536643026004728,
+          "quality_quarantine_rate": 0.002364066193853428,
+          "quality_quarantine_with_partial_activity": 2,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 844,
+          "complete_active_rate_among_complete_or_clean_zero": 0.3447867298578199
+        },
+        {
+          "score": 2,
+          "customers": 846,
+          "complete_active": 473,
+          "clean_zero_activity": 368,
+          "quality_quarantine": 5,
+          "complete_active_rate": 0.5591016548463357,
+          "clean_zero_activity_rate": 0.43498817966903075,
+          "quality_quarantine_rate": 0.00591016548463357,
+          "quality_quarantine_with_partial_activity": 5,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 841,
+          "complete_active_rate_among_complete_or_clean_zero": 0.5624256837098692
+        },
+        {
+          "score": 3,
+          "customers": 847,
+          "complete_active": 561,
+          "clean_zero_activity": 283,
+          "quality_quarantine": 3,
+          "complete_active_rate": 0.6623376623376623,
+          "clean_zero_activity_rate": 0.33412042502951594,
+          "quality_quarantine_rate": 0.0035419126328217238,
+          "quality_quarantine_with_partial_activity": 3,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 844,
+          "complete_active_rate_among_complete_or_clean_zero": 0.6646919431279621
+        },
+        {
+          "score": 4,
+          "customers": 846,
+          "complete_active": 648,
+          "clean_zero_activity": 193,
+          "quality_quarantine": 5,
+          "complete_active_rate": 0.7659574468085106,
+          "clean_zero_activity_rate": 0.2281323877068558,
+          "quality_quarantine_rate": 0.00591016548463357,
+          "quality_quarantine_with_partial_activity": 5,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 841,
+          "complete_active_rate_among_complete_or_clean_zero": 0.7705112960760999
+        },
+        {
+          "score": 5,
+          "customers": 847,
+          "complete_active": 690,
+          "clean_zero_activity": 149,
+          "quality_quarantine": 8,
+          "complete_active_rate": 0.8146399055489965,
+          "clean_zero_activity_rate": 0.17591499409681227,
+          "quality_quarantine_rate": 0.009445100354191263,
+          "quality_quarantine_with_partial_activity": 8,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 839,
+          "complete_active_rate_among_complete_or_clean_zero": 0.8224076281287247
+        }
+      ]
+    },
+    "F": {
+      "raw_unit": "invoices",
+      "fixed_raw_cutpoints": [
+        1,
+        2,
+        3,
+        6
+      ],
+      "score_order": "lower to higher",
+      "levels": [
+        {
+          "score": 1,
+          "customers": 1427,
+          "complete_active": 548,
+          "clean_zero_activity": 879,
+          "quality_quarantine": 0,
+          "complete_active_rate": 0.3840224246671338,
+          "clean_zero_activity_rate": 0.6159775753328661,
+          "quality_quarantine_rate": 0.0,
+          "quality_quarantine_with_partial_activity": 0,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 1427,
+          "complete_active_rate_among_complete_or_clean_zero": 0.3840224246671338
+        },
+        {
+          "score": 2,
+          "customers": 806,
+          "complete_active": 467,
+          "clean_zero_activity": 336,
+          "quality_quarantine": 3,
+          "complete_active_rate": 0.5794044665012407,
+          "clean_zero_activity_rate": 0.41687344913151364,
+          "quality_quarantine_rate": 0.0037220843672456576,
+          "quality_quarantine_with_partial_activity": 3,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 803,
+          "complete_active_rate_among_complete_or_clean_zero": 0.5815691158156912
+        },
+        {
+          "score": 3,
+          "customers": 510,
+          "complete_active": 372,
+          "clean_zero_activity": 138,
+          "quality_quarantine": 0,
+          "complete_active_rate": 0.7294117647058823,
+          "clean_zero_activity_rate": 0.27058823529411763,
+          "quality_quarantine_rate": 0.0,
+          "quality_quarantine_with_partial_activity": 0,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 510,
+          "complete_active_rate_among_complete_or_clean_zero": 0.7294117647058823
+        },
+        {
+          "score": 4,
+          "customers": 798,
+          "complete_active": 643,
+          "clean_zero_activity": 147,
+          "quality_quarantine": 8,
+          "complete_active_rate": 0.8057644110275689,
+          "clean_zero_activity_rate": 0.18421052631578946,
+          "quality_quarantine_rate": 0.010025062656641603,
+          "quality_quarantine_with_partial_activity": 8,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 790,
+          "complete_active_rate_among_complete_or_clean_zero": 0.8139240506329114
+        },
+        {
+          "score": 5,
+          "customers": 691,
+          "complete_active": 633,
+          "clean_zero_activity": 46,
+          "quality_quarantine": 12,
+          "complete_active_rate": 0.9160636758321273,
+          "clean_zero_activity_rate": 0.06657018813314038,
+          "quality_quarantine_rate": 0.017366136034732273,
+          "quality_quarantine_with_partial_activity": 12,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 679,
+          "complete_active_rate_among_complete_or_clean_zero": 0.9322533136966127
+        }
+      ]
+    },
+    "M": {
+      "raw_unit": "0.001_GBP",
+      "fixed_raw_cutpoints": [
+        248650,
+        488320,
+        962500,
+        2060100
+      ],
+      "score_order": "lower to higher",
+      "levels": [
+        {
+          "score": 1,
+          "customers": 848,
+          "complete_active": 283,
+          "clean_zero_activity": 565,
+          "quality_quarantine": 0,
+          "complete_active_rate": 0.33372641509433965,
+          "clean_zero_activity_rate": 0.6662735849056604,
+          "quality_quarantine_rate": 0.0,
+          "quality_quarantine_with_partial_activity": 0,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 848,
+          "complete_active_rate_among_complete_or_clean_zero": 0.33372641509433965
+        },
+        {
+          "score": 2,
+          "customers": 845,
+          "complete_active": 418,
+          "clean_zero_activity": 425,
+          "quality_quarantine": 2,
+          "complete_active_rate": 0.49467455621301776,
+          "clean_zero_activity_rate": 0.5029585798816568,
+          "quality_quarantine_rate": 0.002366863905325444,
+          "quality_quarantine_with_partial_activity": 2,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 843,
+          "complete_active_rate_among_complete_or_clean_zero": 0.4958481613285884
+        },
+        {
+          "score": 3,
+          "customers": 847,
+          "complete_active": 564,
+          "clean_zero_activity": 283,
+          "quality_quarantine": 0,
+          "complete_active_rate": 0.6658795749704841,
+          "clean_zero_activity_rate": 0.33412042502951594,
+          "quality_quarantine_rate": 0.0,
+          "quality_quarantine_with_partial_activity": 0,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 847,
+          "complete_active_rate_among_complete_or_clean_zero": 0.6658795749704841
+        },
+        {
+          "score": 4,
+          "customers": 846,
+          "complete_active": 645,
+          "clean_zero_activity": 193,
+          "quality_quarantine": 8,
+          "complete_active_rate": 0.7624113475177305,
+          "clean_zero_activity_rate": 0.2281323877068558,
+          "quality_quarantine_rate": 0.009456264775413711,
+          "quality_quarantine_with_partial_activity": 8,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 838,
+          "complete_active_rate_among_complete_or_clean_zero": 0.7696897374701671
+        },
+        {
+          "score": 5,
+          "customers": 846,
+          "complete_active": 753,
+          "clean_zero_activity": 80,
+          "quality_quarantine": 13,
+          "complete_active_rate": 0.8900709219858156,
+          "clean_zero_activity_rate": 0.09456264775413711,
+          "quality_quarantine_rate": 0.015366430260047281,
+          "quality_quarantine_with_partial_activity": 13,
+          "quality_quarantine_without_observed_eligible_activity": 0,
+          "complete_or_clean_zero_customers": 833,
+          "complete_active_rate_among_complete_or_clean_zero": 0.9039615846338536
+        }
+      ]
+    }
+  },
+  "denominators": "Each axis separately partitions the same T1 active cohort. All three outcome rates use every customer in the score bin. The separate conditional rate excludes both quarantine states. Equal cutoff values stay in the lower raw-value bin; R scores reverse raw-value order.",
+  "interpretation": "Clean zero means there was no qualifying purchase in the T2 observation window. The quarantine category retains partial activity, even with known qualifying invoices. This paired historical description does not identify permanent churn or a marketing effect.",
+  "new_cutpoint_fits": 0,
+  "new_models_fitted": 0
+}
