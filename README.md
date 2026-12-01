@@ -6,7 +6,7 @@
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
 | 商品頁比較購買補位 | [商品 11 的兩張購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&compare=coadd)會保留前八席，第 9、10 名從熱門購買的 20、21 換成共同加購的 02、39。切到[商品 B](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=B&mode=purchase&compare=coadd)，可看全靠熱門、兩榜相同的情況。 |
-| 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)可直接看新增、失去和區間。[共同加購補位交易回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/)可切換命中與擠失案例。 |
+| 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)列出新增、失去和區間。從[八月跨類救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)開始，可逐席切換跨類或共同加購的命中與擠失。 |
 | 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
 | 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
@@ -68,6 +68,8 @@
 ![跨類購買候選相較同類熱門補位，六月、七月、八月分別淨增 7、107、79 次前十命中。命中率差的三個成對區間均大於零。另有 6、82、40 筆是原本三張購買榜都錯過的搭配。](docs/images/purchase-cross-category-june-august.png)
 
 圖上「新增」以同類熱門基準為準；下方另列原三榜全漏的查詢，所以兩個數字會不同。七月的 109 次新增中，有 82 次連原全站熱門與共同加購榜也沒命中。[由三個月聚合報告重建圖表](scripts/plot_purchase_category_to_item.py)
+
+**看一筆真的救回、一筆真的擠失。** [八月救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)的同筆目標 X02 原三榜都沒有，跨類候選將它排到第 2 名。訓練期有 7 位不同訪客買種子類別 C01 的商品時，也在同筆買下 X02。[八月失去案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-loss)則由原同類榜第 7 名命中 Y02，補入七件跨類商品後 Y02 離開前十。每席都列來源，跨類席另列支持訪客數及類別代號。
 
 改善有集中在一件熱門商品嗎？七月有一件商品帶來 48／109 次新增，但它只排訓練期全站購買榜第 478。八月貢獻最多的則是全站第 1 名，帶來 27／88 次新增。剔除各月貢獻最多的單一商品後，三個月仍淨多猜中 **5、59、52 次**。[按訪客、商品與類別拆解](docs/PROJECT_PROGRESS.md#purchase-cross-concentration)
 

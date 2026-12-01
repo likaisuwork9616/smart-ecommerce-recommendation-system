@@ -12,3 +12,8 @@
 .replay .cart-source { color: #704426; }
 .replay small { font-size: .875rem; }
 .replay .hit strong { font-size: .875rem; }
+.ranking-choices { display: flex; flex-wrap: wrap; gap: .8rem 2rem; margin: 1rem 0; }
+.ranking-choices fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ranking-choices legend { font-weight: 700; padding: 0; margin-bottom: .35rem; }
+.ranking-choices .view-picker { margin: 0; }
+.replay small.support { color: var(--muted); }

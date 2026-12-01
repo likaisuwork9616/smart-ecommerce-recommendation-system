@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "month": "2015-08",
+  "comparison": "cross_category",
+  "case": "cross-loss",
+  "seed": "Y01",
+  "seed_query_category": "C01",
+  "transaction_targets": [
+    "Y02"
+  ],
+  "baseline": {
+    "first_hit_rank": 7,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "Y03",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 2,
+        "item": "Y04",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 3,
+        "item": "Y05",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 4,
+        "item": "Y06",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 5,
+        "item": "Y07",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 6,
+        "item": "Y08",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "Y02",
+        "source": "category",
+        "in_transaction_targets": true
+      },
+      {
+        "rank": 8,
+        "item": "Y09",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "Y10",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "Y11",
+        "source": "category",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "candidate": {
+    "first_hit_rank": null,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "Y12",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C02",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 2,
+        "item": "Y13",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C03",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 3,
+        "item": "Y14",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C04",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 4,
+        "item": "Y15",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C05",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 5,
+        "item": "Y16",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C06",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 6,
+        "item": "Y17",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C07",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 7,
+        "item": "Y18",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C08",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 8,
+        "item": "Y03",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "Y04",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "Y05",
+        "source": "category",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "development_month": {
+    "scored_queries": 1477,
+    "gained": 88,
+    "lost": 9,
+    "eligible_examples": 9,
+    "rescued_three_list_misses": 40,
+    "paired_roster_rankings_sha256": "d6242d46689b8e4f139cb0c5067c92520a8b6e2b0f8b46a95dbcf6c6dfee3350"
+  }
+}
