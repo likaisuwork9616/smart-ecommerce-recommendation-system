@@ -46,6 +46,8 @@
 
 **購物車要不要替訪客剛看過的商品留一席？** 已先固定比較方式。基準採用上述跨類購買榜，只有第十名是同類或全站熱門補位時，才考慮換入加購前 30 分鐘最近看過、可查且與加購原商品不同的一件。六月、七月、八月各沿用原來的 254、314、237 位可評訪客，同時統計所有可追蹤訪客中有多少人真的換席。[計分前固定的名冊、時間邊界與逐人比較](docs/FIRST_CART_RECENT_VIEW.md)
 
+三個開發月都多猜中了下一筆交易。六月 **12 → 49 人（淨增 37）**、七月 **54 → 86 人（淨增 32）**、八月 **30 → 53 人（淨增 23）**。只有七月擠掉 1 筆原命中。各月新增的 37、33、23 人，各自都買了不同的換入商品。八月全部 8,307 次可追蹤加購中，1,733 次實際換席；可評排名的是 237 人，其中 68 人換席。三個月兩項成對區間下限都高於零，列為獨立名冊的候選。[逐月新增、失去、命中率及 MRR@10 區間](docs/FIRST_CART_RECENT_VIEW.md#逐人開發回測)
+
 公開頁可切月份與參照榜，看新增、失去、兩項成對區間，也可展開分母查只買原商品或交易跨窗的人數。[七月跨類對現行購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07&contrast=cross_vs_purchase) · [八月跨類對共同加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08&contrast=cross_vs_cart) · [首次加購分母與原三榜圖](docs/images/cart-to-purchase-july-august.png)
 
 ## 商品頁如何補滿十席
