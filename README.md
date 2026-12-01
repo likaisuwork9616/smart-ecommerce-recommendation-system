@@ -1049,6 +1049,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 預設推薦驗收 | 三組候選與基準版本已固定，成對計分入口已通過合成與八月核對。正式採用等獨立名冊，九月保留測試繼續封存。[計分入口與驗收清單](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#paired-scorer) |
 | 其他人也加入購物車 | 八月補位驗證將前十名命中由 110 次增至 130 次。GitHub 首頁可直接看空榜補位與短榜補位的新增命中及每席來源，本機也可切換兩例。[補位對照圖](#cart-fill-replay-cards) · [補位驗證與回放](docs/PROJECT_PROGRESS.md#cart-popular-fill) |
 | 其他人也買了 | 八月補滿十席命中 113 次，比原熱門購買榜多 19 次。GitHub 與本機都可看兩例的三榜名次及逐席來源。[三榜對照圖](#purchase-fill-replay-cards) |
+| 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 八月 166,897 筆開發查詢完成獨立驗算，K1 比 C1 淨多命中 47,620 次。可在首頁直接查看兩者成效與限制。[八月驗算紀錄](docs/STAGE12_K1_AUGUST_READBACK_20261119.md) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
 | 每日 10% 延遲提醒 | 等待每日完整訂單名冊、資料首次可查時間、歷史版本及日結對帳。收到後再驗證固定 10% 提醒預算的適用性。[資料交接明細](docs/PROJECT_PROGRESS.md#daily10-source-check) |
@@ -1104,6 +1105,18 @@ Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 
 **看不同類別的商品怎麼進入前十。** 在同一個[本機熱門購買榜](http://127.0.0.1:8000/?scenario=purchase)點第四名，再選「比較跨類購買補位」。可選八月的 UTC 時間，並排看同類熱門補位與跨類購買補位，每個跨類席都列出支持這個搭配的訓練訪客數。選八月一日零時可看到五個跨類席。計算使用查詢當時已知的商品類別，當毫秒寫入的類別更新從下一毫秒生效。
 
 八月 1,477 筆可計分查詢的兩榜共 **29,540 席**，和離線回測逐席相同，其中 3,064 個跨類席的支持人數與目標類別也一致。透過商品頁實查，**1,396 筆（94.52%）**能開出相同榜單；其餘 81 筆涉及 74 件訓練目錄外商品，原商品頁和比較頁均回 404。94.52% 表示這批歷史查詢能在本機商品頁重看的比例。沒有研究資料也可線上看[第 2 名救回](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)與[原第 7 名被擠出](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-loss)。[八月完整核對報告](reports/mainline/local_purchase_cross_category_verification_20261201.json)
+
+<a id="purchase-cross-catalog-gap"></a>
+
+**八月多猜中的 79 次，商品頁上看得到嗎？** 可以。把同一批交易按查詢商品是否在訓練目錄內拆開，跨類補位的改善全來自可查的 1,396 筆。每筆都用同筆交易實際購買的其他商品核對前十名。
+
+| 八月查詢商品 | 查詢次數 | 同類熱門補位命中 | 跨類優先補位命中 | 淨增 |
+| --- | ---: | ---: | ---: | ---: |
+| 目錄內，可從本機商品頁重看 | 1,396 | 136 | 215 | +79 |
+| 目錄外，僅能離線重建 | 81 | 1 | 1 | 0 |
+| 全部 | 1,477 | 137 | 216 | +79 |
+
+目錄外的 81 筆中，交易發生前有 47 筆已知商品類別，其中 23 筆排得出跨類商品，這 23 筆全數未中。兩榜唯一猜中的是同一筆交易。這批資料支持優先驗證目錄內商品的排序，單靠開放目錄外查詢，八月看不到額外的跨類命中。[完整分組報告](reports/mainline/purchase_cross_catalog_gap_20261201.json) · [重跑方式 `python -m scripts.audit_purchase_cross_catalog_gap --check`](scripts/audit_purchase_cross_catalog_gap.py)
 
 想看個人化從哪一刻開始，啟動完整模式後開啟[訪客瀏覽推薦](http://127.0.0.1:8000/visitor/)。頁面會從本機八月資料找出同一位新訪客，讓你切換「首看前一毫秒」與「剛看完首件商品」。前者十席全由熱門補位，後者至少一席有直接共同瀏覽配對。也可手動查其他訪客和時間，點入商品後按上一頁會回到原席。[使用範圍與 HTTP 核對](docs/PROJECT_PROGRESS.md#visitor-history-api)
 

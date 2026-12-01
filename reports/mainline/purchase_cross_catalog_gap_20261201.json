@@ -1,0 +1,35 @@
+{
+  "scope": "August 2015 retrospective same-transaction development queries outside both training catalogs. One distinct seed per visitor-transaction with at least one other purchased item.",
+  "source_reports": [
+    "reports/mainline/recommendation_purchase_category_to_item_20261201.json",
+    "reports/mainline/local_purchase_cross_category_verification_20261201.json"
+  ],
+  "registry": "Exact IDs from the released pre-August C1 session-support file plus distinct qualifying training cart or purchase items.",
+  "scorable_roster": 1477,
+  "original_http_200": 1396,
+  "original_http_404": 81,
+  "distinct_outside_catalog_items": 74,
+  "distinct_visitors": 56,
+  "queries_with_known_seed_category": 47,
+  "queries_with_unknown_seed_category": 34,
+  "known_seed_category_without_cross_seats": 24,
+  "queries_using_cross_seats": 23,
+  "cross_seats": 123,
+  "baseline_top_ten_hits": 1,
+  "candidate_top_ten_hits": 1,
+  "both_hit": 1,
+  "candidate_only_gained": 0,
+  "baseline_only_lost": 0,
+  "both_missed": 80,
+  "net_hits": 0,
+  "historical_queries_available_via_http": {
+    "queries": 1396,
+    "baseline_top_ten_hits": 136,
+    "candidate_top_ten_hits": 215,
+    "net_hits": 79
+  },
+  "gained_by_first_source": {},
+  "lost_by_first_source": {},
+  "roster_rankings_targets_and_first_hits_sha256": "0dcba203870788f824aeb4cd75b7d95e7b2fac85a6d9c23aa797fdb462e40123",
+  "limits": "Offline rankings only. The actual product endpoint still returns HTTP 404 for these queries. No September queries, live exposures or purchases attributed to recommendations."
+}
