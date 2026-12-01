@@ -57,6 +57,8 @@
 
 圖中的 21.6% 是全部可追蹤加購機會中實際換席的占比；每月命中率差則使用下一筆交易有其他商品的可評訪客。[逐月分母與區間](docs/FIRST_CART_RECENT_VIEW.md#逐人開發回測) · [從公開彙總重建此圖](scripts/plot_first_cart_recent_view.py)
 
+另已固定「同十件商品，只改個人化席名次」的開發比較。只對確實換入最近瀏覽商品的榜單，把第十席移到所有直接共同購買席之後；沒有直接席才移到第一名。逐月記錄首位新增與失去、首次命中提早與後退，以及 MRR@10 差。[名次比較規格](docs/FIRST_CART_RECENT_VIEW.md#recent-view-position-plan)
+
 公開頁可切月份與參照榜，看新增、失去、兩項成對區間，也可展開分母查只買原商品或交易跨窗的人數。[七月跨類對現行購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07&contrast=cross_vs_purchase) · [八月跨類對共同加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08&contrast=cross_vs_cart) · [首次加購分母與原三榜圖](docs/images/cart-to-purchase-july-august.png)
 
 ## 商品頁如何補滿十席
