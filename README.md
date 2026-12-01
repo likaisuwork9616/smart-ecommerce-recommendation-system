@@ -2,7 +2,12 @@
 
 一位訪客看完一件商品，接下來會點哪一件？這個專案用 Retailrocket 的歷史瀏覽紀錄比較熱門榜、共現與近鄰推薦，也用 Olist 訂單與 UCI 零售資料研究品類銷售與顧客行為。
 
-**[開啟首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)**。選瀏覽、加購或購買榜，點任一商品就能看它的十件推薦。從加購榜點進去會先看到「其他人也加入購物車」，也能切到共同瀏覽或共同購買，逐席查看哪些商品來自共同配對、哪些由熱門榜補位。[商品 11 的加購推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)
+| 想看什麼 | 從這裡開始 |
+| --- | --- |
+| 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
+| 模型成效與代價 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
+| SQL、商業分析與顧客分群 | [十個商業 SQL 查詢](sql/03_business_analysis.sql)、[Olist 品類與訂單圖表](docs/STAGE3_BUSINESS_ANALYSIS.md)及 [RFM 顧客跨年分群](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md)。 |
+| 執行程式或核對整體進度 | [63 張公開商品卡的 FastAPI 最小安裝](#開啟商品推薦網頁) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
 
 **[從八月新訪客雙榜點進商品推薦](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/)**。兩榜共 13 件商品，每一席都能點開。試著勾選「只看有增減的名次」，點首看榜第 6 名的商品 221，切換瀏覽、加購或購買，看前十名的每一席來自共同配對還是熱門補位。按「回新訪客雙榜」可回到同一席，並保留篩選。[從已篩選的雙榜開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/?changes=1)
 
@@ -967,6 +972,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 | 工作 | 狀態 |
 | --- | --- |
+| 最初規劃與交付 | 首次提交只有規劃書與 Git 忽略設定。十二個原定階段已逐項連到可檢查的成果，另標明離線研究、可操作功能及待資料工作。[從最初規劃看現在](docs/PORTFOLIO_GUIDE.md) |
 | 推薦展示 | 三張熱門榜上的 22 件商品都能點進推薦頁，切換瀏覽、加購與購買。公開展示另有兩個匿名商品案例和兩筆 K1 留一席回放。本機可搜尋 199,125 件訓練商品，也可查看十個瀏覽、四個加購與兩個購買回放案例。[首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) · [K1 回放與圖卡](#k1-recency-replay) · [本機啟動方式](#開啟商品推薦網頁) |
 | 預設推薦驗收 | 三組候選與基準版本已固定，成對計分入口已通過合成與八月核對。正式採用等獨立名冊，九月保留測試繼續封存。[計分入口與驗收清單](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#paired-scorer) |
 | 其他人也加入購物車 | 八月補位驗證將前十名命中由 110 次增至 130 次。GitHub 首頁可直接看空榜補位與短榜補位的新增命中及每席來源，本機也可切換兩例。[補位對照圖](#cart-fill-replay-cards) · [補位驗證與回放](docs/PROJECT_PROGRESS.md#cart-popular-fill) |

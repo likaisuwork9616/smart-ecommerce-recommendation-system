@@ -6,6 +6,7 @@
 
 | 需求 | 文件 | 內容 |
 | --- | --- | --- |
+| 對照最早十二階段 | [作品集導覽](PORTFOLIO_GUIDE.md) | 從第一次 Git 提交對照 SQL、商業分析、分群、推薦模型、API、網頁與待資料工作 |
 | 全專案狀態與歷程 | [專案進度](PROJECT_PROGRESS.md) | 各階段狀態、Stage 4／5／6／8／9／10／11／12逐輪歷程、卡關原因與下一步 |
 | 安裝、服務與操作 | [本機環境指南](LOCAL_SETUP.md) | `.venv`、MySQL、Jupyter、資料匯入及驗證方式 |
 | 商業分析成果 | [Stage 3 商業分析](STAGE3_BUSINESS_ANALYSIS.md) | 八張 EDA 圖與訂單、營收、配送等指標定義 |
