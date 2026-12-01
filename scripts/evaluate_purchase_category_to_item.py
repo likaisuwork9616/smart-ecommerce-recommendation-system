@@ -29,7 +29,7 @@ SPEC_SHA256 = '1e730204d056060bb0db890cb59e1774537fc71a2a9bcace46862581d45a9abb'
 CROSS = 'cross_category'
 
 
-def fit_directions(baskets, categories, counts):
+def fit_directions(baskets, categories, counts, *, qualified_support=None):
     """Count each visitor once per source-category/target-product across all of their orders."""
     support = Counter()
     for _, orders in groupby(baskets, itemgetter(0)):
@@ -48,6 +48,8 @@ def fit_directions(baskets, categories, counts):
     for category, item, n in eligible:
         digest_row(fingerprint, [category, item, n, counts[item]])
         by_category[category].append(item)
+        if qualified_support is not None:
+            qualified_support[category, item] = n
     for category, items in by_category.items():
         items.sort(key=lambda item: (-support[category, item], -counts[item], int(item)))
     return by_category, {
@@ -94,7 +96,7 @@ class Comparison:
         old = self.old.add(baseline, targets)
         new = self.new.add(candidate, targets)
         if targets is None:
-            return
+            return old, new
         changed = [i for i, _ in baseline] != [i for i, _ in candidate]
         self.pair.add(key[0], old, new, changed)
         cross = sum(s == CROSS for _, s in candidate)
@@ -107,6 +109,7 @@ class Comparison:
             self.triple_misses += 1
             if new is not None:
                 self.rescued[candidate[new - 1][1]] += 1
+        return old, new
 
     def report(self, archive, misses):
         old, new = (arm.summary(self.all_queries)[0] for arm in (self.old, self.new))
@@ -143,7 +146,7 @@ class Comparison:
         }
 
 
-def study_month(db, month, archive, misses, category_hash):
+def study_month(db, month, archive, misses, category_hash, *, observe=None):
     role, start, end = PERIODS[month]
     window = (TRAIN_START, start)
     training, _ = purchase.build_baskets(purchase.purchase_rows(db, 'train', window=window))
@@ -159,7 +162,8 @@ def study_month(db, month, archive, misses, category_hash):
             by_category[category].append(item)
     if snapshot.hexdigest() != category_hash:
         raise ValueError('Pre-month purchase counts or latest product categories differ from the frozen fit')
-    directions, fit = fit_directions(training, categories, counts)
+    support = {} if observe is not None else None
+    directions, fit = fit_directions(training, categories, counts, qualified_support=support)
     coadds = cart.build_model(cart.activity_rows(db, 'train', *window)).neighbors
     events = purchase.purchase_rows(db, role, window=(start, end))
     baskets, _ = purchase.build_baskets(events)
@@ -177,14 +181,18 @@ def study_month(db, month, archive, misses, category_hash):
         category = category_as_of(db, seed, when)[0] if direct < TOP_K else None
         baseline, _ = category_ranking(seed, original, 'cobuy', popular[:TOP_K + 1], by_category.get(category, ()))
         candidate = insert_cross_category(seed, baseline, direct, directions.get(category, ()))
-        comparison.add(key, when, targets, category, original, coadd, baseline, candidate)
+        old, new = comparison.add(key, when, targets, category, original, coadd, baseline, candidate)
+        if observe is not None and targets:
+            observe(key=key, when=when, targets=targets, category=category, training_categories=categories,
+                    training_popular=popular, cross_support=support, original=original, coadd=coadd,
+                    baseline=baseline, candidate=candidate, old=old, new=new)
     return {'training_utc_ms_start_inclusive_end_exclusive': list(window),
             'development_utc_ms_start_inclusive_end_exclusive': [start, end],
             'frozen_purchase_counts_and_categories_sha256': snapshot.hexdigest(),
             'training': fit, **comparison.report(archive, misses)}
 
 
-def study():
+def study(*, observer_factory=None):
     if sha256((ROOT / SPEC).read_bytes().replace(b'\r\n', b'\n')).hexdigest() != SPEC_SHA256:
         raise ValueError('The published pre-scoring rule has changed')
     june = json.loads(JUNE.read_bytes())
@@ -195,8 +203,10 @@ def study():
         source = ROOT / reference[month]['archived_category_report']
         category_hashes[month] = json.loads(source.read_bytes())['training']['ranked_item_counts_and_categories_sha256']
     with closing(sqlite3.connect((ROOT / DB).resolve().as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
-        months = {month: study_month(db, month, reference[month], misses[month], category_hashes[month])
-                  for month in PERIODS}
+        months = {}
+        for month in PERIODS:
+            observe = observer_factory(month) if observer_factory else None
+            months[month] = study_month(db, month, reference[month], misses[month], category_hashes[month], observe=observe)
     return {
         'role': 'Retrospective June, July and August same-transaction purchase development comparison',
         'fixed_spec': SPEC, 'fixed_spec_sha256': SPEC_SHA256,

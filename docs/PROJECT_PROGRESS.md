@@ -20,6 +20,20 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 三個月的命中率差區間下限都高於零，七月和八月的排名差區間也都高於零。六月的 MRR@10 區間略跨過零。這些月份已用於開發，正式採用與營收效果仍待各自的獨立資料。重跑 `python -m scripts.evaluate_purchase_category_to_item --check` 可對照正式聚合，再以 `python -m scripts.verify_purchase_category_to_item --check` 從交易獨立重建訓練與逐席結果。[完整三個月報告](../reports/mainline/recommendation_purchase_category_to_item_20261201.json)
 
+<a id="purchase-cross-concentration"></a>
+
+## 跨類補位的進步是否依賴某一個商品或訪客？
+
+每次新增只歸給候選榜最先命中的一件商品，每次失去歸給原同類榜最先命中的一件商品。同筆有多個實際目標仍只算一次。若移除一個商品或訪客，同時扣除歸給它的新增及失去。
+
+| 開發月 | 可評訪客改善／退步／持平 | 新增次數 | 最多一件／前三件帶來的新增 | 最多一類／前三類帶來的新增 | 移除最多新增商品後淨增 | 移除最多新增訪客後淨增 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 六月 | 5／0／411 | 7 | 2／4 | 3／5 | +5 | +5 |
+| 七月 | 71／1／439 | 109 | 48／78 | 48／80 | +59 | +97 |
+| 八月 | 46／6／331 | 88 | 27／45 | 29／51 | +52 | +65 |
+
+七月前三件占該月新增的 71.6%，八月占 51.1%。六月、七月、八月貢獻最多的商品分別排在訓練期熱門購買第 53、478、1 名。移除貢獻最大的一件仍有淨改善，但命中分布會隨商品及月份變動。此處的「持平」限有可評目標者；只有單件交易而無法計分的訪客另列。重現可用 `python -m scripts.audit_purchase_cross_category_concentration --check`。[訪客、目標商品、類別與並列處理](../reports/mainline/recommendation_purchase_cross_category_concentration_20261201.json)
+
 <a id="category-reach"></a>
 
 ## 原三榜漏掉的搭配，有多少在類別層級可以連上？

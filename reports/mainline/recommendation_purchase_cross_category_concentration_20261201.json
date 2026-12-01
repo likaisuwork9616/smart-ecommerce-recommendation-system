@@ -1,0 +1,582 @@
+{
+  "source": "reports/mainline/recommendation_purchase_category_to_item_20261201.json",
+  "fixed_spec": "docs/PURCHASE_CATEGORY_TO_ITEM_DEVELOPMENT.md",
+  "unit": "One scorable visitor/transaction/seed query. Attribute a gained hit to the first actual other item in the candidate, a lost hit to the first in the baseline. A multi-target query counts once. Both hit and both missed contribute zero net hits for that visitor.",
+  "categories": "Use the target product category frozen strictly before month start. An unknown category is a separate group. Popularity is the existing training purchase order ranked by basket count.",
+  "ranking_of_groups": "Count the largest one or three groups in each dimension and side separately. A tie at the cutoff leaves the summed count unchanged. No item, visitor or category IDs are published.",
+  "remove_one": "Among maximum gross-gain groups select one with the fewest own losses, giving the least remaining net. Remove that same group\u2019s gains AND losses. Also give the range over all tied leaders, and remaining net when instead removing the largest net contributor.",
+  "months": {
+    "2015-06": {
+      "scorable_queries": 1556,
+      "scorable_visitors": 416,
+      "all_opportunity_visitors": 2728,
+      "gains": 7,
+      "losses": 0,
+      "net_hits": 7,
+      "visitor_net_hit_outcomes": {
+        "more_hits": 5,
+        "fewer_hits": 0,
+        "same_hits_among_scorable": 411,
+        "same_hits_with_gains_and_losses": 0,
+        "coverage_only_visitors_without_other_items": 2312,
+        "zero_observed_difference_including_coverage_only": 2723
+      },
+      "attribution": {
+        "gain": {
+          "visitor": {
+            "attributed_queries": 7,
+            "distinct_groups": 5,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 2,
+              "share": 0.2857142857142857,
+              "groups_tied_at_last_included_count": 2
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 5,
+              "share": 0.7142857142857143,
+              "groups_tied_at_last_included_count": 3
+            }
+          },
+          "first_hit_product": {
+            "attributed_queries": 7,
+            "distinct_groups": 6,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 2,
+              "share": 0.2857142857142857,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 4,
+              "share": 0.5714285714285714,
+              "groups_tied_at_last_included_count": 5
+            }
+          },
+          "first_hit_product_category": {
+            "attributed_queries": 7,
+            "distinct_groups": 5,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 3,
+              "share": 0.42857142857142855,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 5,
+              "share": 0.7142857142857143,
+              "groups_tied_at_last_included_count": 4
+            }
+          },
+          "unknown_category_queries": 0,
+          "first_hit_source": {
+            "cross_category": 7
+          },
+          "queries_by_first_product_training_purchase_popularity": {
+            "top_1": 0,
+            "top_10": 0,
+            "top_100": 6
+          },
+          "training_popularity_rank_range_of_most_attributed_products": [
+            53,
+            53
+          ]
+        },
+        "loss": {
+          "visitor": {
+            "attributed_queries": 0,
+            "distinct_groups": 0,
+            "top_1": {
+              "groups_counted": 0,
+              "queries": 0,
+              "share": null,
+              "groups_tied_at_last_included_count": 0
+            },
+            "top_3": {
+              "groups_counted": 0,
+              "queries": 0,
+              "share": null,
+              "groups_tied_at_last_included_count": 0
+            }
+          },
+          "first_hit_product": {
+            "attributed_queries": 0,
+            "distinct_groups": 0,
+            "top_1": {
+              "groups_counted": 0,
+              "queries": 0,
+              "share": null,
+              "groups_tied_at_last_included_count": 0
+            },
+            "top_3": {
+              "groups_counted": 0,
+              "queries": 0,
+              "share": null,
+              "groups_tied_at_last_included_count": 0
+            }
+          },
+          "first_hit_product_category": {
+            "attributed_queries": 0,
+            "distinct_groups": 0,
+            "top_1": {
+              "groups_counted": 0,
+              "queries": 0,
+              "share": null,
+              "groups_tied_at_last_included_count": 0
+            },
+            "top_3": {
+              "groups_counted": 0,
+              "queries": 0,
+              "share": null,
+              "groups_tied_at_last_included_count": 0
+            }
+          },
+          "unknown_category_queries": 0,
+          "first_hit_source": {},
+          "queries_by_first_product_training_purchase_popularity": {
+            "top_1": 0,
+            "top_10": 0,
+            "top_100": 0
+          },
+          "training_popularity_rank_range_of_most_attributed_products": null
+        }
+      },
+      "remove_one_max_gain_group": {
+        "visitor": {
+          "max_gains_by_one_group": 2,
+          "number_tied_at_max_gains": 2,
+          "selected_group_gains": 2,
+          "selected_group_losses": 0,
+          "remaining_gains": 5,
+          "remaining_losses": 0,
+          "remaining_net": 5,
+          "remaining_net_range_over_gross_gain_ties": [
+            5,
+            5
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 5
+        },
+        "first_hit_product": {
+          "max_gains_by_one_group": 2,
+          "number_tied_at_max_gains": 1,
+          "selected_group_gains": 2,
+          "selected_group_losses": 0,
+          "remaining_gains": 5,
+          "remaining_losses": 0,
+          "remaining_net": 5,
+          "remaining_net_range_over_gross_gain_ties": [
+            5,
+            5
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 5
+        },
+        "first_hit_product_category": {
+          "max_gains_by_one_group": 3,
+          "number_tied_at_max_gains": 1,
+          "selected_group_gains": 3,
+          "selected_group_losses": 0,
+          "remaining_gains": 4,
+          "remaining_losses": 0,
+          "remaining_net": 4,
+          "remaining_net_range_over_gross_gain_ties": [
+            4,
+            4
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 4
+        }
+      },
+      "verified_original_pair_rows_sha256": "9ad3b7efa434b990cf6c60e271b7bd3a3b5a05789593efbc34c267ec46635697",
+      "verified_pre_month_purchase_counts_and_categories_sha256": "1c24b7d4a34ff4dc71c1e5a72c58838e858d0f01df28ec29f68e18d537a70c19",
+      "scorable_first_hit_attribution_sha256": "814d428eb6a3afa805c5821865b2a6b857ec38219e98ee97bdb1cc7c6e7355c1"
+    },
+    "2015-07": {
+      "scorable_queries": 2051,
+      "scorable_visitors": 511,
+      "all_opportunity_visitors": 2971,
+      "gains": 109,
+      "losses": 2,
+      "net_hits": 107,
+      "visitor_net_hit_outcomes": {
+        "more_hits": 71,
+        "fewer_hits": 1,
+        "same_hits_among_scorable": 439,
+        "same_hits_with_gains_and_losses": 0,
+        "coverage_only_visitors_without_other_items": 2460,
+        "zero_observed_difference_including_coverage_only": 2899
+      },
+      "attribution": {
+        "gain": {
+          "visitor": {
+            "attributed_queries": 109,
+            "distinct_groups": 71,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 11,
+              "share": 0.10091743119266056,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 21,
+              "share": 0.1926605504587156,
+              "groups_tied_at_last_included_count": 2
+            }
+          },
+          "first_hit_product": {
+            "attributed_queries": 109,
+            "distinct_groups": 20,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 48,
+              "share": 0.44036697247706424,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 78,
+              "share": 0.7155963302752294,
+              "groups_tied_at_last_included_count": 1
+            }
+          },
+          "first_hit_product_category": {
+            "attributed_queries": 109,
+            "distinct_groups": 14,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 48,
+              "share": 0.44036697247706424,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 80,
+              "share": 0.7339449541284404,
+              "groups_tied_at_last_included_count": 2
+            }
+          },
+          "unknown_category_queries": 0,
+          "first_hit_source": {
+            "cross_category": 109
+          },
+          "queries_by_first_product_training_purchase_popularity": {
+            "top_1": 23,
+            "top_10": 24,
+            "top_100": 42
+          },
+          "training_popularity_rank_range_of_most_attributed_products": [
+            478,
+            478
+          ]
+        },
+        "loss": {
+          "visitor": {
+            "attributed_queries": 2,
+            "distinct_groups": 2,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 1,
+              "share": 0.5,
+              "groups_tied_at_last_included_count": 2
+            },
+            "top_3": {
+              "groups_counted": 2,
+              "queries": 2,
+              "share": 1.0,
+              "groups_tied_at_last_included_count": 2
+            }
+          },
+          "first_hit_product": {
+            "attributed_queries": 2,
+            "distinct_groups": 2,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 1,
+              "share": 0.5,
+              "groups_tied_at_last_included_count": 2
+            },
+            "top_3": {
+              "groups_counted": 2,
+              "queries": 2,
+              "share": 1.0,
+              "groups_tied_at_last_included_count": 2
+            }
+          },
+          "first_hit_product_category": {
+            "attributed_queries": 2,
+            "distinct_groups": 2,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 1,
+              "share": 0.5,
+              "groups_tied_at_last_included_count": 2
+            },
+            "top_3": {
+              "groups_counted": 2,
+              "queries": 2,
+              "share": 1.0,
+              "groups_tied_at_last_included_count": 2
+            }
+          },
+          "unknown_category_queries": 0,
+          "first_hit_source": {
+            "category": 2
+          },
+          "queries_by_first_product_training_purchase_popularity": {
+            "top_1": 0,
+            "top_10": 0,
+            "top_100": 0
+          },
+          "training_popularity_rank_range_of_most_attributed_products": [
+            1564,
+            1673
+          ]
+        }
+      },
+      "remove_one_max_gain_group": {
+        "visitor": {
+          "max_gains_by_one_group": 11,
+          "number_tied_at_max_gains": 1,
+          "selected_group_gains": 11,
+          "selected_group_losses": 1,
+          "remaining_gains": 98,
+          "remaining_losses": 1,
+          "remaining_net": 97,
+          "remaining_net_range_over_gross_gain_ties": [
+            97,
+            97
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 97
+        },
+        "first_hit_product": {
+          "max_gains_by_one_group": 48,
+          "number_tied_at_max_gains": 1,
+          "selected_group_gains": 48,
+          "selected_group_losses": 0,
+          "remaining_gains": 61,
+          "remaining_losses": 2,
+          "remaining_net": 59,
+          "remaining_net_range_over_gross_gain_ties": [
+            59,
+            59
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 59
+        },
+        "first_hit_product_category": {
+          "max_gains_by_one_group": 48,
+          "number_tied_at_max_gains": 1,
+          "selected_group_gains": 48,
+          "selected_group_losses": 0,
+          "remaining_gains": 61,
+          "remaining_losses": 2,
+          "remaining_net": 59,
+          "remaining_net_range_over_gross_gain_ties": [
+            59,
+            59
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 59
+        }
+      },
+      "verified_original_pair_rows_sha256": "9ab1efc8f1a09be59cf320ae230c2432e9d1793b91d735703a8287c5bcd9aa49",
+      "verified_pre_month_purchase_counts_and_categories_sha256": "e09192a2c8de2ccaa6af96d120f00b0a76a372b20e771ebcad7434655186ac38",
+      "scorable_first_hit_attribution_sha256": "52c6e25836d2b2976fdf4751b73e40d5bdc880ab279d1040b2e03296d2e039e0"
+    },
+    "2015-08": {
+      "scorable_queries": 1477,
+      "scorable_visitors": 383,
+      "all_opportunity_visitors": 2498,
+      "gains": 88,
+      "losses": 9,
+      "net_hits": 79,
+      "visitor_net_hit_outcomes": {
+        "more_hits": 46,
+        "fewer_hits": 6,
+        "same_hits_among_scorable": 331,
+        "same_hits_with_gains_and_losses": 1,
+        "coverage_only_visitors_without_other_items": 2115,
+        "zero_observed_difference_including_coverage_only": 2446
+      },
+      "attribution": {
+        "gain": {
+          "visitor": {
+            "attributed_queries": 88,
+            "distinct_groups": 48,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 14,
+              "share": 0.1590909090909091,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 27,
+              "share": 0.3068181818181818,
+              "groups_tied_at_last_included_count": 1
+            }
+          },
+          "first_hit_product": {
+            "attributed_queries": 88,
+            "distinct_groups": 32,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 27,
+              "share": 0.3068181818181818,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 45,
+              "share": 0.5113636363636364,
+              "groups_tied_at_last_included_count": 1
+            }
+          },
+          "first_hit_product_category": {
+            "attributed_queries": 88,
+            "distinct_groups": 26,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 29,
+              "share": 0.32954545454545453,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 51,
+              "share": 0.5795454545454546,
+              "groups_tied_at_last_included_count": 2
+            }
+          },
+          "unknown_category_queries": 0,
+          "first_hit_source": {
+            "cross_category": 88
+          },
+          "queries_by_first_product_training_purchase_popularity": {
+            "top_1": 27,
+            "top_10": 45,
+            "top_100": 60
+          },
+          "training_popularity_rank_range_of_most_attributed_products": [
+            1,
+            1
+          ]
+        },
+        "loss": {
+          "visitor": {
+            "attributed_queries": 9,
+            "distinct_groups": 8,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 2,
+              "share": 0.2222222222222222,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 4,
+              "share": 0.4444444444444444,
+              "groups_tied_at_last_included_count": 7
+            }
+          },
+          "first_hit_product": {
+            "attributed_queries": 9,
+            "distinct_groups": 8,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 2,
+              "share": 0.2222222222222222,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 4,
+              "share": 0.4444444444444444,
+              "groups_tied_at_last_included_count": 7
+            }
+          },
+          "first_hit_product_category": {
+            "attributed_queries": 9,
+            "distinct_groups": 8,
+            "top_1": {
+              "groups_counted": 1,
+              "queries": 2,
+              "share": 0.2222222222222222,
+              "groups_tied_at_last_included_count": 1
+            },
+            "top_3": {
+              "groups_counted": 3,
+              "queries": 4,
+              "share": 0.4444444444444444,
+              "groups_tied_at_last_included_count": 7
+            }
+          },
+          "unknown_category_queries": 0,
+          "first_hit_source": {
+            "category": 9
+          },
+          "queries_by_first_product_training_purchase_popularity": {
+            "top_1": 0,
+            "top_10": 0,
+            "top_100": 1
+          },
+          "training_popularity_rank_range_of_most_attributed_products": [
+            1258,
+            1258
+          ]
+        }
+      },
+      "remove_one_max_gain_group": {
+        "visitor": {
+          "max_gains_by_one_group": 14,
+          "number_tied_at_max_gains": 1,
+          "selected_group_gains": 14,
+          "selected_group_losses": 0,
+          "remaining_gains": 74,
+          "remaining_losses": 9,
+          "remaining_net": 65,
+          "remaining_net_range_over_gross_gain_ties": [
+            65,
+            65
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 65
+        },
+        "first_hit_product": {
+          "max_gains_by_one_group": 27,
+          "number_tied_at_max_gains": 1,
+          "selected_group_gains": 27,
+          "selected_group_losses": 0,
+          "remaining_gains": 61,
+          "remaining_losses": 9,
+          "remaining_net": 52,
+          "remaining_net_range_over_gross_gain_ties": [
+            52,
+            52
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 52
+        },
+        "first_hit_product_category": {
+          "max_gains_by_one_group": 29,
+          "number_tied_at_max_gains": 1,
+          "selected_group_gains": 29,
+          "selected_group_losses": 0,
+          "remaining_gains": 59,
+          "remaining_losses": 9,
+          "remaining_net": 50,
+          "remaining_net_range_over_gross_gain_ties": [
+            50,
+            50
+          ],
+          "remaining_net_if_largest_net_contributor_removed": 50
+        }
+      },
+      "verified_original_pair_rows_sha256": "d6242d46689b8e4f139cb0c5067c92520a8b6e2b0f8b46a95dbcf6c6dfee3350",
+      "verified_pre_month_purchase_counts_and_categories_sha256": "583eb4f4eb96479de1f209ef8a52454659676f7526b1b6d825c735f0063f1bb8",
+      "scorable_first_hit_attribution_sha256": "7db18e7b44bbe5dd75f0b37fa1e75d408cf2d7cbd9cf1eb77e7ed519ff293e54"
+    }
+  },
+  "limitations": "This is a breakdown of existing same-transaction development hits. An order with one item has no other target. Retrospective recovery does not measure actual recommendation exposure or sales.",
+  "new_ranking_policies": 0,
+  "formal_scored_queries": 0,
+  "reserved_test_ranked_queries": 0
+}

@@ -69,6 +69,8 @@
 
 圖上「新增」以同類熱門基準為準；下方另列原三榜全漏的查詢，所以兩個數字會不同。七月的 109 次新增中，有 82 次連原全站熱門與共同加購榜也沒命中。[由三個月聚合報告重建圖表](scripts/plot_purchase_category_to_item.py)
 
+改善有集中在一件熱門商品嗎？七月有一件商品帶來 48／109 次新增，但它只排訓練期全站購買榜第 478。八月貢獻最多的則是全站第 1 名，帶來 27／88 次新增。剔除各月貢獻最多的單一商品後，三個月仍淨多猜中 **5、59、52 次**。[按訪客、商品與類別拆解](docs/PROJECT_PROGRESS.md#purchase-cross-concentration)
+
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
 
 公開的 63 張商品卡也可在「購買」模式切換這項對照。其中 13 張換了前十成員，50 張的商品、名次與來源都相同。126 張榜、1,260 席已逐席對回訓練榜；照常從回放進入商品時，也能回到原榜同一席。`python -m scripts.verify_public_purchase_comparison --public-only` 可用版本庫內的公開卡片核對。[公開匿名榜與訓練榜核對結果](reports/mainline/public_purchase_comparison_verification_20261201.json)
