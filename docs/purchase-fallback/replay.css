@@ -17,3 +17,5 @@
 .ranking-choices legend { font-weight: 700; padding: 0; margin-bottom: .35rem; }
 .ranking-choices .view-picker { margin: 0; }
 .replay small.support { color: var(--muted); }
+.comparison-basis { border: 0; margin: .8rem 0; padding: 0; min-width: 0; }
+.comparison-basis legend { padding: 0; font-weight: 700; }

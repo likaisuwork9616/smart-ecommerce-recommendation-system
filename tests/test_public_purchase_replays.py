@@ -32,9 +32,22 @@ class PublicPurchaseReplayTests(unittest.TestCase):
             self.verify(case)
         self.assertEqual(self.verify(dict(reversed(list(self.case.items())))), 20)
 
+    def test_served_replay_checks_the_intermediate_ranking_and_both_comparisons(self):
+        case = read(ROOT / 'docs/purchase-fallback/served-loss.json')
+        report = read(ROOT / 'reports/mainline/purchase_served_hit_paths_20261201.json')['months']['2015-08']
+        self.assertEqual(verify_purchase_replay(case, 'served-loss', '2015-08', report), 30)
+        for key in ('same_category', 'same_to_cross'):
+            changed = deepcopy(case)
+            if key == 'same_category':
+                changed[key]['first_hit_rank'] = 2
+            else:
+                changed['development_month'][key]['lost'] += 1
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify_purchase_replay(changed, 'served-loss', '2015-08', report)
+
     def test_source_category_support_ranks_and_outcomes_are_verified(self):
         self.assertEqual(self.verify(self.case), 20)
-        self.assertEqual(verify_purchase_replays(ROOT), {'cases': 4, 'ranked_lists': 8, 'ranked_seats': 80})
+        self.assertEqual(verify_purchase_replays(ROOT), {'cases': 6, 'ranked_lists': 14, 'ranked_seats': 140})
         def change(key, value):
             case = deepcopy(self.case)
             seat = next(s for s in case['candidate']['slots'] if s['source'] == 'cross_category')

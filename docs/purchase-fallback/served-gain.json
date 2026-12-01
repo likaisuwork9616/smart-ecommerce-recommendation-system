@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "month": "2015-08",
+  "comparison": "served_cross",
+  "case": "served-gain",
+  "seed": "P01",
+  "seed_query_category": "C01",
+  "transaction_targets": [
+    "P02"
+  ],
+  "baseline": {
+    "first_hit_rank": null,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "P03",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 2,
+        "item": "P04",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 3,
+        "item": "P05",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 4,
+        "item": "P06",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 5,
+        "item": "P07",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 6,
+        "item": "P08",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "P09",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 8,
+        "item": "P10",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "P11",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "P12",
+        "source": "popular",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "candidate": {
+    "first_hit_rank": 2,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "P03",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C02",
+        "supporting_training_visitors": 23
+      },
+      {
+        "rank": 2,
+        "item": "P02",
+        "source": "cross_category",
+        "in_transaction_targets": true,
+        "target_training_category": "C02",
+        "supporting_training_visitors": 7
+      },
+      {
+        "rank": 3,
+        "item": "P23",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C03",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 4,
+        "item": "P24",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C02",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 5,
+        "item": "P25",
+        "source": "cross_category",
+        "in_transaction_targets": false,
+        "target_training_category": "C04",
+        "supporting_training_visitors": 2
+      },
+      {
+        "rank": 6,
+        "item": "P13",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "P14",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 8,
+        "item": "P15",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "P16",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "P17",
+        "source": "category",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "same_category": {
+    "first_hit_rank": null,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "P13",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 2,
+        "item": "P14",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 3,
+        "item": "P15",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 4,
+        "item": "P16",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 5,
+        "item": "P17",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 6,
+        "item": "P18",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "P19",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 8,
+        "item": "P20",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "P21",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "P22",
+        "source": "category",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "development_month": {
+    "scored_queries": 1396,
+    "gained": 120,
+    "lost": 17,
+    "same_to_cross": {
+      "gained": 88,
+      "lost": 9,
+      "net": 79
+    },
+    "eligible_examples": 43,
+    "three_rankings_targets_first_hits_sha256": "2c632018e289bab7a8969d799e3b148648f21cc1eed215e03d2a2b48779cad0d"
+  }
+}

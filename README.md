@@ -110,6 +110,8 @@
 
 八月的 **120 次新增**也有兩種來源。77 筆只改用同類熱門就能猜中，另 43 筆一直到跨類商品排進榜才猜中。跨類候選另保住現行榜原本猜中、換成同類熱門會漏掉的 45 筆。它最後失去的 17 筆，全是原榜的全站熱門席。[逐月拆開三榜的命中與擠失](docs/PURCHASE_CROSS_CATEGORY_ACCEPTANCE.md#三榜對照)
 
+在公開回放可切換左欄的現行購買榜或同類熱門榜，右欄固定顯示跨類候選。新增案例的 P02 在前兩榜都沒上榜，靠七位訓練訪客的跨類配對排進第 2 名。失去案例的 Q02 原在現行榜第 2 名，改補同類熱門時就已離開前十；這筆交易的跨類席是零。[看 P02 在哪一步進榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=served-gain) · [看 Q02 在哪一步被擠掉](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=served-loss)
+
 獨立名冊計分入口已可試跑。用 `python -m scripts.score_purchase_cross_acceptance --write-synthetic .runtime/purchase-cross-example` 產生三筆虛構交易，再讀取該目錄的 `manifest.json` 計分。兩榜從同一份凍結訓練資料重建，試跑會得到五次商品查詢、四次具有同筆其他商品的可評查詢。合成資料只回報流程檢查。[兩行指令與正式名冊欄位](docs/PURCHASE_CROSS_CATEGORY_ACCEPTANCE.md#實際操作)
 
 用相同檔案格式送入六月至八月的 **12,138 筆歷史交易**，可還原 15,382 次商品查詢，其中 5,084 次能計分。兩榜共 307,640 席的商品、來源及交易目標逐筆指紋相同，目錄內外的命中、首次名次與訪客重抽區間也吻合。原始交易檔只在本機暫存。重跑指令為 `python -m scripts.verify_purchase_cross_packet_development --check`。[三個月名冊格式核對](reports/mainline/purchase_cross_packet_roundtrip_20261201.json)
@@ -1125,7 +1127,7 @@ python3.12 -m venv .venv
 | --- | --- |
 | 原商品與熱門榜 | 63 張商品卡的 189 張榜、1,890 席推薦，另含熱門三榜 30 席、12 個 HTTP 範例、5 條 OpenAPI 路由及首頁連結 |
 | 商品卡的共同加購補位比較 | 63 件各有原榜與候選榜，共 126 張榜、1,260 席，核對商品、名次與來源 |
-| 四筆購買交易回放 | 共同加購與跨類補位各有救回、失去案例，共 8 張榜、80 席。核對同筆交易目標、首次命中、每席來源、跨類支持人數及對應開發月報 |
+| 六筆購買交易回放 | 共同加購、同類對跨類、現行商品頁換榜各有新增與失去案例，共 14 張榜、140 席。核對同筆交易目標、首次命中、每席來源、跨類支持人數及對應開發月報 |
 
 Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 3.12 x86-64 的套件可取得性與 Bash 語法，尚待實機啟動驗證。要重新從訓練資料計算訪客支持人數，請使用[完整研究模式](docs/LOCAL_SETUP.md#combined-research-api)。
 

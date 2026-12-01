@@ -2,6 +2,8 @@
 
 const labels = {cobuy: "共同購買", coadd: "共同加購", popular: "熱門購買", category: "同類熱門", cross_category: "跨類購買"};
 const titles = {
+  "served-gain": "現行榜和同類榜都漏掉的同筆商品",
+  "served-loss": "現行榜第 2 名的熱門商品在哪一步離開？",
   "august-gain": "共同加購補進同筆買的商品",
   "july-loss": "原本命中的熱門商品離開前十名",
   "cross-gain": "跨類席找回三張舊榜都漏掉的商品",
@@ -38,19 +40,30 @@ function rankText(arm) {
   return rank === null ? "前十名未命中" : "第 " + rank + " 名首次命中商品 " + arm.slots[rank - 1].item;
 }
 
-function draw(record) {
-  const cross = record.comparison === "cross_category";
-  const baseTitle = cross ? "原同類榜" : "原購買榜";
+function draw(record, basis) {
+  const served = record.comparison === "served_cross";
+  const cross = served || record.comparison === "cross_category";
+  const same = served && basis === "same";
+  const before = same ? record.same_category : record.baseline;
+  const baseTitle = served ? (same ? "同類熱門榜" : "現行購買榜") : (cross ? "原同類榜" : "原購買榜");
   const newTitle = cross ? "跨類補位榜" : "加購補位榜";
+  byId("basis").hidden = !served;
+  for (const button of byId("basis").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String((button.dataset.basis === "same") === same));
+  }
   byId("case-title").textContent = titles[record.case];
   byId("baseline-title").textContent = baseTitle;
   byId("candidate-title").textContent = newTitle;
   byId("seed").textContent = "商品 " + record.seed + (cross ? " · 種子類 " + record.seed_query_category : "");
   byId("targets").textContent = record.transaction_targets.map(item => "商品 " + item).join("、");
-  byId("finding").textContent = baseTitle + rankText(record.baseline) + "，" + newTitle + rankText(record.candidate) + "。";
+  byId("finding").textContent = served
+    ? "現行購買榜" + rankText(record.baseline) + "，同類熱門榜" + rankText(record.same_category) + "，跨類補位榜" + rankText(record.candidate) + "。"
+    : baseTitle + rankText(before) + "，" + newTitle + rankText(record.candidate) + "。";
   if (cross) {
     const n = record.candidate.slots.filter(slot => slot.source === "cross_category").length;
-    byId("layers").textContent = "候選榜先保留直接共同購買席，再補 " + n + " 席跨類商品。每席的人數是八月前曾在同筆交易買過種子類商品及該件目標商品的不同訪客數。剩餘席位依序補同類熱門與全站熱門。";
+    byId("layers").textContent = n
+      ? "候選榜先保留直接共同購買席，再補 " + n + " 席跨類商品。每席的人數是八月前曾在同筆交易買過種子類商品及該件目標商品的不同訪客數。剩餘席位依序補同類熱門與全站熱門。"
+      : "這筆交易的跨類席為零。同類熱門補位已把原先命中的全站熱門商品擠出前十，最後兩張榜的十席相同。";
   } else {
     const prefix = record.preserved_purchase_seats
       ? "兩榜都保留原本的前 " + record.preserved_purchase_seats + " 席共同購買配對。"
@@ -59,7 +72,7 @@ function draw(record) {
     const suffix = popularSeats ? "，再依原熱門購買順序補 " + popularSeats + " 席。" : "，十席都由配對填滿。";
     byId("layers").textContent = prefix + "加購補位榜排入 " + record.inserted_cart_seats + " 席共同加購" + suffix;
   }
-  byId("ranks").replaceChildren(...record.baseline.slots.map((slot, index) => {
+  byId("ranks").replaceChildren(...before.slots.map((slot, index) => {
     const row = document.createElement("tr");
     const rank = document.createElement("th");
     rank.scope = "row";
@@ -70,7 +83,11 @@ function draw(record) {
   const month = record.month === "2015-08" ? "八月" : "七月";
   const summary = record.development_month;
   let which;
-  if (cross) {
+  if (served) {
+    which = record.case === "served-gain"
+      ? "其中有 " + summary.eligible_examples + " 筆只有跨類榜命中。"
+      : "有 " + summary.eligible_examples + " 筆原先命中、改用同類熱門或跨類優先後都漏猜。";
+  } else if (cross) {
     which = record.case === "cross-gain"
       ? "其中 " + summary.rescued_three_list_misses + " 筆原本在共同購買加熱門、共同加購補位、同類熱門補位三榜都未命中。"
       : "這是原同類榜猜中、前十名改排後失去的 " + summary.eligible_examples + " 筆之一。";
@@ -79,8 +96,10 @@ function draw(record) {
       ? "本例取自原共同購買短榜的 " + summary.eligible_examples + " 筆新增命中。"
       : "這是當月唯一失去原命中的查詢。";
   }
+  const counts = same ? summary.same_to_cross : summary;
+  const scope = served ? " 筆目錄內可評分查詢，" : " 筆可評分的查詢，";
   byId("month-result").textContent = month + "有 " + summary.scored_queries.toLocaleString("zh-TW")
-    + " 筆可評分的查詢，" + newTitle + "新增 " + summary.gained + " 筆、失去 " + summary.lost + " 筆命中。" + which;
+    + scope + newTitle + "相較" + baseTitle + "新增 " + counts.gained + " 筆、失去 " + counts.lost + " 筆命中。" + which;
 }
 
 async function showCase() {
@@ -98,7 +117,7 @@ async function showCase() {
       data.set(selected, await response.json());
     }
     if (serial !== request) return;
-    draw(data.get(selected));
+    draw(data.get(selected), new URL(location.href).searchParams.get("basis"));
     byId("viewer").hidden = false;
     byId("message").hidden = true;
   } catch {
@@ -116,8 +135,19 @@ for (const button of document.querySelectorAll("[data-case]")) {
     const url = new URL(location.href);
     if (button.getAttribute("aria-pressed") !== "true") {
       url.searchParams.set("case", button.dataset.case);
+      if (!button.dataset.case.startsWith("served-")) url.searchParams.delete("basis");
       history.pushState(null, "", url);
     }
+    showCase();
+  });
+}
+for (const button of document.querySelectorAll("[data-basis]")) {
+  button.addEventListener("click", () => {
+    if (button.getAttribute("aria-pressed") === "true") return;
+    const url = new URL(location.href);
+    if (button.dataset.basis === "same") url.searchParams.set("basis", "same");
+    else url.searchParams.delete("basis");
+    history.pushState(null, "", url);
     showCase();
   });
 }

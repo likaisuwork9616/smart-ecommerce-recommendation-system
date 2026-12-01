@@ -6,10 +6,12 @@ from scripts.evaluate_purchase_category_to_item import CROSS, OUTPUT as REPORT, 
 from scripts.export_purchase_fallback_examples import DEST
 
 
-def public_case(name, seed, targets, category, training_categories, support, baseline, candidate, old, new):
+def public_case(name, seed, targets, category, training_categories, support, baseline, candidate, old, new,
+                *, middle=None, middle_hit=None):
     ordered_targets = sorted(targets, key=int)
-    ordered = dict.fromkeys([seed, *ordered_targets, *(i for i, _ in baseline), *(i for i, _ in candidate)])
-    prefix = 'X' if name == 'cross-gain' else 'Y'
+    ordered = dict.fromkeys([seed, *ordered_targets, *(i for i, _ in baseline), *(i for i, _ in (middle or ())),
+                             *(i for i, _ in candidate)])
+    prefix = {'cross-gain': 'X', 'cross-loss': 'Y', 'served-gain': 'P', 'served-loss': 'Q'}[name]
     names = {item: f'{prefix}{n:02d}' for n, item in enumerate(ordered, 1)}
     categories = {category: 'C01'}
 
@@ -27,10 +29,13 @@ def public_case(name, seed, targets, category, training_categories, support, bas
             public.append(row)
         return {'first_hit_rank': first, 'slots': public}
 
-    return {'schema_version': 1, 'month': '2015-08', 'comparison': 'cross_category', 'case': name,
-            'seed': names[seed], 'seed_query_category': categories[category],
-            'transaction_targets': [names[i] for i in ordered_targets],
-            'baseline': arm(baseline, old), 'candidate': arm(candidate, new)}
+    record = {'schema_version': 1, 'month': '2015-08', 'comparison': 'cross_category', 'case': name,
+              'seed': names[seed], 'seed_query_category': categories[category],
+              'transaction_targets': [names[i] for i in ordered_targets],
+              'baseline': arm(baseline, old), 'candidate': arm(candidate, new)}
+    if middle is not None:
+        record.update(comparison='served_cross', same_category=arm(middle, middle_hit))
+    return record
 
 
 class Selection:

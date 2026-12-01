@@ -29,6 +29,10 @@
     </section>
     <section id="cases" aria-label="切換交易案例">
       <div class="ranking-choices">
+        <fieldset><legend>現行購買頁換榜</legend><div class="view-picker">
+          <button type="button" data-case="served-gain" aria-pressed="false">八月 · 只有跨類榜命中</button>
+          <button type="button" data-case="served-loss" aria-pressed="false">八月 · 失去原熱門席</button>
+        </div></fieldset>
         <fieldset><legend>共同加購補位</legend><div class="view-picker">
           <button type="button" data-case="august-gain" aria-pressed="false">八月 · 新增命中</button>
           <button type="button" data-case="july-loss" aria-pressed="false">七月 · 擠掉命中</button>
@@ -47,6 +51,10 @@
         </dl>
         <p id="finding" class="finding" aria-live="polite" aria-atomic="true"></p>
         <p id="layers" class="scope"></p>
+        <fieldset id="basis" class="comparison-basis" hidden><legend>與跨類候選並排的榜單</legend>
+          <div class="view-picker"><button type="button" data-basis="current" aria-pressed="true">現行購買榜</button>
+            <button type="button" data-basis="same" aria-pressed="false">同類熱門榜</button></div>
+        </fieldset>
         <table class="metrics replay">
           <caption class="sr-only">兩榜逐席對照，每一席標出商品、推薦來源及同筆交易是否購買</caption>
           <colgroup><col class="rank-column"><col><col></colgroup>
@@ -55,7 +63,7 @@
         </table>
         <p class="note" id="month-result"></p>
       </article>
-      <noscript><p>匿名案例可直接下載。<a href="./august-gain.json">共同加購新增命中</a> · <a href="./july-loss.json">共同加購擠掉命中</a> · <a href="./cross-gain.json">跨類救回三榜漏猜</a> · <a href="./cross-loss.json">跨類擠掉同類命中</a></p></noscript>
+      <noscript><p>匿名案例可直接下載。<a href="./served-gain.json">只有跨類榜命中</a> · <a href="./served-loss.json">失去現行熱門席</a> · <a href="./august-gain.json">共同加購新增命中</a> · <a href="./july-loss.json">共同加購擠掉命中</a> · <a href="./cross-gain.json">跨類救回三榜漏猜</a> · <a href="./cross-loss.json">跨類擠掉同類命中</a></p></noscript>
     </section>
     <footer class="credits">
       <p>同一案例內，相同代號代表同一商品。每個案例獨立編碼。交易紀錄只說明同筆買了哪些商品，沒有商品間的購買先後。</p>

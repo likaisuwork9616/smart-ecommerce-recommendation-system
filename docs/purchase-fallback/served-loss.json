@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "month": "2015-08",
+  "comparison": "served_cross",
+  "case": "served-loss",
+  "seed": "Q01",
+  "seed_query_category": "C01",
+  "transaction_targets": [
+    "Q02"
+  ],
+  "baseline": {
+    "first_hit_rank": 2,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "Q03",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 2,
+        "item": "Q02",
+        "source": "popular",
+        "in_transaction_targets": true
+      },
+      {
+        "rank": 3,
+        "item": "Q04",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 4,
+        "item": "Q05",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 5,
+        "item": "Q06",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 6,
+        "item": "Q07",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "Q08",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 8,
+        "item": "Q09",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "Q10",
+        "source": "popular",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "Q11",
+        "source": "popular",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "candidate": {
+    "first_hit_rank": null,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "Q12",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 2,
+        "item": "Q13",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 3,
+        "item": "Q14",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 4,
+        "item": "Q15",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 5,
+        "item": "Q16",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 6,
+        "item": "Q17",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "Q18",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 8,
+        "item": "Q19",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "Q20",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "Q21",
+        "source": "category",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "same_category": {
+    "first_hit_rank": null,
+    "slots": [
+      {
+        "rank": 1,
+        "item": "Q12",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 2,
+        "item": "Q13",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 3,
+        "item": "Q14",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 4,
+        "item": "Q15",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 5,
+        "item": "Q16",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 6,
+        "item": "Q17",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 7,
+        "item": "Q18",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 8,
+        "item": "Q19",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 9,
+        "item": "Q20",
+        "source": "category",
+        "in_transaction_targets": false
+      },
+      {
+        "rank": 10,
+        "item": "Q21",
+        "source": "category",
+        "in_transaction_targets": false
+      }
+    ]
+  },
+  "development_month": {
+    "scored_queries": 1396,
+    "gained": 120,
+    "lost": 17,
+    "same_to_cross": {
+      "gained": 88,
+      "lost": 9,
+      "net": 79
+    },
+    "eligible_examples": 17,
+    "three_rankings_targets_first_hits_sha256": "2c632018e289bab7a8969d799e3b148648f21cc1eed215e03d2a2b48779cad0d"
+  }
+}

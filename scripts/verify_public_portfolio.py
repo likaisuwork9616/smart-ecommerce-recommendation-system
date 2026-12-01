@@ -19,6 +19,8 @@ PURCHASE_REPLAY_SHA256 = {
     'july-loss': 'aab8bb0faa23b10ac9013a86f8866e5f724ee58d3d25612c4af5272beee79ea5',
     'cross-gain': '7abb2caa1cfb4476dcd9cfe420a86b98e658e9e4d4ff3b89f8bb8a994466f63c',
     'cross-loss': 'ed55e9fdec7c5c3441c4d1fcc5f0dac670133c158493ad694862706201a5397b',
+    'served-gain': 'a476de0e95164efec3fb9eb961c0e08d44c034cabc94368f0f5809fa8ac9047b',
+    'served-loss': 'bd7489da8e78d0a9f852f6ddacad997886a6dbc6de741f0db98a8587cdb824c1',
 }
 
 
@@ -152,13 +154,25 @@ def static_files(root):
             'repository_readme_fragments': len(readme_fragments)}
 
 
+def check_fill_order(before, after, source):
+    direct = [s for s in before if s[1] == 'cobuy']
+    inserted = [s for s in after if s[1] == source]
+    used = {i for i, _ in direct + inserted}
+    expected = (direct + inserted + [pair for pair in before if pair[0] not in used])[:10]
+    require(after == expected, 'Candidate must keep the direct prefix and the relative fallback order')
+    return direct, inserted
+
+
 def verify_purchase_replay(example, case, month, aggregate):
-    cross = case.startswith('cross-')
+    served = case.startswith('served-')
+    cross = served or case.startswith('cross-')
     gain = case.endswith('-gain')
     require(example['case'] == case and example['month'] == month and example['schema_version'] == 1
-            and (example.get('comparison') == 'cross_category') == cross, 'Purchase case identity differs')
+            and example.get('comparison') == ('served_cross' if served else 'cross_category' if cross else None),
+            'Purchase case identity differs')
     seed, targets = example['seed'], example['transaction_targets']
-    prefix = {'august-gain': 'A', 'july-loss': 'J', 'cross-gain': 'X', 'cross-loss': 'Y'}[case]
+    prefix = {'august-gain': 'A', 'july-loss': 'J', 'cross-gain': 'X', 'cross-loss': 'Y',
+              'served-gain': 'P', 'served-loss': 'Q'}[case]
     def valid_alias(value):
         return isinstance(value, str) and bool(re.fullmatch(prefix + r'[0-9]{2,}', value))
     require(valid_alias(seed) and isinstance(targets, list) and targets and all(valid_alias(i) for i in targets)
@@ -166,14 +180,19 @@ def verify_purchase_replay(example, case, month, aggregate):
     if cross:
         seed_category = example.get('seed_query_category')
         require(isinstance(seed_category, str) and re.fullmatch(r'C[0-9]{2,}', seed_category), 'Invalid seed category alias')
-    original_sources = ['cobuy', 'category', 'popular'] if cross else ['cobuy', 'popular']
+    simple = ['cobuy', 'popular']
+    same_sources = ['cobuy', 'category', 'popular']
+    original_sources = same_sources if cross and not served else simple
     insert = 'cross_category' if cross else 'coadd'
+    allowed_sources = {'baseline': original_sources,
+                       'candidate': ['cobuy', insert, *(same_sources if cross else simple)[1:]]}
+    if served:
+        allowed_sources['same_category'] = same_sources
     normalized = {}
     ranks = {}
-    for arm in ('baseline', 'candidate'):
+    for arm, allowed in allowed_sources.items():
         slots = example[arm]['slots']
         require(len(slots) == 10 and len({s['item'] for s in slots}) == 10, 'Expected ten distinct purchase items')
-        allowed = original_sources if arm == 'baseline' else ['cobuy', insert, *original_sources[1:]]
         previous, first = -1, None
         for rank, slot in enumerate(slots, 1):
             item, source = slot['item'], slot['source']
@@ -200,18 +219,26 @@ def verify_purchase_replay(example, case, month, aggregate):
     require((ranks['candidate'] is not None) == gain and (ranks['baseline'] is None) == gain,
             'Purchase replay does not illustrate its named gain or loss')
     old, new = normalized['baseline'], normalized['candidate']
-    direct = [pair for pair in old if pair[1] == 'cobuy']
-    inserted = [pair for pair in new if pair[1] == insert]
-    used = {i for i, _ in direct + inserted}
-    expected = (direct + inserted + [pair for pair in old if pair[0] not in used])[:10]
-    require(new == expected and inserted, 'Candidate must keep the direct prefix and the relative fallback order')
+    previous = old
+    if served:
+        previous = normalized['same_category']
+        check_fill_order(old, previous, 'category')
+        require(ranks['same_category'] is None, 'The intermediate same-category list must miss in these two cases')
+    direct, inserted = check_fill_order(previous, new, insert)
+    require(inserted or (served and not gain), 'This example needs an inserted recommendation')
     if gain:
         require(new[ranks['candidate']-1][1] == insert, 'The gained hit must come from the illustrated fallback')
     if case == 'cross-loss':
         require(old[ranks['baseline']-1][1] == 'category', 'Expected a lost same-category purchase hit')
     if case == 'august-gain':
         require(0 < len(direct) < 10, 'Expected the gained hit to occur on a short direct purchase list')
-    if cross:
+    if served:
+        path = 'cross_only' if gain else 'current_only'
+        delta = aggregate['current_to_cross']
+        pair = {'candidate_only_gained': delta['gained'], 'baseline_only_lost': delta['lost']}
+        extra = {'eligible_examples': aggregate['hit_pattern'][path], 'same_to_cross': aggregate['same_to_cross'],
+                 'three_rankings_targets_first_hits_sha256': aggregate['three_rankings_targets_first_hits_sha256']}
+    elif cross:
         pair = aggregate['paired']
         rescued = aggregate['previous_three_list_misses']['rescued']
         extra = {'eligible_examples': rescued if gain else pair['baseline_only_lost'], 'rescued_three_list_misses': rescued,
@@ -225,25 +252,27 @@ def verify_purchase_replay(example, case, month, aggregate):
                  'original_rankings_sha256': aggregate['existing_scorable_ranks_and_sources_sha256'],
                  'paired_roster_rankings_sha256': aggregate['paired_query_targets_slots_sources_sha256']}
     require(example['development_month'] == {
-        'scored_queries': aggregate['scorable_queries'], 'gained': pair['candidate_only_gained'],
+        'scored_queries': aggregate['scored_queries' if served else 'scorable_queries'], 'gained': pair['candidate_only_gained'],
         'lost': pair['baseline_only_lost'], **extra}, 'Scorable population, gains/losses or ranking identity differs')
     canonical = json.dumps(example, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False)
     require(sha256(canonical.encode('ascii')).hexdigest() == PURCHASE_REPLAY_SHA256[case],
             'Purchase replay differs from the frozen case fingerprint: ' + case)
-    return len(old) + len(new)
+    return sum(map(len, normalized.values()))
 
 
 def verify_purchase_replays(root):
     folder = root / 'docs/purchase-fallback'
     reports = root / 'reports/mainline'
     files = {'coadd': 'recommendation_purchase_coadd_fallback_20261201.json',
-             'cross': 'recommendation_purchase_category_to_item_20261201.json'}
+             'cross': 'recommendation_purchase_category_to_item_20261201.json',
+             'served': 'purchase_served_hit_paths_20261201.json'}
     scores = {k: read(reports / file)['months'] for k, file in files.items()}
     cases = {'august-gain': ('coadd','2015-08'), 'july-loss': ('coadd','2015-07'),
-             'cross-gain': ('cross','2015-08'), 'cross-loss': ('cross','2015-08')}
+             'cross-gain': ('cross','2015-08'), 'cross-loss': ('cross','2015-08'),
+             'served-gain': ('served','2015-08'), 'served-loss': ('served','2015-08')}
     seats = sum(verify_purchase_replay(read(folder / (case + '.json')), case, month, scores[family][month])
                 for case, (family, month) in cases.items())
-    return {'cases': len(cases), 'ranked_lists': len(cases) * 2, 'ranked_seats': seats}
+    return {'cases': len(cases), 'ranked_lists': seats // 10, 'ranked_seats': seats}
 
 
 def verify():
