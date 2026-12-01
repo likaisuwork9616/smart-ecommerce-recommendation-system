@@ -48,6 +48,8 @@
 
 三個開發月都多猜中了下一筆交易。六月 **12 → 49 人（淨增 37）**、七月 **54 → 86 人（淨增 32）**、八月 **30 → 53 人（淨增 23）**。只有七月擠掉 1 筆原命中。各月新增的 37、33、23 人，各自都買了不同的換入商品。八月全部 8,307 次可追蹤加購中，1,733 次實際換席；可評排名的是 237 人，其中 68 人換席。三個月兩項成對區間下限都高於零，列為獨立名冊的候選。[逐月新增、失去、命中率及 MRR@10 區間](docs/FIRST_CART_RECENT_VIEW.md#逐人開發回測)
 
+用另一套程式掃原始瀏覽後，三個月全部 26,324 次機會的榜單和答案逐筆一致。原榜漏掉的人中，能換第十席且最近半小時曾看過某件答案的，六月 46 人、七月 49 人、八月 31 人。只取最近一件已救回 37、33、23 人；就算事先能辨認出哪次較早瀏覽才是答案，各月也只剩 9、16、8 人可多救回。[原榜失誤分組、事後上限與瀏覽時間](docs/FIRST_CART_RECENT_VIEW.md#原榜漏掉的人有多少曾看過答案)
+
 公開頁可切月份與參照榜，看新增、失去、兩項成對區間，也可展開分母查只買原商品或交易跨窗的人數。[七月跨類對現行購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07&contrast=cross_vs_purchase) · [八月跨類對共同加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08&contrast=cross_vs_cart) · [首次加購分母與原三榜圖](docs/images/cart-to-purchase-july-august.png)
 
 ## 商品頁如何補滿十席

@@ -1,0 +1,157 @@
+{
+  "role": "Historical June\u2013August development. Hindsight reach is diagnostic.",
+  "months": {
+    "2015-06": {
+      "opportunities": 8588,
+      "scored": 254,
+      "baseline_misses": 242,
+      "misses_by_reason": {
+        "outside_catalog": 25,
+        "protected_tenth": 0,
+        "no_recent_target": 171,
+        "rescued_at_ten": 37,
+        "tie_includes_target": 0,
+        "only_older_target": 9
+      },
+      "misses_with_mutable_tenth_and_any_recent_target": 46,
+      "replacement_by_view_age": {
+        "within_one_minute": {
+          "scored_with_replacement": 19,
+          "gain": 9,
+          "loss": 0
+        },
+        "one_to_five_minutes": {
+          "scored_with_replacement": 46,
+          "gain": 19,
+          "loss": 0
+        },
+        "five_to_fifteen_minutes": {
+          "scored_with_replacement": 15,
+          "gain": 6,
+          "loss": 0
+        },
+        "fifteen_to_thirty_minutes": {
+          "scored_with_replacement": 7,
+          "gain": 3,
+          "loss": 0
+        }
+      },
+      "median_seconds_view_to_cart_among_gains": 110.071,
+      "median_seconds_cart_to_order_among_gains": 406.075,
+      "original_sha256": "45f1dcbba6cc9ac7e686fb05a5330b0142e55d6b97edc1c3ae8d73d9e1756557",
+      "recent_sha256": "aacbd7366772d780b9d5be6c21a454d4674769394dfd696356817f7b06ff94c4",
+      "independent_paired_intervals": {
+        "hit_rate_delta": [
+          0.10236220472440945,
+          0.19291338582677164
+        ],
+        "mrr_delta": [
+          0.010236220472440945,
+          0.019291338582677165
+        ]
+      }
+    },
+    "2015-07": {
+      "opportunities": 9429,
+      "scored": 314,
+      "baseline_misses": 260,
+      "misses_by_reason": {
+        "outside_catalog": 22,
+        "protected_tenth": 0,
+        "no_recent_target": 189,
+        "rescued_at_ten": 33,
+        "tie_includes_target": 0,
+        "only_older_target": 16
+      },
+      "misses_with_mutable_tenth_and_any_recent_target": 49,
+      "replacement_by_view_age": {
+        "within_one_minute": {
+          "scored_with_replacement": 20,
+          "gain": 8,
+          "loss": 0
+        },
+        "one_to_five_minutes": {
+          "scored_with_replacement": 54,
+          "gain": 17,
+          "loss": 0
+        },
+        "five_to_fifteen_minutes": {
+          "scored_with_replacement": 26,
+          "gain": 6,
+          "loss": 0
+        },
+        "fifteen_to_thirty_minutes": {
+          "scored_with_replacement": 6,
+          "gain": 2,
+          "loss": 1
+        }
+      },
+      "median_seconds_view_to_cart_among_gains": 92.758,
+      "median_seconds_cart_to_order_among_gains": 442.687,
+      "original_sha256": "fb41aff88431747f0528c30a8f05c9347b1880a2e82627d63558da2ae0ce512c",
+      "recent_sha256": "0ee6dbc9904ad61984a13347a8296dcfdbb46e81824c785f460111078339a6cf",
+      "independent_paired_intervals": {
+        "hit_rate_delta": [
+          0.06687898089171974,
+          0.13694267515923567
+        ],
+        "mrr_delta": [
+          0.006687898089171975,
+          0.013694267515923567
+        ]
+      }
+    },
+    "2015-08": {
+      "opportunities": 8307,
+      "scored": 237,
+      "baseline_misses": 207,
+      "misses_by_reason": {
+        "outside_catalog": 12,
+        "protected_tenth": 14,
+        "no_recent_target": 150,
+        "rescued_at_ten": 23,
+        "tie_includes_target": 0,
+        "only_older_target": 8
+      },
+      "misses_with_mutable_tenth_and_any_recent_target": 31,
+      "replacement_by_view_age": {
+        "within_one_minute": {
+          "scored_with_replacement": 11,
+          "gain": 3,
+          "loss": 0
+        },
+        "one_to_five_minutes": {
+          "scored_with_replacement": 40,
+          "gain": 15,
+          "loss": 0
+        },
+        "five_to_fifteen_minutes": {
+          "scored_with_replacement": 14,
+          "gain": 5,
+          "loss": 0
+        },
+        "fifteen_to_thirty_minutes": {
+          "scored_with_replacement": 3,
+          "gain": 0,
+          "loss": 0
+        }
+      },
+      "median_seconds_view_to_cart_among_gains": 123.88,
+      "median_seconds_cart_to_order_among_gains": 361.32,
+      "original_sha256": "4d31f41d572fd87f525dc53f0e847f1a8fc5cfad69b3c0064ce538fa6867eced",
+      "recent_sha256": "ee4ba829e5ebe0206c6bff1d5b783e518489cff1c7f51e5ebd1f0a8e42059353",
+      "independent_paired_intervals": {
+        "hit_rate_delta": [
+          0.06329113924050633,
+          0.1350210970464135
+        ],
+        "mrr_delta": [
+          0.006329113924050633,
+          0.01350210970464135
+        ]
+      }
+    }
+  },
+  "formal_scored_visitors": 0,
+  "reserved_test_ranked_queries": 0
+}
