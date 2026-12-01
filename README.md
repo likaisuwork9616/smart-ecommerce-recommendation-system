@@ -49,6 +49,10 @@
 
 往前推一個月，只用五月資料產榜，六月 1,556 筆可評分的交易商品查詢，原榜猜中 **40** 次、共同加購補位 **55** 次、同類熱門補位 **91** 次。三個月裡，同類熱門在六月、七月命中較多，共同加購在八月領先。這三個月都已用於開發。[六月訓練窗、交易分母與成對區間](docs/PROJECT_PROGRESS.md#purchase-fallback-june)
 
+![三個月購買榜開發比較。換成共同加購補位後，相較同類熱門，六月減少 36 次命中、七月減少 52 次、八月增加 15 次。八月的命中率差區間跨過零。](docs/images/purchase-fallback-june-august.png)
+
+圖中的長條是各月前十名命中率，數字是命中查詢數。下半部用訪客成對重抽，顯示六月與七月的命中率差區間均在零以下，八月則跨過零。[從兩筆真實交易看換席](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/) · [由月報重建圖表](scripts/plot_purchase_fallback_comparison.py)
+
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
 
 <a id="returning-home-promotion-figure"></a>
