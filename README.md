@@ -9,6 +9,7 @@
 | 跨類購買補進哪一席？ | [商品 21](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=21&mode=purchase&compare=cross)保留前六席共同購買，末四席各由兩位曾跨類購買的訓練訪客支持。[商品 94](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=94&mode=purchase&compare=cross&basis=same)沒有直接共同購買席，右榜前六席都靠跨類購買。左榜可切換現行購買或同類補位。 |
 | 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)列出新增、失去和區間。從[八月跨類救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)開始，可逐席切換跨類或共同加購的命中與擠失。 |
 | 首次加購後，下一筆交易買什麼？ | [八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=gain)在跨類榜第 1 名猜中 G02；[失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=loss)可看到原先第 3 名的 L04 掉出前十。兩例都能切換左側對照榜。 |
+| 購物車的第十席要放什麼？ | [三個月個人化成效圖](#first-cart-personal-seat)對照換席前後各猜中幾人、命中率差的區間，及較早瀏覽裡還有多少可找回的答案。 |
 | 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[送達與低星的 SQL](docs/OLIST_DELIVERY_REVIEW.md#delivery-review-sql)可重建 51 個逐月數字。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
 | 什麼時點看得到後來的低星？ | [晚到訂單的逐月對照圖](#olist-promise-review-figure)列出承諾日翌日與實際晚到送達的差異，並拆開已答評、缺送達紀錄及超出觀察窗的訂單。 |
@@ -49,6 +50,12 @@
 三個開發月都多猜中了下一筆交易。六月 **12 → 49 人（淨增 37）**、七月 **54 → 86 人（淨增 32）**、八月 **30 → 53 人（淨增 23）**。只有七月擠掉 1 筆原命中。各月新增的 37、33、23 人，各自都買了不同的換入商品。八月全部 8,307 次可追蹤加購中，1,733 次實際換席；可評排名的是 237 人，其中 68 人換席。三個月兩項成對區間下限都高於零，列為獨立名冊的候選。[逐月新增、失去、命中率及 MRR@10 區間](docs/FIRST_CART_RECENT_VIEW.md#逐人開發回測)
 
 用另一套程式掃原始瀏覽後，三個月全部 26,324 次機會的榜單和答案逐筆一致。原榜漏掉的人中，能換第十席且最近半小時曾看過某件答案的，六月 46 人、七月 49 人、八月 31 人。只取最近一件已救回 37、33、23 人；就算事先能辨認出哪次較早瀏覽才是答案，各月也只剩 9、16、8 人可多救回。[原榜失誤分組、事後上限與瀏覽時間](docs/FIRST_CART_RECENT_VIEW.md#原榜漏掉的人有多少曾看過答案)
+
+<a id="first-cart-personal-seat"></a>
+
+![購物車個人化第十席三月對照。六月 12 人變 49 人，七月 54 人變 86 人，八月 30 人變 53 人。命中率差分別為正 14.57、10.19、9.70 個百分點。各月最多還有 9、16、8 位原榜未命中者的答案曾出現在更早瀏覽。](docs/images/first-cart-recent-view-june-august.png)
+
+圖中的 21.6% 是全部可追蹤加購機會中實際換席的占比；每月命中率差則使用下一筆交易有其他商品的可評訪客。[逐月分母與區間](docs/FIRST_CART_RECENT_VIEW.md#逐人開發回測) · [從公開彙總重建此圖](scripts/plot_first_cart_recent_view.py)
 
 公開頁可切月份與參照榜，看新增、失去、兩項成對區間，也可展開分母查只買原商品或交易跨窗的人數。[七月跨類對現行購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07&contrast=cross_vs_purchase) · [八月跨類對共同加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08&contrast=cross_vs_cart) · [首次加購分母與原三榜圖](docs/images/cart-to-purchase-july-august.png)
 
