@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>同類補位的跨月成效｜Retailrocket</title>
+  <meta name="description" content="切換冷暖商品瀏覽、加購和購買，比較每月兩張前十名榜的命中、增失、首次命中名次與成對區間。">
+  <link rel="stylesheet" href="../recommendation-demo/demo.css"><link rel="stylesheet" href="../view-to-cart/journey.css">
+  <link rel="stylesheet" href="./evidence.css"><script src="./evidence.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#comparison">跳到成效比較</a>
+  <header class="masthead"><div class="frame masthead-inner">
+    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Retailrocket</a>
+    <a class="repo-link" href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system">GitHub 專案</a>
+  </div></header>
+  <main class="frame">
+    <nav class="showcase-nav" aria-label="開發成效與回放"><a href="../">首頁熱門商品</a><a href="./">商品頁案例回放</a><a aria-current="page" href="./evidence.html">同類補位成效</a></nav>
+    <section class="intro"><div><h1>同類補位的跨月成效</h1>
+      <p class="intro-copy">同樣十席，把熱門補位優先留給同類商品，多猜中了多少、又失去了多少？</p></div>
+      <div class="snapshot"><span>歷史行為開發回測</span><strong>2015 年 6 至 8 月</strong></div>
+    </section>
+    <section id="comparison" aria-labelledby="question" aria-busy="true">
+      <div class="view-picker" role="group" aria-label="推薦場景">
+        <button type="button" data-scope="cold">冷商品瀏覽</button><button type="button" data-scope="warm">暖商品瀏覽</button>
+        <button type="button" data-scope="cart">加購</button><button type="button" data-scope="purchase">購買</button>
+      </div>
+      <h2 id="question">前十名的命中與名次</h2><p id="scope" class="scope"></p>
+      <p id="status" role="status">正在載入已核對的開發報告…</p>
+      <div id="months" class="months"></div>
+      <noscript><p>啟用 JavaScript 可切換場景，或直接看頁尾兩張成效圖。</p></noscript>
+    </section>
+    <footer class="credits">
+      <p>命中率差以個百分點表示。MRR@10 用所有可評查詢計算，首次命中越前得分越高，十席都沒中得 0。95% 區間以訪客為單位成對重抽。</p>
+      <p>各月資料都用於開發，正式採用待獨立名冊。<a href="../images/product-category-fill-june-august.png">瀏覽成效圖</a> · <a href="../images/basket-category-fill-july-august.png">加購與購買成效圖</a></p>
+      <p><a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC BY-NC-SA 4.0</a></p>
+    </footer>
+  </main>
+</body>
+</html>

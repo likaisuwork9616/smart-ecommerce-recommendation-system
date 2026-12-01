@@ -20,6 +20,8 @@
 
 **同類補位用在加購和購買，值得分開決定。** 加購榜保留直接配對、改用同類熱門補空位，七月淨增 269 次、八月淨增 207 次，兩月首次命中名次都改善。購買榜七月淨增 86 次，八月淨增 24 次，八月卻失去 63 筆原有命中、MRR@10 降低。現階段優先保留加購候選，購買仍用原規則。[七月時間復驗](docs/PROJECT_PROGRESS.md#basket-category-fill-july) · [八月名冊、增失與區間](docs/PROJECT_PROGRESS.md#basket-category-fill-august)
 
+在公開成效頁切換場景，可並排比較各月的查詢分母、命中次數、增失及 95% 區間。每一張月卡都能直接開啟該筆資料的原始報告。[冷商品瀏覽](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html?scope=cold) · [暖商品瀏覽](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html?scope=warm) · [加購](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html?scope=cart) · [購買](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html?scope=purchase)
+
 ![加購榜和購買榜的同類補位成效。七月、八月加購命中從 144 到 413、130 到 337。購買從 117 到 203、113 到 137，但八月命中率差和 MRR 差的區間都跨過零。](docs/images/basket-category-fill-july-august.png)
 
 八月購買多猜中 24 筆，名次為什麼反而變差？新增的 87 筆有 18 筆在第 1 名，失去的 63 筆卻有 31 筆原本排第 1。這些靠前的損失足以抵銷新增命中的名次收益。[按首次命中拆開算 MRR](docs/PROJECT_PROGRESS.md#purchase-category-rank-attribution)

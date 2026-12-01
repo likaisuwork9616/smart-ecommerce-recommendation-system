@@ -4,6 +4,14 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="category-public-evidence"></a>
+
+## 不用原始資料即可比較四種同類補位情境
+
+公開成效頁由原開發報告直接產生十張月卡。冷、暖商品瀏覽各有六月至八月，加購、購買各有七月及八月。每張月卡保留自己的可評查詢數、不同訪客數、兩榜命中、新增與失去筆數，以及訪客成對的命中率差與 MRR@10 差區間。閱讀購買結果時可同時看見七月 MRR 為正，八月 MRR 點估計為負且區間跨零。
+
+匯出程式只需要公開聚合報告與 Python 標準函式庫。執行 `python -m scripts.export_category_scorecards --check` 可核對展示資料，桌面及兩種手機寬度亦已把所有數值、來源連結、網址重開與上一頁逐項比對。[公開成效頁](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html) · [成效卡資料](category-fill/scores.json)
+
 <a id="fastapi-public-demo"></a>
 
 ## 只用公開商品卡啟動 FastAPI 與網頁

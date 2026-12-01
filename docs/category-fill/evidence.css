@@ -1,0 +1,11 @@
+.months { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,235px),1fr)); gap: 1rem; }
+.month-result { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.15rem; }
+.month-result h3 { margin: 0; font-size: 1.24rem; }
+.month-result p { color: var(--muted); margin: .3rem 0 .65rem; }
+.month-result dl { margin: .6rem 0 1rem; }
+.month-result dt { color: var(--muted); padding-top: .52rem; border-top: 1px solid var(--line); font-size: .86rem; }
+.month-result dd { margin: .15rem 0 .5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.month-result dd small { display: block; font-size: .85rem; color: var(--muted); font-weight: 500; }
+.month-result a { display: inline-block; min-height: 40px; padding-block: .35rem; color: var(--forest); }
+#question { margin: .9rem 0 .35rem; }
+#status { margin-bottom: .8rem; }

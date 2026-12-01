@@ -1,0 +1,210 @@
+{
+  "cold": {
+    "2015-06": {
+      "queries": 28964,
+      "visitors": 13892,
+      "baseline_hits": 10,
+      "candidate_hits": 1182,
+      "gained": 1177,
+      "lost": 5,
+      "net": 1172,
+      "hit_rate_delta_pp": 4.046402430603508,
+      "hit_rate_ci_pp": [
+        3.752832439957458,
+        4.346406013924891
+      ],
+      "mrr_delta": 0.01443327020077469,
+      "mrr_ci": [
+        0.013176188875024909,
+        0.015801143394596328
+      ],
+      "report": "reports/mainline/recommendation_june_single_product_category_fill_20261201.json"
+    },
+    "2015-07": {
+      "queries": 23243,
+      "visitors": 11330,
+      "baseline_hits": 14,
+      "candidate_hits": 868,
+      "gained": 856,
+      "lost": 2,
+      "net": 854,
+      "hit_rate_delta_pp": 3.6742244976982317,
+      "hit_rate_ci_pp": [
+        3.2828950580904515,
+        4.048418807000703
+      ],
+      "mrr_delta": 0.012833595914523505,
+      "mrr_ci": [
+        0.011308082098082007,
+        0.014370928463881352
+      ],
+      "report": "reports/mainline/recommendation_single_product_category_fill_20261201.json"
+    },
+    "2015-08": {
+      "queries": 11978,
+      "visitors": 5927,
+      "baseline_hits": 6,
+      "candidate_hits": 399,
+      "gained": 397,
+      "lost": 4,
+      "net": 393,
+      "hit_rate_delta_pp": 3.2810151945232926,
+      "hit_rate_ci_pp": [
+        2.6825726681912987,
+        3.87539453173314
+      ],
+      "mrr_delta": 0.011607159421903119,
+      "mrr_ci": [
+        0.009175095211873962,
+        0.014211499606326174
+      ],
+      "report": "reports/mainline/recommendation_single_product_category_fill_20261201.json"
+    }
+  },
+  "warm": {
+    "2015-06": {
+      "queries": 185760,
+      "visitors": 63495,
+      "baseline_hits": 32751,
+      "candidate_hits": 35809,
+      "gained": 3072,
+      "lost": 14,
+      "net": 3058,
+      "hit_rate_delta_pp": 1.646210163652024,
+      "hit_rate_ci_pp": [
+        1.5700194203350695,
+        1.7190992036251327
+      ],
+      "mrr_delta": 0.0045508434675908815,
+      "mrr_ci": [
+        0.0043011603288710685,
+        0.004816312120959765
+      ],
+      "report": "reports/mainline/recommendation_june_single_product_category_fill_20261201.json"
+    },
+    "2015-07": {
+      "queries": 205943,
+      "visitors": 72554,
+      "baseline_hits": 35705,
+      "candidate_hits": 38453,
+      "gained": 2757,
+      "lost": 9,
+      "net": 2748,
+      "hit_rate_delta_pp": 1.3343497958172892,
+      "hit_rate_ci_pp": [
+        1.2691945039498191,
+        1.3976852940709625
+      ],
+      "mrr_delta": 0.003464491137900788,
+      "mrr_ci": [
+        0.0032343780364546926,
+        0.003692003459070005
+      ],
+      "report": "reports/mainline/recommendation_single_product_category_fill_20261201.json"
+    },
+    "2015-08": {
+      "queries": 154863,
+      "visitors": 59204,
+      "baseline_hits": 28845,
+      "candidate_hits": 30391,
+      "gained": 1553,
+      "lost": 7,
+      "net": 1546,
+      "hit_rate_delta_pp": 0.9983017247502631,
+      "hit_rate_ci_pp": [
+        0.9374291354786898,
+        1.0629655752634493
+      ],
+      "mrr_delta": 0.002521086482071347,
+      "mrr_ci": [
+        0.0023312012218414677,
+        0.0027269988565341197
+      ],
+      "report": "reports/mainline/recommendation_single_product_category_fill_20261201.json"
+    }
+  },
+  "cart": {
+    "2015-07": {
+      "queries": 5239,
+      "visitors": 1553,
+      "baseline_hits": 144,
+      "candidate_hits": 413,
+      "gained": 301,
+      "lost": 32,
+      "net": 269,
+      "hit_rate_delta_pp": 5.134567665585036,
+      "hit_rate_ci_pp": [
+        4.176348248249834,
+        6.218529398623892
+      ],
+      "mrr_delta": 0.016854513008359162,
+      "mrr_ci": [
+        0.013459984741952997,
+        0.020971651214316565
+      ],
+      "report": "reports/mainline/recommendation_july_cart_category_fill_20261201.json"
+    },
+    "2015-08": {
+      "queries": 4266,
+      "visitors": 1334,
+      "baseline_hits": 130,
+      "candidate_hits": 337,
+      "gained": 222,
+      "lost": 15,
+      "net": 207,
+      "hit_rate_delta_pp": 4.852320675105485,
+      "hit_rate_ci_pp": [
+        3.8910128348435475,
+        5.912756265646072
+      ],
+      "mrr_delta": 0.01630295656315347,
+      "mrr_ci": [
+        0.012547688967406172,
+        0.020343052653682286
+      ],
+      "report": "reports/mainline/recommendation_cart_category_fill_20261201.json"
+    }
+  },
+  "purchase": {
+    "2015-07": {
+      "queries": 2051,
+      "visitors": 511,
+      "baseline_hits": 117,
+      "candidate_hits": 203,
+      "gained": 137,
+      "lost": 51,
+      "net": 86,
+      "hit_rate_delta_pp": 4.193076548025354,
+      "hit_rate_ci_pp": [
+        2.1318716924073873,
+        6.603913040868267
+      ],
+      "mrr_delta": 0.011564432371355828,
+      "mrr_ci": [
+        0.00010553716085977009,
+        0.024144209840856173
+      ],
+      "report": "reports/mainline/recommendation_july_purchase_category_fill_20261201.json"
+    },
+    "2015-08": {
+      "queries": 1477,
+      "visitors": 383,
+      "baseline_hits": 113,
+      "candidate_hits": 137,
+      "gained": 87,
+      "lost": 63,
+      "net": 24,
+      "hit_rate_delta_pp": 1.6249153689911984,
+      "hit_rate_ci_pp": [
+        -1.2727359527805104,
+        4.765904464955102
+      ],
+      "mrr_delta": -0.007685570278664386,
+      "mrr_ci": [
+        -0.03176351050575015,
+        0.013579256406599153
+      ],
+      "report": "reports/mainline/recommendation_purchase_category_fill_20261201.json"
+    }
+  }
+}
