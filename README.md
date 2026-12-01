@@ -101,6 +101,8 @@
 
 三個開發月都通過五項檢查。八月對現行榜淨增 103 次；中午分組得到的 79 次用的是同類熱門基準。兩個數字對應不同的換榜決定。具備研究資料可執行 `python -m scripts.verify_purchase_cross_acceptance_development --check` 重建。[分月計分報告與首位、MRR 區間](reports/mainline/purchase_cross_served_development_20261201.json)
 
+八月的 **120 次新增**也有兩種來源。77 筆只改用同類熱門就能猜中，另 43 筆一直到跨類商品排進榜才猜中。跨類候選另保住現行榜原本猜中、換成同類熱門會漏掉的 45 筆。它最後失去的 17 筆，全是原榜的全站熱門席。[逐月拆開三榜的命中與擠失](docs/PURCHASE_CROSS_CATEGORY_ACCEPTANCE.md#三榜對照)
+
 獨立名冊計分入口已可試跑。用 `python -m scripts.score_purchase_cross_acceptance --write-synthetic .runtime/purchase-cross-example` 產生三筆虛構交易，再讀取該目錄的 `manifest.json` 計分。兩榜從同一份凍結訓練資料重建，試跑會得到五次商品查詢、四次具有同筆其他商品的可評查詢。合成資料只回報流程檢查。[兩行指令與正式名冊欄位](docs/PURCHASE_CROSS_CATEGORY_ACCEPTANCE.md#實際操作)
 
 用相同檔案格式送入六月至八月的 **12,138 筆歷史交易**，可還原 15,382 次商品查詢，其中 5,084 次能計分。兩榜共 307,640 席的商品、來源及交易目標逐筆指紋相同，目錄內外的命中、首次名次與訪客重抽區間也吻合。原始交易檔只在本機暫存。重跑指令為 `python -m scripts.verify_purchase_cross_packet_development --check`。[三個月名冊格式核對](reports/mainline/purchase_cross_packet_roundtrip_20261201.json)

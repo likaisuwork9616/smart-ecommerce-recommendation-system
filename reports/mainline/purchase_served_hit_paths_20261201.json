@@ -1,0 +1,121 @@
+{
+  "scope": "Only multi-item in-catalog transaction seeds, one vote per seed/transaction; development only.",
+  "arms_in_order": [
+    "current global purchase fill",
+    "same-category fill",
+    "cross then same then global fill"
+  ],
+  "interpretation": "Query membership in the three top tens and the first matching item source are separate facts. A query can match different targets in different lists.",
+  "months": {
+    "2015-06": {
+      "scored_queries": 1360,
+      "hit_pattern": {
+        "none": 1250,
+        "cross_only": 5,
+        "same_only": 0,
+        "same_and_cross": 66,
+        "current_only": 18,
+        "current_and_cross": 1,
+        "current_and_same": 0,
+        "all_three": 20
+      },
+      "current_to_same": {
+        "gained": 66,
+        "lost": 19,
+        "net": 47
+      },
+      "same_to_cross": {
+        "gained": 6,
+        "lost": 0,
+        "net": 6
+      },
+      "current_to_cross": {
+        "gained": 71,
+        "lost": 18,
+        "net": 53,
+        "gained_by_first_candidate_source": {
+          "category": 64,
+          "cross_category": 7
+        },
+        "lost_by_first_current_source": {
+          "popular": 18
+        }
+      },
+      "three_rankings_targets_first_hits_sha256": "49032f77c337316ae2bab08912b64d9442fb558b2d2e29d69518e80373bde41d"
+    },
+    "2015-07": {
+      "scored_queries": 1895,
+      "hit_pattern": {
+        "none": 1565,
+        "cross_only": 82,
+        "same_only": 2,
+        "same_and_cross": 133,
+        "current_only": 25,
+        "current_and_cross": 24,
+        "current_and_same": 0,
+        "all_three": 64
+      },
+      "current_to_same": {
+        "gained": 135,
+        "lost": 49,
+        "net": 86
+      },
+      "same_to_cross": {
+        "gained": 106,
+        "lost": 2,
+        "net": 104
+      },
+      "current_to_cross": {
+        "gained": 215,
+        "lost": 25,
+        "net": 190,
+        "gained_by_first_candidate_source": {
+          "category": 130,
+          "cross_category": 85
+        },
+        "lost_by_first_current_source": {
+          "popular": 25
+        }
+      },
+      "three_rankings_targets_first_hits_sha256": "1344c3a67e4f2534c6b8e69e673fa87a2c2d809ba5adc4ec5bc76e5082bd2b1c"
+    },
+    "2015-08": {
+      "scored_queries": 1396,
+      "hit_pattern": {
+        "none": 1155,
+        "cross_only": 43,
+        "same_only": 9,
+        "same_and_cross": 77,
+        "current_only": 17,
+        "current_and_cross": 45,
+        "current_and_same": 0,
+        "all_three": 50
+      },
+      "current_to_same": {
+        "gained": 86,
+        "lost": 62,
+        "net": 24
+      },
+      "same_to_cross": {
+        "gained": 88,
+        "lost": 9,
+        "net": 79
+      },
+      "current_to_cross": {
+        "gained": 120,
+        "lost": 17,
+        "net": 103,
+        "gained_by_first_candidate_source": {
+          "category": 74,
+          "cross_category": 46
+        },
+        "lost_by_first_current_source": {
+          "popular": 17
+        }
+      },
+      "three_rankings_targets_first_hits_sha256": "2c632018e289bab7a8969d799e3b148648f21cc1eed215e03d2a2b48779cad0d"
+    }
+  },
+  "formal_scored_queries": 0,
+  "reserved_test_ranked_queries": 0
+}
