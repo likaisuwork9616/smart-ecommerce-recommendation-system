@@ -19,18 +19,20 @@ SCENARIOS = {'cart': ('coadd', cart_rows, 'all_cart_opportunities'), 'purchase':
 OUTPUTS = {name: ROOT / f'reports/mainline/recommendation_{name}_category_fill_20261201.json' for name in SCENARIOS}
 
 
-def training_lists(db, scenario):
+def training_lists(db, scenario, bounds=WINDOWS['train']):
+    if not WINDOWS['train'][0] <= bounds[0] < bounds[1] <= WINDOWS['train'][1]:
+        raise ValueError('Basket category fitting must stay within the frozen training period')
     if scenario == 'cart':
         source = "SELECT i FROM qualified WHERE role='train' AND e='addtocart' AND t>=? AND t<?"
     else:
         source = "SELECT DISTINCT v,x,i FROM qualified WHERE role='train' AND e='transaction' AND t>=? AND t<?"
     sql = f'SELECT i,COUNT(*) AS n FROM ({source}) GROUP BY i ORDER BY n DESC, CAST(i AS INTEGER)'
-    cutoff = WINDOWS['train'][1]
+    cutoff = bounds[1]
     popular = []
     categories = defaultdict(list)
     ranks, labels = hashlib.sha256(), hashlib.sha256()
     n_items = total = known = 0
-    for item, n in db.execute(sql, WINDOWS['train']):
+    for item, n in db.execute(sql, bounds):
         category = category_as_of(db, item, cutoff)[0]
         digest_row(ranks, [item, n])
         digest_row(labels, [item, n, category])
@@ -84,7 +86,7 @@ class Changes:
                 'changed_item_at_rank_1_to_10': [self.by_rank[i] for i in range(1, TOP_K + 1)]}
 
 
-def evaluate(rows, direct_source, popular, by_category, query_time, category_lookup):
+def evaluate(rows, direct_source, popular, by_category, query_time, category_lookup, *, on_scorable=None):
     baseline, candidate = Arm(), Arm()
     seen = set()
     all_changes, scored_changes = Changes(), Changes()
@@ -107,6 +109,8 @@ def evaluate(rows, direct_source, popular, by_category, query_time, category_loo
         digest_row(rank_digest, [key, when, sorted(targets or (), key=int), category, original, new])
         if targets is None:
             continue
+        if on_scorable is not None:
+            on_scorable(key, targets, original, new, old_rank, new_rank)
         scored_changes.add(original, new, direct)
         index = len(baseline.ranks)
         for rank, (item, source) in enumerate(original, 1):
@@ -129,7 +133,7 @@ def evaluate(rows, direct_source, popular, by_category, query_time, category_loo
     }
 
 
-def study(scenario):
+def study(scenario, *, on_scorable=None):
     direct, reader, all_key = SCENARIOS[scenario]
     reference_path = ROOT / f'reports/stage13/retailrocket_{scenario}_popular_fill_201508.json'
     reference = json.loads(reference_path.read_bytes())
@@ -153,7 +157,7 @@ def study(scenario):
             """, (start, end))}
             query_time = lambda key: clocks[key[:2]]
         result = evaluate(reader(db, roster, start, end), direct, popular, categories, query_time,
-                          lambda seed, when: category_as_of(db, seed, when)[0])
+                          lambda seed, when: category_as_of(db, seed, when)[0], on_scorable=on_scorable)
     previous = result['arms']['popular_fill']
     if (result['all_opportunities'] != reference[all_key]['queries'] or result['scorable_queries'] != old['queries']
             or result['existing_scorable_ranks_and_sources_sha256'] != old['mixed_query_slot_item_and_source_sha256']

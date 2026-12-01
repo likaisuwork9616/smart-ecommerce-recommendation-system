@@ -15,8 +15,11 @@ from scripts.evaluate_cart_recommendations import (
 )
 
 
-def purchase_rows(db, role):
-    start, end = WINDOWS[role]
+def purchase_rows(db, role, *, window=None):
+    lower, upper = WINDOWS[role]
+    start, end = (lower, upper) if window is None else window
+    if not lower <= start < end <= upper:
+        raise ValueError("Purchase window must stay within its frozen event ledger role")
     qualified = db.execute("""
         SELECT v, x, i, t FROM qualified
         WHERE role=? AND t>=? AND t<? AND e='transaction'

@@ -87,28 +87,49 @@ def basket_pair(related, popular, source):
     return candidate, baseline
 
 
-def cart_rows(db, frozen, start, end):
-    model = cart.build_model(cart.activity_rows(db, "train", *cart.WINDOWS["train"]))
-    report = read_json("reports/stage13/retailrocket_cart_next_add_201508.json")
-    require(model.training == report["training"], "Frozen cart training differs")
-    all_rows, scorable_rows = sha256(), sha256()
+def cart_opportunities(rows, model):
     activity = dict.fromkeys(("view_events", "addtocart_events", "cart_timestamps", "multi_item_cart_timestamps"), 0)
-    groups = groupby(cart.activity_rows(db, "validation", start, end), key=lambda row: row[0])
-    for visitor, events in groups:
+    for visitor, events in groupby(rows, key=lambda row: row[0]):
         for baskets in cart.session_baskets(events, activity):
             for (when, current), following in zip_longest(baskets, baskets[1:]):
                 next_items = following[1] if following else set()
                 for seed in sorted(current, key=int):
                     targets = sorted(next_items - {seed}, key=int)
                     related, popular = model.rank(seed)
-                    record = [visitor, when, seed, targets, related, popular]
-                    cart.digest_row(all_rows, record)
-                    if targets:
-                        cart.digest_row(scorable_rows, record)
-                    yield (int(visitor), when, int(seed)), set(targets) or None, *basket_pair(related, popular, "coadd")
+                    yield [visitor, when, seed, targets, related, popular]
+
+
+def ranked_basket_rows(records, direct_source, all_rows, scorable_rows, roster_digest=None):
+    for record in records:
+        visitor, anchor, seed, targets, related, popular = record
+        cart.digest_row(all_rows, record)
+        if targets:
+            cart.digest_row(scorable_rows, record)
+        if roster_digest is not None:
+            cart.digest_row(roster_digest, record[:4])
+        yield (int(visitor), int(anchor), int(seed)), set(targets) or None, *basket_pair(related, popular, direct_source)
+
+
+def cart_rows(db, frozen, start, end):
+    model = cart.build_model(cart.activity_rows(db, "train", *cart.WINDOWS["train"]))
+    report = read_json("reports/stage13/retailrocket_cart_next_add_201508.json")
+    require(model.training == report["training"], "Frozen cart training differs")
+    all_rows, scorable_rows = sha256(), sha256()
+    records = cart_opportunities(cart.activity_rows(db, "validation", start, end), model)
+    yield from ranked_basket_rows(records, "coadd", all_rows, scorable_rows)
     require(all_rows.hexdigest() == frozen["all_queries_targets_and_rankings_sha256"]
             and scorable_rows.hexdigest() == frozen["scorable_queries_targets_and_rankings_sha256"],
             "August cart roster, targets or original ranks differ")
+
+
+def purchase_opportunities(baskets, ranked, popular_items):
+    prefix = popular_items[:cart.TOP_K + 1]
+    for visitor, transaction, items in baskets:
+        for seed in items:
+            targets = tuple(item for item in items if item != seed)
+            related = ranked.get(seed, ())
+            popular = [item for item in prefix if item != seed][:cart.TOP_K]
+            yield [visitor, transaction, seed, targets, related, popular]
 
 
 def purchase_rows(db, frozen, start, end):
@@ -118,16 +139,8 @@ def purchase_rows(db, frozen, start, end):
     ranked, popular_items, training_support = purchase.build_lists(train)
     report = read_json("reports/stage13/retailrocket_purchase_basket_201508.json")
     require({**train_counts, **training_support} == report["training"], "Frozen purchase training differs")
-    prefix = popular_items[:cart.TOP_K + 1]
     all_rows = sha256()
-    for visitor, transaction, items in august:
-        for seed in items:
-            targets = tuple(item for item in items if item != seed)
-            related = ranked.get(seed, ())
-            popular = [item for item in prefix if item != seed][:cart.TOP_K]
-            cart.digest_row(all_rows, [visitor, transaction, seed, targets, related, popular])
-            key = (int(visitor), int(transaction), int(seed))
-            yield key, set(targets) or None, *basket_pair(related, popular, "cobuy")
+    yield from ranked_basket_rows(purchase_opportunities(august, ranked, popular_items), "cobuy", all_rows, sha256())
     require(all_rows.hexdigest() == frozen["all_queries_targets_and_rankings_sha256"],
             "August purchase roster, targets or original ranks differ")
 

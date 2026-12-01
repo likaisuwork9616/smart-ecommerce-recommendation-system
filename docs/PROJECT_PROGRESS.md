@@ -4,6 +4,28 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="basket-category-fill-july"></a>
+
+## 七月能重現八月加購與購買的名次改善嗎？
+
+只用五月至六月的紀錄重建共同配對、場景熱門榜和候選品類，以七月查詢逐筆比較。兩種方法在全部 17,250 次加購機會與 5,761 次購買機會均供足十席。原始事件亦經獨立 SQL 對照每個可評商品與目標集合。
+
+| 七月 | 下一次加購其他商品 | 同筆交易買了其他商品 |
+| --- | ---: | ---: |
+| 有實際目標的查詢／訪客 | 5,239／1,553 | 2,051／511 |
+| 原熱門補滿 → 同類優先命中 | 144 → 413 | 117 → 203 |
+| 新增／失去／淨增 | 301／32／+269 | 137／51／+86 |
+| 命中率差與成對 95% 區間（百分點） | +5.135［+4.176, +6.219］ | +4.193［+2.132, +6.604］ |
+| MRR@10 差與成對 95% 區間 | +0.01685［+0.01346, +0.02097］ | +0.01156［+0.00011, +0.02414］ |
+
+與八月對照，加購在兩月都能多猜中，且命中名次向前。購買則只有七月兩項都改善。七月資料也是八月的部分訓練來源，兩次驗證皆屬開發回測。[七月加購報告](../reports/mainline/recommendation_july_cart_category_fill_20261201.json) · [七月購買報告](../reports/mainline/recommendation_july_purchase_category_fill_20261201.json) · [兩個月的區間圖](images/basket-category-fill-july-august.png)
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.evaluate_july_basket_category_fill --scenario cart --check
+.\.venv\Scripts\python.exe -B -m scripts.evaluate_july_basket_category_fill --scenario purchase --check
+.\.venv\Scripts\python.exe -B -m scripts.plot_basket_category_fill
+```
+
 <a id="monthly-category-snapshot"></a>
 
 ## 商品頁可以整月沿用月初的商品類別嗎？
