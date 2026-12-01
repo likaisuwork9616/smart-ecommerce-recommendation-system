@@ -1081,7 +1081,15 @@ python3.12 -m venv .venv
 
 若具備研究資料，可在同一個 Windows x64、Python 3.12 環境同時安裝兩份清單。全新環境實測逐項吻合 116 個研究版本與 14 個 API 版本，兩者共 126 種套件，`pip check` 通過。用這個環境已重新核過 Olist 十條 SQL、UCI 五組顧客活動、公開商品卡及完整訓練模式的五種原規劃路由。[完整研究與 API 的驗證方式](docs/LOCAL_SETUP.md#combined-research-api)
 
-另開終端機，在專案根目錄核對作品集。Windows 執行 `.\.venv\Scripts\python.exe -m scripts.verify_public_portfolio`，Linux 執行 `./.venv/bin/python -m scripts.verify_public_portfolio`。它會暫時啟動自己的公開服務，核對 **63 張商品卡、189 張榜、1,890 席推薦**、熱門三榜的 30 席、12 個保存的 HTTP 範例與 OpenAPI，並檢查從首頁可到達的展示檔案。Windows 已從乾淨副本完成安裝及 HTTP 測試；Linux 已核過 CPython 3.12 x86-64 的套件可取得性與 Bash 語法，尚待實機啟動驗證。[核對程式與範圍](scripts/verify_public_portfolio.py)
+另開終端機，在專案根目錄核對作品集。Windows 執行 `.\.venv\Scripts\python.exe -m scripts.verify_public_portfolio`，Linux 執行 `./.venv/bin/python -m scripts.verify_public_portfolio`。一個指令會啟動臨時公開服務，核對下列三組內容。只需要 Git 內的公開檔案與 14 個 API 套件。[核對程式與範圍](scripts/verify_public_portfolio.py)
+
+| 可重現的公開內容 | 核對項目 |
+| --- | --- |
+| 原商品與熱門榜 | 63 張商品卡的 189 張榜、1,890 席推薦，另含熱門三榜 30 席、12 個 HTTP 範例、5 條 OpenAPI 路由及首頁連結 |
+| 商品卡的共同加購補位比較 | 63 件各有原榜與候選榜，共 126 張榜、1,260 席，核對商品、名次與來源 |
+| 四筆購買交易回放 | 共同加購與跨類補位各有救回、失去案例，共 8 張榜、80 席。核對同筆交易目標、首次命中、每席來源、跨類支持人數及對應開發月報 |
+
+Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 3.12 x86-64 的套件可取得性與 Bash 語法，尚待實機啟動驗證。要重新從訓練資料計算訪客支持人數，請使用[完整研究模式](docs/LOCAL_SETUP.md#combined-research-api)。
 
 只想看程式會收到什麼，可以直接切換 [GitHub Pages 的十二個 API 範例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/)。每個範例保留真實 HTTP 狀態、回應及本機重跑指令，包括同一商品的三種推薦、找不到商品的 404 與席數超界的 422。公開網頁展示已保存的回應，本機服務可以查詢全部 63 張商品卡。[OpenAPI 規格](docs/api/openapi.json) · [重新請求並比對範例的程式](scripts/export_public_api_reference.py)
 

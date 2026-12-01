@@ -93,6 +93,14 @@ def study():
                      'rankings, not visitor impressions or measured purchases.', 'new_fits': 0, 'reserved_test_ranked_queries': 0}
 
 
+def verify_public_cards():
+    report = summarize(public_rankings(load_snapshots(SNAPSHOTS)[1]))
+    published = json.loads(OUTPUT.read_bytes())
+    if any(value != published.get(key) for key, value in report.items()):
+        raise ValueError('Purchase comparisons calculated from the public cards differ from the frozen check')
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_mutually_exclusive_group()
@@ -100,11 +108,7 @@ def main():
     actions.add_argument('--public-only', action='store_true', help='Verify public cards and fingerprints without training data.')
     args = parser.parse_args()
     if args.public_only:
-        report = summarize(public_rankings(load_snapshots(SNAPSHOTS)[1]))
-        published = json.loads(OUTPUT.read_bytes())
-        if any(value != published.get(key) for key, value in report.items()):
-            raise ValueError('Purchase comparisons calculated from the public cards differ from the frozen check')
-        print(report['card_outcomes'])
+        print(verify_public_cards()['card_outcomes'])
         return
     report = study()
     if args.check:

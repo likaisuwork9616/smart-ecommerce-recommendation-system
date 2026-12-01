@@ -1,5 +1,6 @@
 """Verify the public recommendation release on loopback using only the API dependencies."""
 from collections import Counter
+from hashlib import sha256
 from html.parser import HTMLParser
 import json
 import re
@@ -7,10 +8,18 @@ from urllib.parse import unquote, urlsplit
 
 from scripts.benchmark_local_recommendation_api import ROOT, ROUTES, fetch, server
 from scripts.export_public_api_reference import capture_at
+from scripts.verify_public_purchase_comparison import verify_public_cards
 
 
 REPO = '/likaisuwork9616/smart-ecommerce-recommendation-system'
 CARD_GROUPS = ('popular-products', 'returning-home-products', 'returning-home-promotion-products')
+# Canonical public JSON from the four release examples rebuilt against the frozen transaction ledgers.
+PURCHASE_REPLAY_SHA256 = {
+    'august-gain': 'c99326b4ecd10e299863cc7d279e25131bb70c8511c9429baa455d7723ffd281',
+    'july-loss': 'aab8bb0faa23b10ac9013a86f8866e5f724ee58d3d25612c4af5272beee79ea5',
+    'cross-gain': '7abb2caa1cfb4476dcd9cfe420a86b98e658e9e4d4ff3b89f8bb8a994466f63c',
+    'cross-loss': 'ed55e9fdec7c5c3441c4d1fcc5f0dac670133c158493ad694862706201a5397b',
+}
 
 
 def read(path):
@@ -143,6 +152,100 @@ def static_files(root):
             'repository_readme_fragments': len(readme_fragments)}
 
 
+def verify_purchase_replay(example, case, month, aggregate):
+    cross = case.startswith('cross-')
+    gain = case.endswith('-gain')
+    require(example['case'] == case and example['month'] == month and example['schema_version'] == 1
+            and (example.get('comparison') == 'cross_category') == cross, 'Purchase case identity differs')
+    seed, targets = example['seed'], example['transaction_targets']
+    prefix = {'august-gain': 'A', 'july-loss': 'J', 'cross-gain': 'X', 'cross-loss': 'Y'}[case]
+    def valid_alias(value):
+        return isinstance(value, str) and bool(re.fullmatch(prefix + r'[0-9]{2,}', value))
+    require(valid_alias(seed) and isinstance(targets, list) and targets and all(valid_alias(i) for i in targets)
+            and len(set(targets)) == len(targets) and seed not in targets, 'Invalid seed or target aliases')
+    if cross:
+        seed_category = example.get('seed_query_category')
+        require(isinstance(seed_category, str) and re.fullmatch(r'C[0-9]{2,}', seed_category), 'Invalid seed category alias')
+    original_sources = ['cobuy', 'category', 'popular'] if cross else ['cobuy', 'popular']
+    insert = 'cross_category' if cross else 'coadd'
+    normalized = {}
+    ranks = {}
+    for arm in ('baseline', 'candidate'):
+        slots = example[arm]['slots']
+        require(len(slots) == 10 and len({s['item'] for s in slots}) == 10, 'Expected ten distinct purchase items')
+        allowed = original_sources if arm == 'baseline' else ['cobuy', insert, *original_sources[1:]]
+        previous, first = -1, None
+        for rank, slot in enumerate(slots, 1):
+            item, source = slot['item'], slot['source']
+            require(type(slot['rank']) is int and slot['rank'] == rank and valid_alias(item) and item != seed
+                    and source in allowed and allowed.index(source) >= previous, 'Invalid purchase rank, item or source order')
+            previous = allowed.index(source)
+            is_target = item in targets
+            require(slot['in_transaction_targets'] is is_target, 'Purchase target flag disagrees with the transaction')
+            if is_target and first is None:
+                first = rank
+            fields = {'rank', 'item', 'source', 'in_transaction_targets'}
+            if source == 'cross_category':
+                category = slot.get('target_training_category')
+                count = slot.get('supporting_training_visitors')
+                require(type(count) is int and count >= 2 and isinstance(category, str)
+                        and re.fullmatch(r'C[0-9]{2,}', category) and category != example['seed_query_category'],
+                        'Cross-category evidence requires a different known category and at least two training visitors')
+                fields.update(['target_training_category', 'supporting_training_visitors'])
+            require(set(slot) == fields, 'Unexpected or missing purchase evidence fields')
+        stored = example[arm]['first_hit_rank']
+        require(first == stored and (stored is None or type(stored) is int), 'First purchase hit rank differs')
+        ranks[arm] = first
+        normalized[arm] = [(s['item'], s['source']) for s in slots]
+    require((ranks['candidate'] is not None) == gain and (ranks['baseline'] is None) == gain,
+            'Purchase replay does not illustrate its named gain or loss')
+    old, new = normalized['baseline'], normalized['candidate']
+    direct = [pair for pair in old if pair[1] == 'cobuy']
+    inserted = [pair for pair in new if pair[1] == insert]
+    used = {i for i, _ in direct + inserted}
+    expected = (direct + inserted + [pair for pair in old if pair[0] not in used])[:10]
+    require(new == expected and inserted, 'Candidate must keep the direct prefix and the relative fallback order')
+    if gain:
+        require(new[ranks['candidate']-1][1] == insert, 'The gained hit must come from the illustrated fallback')
+    if case == 'cross-loss':
+        require(old[ranks['baseline']-1][1] == 'category', 'Expected a lost same-category purchase hit')
+    if case == 'august-gain':
+        require(0 < len(direct) < 10, 'Expected the gained hit to occur on a short direct purchase list')
+    if cross:
+        pair = aggregate['paired']
+        rescued = aggregate['previous_three_list_misses']['rescued']
+        extra = {'eligible_examples': rescued if gain else pair['baseline_only_lost'], 'rescued_three_list_misses': rescued,
+                 'paired_roster_rankings_sha256': aggregate['category_baseline_and_cross_candidate_slots_sources_targets_sha256']}
+    else:
+        require(example['preserved_purchase_seats'] == len(direct) and example['inserted_cart_seats'] == len(inserted),
+                'Reported preserved or inserted purchase seat counts differ')
+        bands = aggregate['by_original_direct_purchase_list']
+        pair = bands['all']['paired']
+        extra = {'eligible_examples': bands['short']['paired']['candidate_only_gained'] if gain else pair['baseline_only_lost'],
+                 'original_rankings_sha256': aggregate['existing_scorable_ranks_and_sources_sha256'],
+                 'paired_roster_rankings_sha256': aggregate['paired_query_targets_slots_sources_sha256']}
+    require(example['development_month'] == {
+        'scored_queries': aggregate['scorable_queries'], 'gained': pair['candidate_only_gained'],
+        'lost': pair['baseline_only_lost'], **extra}, 'Scorable population, gains/losses or ranking identity differs')
+    canonical = json.dumps(example, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False)
+    require(sha256(canonical.encode('ascii')).hexdigest() == PURCHASE_REPLAY_SHA256[case],
+            'Purchase replay differs from the frozen case fingerprint: ' + case)
+    return len(old) + len(new)
+
+
+def verify_purchase_replays(root):
+    folder = root / 'docs/purchase-fallback'
+    reports = root / 'reports/mainline'
+    files = {'coadd': 'recommendation_purchase_coadd_fallback_20261201.json',
+             'cross': 'recommendation_purchase_category_to_item_20261201.json'}
+    scores = {k: read(reports / file)['months'] for k, file in files.items()}
+    cases = {'august-gain': ('coadd','2015-08'), 'july-loss': ('coadd','2015-07'),
+             'cross-gain': ('cross','2015-08'), 'cross-loss': ('cross','2015-08')}
+    seats = sum(verify_purchase_replay(read(folder / (case + '.json')), case, month, scores[family][month])
+                for case, (family, month) in cases.items())
+    return {'cases': len(cases), 'ranked_lists': len(cases) * 2, 'ranked_seats': seats}
+
+
 def verify():
     with server('public_demo') as (port, _):
         result = verify_cards(port, ROOT / 'docs/recommendation-demo')
@@ -151,6 +254,9 @@ def verify():
             require(actual == read(ROOT / 'docs/api' / name), f'Published API reference differs from HTTP: {name}')
         result.update(http_examples=len(reference['examples.json']), openapi_paths=len(reference['openapi.json']['paths']))
     result['local_published_links'] = static_files(ROOT)
+    cards = verify_public_cards()
+    result['purchase_card_comparison'] = {key: cards[key] for key in ('public_cards', 'paired_lists', 'checked_seats_with_rank_and_source', 'card_outcomes')}
+    result['purchase_replays'] = verify_purchase_replays(ROOT)
     return result
 
 
