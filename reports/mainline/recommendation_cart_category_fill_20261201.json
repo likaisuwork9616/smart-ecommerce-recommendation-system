@@ -1,0 +1,555 @@
+{
+  "role": "August 2015 retrospective development backtest",
+  "scenario": "cart",
+  "frozen_original_report": "reports/stage13/retailrocket_cart_popular_fill_201508.json",
+  "development_roster": {
+    "coverage_queries": 14725,
+    "scorable_queries": 4266,
+    "all_queries_targets_and_rankings_sha256": "2b6ee3f8ea1205125bea059c2303558260ec69f69ebe48635a9f29edb8d0ddbc",
+    "scorable_queries_targets_and_rankings_sha256": "234d83a47b8c11bceb0487eddf964f055a90d960097ea6d9064caeadccfccb28",
+    "key_fields": [
+      "visitor_key",
+      "cart_ms",
+      "seed_item"
+    ]
+  },
+  "utc_windows_start_inclusive_end_exclusive": {
+    "train": [
+      "2015-05-04T00:00:00Z",
+      "2015-08-01T00:00:00Z"
+    ],
+    "validation": [
+      "2015-08-01T00:00:00Z",
+      "2015-09-01T00:00:00Z"
+    ]
+  },
+  "rules": {
+    "unit_and_target": "Each distinct seed item at an add-to-cart timestamp; score all other items in the immediately following cart timestamp of the same view/add session.",
+    "query_category_time": "Strictly before the seed add-to-cart timestamp.",
+    "popularity": "Training add-to-cart event count.",
+    "alternative": "Keep all original direct co-pair ranks; insert distinct items from the exact same category in descending frozen scenario popularity, breaking ties by smaller numeric item ID, and then retain eligible items in original global order. Always exclude the seed and duplicate items.",
+    "categories": "Candidate categories use the latest property version strictly before the training cutoff. A query uses the version strictly before its anchor. Missing, unknown, conflicting and orphan versions have no matches.",
+    "scope": "Coverage and ordered list changes include every original opportunity; scoring needs at least one recorded other target. Compare earliest matching rank and resample whole visitors with all their labelled queries, in the original numeric visitor order."
+  },
+  "training": {
+    "distinct_items": 18303,
+    "observed_events_or_basket_item_occurrences": 46303,
+    "items_with_known_training_category": 17821,
+    "categories_with_candidates": 725,
+    "ranked_item_counts_sha256": "0741cfa8df0334035424300edead1a45c10687bb761762a164bb4be4635b3b7e",
+    "ranked_item_counts_and_categories_sha256": "a91da3ce3288645dd1aa9b1755708f9f685a5f0614c06e9213b5ffa12c00e6ba"
+  },
+  "all_opportunities": 14725,
+  "scorable_queries": 4266,
+  "arms": {
+    "popular_fill": {
+      "with_any": 14725,
+      "with_ten": 14725,
+      "any_rate": 1.0,
+      "full_ten_rate": 1.0,
+      "hit_queries": 130,
+      "hit_rate_at_10": 0.030473511486169714,
+      "rank_one_hits": 50,
+      "hit_rate_at_1": 0.011720581340834505,
+      "mrr_at_10": 0.017848957054301638,
+      "first_hit_counts_rank_1_to_10": [
+        50,
+        27,
+        16,
+        15,
+        8,
+        4,
+        4,
+        4,
+        2,
+        0
+      ],
+      "slots_by_source": {
+        "coadd": 6563,
+        "popular": 140687
+      },
+      "queries_by_source": {
+        "coadd": 1839,
+        "popular": 14470
+      },
+      "first_hits_by_source": {
+        "coadd": 110,
+        "popular": 20
+      }
+    },
+    "category_fill": {
+      "with_any": 14725,
+      "with_ten": 14725,
+      "any_rate": 1.0,
+      "full_ten_rate": 1.0,
+      "hit_queries": 337,
+      "hit_rate_at_10": 0.07899671823722457,
+      "rank_one_hits": 82,
+      "hit_rate_at_1": 0.01922175339896859,
+      "mrr_at_10": 0.03415191361745511,
+      "first_hit_counts_rank_1_to_10": [
+        82,
+        39,
+        44,
+        39,
+        29,
+        30,
+        19,
+        22,
+        19,
+        14
+      ],
+      "slots_by_source": {
+        "category": 126553,
+        "coadd": 6563,
+        "popular": 14134
+      },
+      "queries_by_source": {
+        "category": 13513,
+        "coadd": 1839,
+        "popular": 1937
+      },
+      "first_hits_by_source": {
+        "category": 224,
+        "coadd": 110,
+        "popular": 3
+      }
+    }
+  },
+  "rank_changes": {
+    "all_opportunities": {
+      "queries": 14725,
+      "changed_ordered_lists": 13513,
+      "changed_membership": 13513,
+      "same_members_different_order": 0,
+      "protected_direct_slots": 6563,
+      "changed_item_at_rank_1_to_10": [
+        11944,
+        12638,
+        12953,
+        13122,
+        13248,
+        13355,
+        13406,
+        13454,
+        13493,
+        13513
+      ]
+    },
+    "scorable": {
+      "queries": 4266,
+      "changed_ordered_lists": 3900,
+      "changed_membership": 3900,
+      "same_members_different_order": 0,
+      "protected_direct_slots": 2298,
+      "changed_item_at_rank_1_to_10": [
+        3386,
+        3589,
+        3689,
+        3742,
+        3801,
+        3833,
+        3861,
+        3874,
+        3894,
+        3900
+      ]
+    },
+    "paired_first_hit_changes": {
+      "gain": 222,
+      "loss": 15,
+      "earlier": 2,
+      "same": 111,
+      "later": 2,
+      "both_miss": 3914
+    }
+  },
+  "paired_by_original_direct_list": {
+    "all": {
+      "both_hit": 115,
+      "candidate_only_gained": 222,
+      "baseline_only_lost": 15,
+      "both_missed": 3914,
+      "net_hits": 207,
+      "gained_by_candidate_rank_1_to_10": [
+        33,
+        18,
+        31,
+        26,
+        22,
+        26,
+        17,
+        19,
+        17,
+        13
+      ],
+      "lost_by_baseline_rank_1_to_10": [
+        3,
+        4,
+        1,
+        2,
+        2,
+        0,
+        2,
+        1,
+        0,
+        0
+      ],
+      "baseline": {
+        "hits_at_10": 130,
+        "hit_rate_at_10": 0.030473511486169714,
+        "first_hit_counts_rank_1_to_10": [
+          50,
+          27,
+          16,
+          15,
+          8,
+          4,
+          4,
+          4,
+          2,
+          0
+        ],
+        "mrr_at_10": 0.017848957054301638
+      },
+      "candidate": {
+        "hits_at_10": 337,
+        "hit_rate_at_10": 0.07899671823722457,
+        "first_hit_counts_rank_1_to_10": [
+          82,
+          39,
+          44,
+          39,
+          29,
+          30,
+          19,
+          22,
+          19,
+          14
+        ],
+        "mrr_at_10": 0.03415191361745511
+      },
+      "hit_rate_change_percentage_points": 4.852320675105485,
+      "mrr_at_10_delta": 0.01630295656315347,
+      "scored_queries": 4266,
+      "distinct_visitors": 1334,
+      "changed_rankings": 3900,
+      "changed_ranking_rate": 0.9142053445850914,
+      "visitor_bootstrap": {
+        "replicates": 2000,
+        "seed": 20261120,
+        "bit_generator": "NumPy PCG64",
+        "percentiles": [
+          2.5,
+          97.5
+        ],
+        "quantile_method": "linear",
+        "visitors": 1334,
+        "hit_rate_delta_95_percentile": [
+          0.03891012834843548,
+          0.05912756265646072
+        ],
+        "hit_rate_delta_95_percentage_points": [
+          3.8910128348435475,
+          5.912756265646072
+        ],
+        "mrr_at_10_delta_95_percentile": [
+          0.012547688967406172,
+          0.020343052653682286
+        ]
+      }
+    },
+    "empty": {
+      "both_hit": 4,
+      "candidate_only_gained": 185,
+      "baseline_only_lost": 12,
+      "both_missed": 3468,
+      "net_hits": 173,
+      "gained_by_candidate_rank_1_to_10": [
+        33,
+        15,
+        28,
+        25,
+        16,
+        16,
+        15,
+        15,
+        15,
+        7
+      ],
+      "lost_by_baseline_rank_1_to_10": [
+        3,
+        2,
+        1,
+        2,
+        1,
+        0,
+        2,
+        1,
+        0,
+        0
+      ],
+      "baseline": {
+        "hits_at_10": 16,
+        "hit_rate_at_10": 0.004360861270100845,
+        "first_hit_counts_rank_1_to_10": [
+          3,
+          4,
+          3,
+          2,
+          1,
+          0,
+          2,
+          1,
+          0,
+          0
+        ],
+        "mrr_at_10": 0.0019380524082077638
+      },
+      "candidate": {
+        "hits_at_10": 189,
+        "hit_rate_at_10": 0.05151267375306623,
+        "first_hit_counts_rank_1_to_10": [
+          35,
+          15,
+          28,
+          25,
+          17,
+          16,
+          15,
+          15,
+          15,
+          8
+        ],
+        "mrr_at_10": 0.019251709950810523
+      },
+      "hit_rate_change_percentage_points": 4.715181248296538,
+      "mrr_at_10_delta": 0.017313657542602758,
+      "scored_queries": 3669,
+      "distinct_visitors": 1205,
+      "changed_rankings": 3403,
+      "changed_ranking_rate": 0.9275006813845734,
+      "visitor_bootstrap": {
+        "replicates": 2000,
+        "seed": 20261120,
+        "bit_generator": "NumPy PCG64",
+        "percentiles": [
+          2.5,
+          97.5
+        ],
+        "quantile_method": "linear",
+        "visitors": 1205,
+        "hit_rate_delta_95_percentile": [
+          0.03728859425629551,
+          0.0590472088257111
+        ],
+        "hit_rate_delta_95_percentage_points": [
+          3.7288594256295506,
+          5.90472088257111
+        ],
+        "mrr_at_10_delta_95_percentile": [
+          0.013212473960200706,
+          0.021934027550693968
+        ]
+      }
+    },
+    "short": {
+      "both_hit": 82,
+      "candidate_only_gained": 37,
+      "baseline_only_lost": 3,
+      "both_missed": 387,
+      "net_hits": 34,
+      "gained_by_candidate_rank_1_to_10": [
+        0,
+        3,
+        3,
+        1,
+        6,
+        10,
+        2,
+        4,
+        2,
+        6
+      ],
+      "lost_by_baseline_rank_1_to_10": [
+        0,
+        2,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline": {
+        "hits_at_10": 85,
+        "hit_rate_at_10": 0.16699410609037327,
+        "first_hit_counts_rank_1_to_10": [
+          41,
+          16,
+          10,
+          9,
+          5,
+          1,
+          1,
+          1,
+          1,
+          0
+        ],
+        "mrr_at_10": 0.11027302210995728
+      },
+      "candidate": {
+        "hits_at_10": 119,
+        "hit_rate_at_10": 0.2337917485265226,
+        "first_hit_counts_rank_1_to_10": [
+          41,
+          17,
+          13,
+          10,
+          10,
+          11,
+          3,
+          5,
+          3,
+          6
+        ],
+        "mrr_at_10": 0.12210917765927588
+      },
+      "hit_rate_change_percentage_points": 6.679764243614931,
+      "mrr_at_10_delta": 0.011836155549318605,
+      "scored_queries": 509,
+      "distinct_visitors": 285,
+      "changed_rankings": 497,
+      "changed_ranking_rate": 0.9764243614931237,
+      "visitor_bootstrap": {
+        "replicates": 2000,
+        "seed": 20261120,
+        "bit_generator": "NumPy PCG64",
+        "percentiles": [
+          2.5,
+          97.5
+        ],
+        "quantile_method": "linear",
+        "visitors": 285,
+        "hit_rate_delta_95_percentile": [
+          0.0425531914893617,
+          0.09234000559249587
+        ],
+        "hit_rate_delta_95_percentage_points": [
+          4.25531914893617,
+          9.234000559249587
+        ],
+        "mrr_at_10_delta_95_percentile": [
+          0.0061009407385004,
+          0.017696151874783378
+        ]
+      }
+    },
+    "full": {
+      "both_hit": 29,
+      "candidate_only_gained": 0,
+      "baseline_only_lost": 0,
+      "both_missed": 59,
+      "net_hits": 0,
+      "gained_by_candidate_rank_1_to_10": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "lost_by_baseline_rank_1_to_10": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline": {
+        "hits_at_10": 29,
+        "hit_rate_at_10": 0.32954545454545453,
+        "first_hit_counts_rank_1_to_10": [
+          6,
+          7,
+          3,
+          4,
+          2,
+          3,
+          1,
+          2,
+          1,
+          0
+        ],
+        "mrr_at_10": 0.14663600288600287
+      },
+      "candidate": {
+        "hits_at_10": 29,
+        "hit_rate_at_10": 0.32954545454545453,
+        "first_hit_counts_rank_1_to_10": [
+          6,
+          7,
+          3,
+          4,
+          2,
+          3,
+          1,
+          2,
+          1,
+          0
+        ],
+        "mrr_at_10": 0.14663600288600287
+      },
+      "hit_rate_change_percentage_points": 0.0,
+      "mrr_at_10_delta": 0.0,
+      "scored_queries": 88,
+      "distinct_visitors": 65,
+      "changed_rankings": 0,
+      "changed_ranking_rate": 0.0,
+      "visitor_bootstrap": {
+        "replicates": 2000,
+        "seed": 20261120,
+        "bit_generator": "NumPy PCG64",
+        "percentiles": [
+          2.5,
+          97.5
+        ],
+        "quantile_method": "linear",
+        "visitors": 65,
+        "hit_rate_delta_95_percentile": [
+          0.0,
+          0.0
+        ],
+        "hit_rate_delta_95_percentage_points": [
+          0.0,
+          0.0
+        ],
+        "mrr_at_10_delta_95_percentile": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "existing_slots_on_scorable_by_source": {
+    "coadd": 2298,
+    "popular": 40362
+  },
+  "existing_scorable_ranks_and_sources_sha256": "306e239c174c65da20be23c2d220211e00e5e8990fda55f4be283f1b679d3468",
+  "all_category_and_original_rankings_sha256": "3c098ed260727e3c220867172ff28e659265c80d506092a0f04dbb3dbcbf3785",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
