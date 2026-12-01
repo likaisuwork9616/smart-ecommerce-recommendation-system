@@ -29,6 +29,8 @@
 
 單看商品頁，讓間接配對替換第十席，七月多猜中 5 人的下一件，八月少猜中 13 人。若原第十席是熱門補位才換，七月比原榜多猜中 14 人，八月多 4 人，兩月都保住原有命中。[商品頁為什麼沒猜中](#returning-product-page-misses) · [間接配對能找回多少人](#returning-product-page-indirect-pairs) · [不分來源換第十席](#returning-product-page-indirect-slot) · [只換熱門補位的第十席](#returning-product-page-indirect-fill-slot)
 
+**原本出不了榜的商品也有線索。** 若首看商品在訓練期沒有瀏覽紀錄，按查詢當時已知類別推薦同類熱門品，能讓七月 410 位回訪者中的 23 人、八月 329 位中的 11 人在前十名找到下一件。純熱門榜在這兩組均未猜中。[冷啟動的覆蓋與成效](#cold-product-category)
+
 這 18 次新增分別猜中 18 件不同商品。把沒猜中的也算進來，兩月共換入 1,164 件不同商品。最常入選的三件合計占了 123 次，三件都沒猜中。其中 110 次是共同中介商品數打平後，靠訓練期瀏覽量勝出。[新增命中的商品分布](#returning-product-page-fill-gain-concentration) · [全部換席的商品分布](#returning-product-page-fill-selection-distribution) · [三件商品為什麼反覆入選](#returning-product-page-fill-top-three-decisions)
 
 **新增首位命中。** 訪客上次看商品 303，距八月初約 43.86 天，回訪時又先看了它。兩榜原本都在第十名猜中，前移後都在第一名猜中。
@@ -508,6 +510,19 @@
 | 八月 | 5,045 | 846 | 927 → 931 | 4／0 |
 
 三個月都多猜中幾人，增幅以八月最小。六月只用五月資料產榜，但六月紀錄也曾用於七、八月的訓練。這是回溯性開發複驗，商品頁預設仍用原榜，換榜等獨立名冊。[六月訓練、名冊與核對方式](docs/PROJECT_PROGRESS.md#june-product-fill-replication) · [逐名次彙總](reports/mainline/recommendation_june_returning_product_page_fill_slot_20261201.json)
+
+<a id="cold-product-category"></a>
+
+### 首看商品沒有瀏覽訓練紀錄，知道類別能推薦什麼？
+
+在七、八月回訪者的兩步瀏覽回測裡，原商品頁共同瀏覽榜有 410 與 329 人查不到榜。用全站熱門補位可以全數列出十件，但兩月都是 0 人命中。改用查詢之前已公布的商品類別，先排訓練期的同類熱門，再用全站熱門補滿，分別新增 **23 人與 11 人**。34 次命中都出自同類推薦席位。
+
+| 開發月 | 原榜為空 | 查詢時已知類別 | 能列同類商品 | 同類優先命中率 | 相對全站熱門的成對 95% 區間 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 七月 | 410 人 | 333 | 330 | 23／410（5.61%） | +3.66 至 +8.05 個百分點 |
+| 八月 | 329 人 | 249 | 245 | 11／329（3.34%） | +1.52 至 +5.47 個百分點 |
+
+未取得類別、重看原商品及下一件不在訓練目錄的查詢都計入分母。這裡的類別來自歷史快照，無法證明即時庫存或線上點擊效果。這次先驗回訪者首看，接著要看更廣的商品頁瀏覽是否有同樣改善。[類別時點與逐人對照](docs/PROJECT_PROGRESS.md#cold-product-category) · [匿名彙總](reports/mainline/recommendation_cold_product_categories_20261201.json)
 
 <a id="returning-home-acceptance"></a>
 
