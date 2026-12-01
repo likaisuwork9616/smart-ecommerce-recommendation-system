@@ -89,6 +89,18 @@
 
 **正式換榜比什麼？** 主要基準已固定為現行購買頁的「共同購買、全站熱門補滿」。在已可查的商品目錄內，兩榜都須列滿十件；跨類候選的前十名命中率至少增加 1.00 個百分點，訪客成對 95% 區間下限大於零，MRR@10 至少增加 0.010，且第 1 名命中次數至少持平。目錄外另列。正式採用等獨立名冊，九月繼續封存。[跨類購買換榜規則](docs/PURCHASE_CROSS_CATEGORY_ACCEPTANCE.md) · [訓練與開發證據](docs/PROJECT_PROGRESS.md#purchase-cross-handoff)
 
+<a id="purchase-cross-served-gates"></a>
+
+**在現有商品頁能查到的範圍，直接對現行榜計分。** 每月只用月初前的資料產榜。兩榜在目錄內的 4,474、5,392、4,384 次查詢都列滿十件；下表的命中率與名次只計同筆交易還有其他商品的查詢。
+
+| 開發月 | 可評查詢 | 現行 → 跨類命中 | 新增／失去／淨增 | 命中率差及訪客成對 95% 區間（百分點） | 首位命中 | MRR@10 差 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 六月 | 1,360 | 39 → 92 | 71／18／+53 | +3.90［+1.87, +6.26］ | 12 → 27 | +0.02159 |
+| 七月 | 1,895 | 113 → 303 | 215／25／+190 | +10.03［+7.82, +12.27］ | 52 → 138 | +0.06151 |
+| 八月 | 1,396 | 112 → 215 | 120／17／+103 | +7.38［+5.08, +9.91］ | 58 → 109 | +0.04030 |
+
+三個開發月都通過五項檢查。八月對現行榜淨增 103 次；中午分組得到的 79 次用的是同類熱門基準。兩個數字對應不同的換榜決定。具備研究資料可執行 `python -m scripts.verify_purchase_cross_acceptance_development --check` 重建。[分月計分報告與首位、MRR 區間](reports/mainline/purchase_cross_served_development_20261201.json)
+
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
 
 公開的 63 張商品卡也可在「購買」模式切換這項對照。其中 13 張換了前十成員，50 張的商品、名次與來源都相同。126 張榜、1,260 席已逐席對回訓練榜；照常從回放進入商品時，也能回到原榜同一席。`python -m scripts.verify_public_purchase_comparison --public-only` 可用版本庫內的公開卡片核對。[公開匿名榜與訓練榜核對結果](reports/mainline/public_purchase_comparison_verification_20261201.json)

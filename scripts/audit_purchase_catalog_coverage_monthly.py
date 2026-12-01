@@ -14,21 +14,28 @@ from scripts.verify_purchase_category_to_item import PUBLISHED, PERIODS, TRAIN_S
 OUTPUT = ROOT / 'reports/mainline/purchase_catalog_coverage_monthly_20261201.json'
 
 
-def month_result(db, month, archive):
-    role, start, end = PERIODS[month]
+def training_registry(db, cutoff):
+    """Return the exact serving population and the separately reproducible membership digest."""
     # Every item in a training view session contributes positive browse support, including singletons.
     browse = {i for i, in db.execute("""
         SELECT DISTINCT i FROM qualified WHERE role='train' AND e='view' AND t>=? AND t<?
-    """, (TRAIN_START, start))}
+    """, (TRAIN_START, cutoff))}
     baskets = {i for i, in db.execute("""
         SELECT DISTINCT i FROM qualified WHERE role='train' AND e IN ('addtocart','transaction') AND t>=? AND t<?
-    """, (TRAIN_START, start))}
-    if month == '2015-08' and browse != set(read_counts(ROOT / SUPPORT, 'support')):
+    """, (TRAIN_START, cutoff))}
+    if cutoff == PERIODS['2015-08'][1] and browse != set(read_counts(ROOT / SUPPORT, 'support')):
         raise ValueError('August training view IDs differ from the released serving catalog')
     registry = browse | baskets
     catalog_hash = sha256()
     for item in sorted(registry, key=int):
         digest_row(catalog_hash, [item, item in browse, item in baskets])
+    return registry, {'browse': len(browse), 'basket': len(baskets), 'union': len(registry),
+                      'ids_and_membership_sha256': catalog_hash.hexdigest()}
+
+
+def month_result(db, month, archive):
+    role, start, end = PERIODS[month]
+    registry, catalog_summary = training_registry(db, start)
     buy, popular, same, cross, fit_digest = train(orders(db, 'train', TRAIN_START, start),
                                                  lambda i: raw_category(db, i, start))
     if fit_digest != archive['training']['qualified_direction_support_and_target_purchase_counts_sha256']:
@@ -77,8 +84,7 @@ def month_result(db, month, archive):
     fields = ('all_opportunities', 'scored', 'known_seed_category', 'has_cross_seats', 'baseline_hits', 'candidate_hits',
               'gained', 'lost', 'both_hit', 'both_missed')
     return {'training_utc_ms': [TRAIN_START, start], 'development_utc_ms': [start, end],
-            'training_catalog': {'browse': len(browse), 'basket': len(baskets), 'union': len(registry),
-                                 'ids_and_membership_sha256': catalog_hash.hexdigest()},
+            'training_catalog': catalog_summary,
             'frozen_three_list_sha256': previous.hexdigest(), 'frozen_category_and_cross_sha256': digest.hexdigest(),
             'scorable_queries': totals['scored'], 'scorable_visitors': len(set.union(*visitors.values())),
             'groups': {k: {**{name: z[name] for name in fields}, 'scored_visitors': len(visitors[k]),

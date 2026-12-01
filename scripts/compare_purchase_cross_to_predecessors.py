@@ -71,7 +71,7 @@ def validate(summary, original, cross):
         raise ValueError('A frozen original list, source, target, paired score or recovered cohort differs')
 
 
-def month_result(db, month, original, cross_archive):
+def month_result(db, month, original, cross_archive, *, observe=None):
     role, start, end = PERIODS[month]
     buys, popular, same, cross, training_hash = train(orders(db, 'train', TRAIN_START, start),
                                                       lambda item: raw_category(db, item, start))
@@ -93,7 +93,10 @@ def month_result(db, month, original, cross_archive):
                 CROSS: raw_rank(seed, [top, ('cross_category', cross.get(category, ())), local, fallback]),
             }
             targets = set(items) - {seed}
-            accum.add([int(visitor), int(transaction), int(seed)], when, targets or None, category, rankings)
+            key = [int(visitor), int(transaction), int(seed)]
+            accum.add(key, when, targets or None, category, rankings)
+            if observe is not None:
+                observe(key, when, targets or None, rankings)
     summary = accum.report()
     validate(summary, original, cross_archive)
     return {'training_utc_ms_start_inclusive_end_exclusive': [TRAIN_START, start],
