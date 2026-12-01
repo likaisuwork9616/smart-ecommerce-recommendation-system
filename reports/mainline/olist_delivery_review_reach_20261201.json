@@ -1,0 +1,173 @@
+{
+  "role": "Retrospective reach and elapsed time; three previously inspected Olist approval months. Pooled counts are across disjoint orders; monthly rates have their own denominators.",
+  "definitions": {
+    "observable": "Same original known low star and strictly subsequent to eligible delivery.",
+    "timing": "Recorded first visible answer minus recorded delivery. Fixed bands (0,1], (1,24], (24,72], (72,infinity) hours; order-weighted quartiles and median.",
+    "late": "Delivery on a calendar date after the promised date. Denominator for group low fractions includes only 1-2 and 4-5, separate from all opportunities.",
+    "limitation": "No committed promise history, ingestion receipt, customer contact or intervention effect."
+  },
+  "months": {
+    "2017-12": {
+      "approval_known_low": 935,
+      "low_by_exclusive_delivery_state": {
+        "no_delivery_timestamp": 128,
+        "delivery_before_approval": 0,
+        "delivery_at_or_after_h60": 14,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 238,
+        "eligible_at_delivery": 555
+      },
+      "known_low_observable_at_delivery": 555,
+      "observable_fraction_of_original_low": 0.5935828877005348,
+      "future_low_answer_timing": {
+        "low_orders": 555,
+        "hours_p25": 28.53402777777778,
+        "hours_median": 45.775,
+        "hours_p75": 88.88541666666666,
+        "answer_time_bands": {
+          "up_to_1_hour": 0,
+          "over_1_to_24_hours": 26,
+          "over_24_to_72_hours": 311,
+          "over_72_hours": 218
+        }
+      },
+      "calendar_promise_bands": {
+        "early_or_promised_day": {
+          "delivery_opportunities": 5218,
+          "low_and_high_orders": 4727,
+          "low_orders": 518,
+          "low_fraction_among_known_binary": 0.10958324518722234
+        },
+        "after_promised_day": {
+          "delivery_opportunities": 140,
+          "low_and_high_orders": 110,
+          "low_orders": 37,
+          "low_fraction_among_known_binary": 0.33636363636363636
+        }
+      }
+    },
+    "2018-02": {
+      "approval_known_low": 1361,
+      "low_by_exclusive_delivery_state": {
+        "no_delivery_timestamp": 128,
+        "delivery_before_approval": 0,
+        "delivery_at_or_after_h60": 40,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 555,
+        "eligible_at_delivery": 638
+      },
+      "known_low_observable_at_delivery": 638,
+      "observable_fraction_of_original_low": 0.46877296105804556,
+      "future_low_answer_timing": {
+        "low_orders": 638,
+        "hours_p25": 29.457708333333333,
+        "hours_median": 46.85,
+        "hours_p75": 85.81118055555555,
+        "answer_time_bands": {
+          "up_to_1_hour": 1,
+          "over_1_to_24_hours": 33,
+          "over_24_to_72_hours": 354,
+          "over_72_hours": 250
+        }
+      },
+      "calendar_promise_bands": {
+        "early_or_promised_day": {
+          "delivery_opportunities": 5600,
+          "low_and_high_orders": 5020,
+          "low_orders": 593,
+          "low_fraction_among_known_binary": 0.11812749003984063
+        },
+        "after_promised_day": {
+          "delivery_opportunities": 202,
+          "low_and_high_orders": 149,
+          "low_orders": 45,
+          "low_fraction_among_known_binary": 0.30201342281879195
+        }
+      }
+    },
+    "2018-04": {
+      "approval_known_low": 870,
+      "low_by_exclusive_delivery_state": {
+        "no_delivery_timestamp": 95,
+        "delivery_before_approval": 2,
+        "delivery_at_or_after_h60": 12,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 147,
+        "eligible_at_delivery": 614
+      },
+      "known_low_observable_at_delivery": 614,
+      "observable_fraction_of_original_low": 0.7057471264367816,
+      "future_low_answer_timing": {
+        "low_orders": 614,
+        "hours_p25": 30.25888888888889,
+        "hours_median": 49.8575,
+        "hours_p75": 85.77333333333334,
+        "answer_time_bands": {
+          "up_to_1_hour": 0,
+          "over_1_to_24_hours": 17,
+          "over_24_to_72_hours": 361,
+          "over_72_hours": 236
+        }
+      },
+      "calendar_promise_bands": {
+        "early_or_promised_day": {
+          "delivery_opportunities": 6312,
+          "low_and_high_orders": 5798,
+          "low_orders": 587,
+          "low_fraction_among_known_binary": 0.10124180751983443
+        },
+        "after_promised_day": {
+          "delivery_opportunities": 106,
+          "low_and_high_orders": 80,
+          "low_orders": 27,
+          "low_fraction_among_known_binary": 0.3375
+        }
+      }
+    }
+  },
+  "all_three_months": {
+    "approval_known_low": 3166,
+    "low_by_exclusive_delivery_state": {
+      "no_delivery_timestamp": 351,
+      "delivery_before_approval": 2,
+      "delivery_at_or_after_h60": 66,
+      "no_promised_date": 0,
+      "unpositionable_answer_clock": 0,
+      "answer_at_or_before_delivery": 940,
+      "eligible_at_delivery": 1807
+    },
+    "known_low_observable_at_delivery": 1807,
+    "observable_fraction_of_original_low": 0.5707517372078332,
+    "future_low_answer_timing": {
+      "low_orders": 1807,
+      "hours_p25": 29.28625,
+      "hours_median": 47.52027777777778,
+      "hours_p75": 86.36777777777777,
+      "answer_time_bands": {
+        "up_to_1_hour": 1,
+        "over_1_to_24_hours": 76,
+        "over_24_to_72_hours": 1026,
+        "over_72_hours": 704
+      }
+    },
+    "calendar_promise_bands": {
+      "early_or_promised_day": {
+        "delivery_opportunities": 17130,
+        "low_and_high_orders": 15545,
+        "low_orders": 1698,
+        "low_fraction_among_known_binary": 0.10923126407204889
+      },
+      "after_promised_day": {
+        "delivery_opportunities": 448,
+        "low_and_high_orders": 339,
+        "low_orders": 109,
+        "low_fraction_among_known_binary": 0.3215339233038348
+      }
+    }
+  },
+  "fits": 0,
+  "holdout_orders_scored": 0
+}
