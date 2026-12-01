@@ -562,6 +562,8 @@
 
 冷組兩種補位都有十席，表中的差來自排序。暖組的原榜也已有十席，少數原本靠熱門補位猜中的查詢會失去命中。兩月都是開發回測，現行商品推薦仍沿用原榜。[四種政策的命中、覆蓋與 MRR](docs/PROJECT_PROGRESS.md#single-product-category-fill) · [開發報告](reports/mainline/recommendation_single_product_category_fill_20261201.json)
 
+商品類別多久更新一次，也會影響結果。把查詢商品的類別固定在月初，其餘排名規則相同，六月、七月、八月分別少猜中 317、14、79 次。單看冷商品，三個月都以查詢前已知的最新類別較準。[月初快照與當時類別的成對比較](docs/PROJECT_PROGRESS.md#monthly-category-snapshot)
+
 <a id="returning-home-acceptance"></a>
 
 ### 回訪者首頁什麼時候才換榜？
