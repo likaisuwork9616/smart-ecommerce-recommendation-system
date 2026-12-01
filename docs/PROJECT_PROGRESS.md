@@ -4,6 +4,29 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="returning-product-fill-decision-outcomes"></a>
+
+## 2026-12-01｜全部第十席換位的決勝原因和命中
+
+固定七、八月各自月初前的訓練榜，重播七月 5,110 人及八月 5,045 人。原第十席由熱門榜補位且實際換入間接候選時，每人當月計一次。依決勝條件逐筆分組，表中每格依序為「換席／整榜新增命中／擠掉原有命中」。本次每組換入商品命中的次數都等於整榜新增。
+
+| 最後的決勝條件 | 七月 | 八月 | 合計 |
+| --- | ---: | ---: | ---: |
+| 唯一合格候選 | 27／2／0 | 20／1／0 | 47／3／0 |
+| 中介數單獨領先 | 188／4／0 | 155／2／0 | 343／6／0 |
+| 中介數打平，熱門度決勝 | 773／8／0 | 660／1／0 | 1,433／9／0 |
+| 連熱門度也打平，商品編號決勝 | 10／0／0 | 11／0／0 | 21／0／0 |
+| **合計** | **998／14／0** | **846／4／0** | **1,844／18／0** |
+
+熱門度決定了 77.71% 的換席（1,433／1,844），貢獻 50% 的新增（9／18）。只看換入時的成功率，唯一候選最高（3／47），但樣本小，其他候選較多的商品頁也無法直接套用這個條件。這些是現行排序下的觀察，要比較另一種同分排序仍需重排後逐人計分。商品頁繼續使用原榜，正式驗收待獨立名冊，九月封存。[首頁摘要](../README.md#returning-product-fill-decision-outcomes) · [各組的換入命中、增失、淨增與比率](../reports/mainline/recommendation_returning_product_page_fill_decision_outcomes_20261201.json)
+
+在專案根目錄以開發資料重跑，程式會與既有名冊指紋及逐月換席總數核對。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.evaluate_returning_product_page_fill_decision_outcomes --check
+.\.venv\Scripts\python.exe -B -m unittest tests.test_evaluate_returning_product_page_fill_decision_outcomes
+```
+
 <a id="returning-product-page-fill-top-three-decisions"></a>
 
 ## 2026-12-01｜三件最常換入商品的首看來源與決勝原因

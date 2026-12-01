@@ -1,0 +1,243 @@
+{
+  "role": "July and August 2015 development attribution for all changed popularity-filled tenth seats",
+  "fill_reference": "reports/mainline/recommendation_returning_product_page_indirect_fill_slot_20261130.json",
+  "selection_reference": "reports/mainline/recommendation_returning_product_page_fill_selection_distribution_20261130.json",
+  "rules": {
+    "population": "Each eligible visitor contributes at most one changed popularity-filled tenth seat per month. Pooling adds visitor-months. Direct tenths, empty lists and unchanged fills are outside the subgroup denominator.",
+    "decision": "Only eligible candidate, then unique maximum distinct common neighbor count among multiple candidates, then unique highest training view count among tied leaders, then smallest numeric item ID as the final tiebreaker. Assign exactly one deciding rule to each actual replacement.",
+    "outcome": "inserted_hits counts the inserted product appearing in the next-view target set. gains count an original top-ten miss becoming a hit; losses count an original top-ten hit becoming a miss. net is gains minus losses.",
+    "rates": "inserted_hit_rate, gain_rate and loss_rate divide by selected in the same group. share_of_selections and share_of_gains divide by the total selections and total gains in the same month or pooled period. A zero denominator produces null."
+  },
+  "months": {
+    "2015-07": {
+      "total": {
+        "selected": 998,
+        "inserted_hits": 14,
+        "gains": 14,
+        "losses": 0,
+        "net": 14,
+        "share_of_selections": 1.0,
+        "share_of_gains": 1.0,
+        "inserted_hit_rate": 0.014028056112224449,
+        "gain_rate": 0.014028056112224449,
+        "loss_rate": 0.0
+      },
+      "by_deciding_rule": {
+        "only_candidate": {
+          "selected": 27,
+          "inserted_hits": 2,
+          "gains": 2,
+          "losses": 0,
+          "net": 2,
+          "share_of_selections": 0.027054108216432865,
+          "share_of_gains": 0.14285714285714285,
+          "inserted_hit_rate": 0.07407407407407407,
+          "gain_rate": 0.07407407407407407,
+          "loss_rate": 0.0
+        },
+        "bridge_count": {
+          "selected": 188,
+          "inserted_hits": 4,
+          "gains": 4,
+          "losses": 0,
+          "net": 4,
+          "share_of_selections": 0.18837675350701402,
+          "share_of_gains": 0.2857142857142857,
+          "inserted_hit_rate": 0.02127659574468085,
+          "gain_rate": 0.02127659574468085,
+          "loss_rate": 0.0
+        },
+        "popularity": {
+          "selected": 773,
+          "inserted_hits": 8,
+          "gains": 8,
+          "losses": 0,
+          "net": 8,
+          "share_of_selections": 0.7745490981963928,
+          "share_of_gains": 0.5714285714285714,
+          "inserted_hit_rate": 0.01034928848641656,
+          "gain_rate": 0.01034928848641656,
+          "loss_rate": 0.0
+        },
+        "numeric_id": {
+          "selected": 10,
+          "inserted_hits": 0,
+          "gains": 0,
+          "losses": 0,
+          "net": 0,
+          "share_of_selections": 0.01002004008016032,
+          "share_of_gains": 0.0,
+          "inserted_hit_rate": 0.0,
+          "gain_rate": 0.0,
+          "loss_rate": 0.0
+        }
+      },
+      "eligible_visitors": 5110,
+      "eligible_two_view_roster_sha256": "a6cf38d79b2c95d39320dc935cdd8a77031f6d213374a55abdbe9092fa32d9fb",
+      "three_rank_tens_and_first_hits_sha256": "6934976b4551884cbbe2411ac72332a91c09fe2e7f3106267b16f84b26b4b888",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-07-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-07-01T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ]
+      }
+    },
+    "2015-08": {
+      "total": {
+        "selected": 846,
+        "inserted_hits": 4,
+        "gains": 4,
+        "losses": 0,
+        "net": 4,
+        "share_of_selections": 1.0,
+        "share_of_gains": 1.0,
+        "inserted_hit_rate": 0.004728132387706856,
+        "gain_rate": 0.004728132387706856,
+        "loss_rate": 0.0
+      },
+      "by_deciding_rule": {
+        "only_candidate": {
+          "selected": 20,
+          "inserted_hits": 1,
+          "gains": 1,
+          "losses": 0,
+          "net": 1,
+          "share_of_selections": 0.02364066193853428,
+          "share_of_gains": 0.25,
+          "inserted_hit_rate": 0.05,
+          "gain_rate": 0.05,
+          "loss_rate": 0.0
+        },
+        "bridge_count": {
+          "selected": 155,
+          "inserted_hits": 2,
+          "gains": 2,
+          "losses": 0,
+          "net": 2,
+          "share_of_selections": 0.18321513002364065,
+          "share_of_gains": 0.5,
+          "inserted_hit_rate": 0.012903225806451613,
+          "gain_rate": 0.012903225806451613,
+          "loss_rate": 0.0
+        },
+        "popularity": {
+          "selected": 660,
+          "inserted_hits": 1,
+          "gains": 1,
+          "losses": 0,
+          "net": 1,
+          "share_of_selections": 0.7801418439716312,
+          "share_of_gains": 0.25,
+          "inserted_hit_rate": 0.0015151515151515152,
+          "gain_rate": 0.0015151515151515152,
+          "loss_rate": 0.0
+        },
+        "numeric_id": {
+          "selected": 11,
+          "inserted_hits": 0,
+          "gains": 0,
+          "losses": 0,
+          "net": 0,
+          "share_of_selections": 0.013002364066193853,
+          "share_of_gains": 0.0,
+          "inserted_hit_rate": 0.0,
+          "gain_rate": 0.0,
+          "loss_rate": 0.0
+        }
+      },
+      "eligible_visitors": 5045,
+      "eligible_two_view_roster_sha256": "b26f29141d0d6440606125864eefdb35e776a46f56724f1641216145f105e470",
+      "three_rank_tens_and_first_hits_sha256": "83b8af1e3e4904f92f2a3f07603d76d35f9898f8711623ec7772050fcf9fabeb",
+      "utc_windows_start_inclusive_end_exclusive": {
+        "warmup": [
+          "2015-05-03T00:00:00Z",
+          "2015-05-04T00:00:00Z"
+        ],
+        "train": [
+          "2015-05-04T00:00:00Z",
+          "2015-08-01T00:00:00Z"
+        ],
+        "validation": [
+          "2015-08-01T00:00:00Z",
+          "2015-09-01T00:00:00Z"
+        ]
+      }
+    }
+  },
+  "pooled_visitor_months": {
+    "total": {
+      "selected": 1844,
+      "inserted_hits": 18,
+      "gains": 18,
+      "losses": 0,
+      "net": 18,
+      "share_of_selections": 1.0,
+      "share_of_gains": 1.0,
+      "inserted_hit_rate": 0.009761388286334056,
+      "gain_rate": 0.009761388286334056,
+      "loss_rate": 0.0
+    },
+    "by_deciding_rule": {
+      "only_candidate": {
+        "selected": 47,
+        "inserted_hits": 3,
+        "gains": 3,
+        "losses": 0,
+        "net": 3,
+        "share_of_selections": 0.0254880694143167,
+        "share_of_gains": 0.16666666666666666,
+        "inserted_hit_rate": 0.06382978723404255,
+        "gain_rate": 0.06382978723404255,
+        "loss_rate": 0.0
+      },
+      "bridge_count": {
+        "selected": 343,
+        "inserted_hits": 6,
+        "gains": 6,
+        "losses": 0,
+        "net": 6,
+        "share_of_selections": 0.18600867678958785,
+        "share_of_gains": 0.3333333333333333,
+        "inserted_hit_rate": 0.01749271137026239,
+        "gain_rate": 0.01749271137026239,
+        "loss_rate": 0.0
+      },
+      "popularity": {
+        "selected": 1433,
+        "inserted_hits": 9,
+        "gains": 9,
+        "losses": 0,
+        "net": 9,
+        "share_of_selections": 0.777114967462039,
+        "share_of_gains": 0.5,
+        "inserted_hit_rate": 0.00628053035589672,
+        "gain_rate": 0.00628053035589672,
+        "loss_rate": 0.0
+      },
+      "numeric_id": {
+        "selected": 21,
+        "inserted_hits": 0,
+        "gains": 0,
+        "losses": 0,
+        "net": 0,
+        "share_of_selections": 0.0113882863340564,
+        "share_of_gains": 0.0,
+        "inserted_hit_rate": 0.0,
+        "gain_rate": 0.0,
+        "loss_rate": 0.0
+      }
+    }
+  },
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_visitors": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}

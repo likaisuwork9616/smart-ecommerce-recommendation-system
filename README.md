@@ -475,7 +475,23 @@
 
 同一組「首看商品 → 換入商品」最多只出現 3 次。熱門度能在許多不同的商品頁把同一件候選推到第十席。例如八月首看 R073 時，1,549 件候選都只有 1 件共同中介。S012 憑訓練期的 1,002 次瀏覽勝出，這位訪客接著看了別件商品。
 
-目前商品頁沿用原榜。下一步可把全部 1,844 次換席按決勝原因分組，看 18 次新增命中分別出自哪一組，再判斷是否值得改同分規則。[逐月結果與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-fill-top-three-decisions) · [匿名首看商品與決勝明細](reports/mainline/recommendation_returning_product_page_fill_top_three_routes_20261201.csv)
+目前商品頁沿用原榜。[逐月結果與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-page-fill-top-three-decisions) · [匿名首看商品與決勝明細](reports/mainline/recommendation_returning_product_page_fill_top_three_routes_20261201.csv)
+
+<a id="returning-product-fill-decision-outcomes"></a>
+
+### 全部換席裡，熱門度決勝有猜中嗎？
+
+**有。七、八月共 1,844 次換席，其中 1,433 次由熱門度決勝，帶來 18 次新增命中的一半。** 這組每次換席的命中率為 0.63%，七月新增 8 次、八月 1 次。若遇到這類平手就保留原本的熱門補位，兩月合計會少掉 9 次新增。
+
+| 第十席怎麼決定 | 換席次數 | 七月新增 | 八月新增 | 兩月新增／換席 |
+| --- | ---: | ---: | ---: | ---: |
+| 只有一件合格候選 | 47 | 2 | 1 | 6.38% |
+| 共同中介商品數單獨領先 | 343 | 4 | 2 | 1.75% |
+| 中介數打平，由瀏覽量決勝 | 1,433 | 8 | 1 | 0.63% |
+| 中介數與瀏覽量皆平手，由商品編號決勝 | 21 | 0 | 0 | 0.00% |
+| **合計** | **1,844** | **14** | **4** | **0.98%** |
+
+四組都沒有擠掉原有命中。三件最常換入的商品雖然都沒猜中，但全部換席的結果支持保留熱門度這項候選規則，繼續用其他開發月份檢驗。[逐月分母與重跑方式](docs/PROJECT_PROGRESS.md#returning-product-fill-decision-outcomes) · [完整數字](reports/mainline/recommendation_returning_product_page_fill_decision_outcomes_20261201.json)
 
 <a id="returning-home-acceptance"></a>
 
