@@ -1,0 +1,23 @@
+{
+  "public_cards": 63,
+  "paired_lists": 126,
+  "checked_seats_with_rank_and_source": 1260,
+  "card_outcomes": {
+    "item_membership_changed": 13,
+    "order_only_changed": 0,
+    "sources_only_changed": 0,
+    "identical_items_order_sources": 50
+  },
+  "candidate_sources": {
+    "coadd": 49,
+    "cobuy": 27,
+    "popular": 554
+  },
+  "all_alias_rankings_and_sources_sha256": "4470a82a923f9a9a0cc79ae02a2e163da894e4a1648dc2f863d21c544a4e6d12",
+  "new_aliases": 0,
+  "training_cutoff_exclusive_utc": "2015-08-01T00:00:00Z",
+  "method": "Rebuild the established alias allocation from the original product, homepage, returning-home and rank-promotion releases. Independently construct both lists from the frozen basket model. Verify every slot against the same lists calculated using only the already-published product cards.",
+  "scope": "The 63 cards in the shared public catalog namespace. Each card counts once. These are training rankings, not visitor impressions or measured purchases.",
+  "new_fits": 0,
+  "reserved_test_ranked_queries": 0
+}

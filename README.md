@@ -5,6 +5,7 @@
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
+| 商品頁比較購買補位 | [商品 11 的兩張購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&compare=coadd)會保留前八席，第 9、10 名從熱門購買的 20、21 換成共同加購的 02、39。切到[商品 B](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=B&mode=purchase&compare=coadd)，可看全靠熱門、兩榜相同的情況。 |
 | 模型成效與代價 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個商業 SQL 查詢](sql/03_business_analysis.sql)、[Olist 品類與訂單圖表](docs/STAGE3_BUSINESS_ANALYSIS.md)及 [RFM 顧客跨年分群](docs/STAGE6_UCI_RFM_TEMPORAL_V1.md)。 |
 | 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
@@ -66,6 +67,8 @@
 先將商品合到類別層級，六月、七月、八月三榜全漏的查詢中，分別有 **47、346、315 次**的目標只能透過不同類別的共同購買關係接上。八月的 315 次占當月全漏查詢的四分之一。類別能連上，只代表有線索；對應商品能否擠進前十，仍要逐筆排榜。[可連條件、重疊與完整分母](docs/PROJECT_PROGRESS.md#category-reach)
 
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
+
+公開的 63 張商品卡也可在「購買」模式切換這項對照。其中 13 張換了前十成員，50 張的商品、名次與來源都相同。126 張榜、1,260 席已逐席對回訓練榜；照常從回放進入商品時，也能回到原榜同一席。`python -m scripts.verify_public_purchase_comparison --public-only` 可用版本庫內的公開卡片核對。[公開匿名榜與訓練榜核對結果](reports/mainline/public_purchase_comparison_verification_20261201.json)
 
 <a id="returning-home-promotion-figure"></a>
 

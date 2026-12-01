@@ -83,21 +83,35 @@
         </div>
         <p class="message" id="message" role="status">正在載入匿名排行榜…</p>
         <div id="ranking-content" hidden>
-          <div class="mix">
-            <div class="mix-labels">
-              <span class="mix-shared" id="shared-count"></span>
-              <span class="mix-popular" id="popular-count"></span>
-            </div>
-            <div class="mix-track" id="mix-track" aria-hidden="true"></div>
+          <div class="purchase-compare-action" id="purchase-compare-action" hidden>
+            <button type="button" id="purchase-compare-toggle" aria-pressed="false" aria-controls="purchase-comparison">比較共同加購補位</button>
           </div>
-          <table class="ranking">
-            <caption class="sr-only" id="ranking-caption"></caption>
-            <thead>
-              <tr><th scope="col">名次</th><th scope="col">匿名商品</th><th scope="col">推薦來源</th></tr>
-            </thead>
-            <tbody id="ranking-rows"></tbody>
-          </table>
-          <p class="ranking-note" id="ranking-note"></p>
+          <div id="single-ranking">
+            <div class="mix">
+              <div class="mix-labels">
+                <span class="mix-shared" id="shared-count"></span>
+                <span class="mix-popular" id="popular-count"></span>
+              </div>
+              <div class="mix-track" id="mix-track" aria-hidden="true"></div>
+            </div>
+            <table class="ranking">
+              <caption class="sr-only" id="ranking-caption"></caption>
+              <thead>
+                <tr><th scope="col">名次</th><th scope="col">匿名商品</th><th scope="col">推薦來源</th></tr>
+              </thead>
+              <tbody id="ranking-rows"></tbody>
+            </table>
+            <p class="ranking-note" id="ranking-note"></p>
+          </div>
+          <section id="purchase-comparison" aria-label="兩張購買榜" hidden>
+            <p class="purchase-compare-summary" id="purchase-compare-summary"></p>
+            <table class="ranking recency-ranking purchase-compare-table">
+              <caption class="sr-only">每列並排顯示兩榜在同一名次的商品與推薦來源。</caption>
+              <thead><tr><th scope="col">名次</th><th scope="col">原購買榜</th><th scope="col">共同加購補位榜</th></tr></thead>
+              <tbody id="purchase-compare-rows"></tbody>
+            </table>
+            <p class="ranking-note">兩榜先保留共同購買的原名次。右榜接著放入至少兩位訪客曾在各自一次造訪中一起加購的商品，再以熱門購買補滿。</p>
+          </section>
         </div>
         <p class="sr-only" id="announcement" role="status" aria-atomic="true"></p>
         <noscript><p class="message">啟用 JavaScript 後即可切換榜單，也可以直接查看八月成效圖。</p></noscript>

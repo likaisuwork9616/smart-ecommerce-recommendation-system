@@ -106,21 +106,28 @@ def encode_cases(selected, aliases):
     return cases
 
 
-def export(*, products=False):
-    inputs = load_product_inputs(SOURCE_RECEIPT)
+def promotion_snapshot_with_aliases(*, products=False, product_inputs=None):
+    """Return the historical snapshot and its one-to-one training-item alias bindings."""
+    inputs = load_product_inputs(SOURCE_RECEIPT) if product_inputs is None else product_inputs
     _, _, model, baskets = inputs
     returning_cards, aliases = snapshot_with_aliases(products=True, product_inputs=inputs)
     if returning_cards != json.loads(PRODUCT_OUTPUT.read_bytes()):
         raise ValueError("Existing returning-home product aliases differ from the public snapshot")
     cases = encode_cases(select_cases(model), aliases)
     if not products:
-        return cases
+        return cases, aliases
     if cases != json.loads(OUTPUT.read_bytes()):
         raise ValueError("Promotion seats or aliases differ from the published August cases")
     seats = {item for case in cases.values() for arm in ARMS
              for stage in ("before", "after") for item in case[arm][stage]}
     home_cards = json.loads(HOMEPAGE_PRODUCTS.read_bytes())
-    return cards_for_seeds(seats - home_cards.keys() - returning_cards.keys(), aliases, model, baskets)
+    cards = cards_for_seeds(seats - home_cards.keys() - returning_cards.keys(), aliases, model, baskets)
+    return cards, aliases
+
+
+def export(*, products=False):
+    snapshot, _ = promotion_snapshot_with_aliases(products=products)
+    return snapshot
 
 
 def main():

@@ -27,6 +27,7 @@ const params = new URLSearchParams(window.location.search);
 const isProduct = params.has("item");
 const from = params.get("from");
 let selectedMode = [params.get("mode"), from, "browse"].find((mode) => Object.hasOwn(modeInfo, mode));
+let comparePurchase = selectedMode === "purchase" && params.get("compare") === "coadd";
 const originMode = Object.hasOwn(modeInfo, from) ? from : selectedMode;
 const productOrigin = ["home-first-view", "returning-home", "returning-promotion", "view-to-cart"].includes(from) ? from : originMode;
 let selectedKey = isProduct ? params.get("item") :
@@ -104,6 +105,57 @@ function make(tag, className, text) {
   return node;
 }
 
+function purchaseWithCoadd(seed, purchase, cart) {
+  const used = new Set([seed]);
+  const result = [];
+  for (const [rows, wanted] of [[purchase, "cobuy"], [cart, "coadd"], [purchase, "popular"]]) {
+    for (const [item, source] of rows) {
+      if (result.length === 10) return result;
+      if (source !== wanted || used.has(item)) continue;
+      used.add(item);
+      result.push([item, source]);
+    }
+  }
+  return result;
+}
+
+function renderPurchaseComparison(item, rankings) {
+  const available = selectedMode === "purchase" && /^(?:[0-9]+|A|B)$/.test(item);
+  const active = available && comparePurchase;
+  element("purchase-compare-action").hidden = !available;
+  const toggle = element("purchase-compare-toggle");
+  toggle.setAttribute("aria-pressed", String(active));
+  element("single-ranking").hidden = active;
+  element("purchase-comparison").hidden = !active;
+  if (!active) return;
+
+  const original = rankings.purchase;
+  const candidate = purchaseWithCoadd(item, original, rankings.cart);
+  const originalItems = new Set(original.map(([id]) => id));
+  const newItems = candidate.filter(([id]) => !originalItems.has(id)).length;
+  const coadd = candidate.filter(([, source]) => source === "coadd").length;
+  const same = original.every(([id, source], i) => candidate[i][0] === id && candidate[i][1] === source);
+  const summary = same ? "兩榜十席的商品、名次與來源完全相同。"
+    : `右榜有 ${coadd} 席來自直接共同加購配對，${newItems} 件商品原本沒有進入前十名。`;
+  element("purchase-compare-summary").textContent = summary;
+  const body = document.createDocumentFragment();
+  original.forEach((slot, i) => {
+    const row = document.createElement("tr");
+    const rank = make("th", "rank-number", String(i + 1).padStart(2, "0"));
+    rank.scope = "row";
+    row.append(rank);
+    for (const [id, source] of [slot, candidate[i]]) {
+      const cell = row.insertCell();
+      cell.append(make("span", "rank-item", "商品 " + id),
+        make("span", "source " + source, source === "popular" ? "熱門購買" : sourceLabels[source]));
+    }
+    body.append(row);
+  });
+  element("purchase-compare-rows").replaceChildren(body);
+  element("ranking-title").textContent = "購買補位對照";
+  element("announcement").textContent = "商品 " + item + " 的兩張購買榜已顯示。" + summary;
+}
+
 function render() {
   const mode = modeInfo[selectedMode];
   const { item, rankings } = entries[selectedKey];
@@ -153,6 +205,7 @@ function render() {
   }
   element("ranking-note").textContent = note;
   element("announcement").textContent = product + "的" + mode.title + "已顯示，" + note;
+  renderPurchaseComparison(item, rankings);
 }
 
 function syncAddress() {
@@ -163,8 +216,15 @@ function syncAddress() {
     url.searchParams.set("case", selectedKey);
   }
   url.searchParams.set("mode", selectedMode);
+  if (selectedMode === "purchase" && comparePurchase) url.searchParams.set("compare", "coadd");
+  else url.searchParams.delete("compare");
   window.history.replaceState(null, "", url);
 }
+element("purchase-compare-toggle").addEventListener("click", () => {
+  comparePurchase = !comparePurchase;
+  render();
+  syncAddress();
+});
 
 for (const button of caseButtons) {
   button.addEventListener("click", () => {
@@ -175,6 +235,7 @@ for (const button of caseButtons) {
 }
 for (const button of modeButtons) {
   button.addEventListener("click", () => {
+    if (selectedMode !== button.dataset.mode) comparePurchase = false;
     selectedMode = button.dataset.mode;
     render();
     syncAddress();
@@ -191,11 +252,12 @@ async function load() {
   try {
     const extraFiles = ["returning-home-products.json", "returning-home-promotion-products.json"];
     if (productOrigin === "returning-promotion") extraFiles.reverse();
-    const files = isProduct
-      ? (/^[AB]\d{2,}$/.test(selectedKey) ? ["view-cart-products.json"] : ["popular-products.json", ...extraFiles])
-      : ["cases.json"];
+    const isOriginalCase = isProduct && ["A", "B"].includes(selectedKey);
+    const files = !isProduct || isOriginalCase ? ["cases.json"] :
+      (/^[AB]\d{2,}$/.test(selectedKey) ? ["view-cart-products.json"] : ["popular-products.json", ...extraFiles]);
     for (const file of files) {
       entries = await readEntries(file);
+      if (isOriginalCase) entries = Object.fromEntries(Object.values(entries).map(card => [card.item, card]));
       if (Object.hasOwn(entries, selectedKey)) break;
     }
     if (!Object.hasOwn(entries, selectedKey)) {
