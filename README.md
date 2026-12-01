@@ -75,6 +75,18 @@
 
 直接跟商品頁目前的「共同購買、全站熱門補滿」比較，跨類候選六月多猜中 **58 次**、七月 **193 次**、八月 **103 次**。對另一個共同加購補位候選則淨增 43、159、64 次。這六組開發比較的命中率差與 MRR@10 差的成對區間都高於零。既有正式門檻綁定另一對榜單，尚無跨類候選的正式成績。[原購買預設與兩個研究候選逐月比較](docs/PROJECT_PROGRESS.md#purchase-cross-predecessors)
 
+<a id="purchase-cross-monthly-catalog"></a>
+
+**該先改善現有商品頁，還是開放查詢訓練目錄外的商品？** 以同類熱門補位為基準，六月到八月共淨增 193 次同筆交易命中，其中 **189 次來自當月訓練目錄內，4 次來自目錄外**。每個月先用月初前合格的瀏覽、加購與購買商品重建目錄，再逐筆比較兩榜。六月、七月按同一定義離線重建，八月另有[實際商品頁 HTTP 核對](#local-purchase-cross-category)。
+
+| 開發月 | 目錄內查詢 | 目錄內淨增命中 | 目錄外查詢 | 目錄外有跨類席 | 目錄外命中，同類 → 跨類 | 目錄外新增／失去 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 六月 | 1,360 | +6 | 196 | 15 | 5 → 6 | 1／0 |
+| 七月 | 1,895 | +104 | 156 | 42 | 4 → 7 | 3／0 |
+| 八月 | 1,396 | +79 | 81 | 23 | 1 → 1 | 0／0 |
+
+七月確實救回了三筆目錄外查詢，八月則一筆也沒有。三個月的改善都以目錄內為主，正式驗收應優先確認現有商品頁能否重現這項改善。目錄外的 433 筆只計算假設能出榜時的成效。具備研究資料時，執行 `python -m scripts.audit_purchase_catalog_coverage_monthly --check` 可重建三個月的比較。[各月目錄、名冊指紋與命中數](reports/mainline/purchase_catalog_coverage_monthly_20261201.json) · [核對程式](scripts/audit_purchase_catalog_coverage_monthly.py)
+
 這項候選已留存計分前規格、首版程式、逐席指紋和獨立核驗入口。三個月的開發結果可以重現；要決定換預設，下一步是先選定正式對照和採用門檻，再用獲授權的獨立名冊評分。[跨類購買候選交接清單](docs/PROJECT_PROGRESS.md#purchase-cross-handoff)
 
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。

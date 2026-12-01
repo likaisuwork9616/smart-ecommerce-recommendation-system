@@ -1,0 +1,165 @@
+{
+  "scope": "Three retrospective same-transaction development cohorts. Product eligibility is frozen before each month as training view support union training cart/purchase items. June and July reconstruct the same catalog definition retrospectively. August was also checked using the live local HTTP service. Outside-catalog scores are offline opportunity estimates.",
+  "source": "reports/mainline/recommendation_purchase_category_to_item_20261201.json",
+  "rules": "Count each distinct transaction seed once. All opportunities include single-item orders. All other fields describe scorable queries with other items. Baseline keeps direct co-purchases then same-category and popular purchases. The frozen candidate inserts cross-category items before same-category fill.",
+  "months": {
+    "2015-06": {
+      "training_utc_ms": [
+        1430697600000,
+        1433116800000
+      ],
+      "development_utc_ms": [
+        1433116800000,
+        1435708800000
+      ],
+      "training_catalog": {
+        "browse": 113345,
+        "basket": 7984,
+        "union": 113496,
+        "ids_and_membership_sha256": "c1c07f26062be1355e177a86102cbaa54cf0e02a5c63cb0c6f3978213af75f06"
+      },
+      "frozen_three_list_sha256": "0343d54fb1e369223a7d67085c669fefd5a5bd8684124bc878eddaa92a149a32",
+      "frozen_category_and_cross_sha256": "9ad3b7efa434b990cf6c60e271b7bd3a3b5a05789593efbc34c267ec46635697",
+      "scorable_queries": 1556,
+      "scorable_visitors": 416,
+      "groups": {
+        "inside": {
+          "all_opportunities": 4474,
+          "scored": 1360,
+          "known_seed_category": 1099,
+          "has_cross_seats": 230,
+          "baseline_hits": 86,
+          "candidate_hits": 92,
+          "gained": 6,
+          "lost": 0,
+          "both_hit": 86,
+          "both_missed": 1268,
+          "scored_visitors": 404,
+          "scored_seed_items": 1139,
+          "net_hits": 6
+        },
+        "outside": {
+          "all_opportunities": 534,
+          "scored": 196,
+          "known_seed_category": 150,
+          "has_cross_seats": 15,
+          "baseline_hits": 5,
+          "candidate_hits": 6,
+          "gained": 1,
+          "lost": 0,
+          "both_hit": 5,
+          "both_missed": 190,
+          "scored_visitors": 119,
+          "scored_seed_items": 170,
+          "net_hits": 1
+        }
+      }
+    },
+    "2015-07": {
+      "training_utc_ms": [
+        1430697600000,
+        1435708800000
+      ],
+      "development_utc_ms": [
+        1435708800000,
+        1438387200000
+      ],
+      "training_catalog": {
+        "browse": 161912,
+        "basket": 13632,
+        "union": 162081,
+        "ids_and_membership_sha256": "959d7ac16883d9f2d232b0ccbe69d7f8b4ae782af14d9a1a884db7dc437d5623"
+      },
+      "frozen_three_list_sha256": "85be1bd4c86e81fd66e77de365b3437ab5e435eeff6718afab7f9fcc400f00d6",
+      "frozen_category_and_cross_sha256": "9ab1efc8f1a09be59cf320ae230c2432e9d1793b91d735703a8287c5bcd9aa49",
+      "scorable_queries": 2051,
+      "scorable_visitors": 511,
+      "groups": {
+        "inside": {
+          "all_opportunities": 5392,
+          "scored": 1895,
+          "known_seed_category": 1837,
+          "has_cross_seats": 756,
+          "baseline_hits": 199,
+          "candidate_hits": 303,
+          "gained": 106,
+          "lost": 2,
+          "both_hit": 197,
+          "both_missed": 1590,
+          "scored_visitors": 505,
+          "scored_seed_items": 1471,
+          "net_hits": 104
+        },
+        "outside": {
+          "all_opportunities": 369,
+          "scored": 156,
+          "known_seed_category": 128,
+          "has_cross_seats": 42,
+          "baseline_hits": 4,
+          "candidate_hits": 7,
+          "gained": 3,
+          "lost": 0,
+          "both_hit": 4,
+          "both_missed": 149,
+          "scored_visitors": 90,
+          "scored_seed_items": 127,
+          "net_hits": 3
+        }
+      }
+    },
+    "2015-08": {
+      "training_utc_ms": [
+        1430697600000,
+        1438387200000
+      ],
+      "development_utc_ms": [
+        1438387200000,
+        1441065600000
+      ],
+      "training_catalog": {
+        "browse": 198946,
+        "basket": 18626,
+        "union": 199125,
+        "ids_and_membership_sha256": "de4bed97e27f963151292fb183aff99883318d6d167faaafdebcc796e971ee32"
+      },
+      "frozen_three_list_sha256": "9e81ceee480408366a4035eedd0139c8f1c4b2e8b61024c3b12cce7b9a03d2f1",
+      "frozen_category_and_cross_sha256": "d6242d46689b8e4f139cb0c5067c92520a8b6e2b0f8b46a95dbcf6c6dfee3350",
+      "scorable_queries": 1477,
+      "scorable_visitors": 383,
+      "groups": {
+        "inside": {
+          "all_opportunities": 4384,
+          "scored": 1396,
+          "known_seed_category": 1337,
+          "has_cross_seats": 785,
+          "baseline_hits": 136,
+          "candidate_hits": 215,
+          "gained": 88,
+          "lost": 9,
+          "both_hit": 127,
+          "both_missed": 1172,
+          "scored_visitors": 376,
+          "scored_seed_items": 1140,
+          "net_hits": 79
+        },
+        "outside": {
+          "all_opportunities": 229,
+          "scored": 81,
+          "known_seed_category": 47,
+          "has_cross_seats": 23,
+          "baseline_hits": 1,
+          "candidate_hits": 1,
+          "gained": 0,
+          "lost": 0,
+          "both_hit": 1,
+          "both_missed": 80,
+          "scored_visitors": 56,
+          "scored_seed_items": 74,
+          "net_hits": 0
+        }
+      }
+    }
+  },
+  "formal_scored_queries": 0,
+  "reserved_test_ranked_queries": 0
+}
