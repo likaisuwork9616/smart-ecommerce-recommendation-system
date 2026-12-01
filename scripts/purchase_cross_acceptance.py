@@ -11,10 +11,14 @@ from scripts.score_recommendation_acceptance import Arm, RECIPROCAL_SCALE
 
 POLICY_FILE = ROOT / 'reports/mainline/purchase_cross_served_policy_20261201.json'
 POLICY_COMMIT = 'c483ae64742748d4013fce6e6fd0d12da1d14c57'
+POLICY_SHA256 = '47933c6de1a8395620a1586302e665b3151e2e02329f95012d7380b35764ac91'
 
 
 def load_policy():
-    policy = json.loads(POLICY_FILE.read_bytes())
+    raw = POLICY_FILE.read_bytes().replace(b'\r\n', b'\n')
+    if sha256(raw).hexdigest() != POLICY_SHA256:
+        raise ValueError('Published purchase acceptance policy changed')
+    policy = json.loads(raw)
     if policy['top_k'] != TOP_K or any(policy['bootstrap'][key] != BOOTSTRAP[key]
                                        for key in ('replicates', 'seed', 'percentiles', 'quantile_method')):
         raise ValueError('Bootstrap or top-ten implementation differs from the fixed policy')

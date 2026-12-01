@@ -30,3 +30,20 @@
 正式計分需要已授權的獨立交易名冊，包括來源版本、UTC 觀察窗、匿名訪客與交易鍵、實際商品、交易時點，以及可證明當時已可見的種子類別。輸入和訓練版本各留指紋。沿用專案既有的封存界線，實際正式觀察窗須在保留期間之後。九月封存期間的事件和屬性版本都不參與。正式查詢尚為 0。
 
 開發時各月仍用該月開始前的訓練資料和目錄。即使所有門檻都在開發資料通過，也只證明計分器與已知名冊上的結果。只有獨立名冊通過才進入換榜決策。這項回測衡量同筆交易的商品搭配；衡量新增成交仍需曝光、分派與交易對帳。[機器可讀門檻與訓練指紋](../reports/mainline/purchase_cross_served_policy_20261201.json)
+
+## 實際操作
+
+在有完整研究環境與本機凍結訓練資料的電腦上，先用三筆虛構交易試跑。第一行會在新目錄建立名冊，第二行會自行重建兩榜，輸出一份彙總 JSON。可改用另一個新目錄再次產生範例。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.score_purchase_cross_acceptance --write-synthetic .runtime/purchase-cross-example
+.\.venv\Scripts\python.exe -B -m scripts.score_purchase_cross_acceptance --manifest .runtime/purchase-cross-example/manifest.json
+```
+
+| 檔案 | 交付內容與核對方式 |
+| --- | --- |
+| `manifest.json` | 宣告 schema、資料角色、來源版本、規則 commit、UTC 毫秒半開區間、交易數、去重商品機會及可評查詢數。兩份 JSONL 各有檔名與 SHA-256。對應來源與期間的正式授權參照另列在 `approval_ref`。 |
+| `transactions.jsonl` | 每行一個匿名訪客與交易鍵，`events` 每項是 `[UTC 毫秒, 商品編號]`。各行事件都須落在觀察窗。程式取最早事件當查詢時間，將同一交易的重複商品合併，再以其他不同商品作為目標。交易鍵不可重複或與訓練交易重疊。 |
+| `categories.jsonl` | 名冊內每件商品一行，含 `item`、窗前最後狀態 `initial`、窗內依時序的 `changes`。狀態是 `[實際可見的 UTC 毫秒, 類別或 null]`，沒有窗前版本填 `[null, null]`。必須包括改為未知的版本。與查詢同毫秒的異動從下一毫秒才生效。封存時段的版本不能當起始資料。 |
+
+正式名冊沿用凍結模型的商品編碼，訪客與交易鍵在來源內保持一致。資料提供方需確認交易完整、查詢前的類別歷史完整，且名冊獨立於開發資料。將已核准的名冊標為 `independent`，執行 `python -m scripts.score_purchase_cross_acceptance --manifest <名冊路徑> --approval-ref <相符的授權參照>`。日期、授權、檔案指紋或分母不符會中止。輸出會分別列目錄內與目錄外，只有前者執行換榜判定。沒有獨立名冊時可直接重跑[三個開發月的核對](../README.md#purchase-cross-served-gates)。

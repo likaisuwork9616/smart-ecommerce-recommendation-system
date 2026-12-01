@@ -101,6 +101,8 @@
 
 三個開發月都通過五項檢查。八月對現行榜淨增 103 次；中午分組得到的 79 次用的是同類熱門基準。兩個數字對應不同的換榜決定。具備研究資料可執行 `python -m scripts.verify_purchase_cross_acceptance_development --check` 重建。[分月計分報告與首位、MRR 區間](reports/mainline/purchase_cross_served_development_20261201.json)
 
+獨立名冊計分入口已可試跑。用 `python -m scripts.score_purchase_cross_acceptance --write-synthetic .runtime/purchase-cross-example` 產生三筆虛構交易，再讀取該目錄的 `manifest.json` 計分。兩榜從同一份凍結訓練資料重建，試跑會得到五次商品查詢、四次具有同筆其他商品的可評查詢。合成資料只回報流程檢查。[兩行指令與正式名冊欄位](docs/PURCHASE_CROSS_CATEGORY_ACCEPTANCE.md#實際操作)
+
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
 
 公開的 63 張商品卡也可在「購買」模式切換這項對照。其中 13 張換了前十成員，50 張的商品、名次與來源都相同。126 張榜、1,260 席已逐席對回訓練榜；照常從回放進入商品時，也能回到原榜同一席。`python -m scripts.verify_public_purchase_comparison --public-only` 可用版本庫內的公開卡片核對。[公開匿名榜與訓練榜核對結果](reports/mainline/public_purchase_comparison_verification_20261201.json)
