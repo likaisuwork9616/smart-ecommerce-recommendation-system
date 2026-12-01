@@ -993,15 +993,17 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 ## 開啟商品推薦網頁
 
-**剛下載專案、手邊沒有 Retailrocket 原始資料，也能啟動 FastAPI 和網頁。** 公開模式讀版本庫內的 63 張匿名商品卡。從 `pub-A` 看有共同配對的商品，或選 `pub-B` 看三張榜都由熱門補位的案例。已有專案虛擬環境可從第二行開始。
+**剛下載專案、手邊沒有 Retailrocket 原始資料，也能啟動 FastAPI 和網頁。** 以下使用 Python 3.12。公開模式讀版本庫內的 63 張匿名商品卡。從 `pub-A` 看有共同配對的商品，或選 `pub-B` 看三張榜都由熱門補位的案例。已有專案虛擬環境可從第二行開始。
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -c requirements-lock.txt -r api/requirements.txt
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r api/requirements.txt
 .\.venv\Scripts\python.exe -m api.public_demo --port 8001
 ```
 
 [開啟本機公開模式](http://127.0.0.1:8001/) · [直接看 pub-A 的瀏覽榜](http://127.0.0.1:8001/?item_id=pub-A) · [可查商品清單](http://127.0.0.1:8001/api/catalog-info) · [公開模式的範圍](docs/PROJECT_PROGRESS.md#fastapi-public-demo)
+
+公開 API 的 14 個套件版本獨立列在 [API 安裝清單](api/requirements.txt)。重現早期 Olist 與 RFM 研究時使用[原研究環境清單](requirements-lock.txt)，它的 2,272 位元組與當時的研究收據逐位元組一致。[完整模式的安裝方式](docs/LOCAL_SETUP.md#在另一台電腦重建)
 
 只想看程式會收到什麼，可以直接切換 [GitHub Pages 的十二個 API 範例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/)。每個範例保留真實 HTTP 狀態、回應及本機重跑指令，包括同一商品的三種推薦、找不到商品的 404 與席數超界的 422。公開網頁展示已保存的回應，本機服務可以查詢全部 63 張商品卡。[OpenAPI 規格](docs/api/openapi.json) · [重新請求並比對範例的程式](scripts/export_public_api_reference.py)
 

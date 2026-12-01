@@ -124,7 +124,7 @@ FastAPI 的服務首頁可切換熱門瀏覽、加購與購買，點任一席就
 席數可取 1 至 10，預設 10。以本機熱門榜回傳的商品編號查詢。本機使用資料集內的匿名編號，公開作品集另使用展示代號。無該商品回 404、格式或席數不合法回 422、缺少核對過的資料或模型回 503。模型在第一次使用時核對並載入，缺檔補回後可以重試。此階段對外提供的是既有訓練榜單，個人化權重及同類補位仍保留在研究範圍。[API 程式](../api/main.py) · [原始 Stage 11 規劃](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/5efc15ce85efa2929808c2d71b9d1a57be510ba0/README.md)
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt -r api/requirements.txt
 .\.venv\Scripts\python.exe -m api.main --port 8000
 ```
 

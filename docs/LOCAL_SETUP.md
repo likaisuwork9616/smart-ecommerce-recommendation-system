@@ -103,9 +103,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_dbeaver.ps1
 
 ## 在另一台電腦重建
 
-1. 安裝 Python 3.12，執行 `py -3.12 -m venv .venv`。
+1. 安裝 Python 3.12，確認 `python --version` 顯示 3.12 後執行 `python -m venv .venv`。若電腦裝有多個版本及 Windows Python Launcher，可用 `py -3.12 -m venv .venv` 指定版本。
    Windows 也必須具備 [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)，這是 MySQL 8.4 的必要 runtime。
-2. 執行 `.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt`。鎖定清單對應 Windows x64／Python 3.12；一般需求清單為 `requirements.txt`。
+2. 執行 `.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt` 重現 Windows x64／Python 3.12 研究環境。如需完整模型的推薦 API，加上 `-r api/requirements.txt`；只看 63 張公開商品卡則可單獨安裝 `api/requirements.txt`。研究套件清單保留當時驗證用的原始位元組。
 3. 從官方來源下載 MySQL 8.4.11 Windows x64 ZIP，解壓至 `.runtime/tools/`，保留 `mysql-8.4.11-winx64` 目錄名。
 4. 執行 `.\.venv\Scripts\python.exe scripts\setup_local_mysql.py`。這只用於全新環境，偵測到既有資料或連線設定就會停止，避免覆寫。若專案路徑含中文，先依下節建立 ASCII junction，再加上 `--runtime-root`；此選項只接受已存在且實際指向本專案 `.runtime` 的路徑，不會自行建立外部 junction。
 5. 從 Olist 官方 Kaggle 頁下載資料，將 9 個 CSV 放入 `data/raw/olist/`，再執行匯入指令。
