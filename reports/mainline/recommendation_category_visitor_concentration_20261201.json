@@ -1,0 +1,454 @@
+{
+  "role": "June, July and August 2015 development-only visitor concentration analysis of frozen product-page G/W",
+  "references": [
+    "docs/contracts/product_page_category_development_v1.json",
+    "reports/mainline/recommendation_product_page_category_scoring_development_20261201.json"
+  ],
+  "bootstrap": {
+    "replicates": 2000,
+    "seed": 20261120,
+    "bit_generator": "NumPy PCG64",
+    "percentiles": [
+      2.5,
+      97.5
+    ],
+    "quantile_method": "linear"
+  },
+  "weighting": "Each visitor contributes candidate hits minus baseline hits divided by their own eligible query count. Average those rates equally within each month/scope. For the original query-weighted rate, sum hit deltas and divide by total queries. Positive/negative/tied counts are visitors with a positive/negative/zero net change, including visitors whose personal gains and losses tie.",
+  "activity": "Within each month and scope rank visitors by eligible query count only. Find the query count at ceil(1% of visitors) and include everyone tied there. Compute signed heavy-group net hits / all net hits; zero total net gives null. Cold/warm queries are disjoint; a visitor can occur in both.",
+  "uncertainty": "Within each month and scope sort visitors by their string identifier, draw the same number with replacement, and average their personal rate differences. The original query-weighted interval is carried from the verified archive; all its queries travel with each sampled visitor.",
+  "months": {
+    "2015-06": {
+      "single_page_roster_sha256": "72164bd033ffd2d7c864394b1ba7d8d7cd504188e9f8de41978da83d89155e66",
+      "query_temperature_sha256": "aca1c4177c40ed7752e2ef9e4eb9402436aee24f01fe6b94a30379f1d4701c88",
+      "fallback_rankings_first_hits_and_sources_sha256": "d2250d4f00703c1dbfc500758acba237887f29da92843dbda567ab95bc8ead33",
+      "scopes": {
+        "all": {
+          "visitors": 70779,
+          "queries": 214724,
+          "net_hits": 4230,
+          "query_weighted_hr_delta": 0.019699707531528846,
+          "equal_visitor_hr_delta": 0.02562992360507128,
+          "visitors_gained": 3622,
+          "visitors_lost": 13,
+          "visitors_tied": 67144,
+          "signed_visitor_queries_and_net_hits_sha256": "9542899c3ce05dd1406f0f5bc71ceb244aeefbdf18fbe0c4ca4835aaa86b9ca4",
+          "query_weighted_hit_rate_95": [
+            0.01897476703179315,
+            0.020448571875919988
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.024623718494997067,
+            0.026695339358796005
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 708,
+            "inclusive_query_count_cutoff": 22,
+            "visitors_tied_at_cutoff": 55,
+            "visitors": 732,
+            "queries": 48868,
+            "net_hits": 482,
+            "query_weighted_hr_delta": 0.009863305230416633,
+            "equal_visitor_hr_delta": 0.012731393102356776,
+            "visitors_gained": 251,
+            "visitors_lost": 2,
+            "visitors_tied": 479,
+            "share_of_visitors": 0.010342050608231255,
+            "share_of_queries": 0.22758517911365286,
+            "signed_share_of_net_hits": 0.11394799054373522
+          },
+          "other_visitors": {
+            "visitors": 70047,
+            "queries": 165856,
+            "net_hits": 3748,
+            "query_weighted_hr_delta": 0.022597916264711557,
+            "equal_visitor_hr_delta": 0.025764714878473236,
+            "visitors_gained": 3371,
+            "visitors_lost": 11,
+            "visitors_tied": 66665
+          }
+        },
+        "cold": {
+          "visitors": 13892,
+          "queries": 28964,
+          "net_hits": 1172,
+          "query_weighted_hr_delta": 0.04046402430603508,
+          "equal_visitor_hr_delta": 0.05601444256512988,
+          "visitors_gained": 1047,
+          "visitors_lost": 5,
+          "visitors_tied": 12840,
+          "signed_visitor_queries_and_net_hits_sha256": "7d27839917df50566fcee9e83b673c77eb2a048f4785d5d85e0e06d851d22fb2",
+          "query_weighted_hit_rate_95": [
+            0.037528324399574584,
+            0.04346406013924891
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.052568644421628376,
+            0.05959586385039922
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 139,
+            "inclusive_query_count_cutoff": 14,
+            "visitors_tied_at_cutoff": 10,
+            "visitors": 143,
+            "queries": 6604,
+            "net_hits": 97,
+            "query_weighted_hr_delta": 0.014688067837674137,
+            "equal_visitor_hr_delta": 0.015782468314973642,
+            "visitors_gained": 50,
+            "visitors_lost": 1,
+            "visitors_tied": 92,
+            "share_of_visitors": 0.010293694212496401,
+            "share_of_queries": 0.22800718132854578,
+            "signed_share_of_net_hits": 0.08276450511945392
+          },
+          "other_visitors": {
+            "visitors": 13749,
+            "queries": 22360,
+            "net_hits": 1075,
+            "query_weighted_hr_delta": 0.04807692307692308,
+            "equal_visitor_hr_delta": 0.0564328855295471,
+            "visitors_gained": 997,
+            "visitors_lost": 4,
+            "visitors_tied": 12748
+          }
+        },
+        "warm": {
+          "visitors": 63495,
+          "queries": 185760,
+          "net_hits": 3058,
+          "query_weighted_hr_delta": 0.016462101636520243,
+          "equal_visitor_hr_delta": 0.021518642534637655,
+          "visitors_gained": 2681,
+          "visitors_lost": 10,
+          "visitors_tied": 60804,
+          "signed_visitor_queries_and_net_hits_sha256": "feb6354b3967ed34bfb88cecf528fc29c20a853cc901dfe03a249e2b3de7fe8f",
+          "query_weighted_hit_rate_95": [
+            0.015700194203350695,
+            0.017190992036251327
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.020531072666503822,
+            0.022462972548358117
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 635,
+            "inclusive_query_count_cutoff": 21,
+            "visitors_tied_at_cutoff": 53,
+            "visitors": 648,
+            "queries": 39467,
+            "net_hits": 277,
+            "query_weighted_hr_delta": 0.007018521803025313,
+            "equal_visitor_hr_delta": 0.008933180491127526,
+            "visitors_gained": 168,
+            "visitors_lost": 1,
+            "visitors_tied": 479,
+            "share_of_visitors": 0.010205527994330263,
+            "share_of_queries": 0.21246231696813092,
+            "signed_share_of_net_hits": 0.09058207979071288
+          },
+          "other_visitors": {
+            "visitors": 62847,
+            "queries": 146293,
+            "net_hits": 2781,
+            "query_weighted_hr_delta": 0.01900979541058014,
+            "equal_visitor_hr_delta": 0.021648408146428107,
+            "visitors_gained": 2513,
+            "visitors_lost": 9,
+            "visitors_tied": 60325
+          }
+        }
+      }
+    },
+    "2015-07": {
+      "single_page_roster_sha256": "8fca583d267c54fd55a3b34450dee005c8e0b55301a688af7efdb32264568661",
+      "query_temperature_sha256": "086f5f8df66a78a169b12fcef473ec65c6dc3fad1661cd4377d888c34c43985d",
+      "fallback_rankings_first_hits_and_sources_sha256": "0226255b0012a1607527c649522cdc68b453ee1e5e6c8c375cadc0f9c0d594a4",
+      "scopes": {
+        "all": {
+          "visitors": 78127,
+          "queries": 229186,
+          "net_hits": 3602,
+          "query_weighted_hr_delta": 0.015716492281378443,
+          "equal_visitor_hr_delta": 0.021907871915199106,
+          "visitors_gained": 3141,
+          "visitors_lost": 7,
+          "visitors_tied": 74979,
+          "signed_visitor_queries_and_net_hits_sha256": "fa84110c4cc15b5a3f728e7736bfe94116fcba074f6cb387031ef820d9972100",
+          "query_weighted_hit_rate_95": [
+            0.015017422418733118,
+            0.016410559142015668
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.02103966763386157,
+            0.02280476590303706
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 782,
+            "inclusive_query_count_cutoff": 20,
+            "visitors_tied_at_cutoff": 73,
+            "visitors": 840,
+            "queries": 51502,
+            "net_hits": 368,
+            "query_weighted_hr_delta": 0.007145353578501806,
+            "equal_visitor_hr_delta": 0.008469105009543516,
+            "visitors_gained": 198,
+            "visitors_lost": 0,
+            "visitors_tied": 642,
+            "share_of_visitors": 0.010751724755846251,
+            "share_of_queries": 0.22471704205317952,
+            "signed_share_of_net_hits": 0.10216546363131594
+          },
+          "other_visitors": {
+            "visitors": 77287,
+            "queries": 177684,
+            "net_hits": 3234,
+            "query_weighted_hr_delta": 0.01820085094887553,
+            "equal_visitor_hr_delta": 0.022053932238419706,
+            "visitors_gained": 2943,
+            "visitors_lost": 7,
+            "visitors_tied": 74337
+          }
+        },
+        "cold": {
+          "visitors": 11330,
+          "queries": 23243,
+          "net_hits": 854,
+          "query_weighted_hr_delta": 0.036742244976982315,
+          "equal_visitor_hr_delta": 0.05387390573120276,
+          "visitors_gained": 772,
+          "visitors_lost": 2,
+          "visitors_tied": 10556,
+          "signed_visitor_queries_and_net_hits_sha256": "e825af89d4afdad208e95017eb0691bbf0e0dea8526d9d9a4b00a307969a2b85",
+          "query_weighted_hit_rate_95": [
+            0.032828950580904515,
+            0.040484188070007025
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.049746926790145723,
+            0.05773810584642406
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 114,
+            "inclusive_query_count_cutoff": 13,
+            "visitors_tied_at_cutoff": 11,
+            "visitors": 114,
+            "queries": 5354,
+            "net_hits": 48,
+            "query_weighted_hr_delta": 0.008965259618976467,
+            "equal_visitor_hr_delta": 0.011243473464309855,
+            "visitors_gained": 30,
+            "visitors_lost": 0,
+            "visitors_tied": 84,
+            "share_of_visitors": 0.010061782877316858,
+            "share_of_queries": 0.23034892225616316,
+            "signed_share_of_net_hits": 0.05620608899297424
+          },
+          "other_visitors": {
+            "visitors": 11216,
+            "queries": 17889,
+            "net_hits": 806,
+            "query_weighted_hr_delta": 0.045055620772541785,
+            "equal_visitor_hr_delta": 0.054307203634058124,
+            "visitors_gained": 742,
+            "visitors_lost": 2,
+            "visitors_tied": 10472
+          }
+        },
+        "warm": {
+          "visitors": 72554,
+          "queries": 205943,
+          "net_hits": 2748,
+          "query_weighted_hr_delta": 0.013343497958172893,
+          "equal_visitor_hr_delta": 0.018654491602137436,
+          "visitors_gained": 2423,
+          "visitors_lost": 5,
+          "visitors_tied": 70126,
+          "signed_visitor_queries_and_net_hits_sha256": "a478053dab0d0ba40bc9b4756cf20b9b0f44b088e99c23a4cdbe71e87b8c87be",
+          "query_weighted_hit_rate_95": [
+            0.01269194503949819,
+            0.013976852940709626
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.017804640690756872,
+            0.01952158976333085
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 726,
+            "inclusive_query_count_cutoff": 20,
+            "visitors_tied_at_cutoff": 65,
+            "visitors": 737,
+            "queries": 43261,
+            "net_hits": 244,
+            "query_weighted_hr_delta": 0.005640183999445228,
+            "equal_visitor_hr_delta": 0.006204562850351796,
+            "visitors_gained": 139,
+            "visitors_lost": 0,
+            "visitors_tied": 598,
+            "share_of_visitors": 0.010157951319017559,
+            "share_of_queries": 0.21006297859116357,
+            "signed_share_of_net_hits": 0.08879184861717612
+          },
+          "other_visitors": {
+            "visitors": 71817,
+            "queries": 162682,
+            "net_hits": 2504,
+            "query_weighted_hr_delta": 0.015391991738483667,
+            "equal_visitor_hr_delta": 0.018782255188615093,
+            "visitors_gained": 2284,
+            "visitors_lost": 5,
+            "visitors_tied": 69528
+          }
+        }
+      }
+    },
+    "2015-08": {
+      "single_page_roster_sha256": "b1c02b7c553c97abb4f3526893339d696f0575aae4e5c0e23169ae0bb28f3dc4",
+      "query_temperature_sha256": "7f83d2fc00e13dce9277af36f7c8b6242831f4b7a2ad24d6a3828712237e4bf1",
+      "fallback_rankings_first_hits_and_sources_sha256": "81d19305649ca7f2c4a5183a1791c96afe7a031d1a1bafe1a0112690696601a8",
+      "scopes": {
+        "all": {
+          "visitors": 62231,
+          "queries": 166841,
+          "net_hits": 1939,
+          "query_weighted_hr_delta": 0.01162184355164498,
+          "equal_visitor_hr_delta": 0.01617189960786089,
+          "visitors_gained": 1771,
+          "visitors_lost": 5,
+          "visitors_tied": 60455,
+          "signed_visitor_queries_and_net_hits_sha256": "52479926749d9636cb7903e5bdd974a32e511d6781c895b2dfe6981c01065b6f",
+          "query_weighted_hit_rate_95": [
+            0.010996380292401946,
+            0.012321413285936802
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.015290944239711871,
+            0.017056523787601915
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 623,
+            "inclusive_query_count_cutoff": 18,
+            "visitors_tied_at_cutoff": 76,
+            "visitors": 648,
+            "queries": 34231,
+            "net_hits": 154,
+            "query_weighted_hr_delta": 0.004498846075194999,
+            "equal_visitor_hr_delta": 0.007127087475554338,
+            "visitors_gained": 102,
+            "visitors_lost": 3,
+            "visitors_tied": 543,
+            "share_of_visitors": 0.010412816763349457,
+            "share_of_queries": 0.20517139072530133,
+            "signed_share_of_net_hits": 0.07942238267148015
+          },
+          "other_visitors": {
+            "visitors": 61583,
+            "queries": 132610,
+            "net_hits": 1785,
+            "query_weighted_hr_delta": 0.013460523339114697,
+            "equal_visitor_hr_delta": 0.016267072598162347,
+            "visitors_gained": 1669,
+            "visitors_lost": 2,
+            "visitors_tied": 59912
+          }
+        },
+        "cold": {
+          "visitors": 5927,
+          "queries": 11978,
+          "net_hits": 393,
+          "query_weighted_hr_delta": 0.03281015194523293,
+          "equal_visitor_hr_delta": 0.04738230646897419,
+          "visitors_gained": 355,
+          "visitors_lost": 2,
+          "visitors_tied": 5570,
+          "signed_visitor_queries_and_net_hits_sha256": "c86bc591dd598fd73196d6d7bf390aaf8fd6954e0ea75149bb6810f5de5b22e8",
+          "query_weighted_hit_rate_95": [
+            0.02682572668191299,
+            0.0387539453173314
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.04238327398939205,
+            0.05278382753791259
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 60,
+            "inclusive_query_count_cutoff": 12,
+            "visitors_tied_at_cutoff": 5,
+            "visitors": 64,
+            "queries": 3026,
+            "net_hits": 23,
+            "query_weighted_hr_delta": 0.00760079312623926,
+            "equal_visitor_hr_delta": 0.011353079816823729,
+            "visitors_gained": 17,
+            "visitors_lost": 1,
+            "visitors_tied": 46,
+            "share_of_visitors": 0.010798042854732579,
+            "share_of_queries": 0.2526298213391217,
+            "signed_share_of_net_hits": 0.058524173027989825
+          },
+          "other_visitors": {
+            "visitors": 5863,
+            "queries": 8952,
+            "net_hits": 370,
+            "query_weighted_hr_delta": 0.04133154602323503,
+            "equal_visitor_hr_delta": 0.04777559838535449,
+            "visitors_gained": 338,
+            "visitors_lost": 1,
+            "visitors_tied": 5524
+          }
+        },
+        "warm": {
+          "visitors": 59204,
+          "queries": 154863,
+          "net_hits": 1546,
+          "query_weighted_hr_delta": 0.009983017247502632,
+          "equal_visitor_hr_delta": 0.014334143216975896,
+          "visitors_gained": 1438,
+          "visitors_lost": 5,
+          "visitors_tied": 57761,
+          "signed_visitor_queries_and_net_hits_sha256": "90e1151cf50a4aaedf00475fbbba163661000a612e3e8e09abc5dc37ac55762e",
+          "query_weighted_hit_rate_95": [
+            0.009374291354786898,
+            0.010629655752634493
+          ],
+          "equal_visitor_hit_rate_95": [
+            0.013483482805222543,
+            0.015253901159594217
+          ],
+          "activity_top_one_percent": {
+            "nominal_visitors_rounded_up": 593,
+            "inclusive_query_count_cutoff": 17,
+            "visitors_tied_at_cutoff": 89,
+            "visitors": 659,
+            "queries": 30672,
+            "net_hits": 87,
+            "query_weighted_hr_delta": 0.0028364632237871676,
+            "equal_visitor_hr_delta": 0.004132024642989629,
+            "visitors_gained": 69,
+            "visitors_lost": 4,
+            "visitors_tied": 586,
+            "share_of_visitors": 0.011131004661847172,
+            "share_of_queries": 0.19805892950543383,
+            "signed_share_of_net_hits": 0.05627425614489004
+          },
+          "other_visitors": {
+            "visitors": 58545,
+            "queries": 124191,
+            "net_hits": 1459,
+            "query_weighted_hr_delta": 0.01174803327133206,
+            "equal_visitor_hr_delta": 0.01444898130972945,
+            "visitors_gained": 1369,
+            "visitors_lost": 1,
+            "visitors_tied": 57175
+          }
+        }
+      }
+    }
+  },
+  "limits": "Observed subsequent views only. The unit is the anonymized visitor ID in the data. The development groups do not establish independent or online performance.",
+  "product_default": "existing C1 browse list",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}

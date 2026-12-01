@@ -231,7 +231,7 @@ def private_packet_writer(month, freeze):
         raise
 
 
-def score_packet(manifest_path, freeze):
+def score_packet(manifest_path, freeze, *, observe_verified_clusters=None):
     path = Path(manifest_path).resolve()
     manifest = json.loads(path.read_bytes())
     require(isinstance(manifest, dict), "Expected a private development packet manifest")
@@ -250,7 +250,10 @@ def score_packet(manifest_path, freeze):
     with packet_rows(path, descriptor) as records:
         for row in records:
             audit.add(row)
-    return month, audit.report(reference)
+    report = audit.report(reference)
+    if observe_verified_clusters is not None:
+        observe_verified_clusters(month, {name: pair.by_visitor for name, pair in audit.summaries.items()})
+    return month, report
 
 
 def result(months, freeze):
