@@ -22,6 +22,8 @@
 
 ![加購榜和購買榜的同類補位成效。七月、八月加購命中從 144 到 413、130 到 337。購買從 117 到 203、113 到 137，但八月命中率差和 MRR 差的區間都跨過零。](docs/images/basket-category-fill-july-august.png)
 
+八月購買多猜中 24 筆，名次為什麼反而變差？新增的 87 筆有 18 筆在第 1 名，失去的 63 筆卻有 31 筆原本排第 1。這些靠前的損失足以抵銷新增命中的名次收益。[按首次命中拆開算 MRR](docs/PROJECT_PROGRESS.md#purchase-category-rank-attribution)
+
 <a id="returning-home-promotion-figure"></a>
 
 ### 回訪者上次看的商品從第十名提到第一名，值得嗎？

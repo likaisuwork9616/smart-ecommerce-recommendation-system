@@ -1,0 +1,1016 @@
+{
+  "role": "July and August retrospective purchase rank attribution with the original fixed recommendation lists",
+  "rules": {
+    "units": "Each scorable seed in a transaction contributes new reciprocal rank minus old reciprocal rank; a miss contributes zero. At ranks 1\u201310 all reciprocals are exact integer multiples of 1/2520. All outcome contributions use the same monthly query denominator.",
+    "concentration": "Positive and negative units are separate absolute-weight distributions, including gained/lost and earlier/later hits. Group by visitor, visitor and transaction together, or current seed product. Also count gained/lost queries separately. No identifiers are published.",
+    "removals": "Subtract each individual entity\u2019s signed contribution from the monthly net. The sign is unchanged by a positive remaining query denominator. Only strict reversals count."
+  },
+  "months": {
+    "2015-07": {
+      "reference": "reports/mainline/recommendation_july_purchase_category_fill_20261201.json",
+      "queries": 2051,
+      "reciprocal_scale": 2520,
+      "common_mrr_denominator": 5168520,
+      "net_reciprocal_units": 59771,
+      "mrr_at_10_delta": 0.011564432371355824,
+      "by_outcome": {
+        "gained": {
+          "queries": 137,
+          "net_reciprocal_units": 124194,
+          "contribution_to_overall_mrr_delta": 0.02402892897773444
+        },
+        "lost": {
+          "queries": 51,
+          "net_reciprocal_units": -91716,
+          "contribution_to_overall_mrr_delta": -0.01774511852522579
+        },
+        "earlier": {
+          "queries": 17,
+          "net_reciprocal_units": 32130,
+          "contribution_to_overall_mrr_delta": 0.006216479765967821
+        },
+        "later": {
+          "queries": 23,
+          "net_reciprocal_units": -4837,
+          "contribution_to_overall_mrr_delta": -0.0009358578471206458
+        },
+        "same_rank_hit": {
+          "queries": 26,
+          "net_reciprocal_units": 0,
+          "contribution_to_overall_mrr_delta": 0.0
+        },
+        "both_miss": {
+          "queries": 1797,
+          "net_reciprocal_units": 0,
+          "contribution_to_overall_mrr_delta": 0.0
+        }
+      },
+      "first_rank_transitions": [
+        {
+          "before": null,
+          "after": null,
+          "queries": 1797,
+          "net_reciprocal_units": 0
+        },
+        {
+          "before": null,
+          "after": 1,
+          "queries": 13,
+          "net_reciprocal_units": 32760
+        },
+        {
+          "before": null,
+          "after": 2,
+          "queries": 32,
+          "net_reciprocal_units": 40320
+        },
+        {
+          "before": null,
+          "after": 3,
+          "queries": 27,
+          "net_reciprocal_units": 22680
+        },
+        {
+          "before": null,
+          "after": 4,
+          "queries": 9,
+          "net_reciprocal_units": 5670
+        },
+        {
+          "before": null,
+          "after": 5,
+          "queries": 24,
+          "net_reciprocal_units": 12096
+        },
+        {
+          "before": null,
+          "after": 6,
+          "queries": 8,
+          "net_reciprocal_units": 3360
+        },
+        {
+          "before": null,
+          "after": 7,
+          "queries": 7,
+          "net_reciprocal_units": 2520
+        },
+        {
+          "before": null,
+          "after": 8,
+          "queries": 4,
+          "net_reciprocal_units": 1260
+        },
+        {
+          "before": null,
+          "after": 9,
+          "queries": 9,
+          "net_reciprocal_units": 2520
+        },
+        {
+          "before": null,
+          "after": 10,
+          "queries": 4,
+          "net_reciprocal_units": 1008
+        },
+        {
+          "before": 1,
+          "after": null,
+          "queries": 32,
+          "net_reciprocal_units": -80640
+        },
+        {
+          "before": 1,
+          "after": 1,
+          "queries": 19,
+          "net_reciprocal_units": 0
+        },
+        {
+          "before": 1,
+          "after": 8,
+          "queries": 1,
+          "net_reciprocal_units": -2205
+        },
+        {
+          "before": 2,
+          "after": 2,
+          "queries": 3,
+          "net_reciprocal_units": 0
+        },
+        {
+          "before": 3,
+          "after": null,
+          "queries": 2,
+          "net_reciprocal_units": -1680
+        },
+        {
+          "before": 4,
+          "after": null,
+          "queries": 12,
+          "net_reciprocal_units": -7560
+        },
+        {
+          "before": 4,
+          "after": 1,
+          "queries": 17,
+          "net_reciprocal_units": 32130
+        },
+        {
+          "before": 4,
+          "after": 4,
+          "queries": 4,
+          "net_reciprocal_units": 0
+        },
+        {
+          "before": 4,
+          "after": 5,
+          "queries": 20,
+          "net_reciprocal_units": -2520
+        },
+        {
+          "before": 5,
+          "after": null,
+          "queries": 1,
+          "net_reciprocal_units": -504
+        },
+        {
+          "before": 5,
+          "after": 6,
+          "queries": 1,
+          "net_reciprocal_units": -84
+        },
+        {
+          "before": 7,
+          "after": null,
+          "queries": 3,
+          "net_reciprocal_units": -1080
+        },
+        {
+          "before": 9,
+          "after": 10,
+          "queries": 1,
+          "net_reciprocal_units": -28
+        },
+        {
+          "before": 10,
+          "after": null,
+          "queries": 1,
+          "net_reciprocal_units": -252
+        }
+      ],
+      "concentration": {
+        "visitor": {
+          "entities": 511,
+          "gained_hits": {
+            "contributors": 63,
+            "total_weight": 137,
+            "contributors_covering_half": 13,
+            "top": {
+              "1": {
+                "weight": 9,
+                "share": 0.06569343065693431
+              },
+              "3": {
+                "weight": 24,
+                "share": 0.17518248175182483
+              },
+              "5": {
+                "weight": 37,
+                "share": 0.27007299270072993
+              },
+              "10": {
+                "weight": 59,
+                "share": 0.4306569343065693
+              }
+            }
+          },
+          "lost_hits": {
+            "contributors": 27,
+            "total_weight": 51,
+            "contributors_covering_half": 7,
+            "top": {
+              "1": {
+                "weight": 4,
+                "share": 0.0784313725490196
+              },
+              "3": {
+                "weight": 12,
+                "share": 0.23529411764705882
+              },
+              "5": {
+                "weight": 20,
+                "share": 0.39215686274509803
+              },
+              "10": {
+                "weight": 32,
+                "share": 0.6274509803921569
+              }
+            }
+          },
+          "positive_reciprocal_units": {
+            "contributors": 72,
+            "total_weight": 156324,
+            "contributors_covering_half": 13,
+            "top": {
+              "1": {
+                "weight": 15480,
+                "share": 0.09902510171182928
+              },
+              "3": {
+                "weight": 31104,
+                "share": 0.19897136716051278
+              },
+              "5": {
+                "weight": 46224,
+                "share": 0.2956935595302065
+              },
+              "10": {
+                "weight": 69954,
+                "share": 0.44749366699930915
+              }
+            }
+          },
+          "negative_reciprocal_units": {
+            "contributors": 34,
+            "total_weight": 96553,
+            "contributors_covering_half": 6,
+            "top": {
+              "1": {
+                "weight": 10080,
+                "share": 0.10439862044680123
+              },
+              "3": {
+                "weight": 30240,
+                "share": 0.3131958613404037
+              },
+              "5": {
+                "weight": 47880,
+                "share": 0.4958934471223059
+              },
+              "10": {
+                "weight": 68040,
+                "share": 0.7046906880159084
+              }
+            }
+          },
+          "net_units_after_removing_one_entity_min_max": [
+            51707,
+            69599
+          ],
+          "entities_whose_removal_reverses_net_sign": 0
+        },
+        "visitor_transaction": {
+          "entities": 731,
+          "gained_hits": {
+            "contributors": 70,
+            "total_weight": 137,
+            "contributors_covering_half": 18,
+            "top": {
+              "1": {
+                "weight": 8,
+                "share": 0.058394160583941604
+              },
+              "3": {
+                "weight": 22,
+                "share": 0.16058394160583941
+              },
+              "5": {
+                "weight": 32,
+                "share": 0.23357664233576642
+              },
+              "10": {
+                "weight": 50,
+                "share": 0.36496350364963503
+              }
+            }
+          },
+          "lost_hits": {
+            "contributors": 35,
+            "total_weight": 51,
+            "contributors_covering_half": 10,
+            "top": {
+              "1": {
+                "weight": 4,
+                "share": 0.0784313725490196
+              },
+              "3": {
+                "weight": 11,
+                "share": 0.21568627450980393
+              },
+              "5": {
+                "weight": 17,
+                "share": 0.3333333333333333
+              },
+              "10": {
+                "weight": 26,
+                "share": 0.5098039215686274
+              }
+            }
+          },
+          "positive_reciprocal_units": {
+            "contributors": 79,
+            "total_weight": 156324,
+            "contributors_covering_half": 15,
+            "top": {
+              "1": {
+                "weight": 15480,
+                "share": 0.09902510171182928
+              },
+              "3": {
+                "weight": 30600,
+                "share": 0.195747294081523
+              },
+              "5": {
+                "weight": 41814,
+                "share": 0.26748292008904584
+              },
+              "10": {
+                "weight": 61554,
+                "share": 0.39375911568281263
+              }
+            }
+          },
+          "negative_reciprocal_units": {
+            "contributors": 42,
+            "total_weight": 96553,
+            "contributors_covering_half": 11,
+            "top": {
+              "1": {
+                "weight": 10080,
+                "share": 0.10439862044680123
+              },
+              "3": {
+                "weight": 25200,
+                "share": 0.2609965511170031
+              },
+              "5": {
+                "weight": 35280,
+                "share": 0.36539517156380436
+              },
+              "10": {
+                "weight": 47880,
+                "share": 0.4958934471223059
+              }
+            }
+          },
+          "net_units_after_removing_one_entity_min_max": [
+            44291,
+            69851
+          ],
+          "entities_whose_removal_reverses_net_sign": 0
+        },
+        "seed_product": {
+          "entities": 1598,
+          "gained_hits": {
+            "contributors": 118,
+            "total_weight": 137,
+            "contributors_covering_half": 50,
+            "top": {
+              "1": {
+                "weight": 4,
+                "share": 0.029197080291970802
+              },
+              "3": {
+                "weight": 12,
+                "share": 0.08759124087591241
+              },
+              "5": {
+                "weight": 17,
+                "share": 0.12408759124087591
+              },
+              "10": {
+                "weight": 27,
+                "share": 0.19708029197080293
+              }
+            }
+          },
+          "lost_hits": {
+            "contributors": 50,
+            "total_weight": 51,
+            "contributors_covering_half": 25,
+            "top": {
+              "1": {
+                "weight": 2,
+                "share": 0.0392156862745098
+              },
+              "3": {
+                "weight": 4,
+                "share": 0.0784313725490196
+              },
+              "5": {
+                "weight": 6,
+                "share": 0.11764705882352941
+              },
+              "10": {
+                "weight": 11,
+                "share": 0.21568627450980393
+              }
+            }
+          },
+          "positive_reciprocal_units": {
+            "contributors": 128,
+            "total_weight": 156324,
+            "contributors_covering_half": 29,
+            "top": {
+              "1": {
+                "weight": 7560,
+                "share": 0.04836109618484686
+              },
+              "3": {
+                "weight": 16380,
+                "share": 0.10478237506716818
+              },
+              "5": {
+                "weight": 23940,
+                "share": 0.15314347125201505
+              },
+              "10": {
+                "weight": 37800,
+                "share": 0.2418054809242343
+              }
+            }
+          },
+          "negative_reciprocal_units": {
+            "contributors": 71,
+            "total_weight": 96553,
+            "contributors_covering_half": 19,
+            "top": {
+              "1": {
+                "weight": 5040,
+                "share": 0.052199310223400616
+              },
+              "3": {
+                "weight": 10080,
+                "share": 0.10439862044680123
+              },
+              "5": {
+                "weight": 15120,
+                "share": 0.15659793067020186
+              },
+              "10": {
+                "weight": 27720,
+                "share": 0.2870962062287034
+              }
+            }
+          },
+          "net_units_after_removing_one_entity_min_max": [
+            52211,
+            64811
+          ],
+          "entities_whose_removal_reverses_net_sign": 0
+        }
+      },
+      "query_rank_transition_sha256": "ca47f99dc857b6a234f27f7b78778575549dc53d38c1e76613f8af7ad588026b"
+    },
+    "2015-08": {
+      "reference": "reports/mainline/recommendation_purchase_category_fill_20261201.json",
+      "queries": 1477,
+      "reciprocal_scale": 2520,
+      "common_mrr_denominator": 3722040,
+      "net_reciprocal_units": -28606,
+      "mrr_at_10_delta": -0.0076855702786643885,
+      "by_outcome": {
+        "gained": {
+          "queries": 87,
+          "net_reciprocal_units": 85190,
+          "contribution_to_overall_mrr_delta": 0.02288798615812834
+        },
+        "lost": {
+          "queries": 63,
+          "net_reciprocal_units": -108640,
+          "contribution_to_overall_mrr_delta": -0.029188294591138194
+        },
+        "earlier": {
+          "queries": 6,
+          "net_reciprocal_units": 5040,
+          "contribution_to_overall_mrr_delta": 0.0013540961408259986
+        },
+        "later": {
+          "queries": 11,
+          "net_reciprocal_units": -10196,
+          "contribution_to_overall_mrr_delta": -0.0027393579864805322
+        },
+        "same_rank_hit": {
+          "queries": 33,
+          "net_reciprocal_units": 0,
+          "contribution_to_overall_mrr_delta": 0.0
+        },
+        "both_miss": {
+          "queries": 1277,
+          "net_reciprocal_units": 0,
+          "contribution_to_overall_mrr_delta": 0.0
+        }
+      },
+      "first_rank_transitions": [
+        {
+          "before": null,
+          "after": null,
+          "queries": 1277,
+          "net_reciprocal_units": 0
+        },
+        {
+          "before": null,
+          "after": 1,
+          "queries": 18,
+          "net_reciprocal_units": 45360
+        },
+        {
+          "before": null,
+          "after": 2,
+          "queries": 6,
+          "net_reciprocal_units": 7560
+        },
+        {
+          "before": null,
+          "after": 3,
+          "queries": 15,
+          "net_reciprocal_units": 12600
+        },
+        {
+          "before": null,
+          "after": 4,
+          "queries": 5,
+          "net_reciprocal_units": 3150
+        },
+        {
+          "before": null,
+          "after": 5,
+          "queries": 10,
+          "net_reciprocal_units": 5040
+        },
+        {
+          "before": null,
+          "after": 6,
+          "queries": 12,
+          "net_reciprocal_units": 5040
+        },
+        {
+          "before": null,
+          "after": 7,
+          "queries": 7,
+          "net_reciprocal_units": 2520
+        },
+        {
+          "before": null,
+          "after": 8,
+          "queries": 4,
+          "net_reciprocal_units": 1260
+        },
+        {
+          "before": null,
+          "after": 9,
+          "queries": 5,
+          "net_reciprocal_units": 1400
+        },
+        {
+          "before": null,
+          "after": 10,
+          "queries": 5,
+          "net_reciprocal_units": 1260
+        },
+        {
+          "before": 1,
+          "after": null,
+          "queries": 31,
+          "net_reciprocal_units": -78120
+        },
+        {
+          "before": 1,
+          "after": 1,
+          "queries": 27,
+          "net_reciprocal_units": 0
+        },
+        {
+          "before": 1,
+          "after": 3,
+          "queries": 1,
+          "net_reciprocal_units": -1680
+        },
+        {
+          "before": 2,
+          "after": null,
+          "queries": 10,
+          "net_reciprocal_units": -12600
+        },
+        {
+          "before": 2,
+          "after": 1,
+          "queries": 3,
+          "net_reciprocal_units": 3780
+        },
+        {
+          "before": 2,
+          "after": 2,
+          "queries": 5,
+          "net_reciprocal_units": 0
+        },
+        {
+          "before": 2,
+          "after": 5,
+          "queries": 1,
+          "net_reciprocal_units": -756
+        },
+        {
+          "before": 2,
+          "after": 6,
+          "queries": 1,
+          "net_reciprocal_units": -840
+        },
+        {
+          "before": 2,
+          "after": 7,
+          "queries": 1,
+          "net_reciprocal_units": -900
+        },
+        {
+          "before": 2,
+          "after": 8,
+          "queries": 2,
+          "net_reciprocal_units": -1890
+        },
+        {
+          "before": 2,
+          "after": 9,
+          "queries": 4,
+          "net_reciprocal_units": -3920
+        },
+        {
+          "before": 3,
+          "after": null,
+          "queries": 21,
+          "net_reciprocal_units": -17640
+        },
+        {
+          "before": 3,
+          "after": 2,
+          "queries": 3,
+          "net_reciprocal_units": 1260
+        },
+        {
+          "before": 3,
+          "after": 3,
+          "queries": 1,
+          "net_reciprocal_units": 0
+        },
+        {
+          "before": 3,
+          "after": 4,
+          "queries": 1,
+          "net_reciprocal_units": -210
+        },
+        {
+          "before": 9,
+          "after": null,
+          "queries": 1,
+          "net_reciprocal_units": -280
+        }
+      ],
+      "concentration": {
+        "visitor": {
+          "entities": 383,
+          "gained_hits": {
+            "contributors": 49,
+            "total_weight": 87,
+            "contributors_covering_half": 11,
+            "top": {
+              "1": {
+                "weight": 7,
+                "share": 0.08045977011494253
+              },
+              "3": {
+                "weight": 17,
+                "share": 0.19540229885057472
+              },
+              "5": {
+                "weight": 27,
+                "share": 0.3103448275862069
+              },
+              "10": {
+                "weight": 42,
+                "share": 0.4827586206896552
+              }
+            }
+          },
+          "lost_hits": {
+            "contributors": 28,
+            "total_weight": 63,
+            "contributors_covering_half": 6,
+            "top": {
+              "1": {
+                "weight": 13,
+                "share": 0.20634920634920634
+              },
+              "3": {
+                "weight": 23,
+                "share": 0.36507936507936506
+              },
+              "5": {
+                "weight": 31,
+                "share": 0.49206349206349204
+              },
+              "10": {
+                "weight": 42,
+                "share": 0.6666666666666666
+              }
+            }
+          },
+          "positive_reciprocal_units": {
+            "contributors": 52,
+            "total_weight": 90230,
+            "contributors_covering_half": 8,
+            "top": {
+              "1": {
+                "weight": 12600,
+                "share": 0.13964313421256788
+              },
+              "3": {
+                "weight": 26292,
+                "share": 0.291388673390225
+              },
+              "5": {
+                "weight": 37842,
+                "share": 0.41939487975174555
+              },
+              "10": {
+                "weight": 52017,
+                "share": 0.5764934057408844
+              }
+            }
+          },
+          "negative_reciprocal_units": {
+            "contributors": 30,
+            "total_weight": 118836,
+            "contributors_covering_half": 4,
+            "top": {
+              "1": {
+                "weight": 34440,
+                "share": 0.28981116833282844
+              },
+              "3": {
+                "weight": 55650,
+                "share": 0.468292436635363
+              },
+              "5": {
+                "weight": 67130,
+                "share": 0.5648961594129726
+              },
+              "10": {
+                "weight": 89915,
+                "share": 0.756630987242923
+              }
+            }
+          },
+          "net_units_after_removing_one_entity_min_max": [
+            -41206,
+            5204
+          ],
+          "entities_whose_removal_reverses_net_sign": 1
+        },
+        "visitor_transaction": {
+          "entities": 524,
+          "gained_hits": {
+            "contributors": 51,
+            "total_weight": 87,
+            "contributors_covering_half": 12,
+            "top": {
+              "1": {
+                "weight": 7,
+                "share": 0.08045977011494253
+              },
+              "3": {
+                "weight": 17,
+                "share": 0.19540229885057472
+              },
+              "5": {
+                "weight": 27,
+                "share": 0.3103448275862069
+              },
+              "10": {
+                "weight": 40,
+                "share": 0.45977011494252873
+              }
+            }
+          },
+          "lost_hits": {
+            "contributors": 47,
+            "total_weight": 63,
+            "contributors_covering_half": 16,
+            "top": {
+              "1": {
+                "weight": 5,
+                "share": 0.07936507936507936
+              },
+              "3": {
+                "weight": 12,
+                "share": 0.19047619047619047
+              },
+              "5": {
+                "weight": 17,
+                "share": 0.2698412698412698
+              },
+              "10": {
+                "weight": 26,
+                "share": 0.4126984126984127
+              }
+            }
+          },
+          "positive_reciprocal_units": {
+            "contributors": 54,
+            "total_weight": 90230,
+            "contributors_covering_half": 8,
+            "top": {
+              "1": {
+                "weight": 12600,
+                "share": 0.13964313421256788
+              },
+              "3": {
+                "weight": 26292,
+                "share": 0.291388673390225
+              },
+              "5": {
+                "weight": 37842,
+                "share": 0.41939487975174555
+              },
+              "10": {
+                "weight": 52017,
+                "share": 0.5764934057408844
+              }
+            }
+          },
+          "negative_reciprocal_units": {
+            "contributors": 51,
+            "total_weight": 118836,
+            "contributors_covering_half": 16,
+            "top": {
+              "1": {
+                "weight": 7560,
+                "share": 0.06361708573159648
+              },
+              "3": {
+                "weight": 19040,
+                "share": 0.16022080850920598
+              },
+              "5": {
+                "weight": 29120,
+                "share": 0.24504358948466795
+              },
+              "10": {
+                "weight": 45185,
+                "share": 0.38022989666431045
+              }
+            }
+          },
+          "net_units_after_removing_one_entity_min_max": [
+            -41206,
+            -21046
+          ],
+          "entities_whose_removal_reverses_net_sign": 0
+        },
+        "seed_product": {
+          "entities": 1214,
+          "gained_hits": {
+            "contributors": 77,
+            "total_weight": 87,
+            "contributors_covering_half": 34,
+            "top": {
+              "1": {
+                "weight": 4,
+                "share": 0.04597701149425287
+              },
+              "3": {
+                "weight": 10,
+                "share": 0.11494252873563218
+              },
+              "5": {
+                "weight": 14,
+                "share": 0.16091954022988506
+              },
+              "10": {
+                "weight": 20,
+                "share": 0.22988505747126436
+              }
+            }
+          },
+          "lost_hits": {
+            "contributors": 59,
+            "total_weight": 63,
+            "contributors_covering_half": 28,
+            "top": {
+              "1": {
+                "weight": 3,
+                "share": 0.047619047619047616
+              },
+              "3": {
+                "weight": 7,
+                "share": 0.1111111111111111
+              },
+              "5": {
+                "weight": 9,
+                "share": 0.14285714285714285
+              },
+              "10": {
+                "weight": 14,
+                "share": 0.2222222222222222
+              }
+            }
+          },
+          "positive_reciprocal_units": {
+            "contributors": 79,
+            "total_weight": 90230,
+            "contributors_covering_half": 17,
+            "top": {
+              "1": {
+                "weight": 5040,
+                "share": 0.055857253685027156
+              },
+              "3": {
+                "weight": 10920,
+                "share": 0.12102404965089217
+              },
+              "5": {
+                "weight": 15960,
+                "share": 0.1768813033359193
+              },
+              "10": {
+                "weight": 28560,
+                "share": 0.3165244375484872
+              }
+            }
+          },
+          "negative_reciprocal_units": {
+            "contributors": 69,
+            "total_weight": 118836,
+            "contributors_covering_half": 23,
+            "top": {
+              "1": {
+                "weight": 5040,
+                "share": 0.04241139048773099
+              },
+              "3": {
+                "weight": 10080,
+                "share": 0.08482278097546198
+              },
+              "5": {
+                "weight": 15120,
+                "share": 0.12723417146319296
+              },
+              "10": {
+                "weight": 27720,
+                "share": 0.23326264768252045
+              }
+            }
+          },
+          "net_units_after_removing_one_entity_min_max": [
+            -33646,
+            -23566
+          ],
+          "entities_whose_removal_reverses_net_sign": 0
+        }
+      },
+      "query_rank_transition_sha256": "798fcc37949bd2b40bf0c9a81d08d18ac96a22b293a846e6e678868c4913455a"
+    }
+  },
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
