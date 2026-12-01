@@ -25,7 +25,7 @@
 
 ![首次加購後的下一筆交易。七、八月分別有 314、237 位訪客買了其他商品，三種榜單各猜中 0、3、8 人及 7、12、13 人。](docs/images/cart-to-purchase-july-august.png)
 
-跨類購買補位能在同一張訂單找回更多搭配。要看它能否用在購物車，另以訪客**加購當下**可見的資訊排榜，預測之後第一筆交易裡的其他商品。七、八月各用原來的 314、237 位可評訪客，先固定與現行購買榜及共同加購榜的比較方式。[首次加購到下一筆交易的計分規格](docs/FIRST_CART_CROSS_PURCHASE.md)
+**在加購當下改用跨類優先的購買榜，七月猜中 54／314 人，八月猜中 30／237 人。** 與現行購買榜逐人比，七月新增 51、失去 0，八月新增 19、失去 1。和購物車的共同加購榜比較，也各淨多猜中 46 人和 17 人。兩個月的首次命中排名平均都有改善，八月優勢較小。這是歷史加購後的交易命中；實際增加多少成交仍需推薦曝光與分派紀錄。[逐月成對 95% 區間、比較規格與可服務範圍](docs/FIRST_CART_CROSS_PURCHASE.md#七八月逐人結果)
 
 在公開頁籤切換月份，可以看各有多少人只買原商品、哪些交易超過觀察窗，以及三張榜各猜中幾人。八月還能逐項對照共同加購相較共同購買的新增、失去、命中率差與排名差。[七月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07) · [八月首次加購後的交易](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08)
 
