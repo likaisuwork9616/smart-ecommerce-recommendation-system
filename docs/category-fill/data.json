@@ -1,0 +1,429 @@
+{
+  "schema_version": 1,
+  "month": "2015-08",
+  "cases": {
+    "cold_gain": {
+      "seed": "A01",
+      "targets": [
+        "A02"
+      ],
+      "category_known_at_query": true,
+      "protected_direct_count": 0,
+      "category_seats": 10,
+      "baseline": {
+        "kind": "global_on_cold",
+        "hit_rank": null,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "A03",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 2,
+            "item": "A04",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 3,
+            "item": "A05",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 4,
+            "item": "A06",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 5,
+            "item": "A07",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 6,
+            "item": "A08",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 7,
+            "item": "A09",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 8,
+            "item": "A10",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 9,
+            "item": "A11",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 10,
+            "item": "A12",
+            "source": "global_popularity",
+            "is_target": false
+          }
+        ]
+      },
+      "candidate": {
+        "kind": "category_on_cold_and_warm",
+        "hit_rank": 2,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "A13",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 2,
+            "item": "A02",
+            "source": "category_popularity",
+            "is_target": true
+          },
+          {
+            "rank": 3,
+            "item": "A14",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 4,
+            "item": "A15",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 5,
+            "item": "A16",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 6,
+            "item": "A17",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 7,
+            "item": "A18",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 8,
+            "item": "A19",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 9,
+            "item": "A20",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 10,
+            "item": "A21",
+            "source": "category_popularity",
+            "is_target": false
+          }
+        ]
+      }
+    },
+    "warm_gain": {
+      "seed": "B01",
+      "targets": [
+        "B02"
+      ],
+      "category_known_at_query": true,
+      "protected_direct_count": 2,
+      "category_seats": 8,
+      "baseline": {
+        "kind": "original_c1",
+        "hit_rank": null,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "B03",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 2,
+            "item": "B04",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 3,
+            "item": "B05",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 4,
+            "item": "B06",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 5,
+            "item": "B07",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 6,
+            "item": "B08",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 7,
+            "item": "B09",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 8,
+            "item": "B10",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 9,
+            "item": "B11",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 10,
+            "item": "B12",
+            "source": "global_popularity",
+            "is_target": false
+          }
+        ]
+      },
+      "candidate": {
+        "kind": "category_on_cold_and_warm",
+        "hit_rank": 8,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "B03",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 2,
+            "item": "B04",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 3,
+            "item": "B13",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 4,
+            "item": "B14",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 5,
+            "item": "B15",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 6,
+            "item": "B16",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 7,
+            "item": "B17",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 8,
+            "item": "B02",
+            "source": "category_popularity",
+            "is_target": true
+          },
+          {
+            "rank": 9,
+            "item": "B18",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 10,
+            "item": "B19",
+            "source": "category_popularity",
+            "is_target": false
+          }
+        ]
+      }
+    },
+    "warm_loss": {
+      "seed": "C01",
+      "targets": [
+        "C02"
+      ],
+      "category_known_at_query": true,
+      "protected_direct_count": 5,
+      "category_seats": 5,
+      "baseline": {
+        "kind": "original_c1",
+        "hit_rank": 10,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "C03",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 2,
+            "item": "C04",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 3,
+            "item": "C05",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 4,
+            "item": "C06",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 5,
+            "item": "C07",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 6,
+            "item": "C08",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 7,
+            "item": "C09",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 8,
+            "item": "C10",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 9,
+            "item": "C11",
+            "source": "global_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 10,
+            "item": "C02",
+            "source": "global_popularity",
+            "is_target": true
+          }
+        ]
+      },
+      "candidate": {
+        "kind": "category_on_cold_and_warm",
+        "hit_rank": null,
+        "slots": [
+          {
+            "rank": 1,
+            "item": "C03",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 2,
+            "item": "C04",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 3,
+            "item": "C05",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 4,
+            "item": "C06",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 5,
+            "item": "C07",
+            "source": "direct_co_view",
+            "is_target": false
+          },
+          {
+            "rank": 6,
+            "item": "C12",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 7,
+            "item": "C13",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 8,
+            "item": "C14",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 9,
+            "item": "C15",
+            "source": "category_popularity",
+            "is_target": false
+          },
+          {
+            "rank": 10,
+            "item": "C16",
+            "source": "category_popularity",
+            "is_target": false
+          }
+        ]
+      }
+    }
+  }
+}

@@ -14,6 +14,8 @@
 
 ![六月至八月商品頁同類補位成效。冷商品相對全站熱門淨增 1,172、854、393 次。暖商品相對原榜淨增 3,058、2,748、1,546 次。六組的命中率差區間下限均高於零。](docs/images/product-category-fill-june-august.png)
 
+想看哪一件商品被換進來，可以打開八月的三筆回放。冷商品 A01 靠同類補位在第 2 名猜中 A02；暖商品 B01 保住兩席共同瀏覽後，在第 8 名猜中 B02。換成同類也有代價，C01 原先排在第 10 名的下一件 C02 掉出了榜單。每一筆都能並排看兩張榜的全部十席及來源。[冷商品新增](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/?case=cold_gain) · [暖商品新增](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/?case=warm_gain) · [暖商品失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/?case=warm_loss)
+
 **同一張商品瀏覽榜也多猜中了接著加購的商品。** 只看當月首次瀏覽後 30 分鐘內加購其他商品的訪客，原榜七月猜中 412 人、八月 425 人；冷暖商品都優先補同類後，各為 463 人和 464 人。即使讓原榜也對所有冷商品補滿全站熱門，改善仍是 51 人和 39 人。這是歷史加購命中，資料沒有記錄訪客當時看到哪些推薦。[名冊、區間與席位來源](docs/PROJECT_PROGRESS.md#product-view-next-cart-category)
 
 <a id="returning-home-promotion-figure"></a>

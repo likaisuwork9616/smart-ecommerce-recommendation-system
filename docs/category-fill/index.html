@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="回放八月三筆商品頁查詢，看看用同類熱門補空位後，哪件商品進榜、哪次原有命中被擠掉。">
+  <title>商品頁同類補位｜Retailrocket 推薦回放</title>
+  <link rel="stylesheet" href="../recommendation-demo/demo.css">
+  <link rel="stylesheet" href="../view-to-cart/journey.css">
+  <script src="./replay.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#study">跳到案例</a>
+  <header class="masthead"><div class="frame masthead-inner">
+    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Retailrocket</a>
+    <a class="repo-link" href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system">GitHub 專案</a>
+  </div></header>
+  <main class="frame">
+    <nav class="showcase-nav" aria-label="互動推薦展示">
+      <a href="../">首頁熱門商品</a><a href="../products/">商品推薦案例</a>
+      <a href="../view-to-cart/">從瀏覽到加購</a><a href="./" aria-current="page">商品頁同類補位</a>
+    </nav>
+    <section class="intro" aria-labelledby="title">
+      <div><h1 id="title">商品頁同類補位</h1><p class="intro-copy">保留共同瀏覽的名次，把空位優先留給同類商品。訪客接著看的商品會在哪一席？</p></div>
+      <div class="snapshot"><span>歷史瀏覽開發回測</span><strong>2015 年 8 月</strong></div>
+    </section>
+    <section id="study" aria-label="匿名案例回放" aria-busy="true">
+      <p id="message" class="message" role="status">正在載入八月案例…</p>
+      <div id="viewer" hidden>
+        <div class="view-picker" role="group" aria-label="切換案例">
+          <button type="button" data-case="cold_gain">冷商品新增命中</button>
+          <button type="button" data-case="warm_gain">暖商品新增命中</button>
+          <button type="button" data-case="warm_loss">暖商品失去命中</button>
+        </div>
+        <div class="study-content">
+          <h2 id="heading"></h2>
+          <p id="scope" class="scope"></p>
+          <p id="outcome" class="finding" role="status" aria-atomic="true"></p>
+          <table class="metrics replay">
+            <caption class="sr-only">兩張前十名榜逐席比較，商品下方列出入榜來源，命中標示為實際下一件</caption>
+            <thead><tr><th scope="col">名次</th><th scope="col" id="before"></th><th scope="col">同類優先補位</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <noscript><p>啟用 JavaScript 可切換三個案例。<a href="data.json">下載匿名案例</a></p></noscript>
+    </section>
+    <footer class="credits">
+      <p>案例內相同代號代表同一件商品。冷、暖依該商品在訓練期間有沒有瀏覽紀錄判定。三筆皆取自八月開發資料。</p>
+      <p><a href="../images/product-category-fill-june-august.png">六月至八月成效圖</a> · <a href="https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system#single-product-category-fill">回到 GitHub 看完整比較</a></p>
+      <p><a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p>
+    </footer>
+  </main>
+</body>
+</html>

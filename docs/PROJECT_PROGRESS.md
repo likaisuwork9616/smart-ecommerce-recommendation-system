@@ -4,6 +4,14 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="category-fill-examples"></a>
+
+## 八月商品頁補同類的三次實際瀏覽
+
+公開回放只匯出三筆的榜單、席位來源和案例內匿名代號。冷商品 A01 兩邊都有十席，從全站熱門改為同類優先後，實際下一件 A02 排第 2。暖商品 B01 保留兩席直接配對，B02 進到第 8。暖商品 C01 保留五席直接配對，原第 10 名的 C02 跌出前十。每例從同一份已核對的八月開發名冊選出，暖組要求至少一個直接席；此處的選例各自展示一種結果，整體占比以全量報告為準。
+
+三例共 60 席已逐席對照獨立重建結果，也已在桌面與兩種手機寬度走過切換、網址重開和上一頁。重製公開資料可執行 `python -m scripts.export_product_category_examples --check`。[互動回放](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/) · [匿名案例資料](category-fill/data.json)
+
 <a id="product-view-next-cart-category"></a>
 
 ## 同類補位能否猜中首看後加購的其他商品？
