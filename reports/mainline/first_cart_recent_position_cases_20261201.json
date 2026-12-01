@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "cases": {
+    "gain": {
+      "month": "2015-08",
+      "cart_item": "T01",
+      "recent_item": "T02",
+      "other_purchased": [
+        "T02"
+      ],
+      "also_bought_cart_item": true,
+      "view_to_cart_ms": 65596,
+      "cart_to_order_ms": 436593,
+      "before": {
+        "first_hit": 10,
+        "slots": [
+          [
+            "T03",
+            "cross_category"
+          ],
+          [
+            "T04",
+            "cross_category"
+          ],
+          [
+            "T05",
+            "cross_category"
+          ],
+          [
+            "T06",
+            "cross_category"
+          ],
+          [
+            "T07",
+            "cross_category"
+          ],
+          [
+            "T08",
+            "cross_category"
+          ],
+          [
+            "T09",
+            "category"
+          ],
+          [
+            "T10",
+            "category"
+          ],
+          [
+            "T11",
+            "category"
+          ],
+          [
+            "T02",
+            "recent_view"
+          ]
+        ]
+      },
+      "after": {
+        "first_hit": 1,
+        "slots": [
+          [
+            "T02",
+            "recent_view"
+          ],
+          [
+            "T03",
+            "cross_category"
+          ],
+          [
+            "T04",
+            "cross_category"
+          ],
+          [
+            "T05",
+            "cross_category"
+          ],
+          [
+            "T06",
+            "cross_category"
+          ],
+          [
+            "T07",
+            "cross_category"
+          ],
+          [
+            "T08",
+            "cross_category"
+          ],
+          [
+            "T09",
+            "category"
+          ],
+          [
+            "T10",
+            "category"
+          ],
+          [
+            "T11",
+            "category"
+          ]
+        ]
+      },
+      "monthly_group_size": 23
+    },
+    "loss": {
+      "month": "2015-07",
+      "cart_item": "U01",
+      "recent_item": "U03",
+      "other_purchased": [
+        "U02"
+      ],
+      "also_bought_cart_item": true,
+      "view_to_cart_ms": 375661,
+      "cart_to_order_ms": 237331,
+      "before": {
+        "first_hit": 1,
+        "slots": [
+          [
+            "U02",
+            "cross_category"
+          ],
+          [
+            "U04",
+            "category"
+          ],
+          [
+            "U05",
+            "category"
+          ],
+          [
+            "U06",
+            "category"
+          ],
+          [
+            "U07",
+            "category"
+          ],
+          [
+            "U08",
+            "category"
+          ],
+          [
+            "U09",
+            "category"
+          ],
+          [
+            "U10",
+            "category"
+          ],
+          [
+            "U11",
+            "category"
+          ],
+          [
+            "U03",
+            "recent_view"
+          ]
+        ]
+      },
+      "after": {
+        "first_hit": 2,
+        "slots": [
+          [
+            "U03",
+            "recent_view"
+          ],
+          [
+            "U02",
+            "cross_category"
+          ],
+          [
+            "U04",
+            "category"
+          ],
+          [
+            "U05",
+            "category"
+          ],
+          [
+            "U06",
+            "category"
+          ],
+          [
+            "U07",
+            "category"
+          ],
+          [
+            "U08",
+            "category"
+          ],
+          [
+            "U09",
+            "category"
+          ],
+          [
+            "U10",
+            "category"
+          ],
+          [
+            "U11",
+            "category"
+          ]
+        ]
+      },
+      "monthly_group_size": 4
+    }
+  },
+  "selection": "Fewest other purchased items, earliest cart, then visitor numeric tie within each stated month and gain/loss.",
+  "reserved_test_ranked_queries": 0
+}

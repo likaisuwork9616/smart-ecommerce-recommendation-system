@@ -14,6 +14,7 @@ from scripts import export_public_product_rank_details as rank_details
 from scripts.verify_public_purchase_comparison import verify_public_cards
 from scripts.verify_first_cart_purchase_replays import verify as verify_next_order_replays
 from scripts import export_first_cart_purchase_products as next_order_products
+from scripts import export_first_cart_recent_position_cases as recent_position_cases
 
 
 REPO = '/likaisuwork9616/smart-ecommerce-recommendation-system'
@@ -303,6 +304,11 @@ def verify():
     products = next_order_products.public_receipt(read(next_order_products.OUTPUT), read(next_order_products.REPLAYS))
     require(products == read(next_order_products.REPORT), 'Next-order replay product destinations or ranks differ')
     result['first_cart_next_order_products'] = products
+    examples = read(recent_position_cases.OUTPUT)
+    require(recent_position_cases.page(examples) == recent_position_cases.PAGE.read_text(encoding='utf8'),
+            'Public cart-time rank comparisons differ from the two example transactions')
+    result['first_cart_recent_position_cases'] = {name: [case['before']['first_hit'],case['after']['first_hit']]
+                                                 for name,case in examples['cases'].items()}
     panel = read(CART_CROSS_PANEL)
     require(panel == first_cart_cross_panel(), 'Public first-cart cross-purchase data differs from the scored reports')
     result['first_cart_cross_purchase'] = {month: {'scored': row['scored'], 'hits': row['hits']}
