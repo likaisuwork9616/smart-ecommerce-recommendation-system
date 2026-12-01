@@ -10,6 +10,7 @@
 | 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)列出新增、失去和區間。從[八月跨類救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)開始，可逐席切換跨類或共同加購的命中與擠失。 |
 | 首次加購後，下一筆交易買什麼？ | [八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=gain)在跨類榜第 1 名猜中 G02；[失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=next-order&order_case=loss)可看到原先第 3 名的 L04 掉出前十。兩例都能切換左側對照榜。 |
 | 購物車的第十席要放什麼？ | [三個月個人化成效圖](#first-cart-personal-seat)對照換席前後各猜中幾人、命中率差的區間，及較早瀏覽裡還有多少可找回的答案。 |
+| 同十件商品，前移會幫到誰？ | [新增與失去首位的兩筆交易](#first-cart-position-replay-figure)並排顯示前移前後的四張榜，以及訪客最後買了什麼。 |
 | 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[送達與低星的 SQL](docs/OLIST_DELIVERY_REVIEW.md#delivery-review-sql)可重建 51 個逐月數字。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
 | 什麼時點看得到後來的低星？ | [晚到訂單的逐月對照圖](#olist-promise-review-figure)列出承諾日翌日與實際晚到送達的差異，並拆開已答評、缺送達紀錄及超出觀察窗的訂單。 |
@@ -62,6 +63,12 @@
 實際前移後，首位命中從六月 **5 → 40 人**、七月 **28 → 58 人**、八月 **11 → 34 人**。三個月 MRR@10 分別增加 **0.12645、0.09111、0.08826**。原本排第一的命中也有代價，三個月分別失去 2、4、0 人；另有其他名次被推後。兩榜前十猜中的訪客完全相同。[首位新增與失去、首次命中提前與後退、成對區間](docs/FIRST_CART_RECENT_VIEW.md#保留直接配對後的前移結果)
 
 在八月新增首位的案例，訪客先看 T02，再加購 T01，約七分鐘後兩件都買。把 T02 前移，命中從第 10 名到第 1 名。七月失去首位的案例則是訪客先看 U03，下一筆交易另外買的卻是 U02。把 U03 放第一，使原先猜中 U02 的跨類席退到第 2 名。兩例的十名和每席來源都可直接在 GitHub 對照。[八月 T02 前移](docs/FIRST_CART_POSITION_REPLAYS.md#八月新增首位) · [七月 U02 後退](docs/FIRST_CART_POSITION_REPLAYS.md#七月失去首位)
+
+<a id="first-cart-position-replay-figure"></a>
+
+![兩筆真實交易的四張前十名。八月訪客買了近期看過的 T02，T02 從第十移到第一。七月訪客買了 U02，提早未買的 U03 後，U02 從第一退到第二。](docs/images/first-cart-recent-position-cases.png)
+
+圖內「命中」只標記下一筆交易中除了原加購商品以外的商品。同一套匿名代號與來源可對照逐席文字表。[文字版與完整交易時間](docs/FIRST_CART_POSITION_REPLAYS.md) · [從公開案例重建此圖](scripts/plot_first_cart_recent_position_cases.py)
 
 公開頁可切月份與參照榜，看新增、失去、兩項成對區間，也可展開分母查只買原商品或交易跨窗的人數。[七月跨類對現行購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-07&contrast=cross_vs_purchase) · [八月跨類對共同加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=purchase&month=2015-08&contrast=cross_vs_cart) · [首次加購分母與原三榜圖](docs/images/cart-to-purchase-july-august.png)
 
