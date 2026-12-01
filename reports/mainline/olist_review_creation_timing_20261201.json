@@ -1,0 +1,228 @@
+{
+  "role": "Post-hoc timing sensitivity on the same three Olist development approval months.",
+  "parent_reach_sha256": "c9453b14918846d24396525640e7c972fe0707f88e0a45e7d100880af385ce05",
+  "development_review_rows": 19273,
+  "parseable_creation_rows": 19273,
+  "creation_rows_at_midnight": 19273,
+  "months": {
+    "2017-12": {
+      "original_added_low": 379,
+      "earliest_creation_vs_checkpoint_for_added_low": {
+        "before_date": 1,
+        "same_date": 50,
+        "after_date": 328,
+        "no_review_record": 0,
+        "unpositionable_creation": 0
+      },
+      "before_recorded_review_creation_sensitivity": {
+        "exclude_all_same_date": {
+          "promised_day": {
+            "orders": 524,
+            "low": 359,
+            "high": 101,
+            "neutral": 39,
+            "unknown": 25,
+            "low_fraction_among_known_binary": 0.7804347826086957
+          },
+          "late_at_delivery": {
+            "orders": 87,
+            "low": 22,
+            "high": 41,
+            "neutral": 14,
+            "unknown": 10,
+            "low_fraction_among_known_binary": 0.3492063492063492
+          },
+          "added_low": 337,
+          "lost_low": 0,
+          "net_low": 337
+        },
+        "include_same_date_as_unresolved": {
+          "promised_day": {
+            "orders": 598,
+            "low": 415,
+            "high": 114,
+            "neutral": 42,
+            "unknown": 27,
+            "low_fraction_among_known_binary": 0.7844990548204159
+          },
+          "late_at_delivery": {
+            "orders": 117,
+            "low": 28,
+            "high": 62,
+            "neutral": 16,
+            "unknown": 11,
+            "low_fraction_among_known_binary": 0.3111111111111111
+          },
+          "added_low": 387,
+          "lost_low": 0,
+          "net_low": 387
+        }
+      }
+    },
+    "2018-02": {
+      "original_added_low": 715,
+      "earliest_creation_vs_checkpoint_for_added_low": {
+        "before_date": 1,
+        "same_date": 0,
+        "after_date": 714,
+        "no_review_record": 0,
+        "unpositionable_creation": 0
+      },
+      "before_recorded_review_creation_sensitivity": {
+        "exclude_all_same_date": {
+          "promised_day": {
+            "orders": 1039,
+            "low": 759,
+            "high": 157,
+            "neutral": 93,
+            "unknown": 30,
+            "low_fraction_among_known_binary": 0.8286026200873362
+          },
+          "late_at_delivery": {
+            "orders": 109,
+            "low": 24,
+            "high": 52,
+            "neutral": 18,
+            "unknown": 15,
+            "low_fraction_among_known_binary": 0.3157894736842105
+          },
+          "added_low": 735,
+          "lost_low": 0,
+          "net_low": 735
+        },
+        "include_same_date_as_unresolved": {
+          "promised_day": {
+            "orders": 1044,
+            "low": 759,
+            "high": 161,
+            "neutral": 94,
+            "unknown": 30,
+            "low_fraction_among_known_binary": 0.825
+          },
+          "late_at_delivery": {
+            "orders": 140,
+            "low": 30,
+            "high": 70,
+            "neutral": 25,
+            "unknown": 15,
+            "low_fraction_among_known_binary": 0.3
+          },
+          "added_low": 729,
+          "lost_low": 0,
+          "net_low": 729
+        }
+      }
+    },
+    "2018-04": {
+      "original_added_low": 253,
+      "earliest_creation_vs_checkpoint_for_added_low": {
+        "before_date": 0,
+        "same_date": 0,
+        "after_date": 253,
+        "no_review_record": 0,
+        "unpositionable_creation": 0
+      },
+      "before_recorded_review_creation_sensitivity": {
+        "exclude_all_same_date": {
+          "promised_day": {
+            "orders": 435,
+            "low": 279,
+            "high": 91,
+            "neutral": 46,
+            "unknown": 19,
+            "low_fraction_among_known_binary": 0.754054054054054
+          },
+          "late_at_delivery": {
+            "orders": 60,
+            "low": 13,
+            "high": 31,
+            "neutral": 9,
+            "unknown": 7,
+            "low_fraction_among_known_binary": 0.29545454545454547
+          },
+          "added_low": 266,
+          "lost_low": 0,
+          "net_low": 266
+        },
+        "include_same_date_as_unresolved": {
+          "promised_day": {
+            "orders": 441,
+            "low": 280,
+            "high": 95,
+            "neutral": 47,
+            "unknown": 19,
+            "low_fraction_among_known_binary": 0.7466666666666667
+          },
+          "late_at_delivery": {
+            "orders": 82,
+            "low": 20,
+            "high": 43,
+            "neutral": 12,
+            "unknown": 7,
+            "low_fraction_among_known_binary": 0.31746031746031744
+          },
+          "added_low": 260,
+          "lost_low": 0,
+          "net_low": 260
+        }
+      }
+    }
+  },
+  "all_three_months": {
+    "original_added_low": 1347,
+    "earliest_creation_vs_checkpoint_for_added_low": {
+      "before_date": 2,
+      "same_date": 50,
+      "after_date": 1295,
+      "no_review_record": 0,
+      "unpositionable_creation": 0
+    },
+    "before_recorded_review_creation_sensitivity": {
+      "exclude_all_same_date": {
+        "promised_day": {
+          "orders": 1998,
+          "low": 1397,
+          "high": 349,
+          "neutral": 178,
+          "unknown": 74,
+          "low_fraction_among_known_binary": 0.800114547537228
+        },
+        "late_at_delivery": {
+          "orders": 256,
+          "low": 59,
+          "high": 124,
+          "neutral": 41,
+          "unknown": 32,
+          "low_fraction_among_known_binary": 0.3224043715846995
+        },
+        "added_low": 1338,
+        "lost_low": 0,
+        "net_low": 1338
+      },
+      "include_same_date_as_unresolved": {
+        "promised_day": {
+          "orders": 2083,
+          "low": 1454,
+          "high": 370,
+          "neutral": 183,
+          "unknown": 76,
+          "low_fraction_among_known_binary": 0.7971491228070176
+        },
+        "late_at_delivery": {
+          "orders": 339,
+          "low": 78,
+          "high": 175,
+          "neutral": 53,
+          "unknown": 33,
+          "low_fraction_among_known_binary": 0.308300395256917
+        },
+        "added_low": 1376,
+        "lost_low": 0,
+        "net_low": 1376
+      }
+    }
+  },
+  "interpretation": "Earliest creation across all recorded reviews per order, without selecting by eventual star. Before/after refer to calendar dates. Include or exclude same-day records to show the ambiguity. Orders without review records are retained among opportunities; missing creation timestamps are uncertain. The creation field does not establish questionnaire dispatch, receipt, customer awareness or contact.",
+  "new_fits": 0,
+  "holdout_orders_scored": 0
+}
