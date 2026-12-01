@@ -63,6 +63,8 @@
 
 針對這個缺口，已先固定一個購買補位的開發規則：直接共同購買席優先，其餘先找「至少兩位訪客買過這類商品時，同筆也買過的跨類商品」。它將逐月與原同類熱門補位比較新增及失去的命中，使用原本的交易名冊與時間窗。[計分前固定的排序、分母與核對規格](docs/PURCHASE_CATEGORY_TO_ITEM_DEVELOPMENT.md)
 
+先將商品合到類別層級，六月、七月、八月三榜全漏的查詢中，分別有 **47、346、315 次**的目標只能透過不同類別的共同購買關係接上。八月的 315 次占當月全漏查詢的四分之一。類別能連上，只代表有線索；對應商品能否擠進前十，仍要逐筆排榜。[可連條件、重疊與完整分母](docs/PROJECT_PROGRESS.md#category-reach)
+
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
 
 <a id="returning-home-promotion-figure"></a>

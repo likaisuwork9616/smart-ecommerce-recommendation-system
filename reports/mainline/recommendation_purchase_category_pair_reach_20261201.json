@@ -1,0 +1,345 @@
+{
+  "role": "Category-pair reach among the frozen June through August same-transaction development misses",
+  "source_report": "reports/mainline/recommendation_purchase_fallback_misses_20261201.json",
+  "time_and_catalog": "At model fit, take the latest category strictly before month start for each training purchase product. This frozen category dictionary labels distinct products in all pre-month training transactions and any evaluation target. At query time only the seed uses its latest category strictly before the earliest transaction timestamp. Missing, invalid and orphan categories remain unknown.",
+  "pairs": "An undirected category pair requires two distinct products in one training visitor-transaction group. Each visitor supports a pair at most once across all orders. A self-pair requires two distinct products of that category and also needs at least two visitors to qualify.",
+  "denominator": "Each triple-missed seed and its entire set of other purchased products count once. Known seed and eligible target means at least one target both purchased in training and assigned a known month-start category. Missing seed takes priority in the exclusive partition. Marginal eligibility counts also include queries lacking a seed category.",
+  "reach": "Unrestricted same-category reach matches the existing category candidate before ranking/truncation. Supported cross-category reach needs at least two distinct training visitors. A transaction with several other products can meet both. Supported self-pair reach is also reported independently.",
+  "months": {
+    "2015-06": {
+      "training_utc_ms_start_inclusive_end_exclusive": [
+        1430697600000,
+        1433116800000
+      ],
+      "development_utc_ms_start_inclusive_end_exclusive": [
+        1433116800000,
+        1435708800000
+      ],
+      "scorable_queries": 1556,
+      "source_triple_miss_sha256": "b7919538a70a07ed74df856e275577ee9fdc09fe6648863bd21bcc78dfd8da8b",
+      "frozen_three_list_sha256": "0343d54fb1e369223a7d67085c669fefd5a5bd8684124bc878eddaa92a149a32",
+      "fit": {
+        "known_category_purchased_products": 2611,
+        "distinct_training_purchase_products": 3319,
+        "all_observed_category_pairs": 911,
+        "qualified_category_pairs": 96,
+        "qualified_same_category_pairs": 18,
+        "qualified_cross_category_pairs": 78,
+        "all_observed_pairs_and_distinct_support_sha256": "db89dc037924ec73bb567398f68050348028c9c1388f14f73a75cd238d1e4cee"
+      },
+      "triple_miss_queries": 1438,
+      "distinct_triple_miss_visitors": 410,
+      "eligibility_query_counts": {
+        "known_seed_category": 1142,
+        "has_training_purchase_target": 446,
+        "has_eligible_target_regardless_of_seed": 374,
+        "known_seed_and_eligible_target": 275
+      },
+      "exclusive_reasons": {
+        "unknown_seed": {
+          "queries": 296,
+          "distinct_visitors": 174,
+          "share_of_all_misses": 0.20584144645340752
+        },
+        "no_purchased_target": {
+          "queries": 813,
+          "distinct_visitors": 348,
+          "share_of_all_misses": 0.5653685674547984
+        },
+        "no_known_target_category": {
+          "queries": 54,
+          "distinct_visitors": 42,
+          "share_of_all_misses": 0.037552155771905425
+        },
+        "neither": {
+          "queries": 217,
+          "distinct_visitors": 111,
+          "share_of_all_misses": 0.15090403337969402
+        },
+        "same_only": {
+          "queries": 11,
+          "distinct_visitors": 8,
+          "share_of_all_misses": 0.0076495132127955496
+        },
+        "cross_only": {
+          "queries": 47,
+          "distinct_visitors": 31,
+          "share_of_all_misses": 0.03268428372739916
+        },
+        "both": {
+          "queries": 0,
+          "distinct_visitors": 0,
+          "share_of_all_misses": 0.0
+        }
+      },
+      "links": {
+        "same_category_without_support_requirement": {
+          "queries": 11,
+          "share_of_triple_misses": 0.0076495132127955496,
+          "share_among_known_seed_and_eligible_target": 0.04
+        },
+        "same_category_with_two_visitor_self_pair": {
+          "queries": 9,
+          "share_of_triple_misses": 0.006258692628650904,
+          "share_among_known_seed_and_eligible_target": 0.03272727272727273
+        },
+        "cross_category_with_two_visitors": {
+          "queries": 47,
+          "share_of_triple_misses": 0.03268428372739916,
+          "share_among_known_seed_and_eligible_target": 0.1709090909090909
+        },
+        "same_and_supported_cross": {
+          "queries": 0,
+          "share_of_triple_misses": 0.0,
+          "share_among_known_seed_and_eligible_target": 0.0
+        },
+        "at_least_same_or_supported_cross": {
+          "queries": 58,
+          "share_of_triple_misses": 0.04033379694019471,
+          "share_among_known_seed_and_eligible_target": 0.2109090909090909
+        },
+        "supported_cross_without_same": {
+          "queries": 47,
+          "share_of_triple_misses": 0.03268428372739916,
+          "share_among_known_seed_and_eligible_target": 0.1709090909090909
+        },
+        "supported_same_and_supported_cross": {
+          "queries": 0,
+          "share_of_triple_misses": 0.0,
+          "share_among_known_seed_and_eligible_target": 0.0
+        },
+        "supported_same_or_supported_cross": {
+          "queries": 56,
+          "share_of_triple_misses": 0.03894297635605007,
+          "share_among_known_seed_and_eligible_target": 0.20363636363636364
+        }
+      },
+      "query_target_category_and_support_sha256": "163fe79c015aa0b4b638a2c961237adc698ef607639e72bc1627aa205af1be5e"
+    },
+    "2015-07": {
+      "training_utc_ms_start_inclusive_end_exclusive": [
+        1430697600000,
+        1435708800000
+      ],
+      "development_utc_ms_start_inclusive_end_exclusive": [
+        1435708800000,
+        1438387200000
+      ],
+      "scorable_queries": 2051,
+      "source_triple_miss_sha256": "9e45bfd8cb77afb640314fbadf8045b00b1185971a1b43199e28a4c85064de91",
+      "frozen_three_list_sha256": "85be1bd4c86e81fd66e77de365b3437ab5e435eeff6718afab7f9fcc400f00d6",
+      "fit": {
+        "known_category_purchased_products": 6011,
+        "distinct_training_purchase_products": 6180,
+        "all_observed_category_pairs": 2102,
+        "qualified_category_pairs": 359,
+        "qualified_same_category_pairs": 65,
+        "qualified_cross_category_pairs": 294,
+        "all_observed_pairs_and_distinct_support_sha256": "739d5f497e7635f920a4e0e423c1a616c647296982cf4595958d68e93593429a"
+      },
+      "triple_miss_queries": 1779,
+      "distinct_triple_miss_visitors": 484,
+      "eligibility_query_counts": {
+        "known_seed_category": 1697,
+        "has_training_purchase_target": 880,
+        "has_eligible_target_regardless_of_seed": 857,
+        "known_seed_and_eligible_target": 839
+      },
+      "exclusive_reasons": {
+        "unknown_seed": {
+          "queries": 82,
+          "distinct_visitors": 33,
+          "share_of_all_misses": 0.04609331084879146
+        },
+        "no_purchased_target": {
+          "queries": 854,
+          "distinct_visitors": 369,
+          "share_of_all_misses": 0.48004496908375494
+        },
+        "no_known_target_category": {
+          "queries": 4,
+          "distinct_visitors": 3,
+          "share_of_all_misses": 0.0022484541877459247
+        },
+        "neither": {
+          "queries": 434,
+          "distinct_visitors": 182,
+          "share_of_all_misses": 0.24395727937043282
+        },
+        "same_only": {
+          "queries": 52,
+          "distinct_visitors": 22,
+          "share_of_all_misses": 0.02922990444069702
+        },
+        "cross_only": {
+          "queries": 346,
+          "distinct_visitors": 147,
+          "share_of_all_misses": 0.1944912872400225
+        },
+        "both": {
+          "queries": 7,
+          "distinct_visitors": 6,
+          "share_of_all_misses": 0.0039347948285553686
+        }
+      },
+      "links": {
+        "same_category_without_support_requirement": {
+          "queries": 59,
+          "share_of_triple_misses": 0.03316469926925239,
+          "share_among_known_seed_and_eligible_target": 0.07032181168057211
+        },
+        "same_category_with_two_visitor_self_pair": {
+          "queries": 45,
+          "share_of_triple_misses": 0.025295109612141653,
+          "share_among_known_seed_and_eligible_target": 0.05363528009535161
+        },
+        "cross_category_with_two_visitors": {
+          "queries": 353,
+          "share_of_triple_misses": 0.19842608206857784,
+          "share_among_known_seed_and_eligible_target": 0.42073897497020263
+        },
+        "same_and_supported_cross": {
+          "queries": 7,
+          "share_of_triple_misses": 0.0039347948285553686,
+          "share_among_known_seed_and_eligible_target": 0.00834326579261025
+        },
+        "at_least_same_or_supported_cross": {
+          "queries": 405,
+          "share_of_triple_misses": 0.22765598650927488,
+          "share_among_known_seed_and_eligible_target": 0.4827175208581645
+        },
+        "supported_cross_without_same": {
+          "queries": 346,
+          "share_of_triple_misses": 0.1944912872400225,
+          "share_among_known_seed_and_eligible_target": 0.4123957091775924
+        },
+        "supported_same_and_supported_cross": {
+          "queries": 6,
+          "share_of_triple_misses": 0.003372681281618887,
+          "share_among_known_seed_and_eligible_target": 0.007151370679380214
+        },
+        "supported_same_or_supported_cross": {
+          "queries": 392,
+          "share_of_triple_misses": 0.2203485103991006,
+          "share_among_known_seed_and_eligible_target": 0.46722288438617404
+        }
+      },
+      "query_target_category_and_support_sha256": "2090c6db68e8dca13971d5c84550b3103e5b2fdd6a73751f82deffcb7ef6ba14"
+    },
+    "2015-08": {
+      "training_utc_ms_start_inclusive_end_exclusive": [
+        1430697600000,
+        1438387200000
+      ],
+      "development_utc_ms_start_inclusive_end_exclusive": [
+        1438387200000,
+        1441065600000
+      ],
+      "scorable_queries": 1477,
+      "source_triple_miss_sha256": "0c27ead9189e6e0e3a141e1cdc1de3cdb3f7c186f7ad5f30691eee8bb2a9ebb7",
+      "frozen_three_list_sha256": "9e81ceee480408366a4035eedd0139c8f1c4b2e8b61024c3b12cce7b9a03d2f1",
+      "fit": {
+        "known_category_purchased_products": 8624,
+        "distinct_training_purchase_products": 8957,
+        "all_observed_category_pairs": 2945,
+        "qualified_category_pairs": 597,
+        "qualified_same_category_pairs": 97,
+        "qualified_cross_category_pairs": 500,
+        "all_observed_pairs_and_distinct_support_sha256": "2cf6b65a398bfc6c4d94ed500ca537b6378947ca345aed844058831ded9b52a6"
+      },
+      "triple_miss_queries": 1260,
+      "distinct_triple_miss_visitors": 364,
+      "eligibility_query_counts": {
+        "known_seed_category": 1168,
+        "has_training_purchase_target": 722,
+        "has_eligible_target_regardless_of_seed": 685,
+        "known_seed_and_eligible_target": 665
+      },
+      "exclusive_reasons": {
+        "unknown_seed": {
+          "queries": 92,
+          "distinct_visitors": 45,
+          "share_of_all_misses": 0.07301587301587302
+        },
+        "no_purchased_target": {
+          "queries": 489,
+          "distinct_visitors": 237,
+          "share_of_all_misses": 0.3880952380952381
+        },
+        "no_known_target_category": {
+          "queries": 14,
+          "distinct_visitors": 9,
+          "share_of_all_misses": 0.011111111111111112
+        },
+        "neither": {
+          "queries": 304,
+          "distinct_visitors": 129,
+          "share_of_all_misses": 0.24126984126984127
+        },
+        "same_only": {
+          "queries": 33,
+          "distinct_visitors": 24,
+          "share_of_all_misses": 0.02619047619047619
+        },
+        "cross_only": {
+          "queries": 315,
+          "distinct_visitors": 119,
+          "share_of_all_misses": 0.25
+        },
+        "both": {
+          "queries": 13,
+          "distinct_visitors": 9,
+          "share_of_all_misses": 0.010317460317460317
+        }
+      },
+      "links": {
+        "same_category_without_support_requirement": {
+          "queries": 46,
+          "share_of_triple_misses": 0.03650793650793651,
+          "share_among_known_seed_and_eligible_target": 0.06917293233082707
+        },
+        "same_category_with_two_visitor_self_pair": {
+          "queries": 39,
+          "share_of_triple_misses": 0.030952380952380953,
+          "share_among_known_seed_and_eligible_target": 0.058646616541353384
+        },
+        "cross_category_with_two_visitors": {
+          "queries": 328,
+          "share_of_triple_misses": 0.26031746031746034,
+          "share_among_known_seed_and_eligible_target": 0.4932330827067669
+        },
+        "same_and_supported_cross": {
+          "queries": 13,
+          "share_of_triple_misses": 0.010317460317460317,
+          "share_among_known_seed_and_eligible_target": 0.019548872180451128
+        },
+        "at_least_same_or_supported_cross": {
+          "queries": 361,
+          "share_of_triple_misses": 0.2865079365079365,
+          "share_among_known_seed_and_eligible_target": 0.5428571428571428
+        },
+        "supported_cross_without_same": {
+          "queries": 315,
+          "share_of_triple_misses": 0.25,
+          "share_among_known_seed_and_eligible_target": 0.47368421052631576
+        },
+        "supported_same_and_supported_cross": {
+          "queries": 11,
+          "share_of_triple_misses": 0.00873015873015873,
+          "share_among_known_seed_and_eligible_target": 0.016541353383458645
+        },
+        "supported_same_or_supported_cross": {
+          "queries": 356,
+          "share_of_triple_misses": 0.28253968253968254,
+          "share_among_known_seed_and_eligible_target": 0.5353383458646617
+        }
+      },
+      "query_target_category_and_support_sha256": "0fe8ae59e0e85a8c09d326bf1d5e4b0f8f93026e348cbcd8f422e84bce451900"
+    }
+  },
+  "limits": "Reach only tests whether a training-catalog product with the true category could be linked. It does not measure top-ten hits, precision, exposure, incremental orders or revenue.",
+  "new_rankings": 0,
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
