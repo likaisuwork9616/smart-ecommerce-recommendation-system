@@ -144,6 +144,19 @@ Stage 4 的模型直接讀取 Olist CSV。Retailrocket 的 FastAPI 和網頁已�
 
 固定每日10%研究及最新診斷入口集中於[腳本導覽](../scripts/README.md)。不需要為驗證環境就重跑歷史訓練；原始資料、逐筆分數、模型與日誌保持Git忽略，正式聚合報告與實驗路徑依原規格保留。測試命令見[測試說明](../tests/README.md)。
 
+<a id="combined-research-api"></a>
+
+## 同一個環境重現研究與推薦服務
+
+在乾淨的 Windows x64、Python 3.12 虛擬環境，執行下列兩行可安裝原研究清單及推薦 API，並檢查相依套件。實測 116 個研究版本、14 個 API 版本逐項吻合，兩份清單有四個版本重疊，合計 126 個不同套件。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt -r api/requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+```
+
+在這個新環境已用 `python -m scripts.verify_public_portfolio` 核對全部公開商品席。有原始資料與已還原的私人索引時，另以 `python -m scripts.verify_olist_business_sql --check` 核對十條 SQL，並以 `python -m scripts.audit_uci_rfm_next_year_activity --check` 重建五組顧客次年活動。完整訓練服務也實測了熱門榜、三類商品推薦、訪客首看前後兩時點，以及購買補位對照。
+
 ## 官方下載來源
 
 - [MySQL Community Server](https://dev.mysql.com/downloads/mysql/)
