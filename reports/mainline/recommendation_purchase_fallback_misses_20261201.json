@@ -1,0 +1,447 @@
+{
+  "role": "Diagnostic of missed same-transaction targets in the June, July and August 2015 development sets",
+  "frozen_three_list_reports": [
+    "reports/mainline/recommendation_june_purchase_fallbacks_20261201.json",
+    "reports/mainline/recommendation_purchase_fallbacks_comparison_20261201.json"
+  ],
+  "unit": "One distinct seed per visitor and transaction with at least one other item. Include a query only when none of the three existing top tens contains any other target.",
+  "evidence": "Read only the original training interval from May 4 UTC up to but strictly before the evaluated month. A query belongs to the strongest pre-month evidence of any target: purchase, cart without purchase, view without purchase or cart, or no observation in these three actions. Each individual target occurrence also receives its own evidence level. The same item may occur in several queries.",
+  "pair_signals": "Support counts distinct visitors with the pair in a single transaction or cart session. An observed purchase pair can have just one visitor. Qualifying full-graph support (at least two) includes pairs beyond the top ten. Frozen top-ten signals refer to the standalone direct graph before either fill. An inserted cart list can truncate those direct cart neighbors. Each signal counts a query once and signals overlap. Purchased-target signals restrict the matched item itself to the purchase catalog.",
+  "denominators": "The four query strata partition the triple misses. Visitor counts and distinct target products can overlap across strata. Percentages use all triple misses or all scored same-transaction queries of the stated month.",
+  "months": {
+    "2015-06": {
+      "training_utc_ms_start_inclusive_end_exclusive": [
+        1430697600000,
+        1433116800000
+      ],
+      "development_utc_ms_start_inclusive_end_exclusive": [
+        1433116800000,
+        1435708800000
+      ],
+      "all_opportunities": 5008,
+      "all_opportunity_visitors": 2728,
+      "scorable_queries": 1556,
+      "scorable_visitors": 416,
+      "pre_month_catalogs": {
+        "training_purchase_items": 3319,
+        "training_cart_items": 7822,
+        "training_view_items": 113345,
+        "distinct_pre_month_items_across_three_actions": 113496
+      },
+      "frozen_pair_sha256": {
+        "cobuy": "4475369d9a9ece43310f35dd829f9f0754823d7e183a321049942259bd06a8d7",
+        "coadd": "8c785af4bff6b5602bcfcf5b0db5f7419ef91473ce7820e0d2ddce4f26cfe127"
+      },
+      "joint_slots_sources_and_targets_sha256": "0343d54fb1e369223a7d67085c669fefd5a5bd8684124bc878eddaa92a149a32",
+      "triple_miss_queries": 1438,
+      "triple_miss_visitors": 410,
+      "share_of_scorable_queries_with_triple_miss": 0.9241645244215938,
+      "by_highest_pre_month_evidence": {
+        "purchased": {
+          "queries": 446,
+          "distinct_visitors": 177,
+          "share_of_all_triple_misses": 0.3101529902642559,
+          "share_of_all_scorable_queries": 0.2866323907455013,
+          "distinct_target_items": 458,
+          "target_occurrences": 1683,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 625,
+            "cart_no_purchase": 298,
+            "view_only": 639,
+            "unseen": 121
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 13,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 13,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        },
+        "cart_no_purchase": {
+          "queries": 326,
+          "distinct_visitors": 166,
+          "share_of_all_triple_misses": 0.2267037552155772,
+          "share_of_all_scorable_queries": 0.2095115681233933,
+          "distinct_target_items": 353,
+          "target_occurrences": 710,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 399,
+            "view_only": 264,
+            "unseen": 47
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        },
+        "view_only": {
+          "queries": 551,
+          "distinct_visitors": 270,
+          "share_of_all_triple_misses": 0.38317107093184977,
+          "share_of_all_scorable_queries": 0.35411311053984573,
+          "distinct_target_items": 591,
+          "target_occurrences": 1029,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 0,
+            "view_only": 830,
+            "unseen": 199
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        },
+        "unseen": {
+          "queries": 115,
+          "distinct_visitors": 76,
+          "share_of_all_triple_misses": 0.0799721835883171,
+          "share_of_all_scorable_queries": 0.07390745501285347,
+          "distinct_target_items": 120,
+          "target_occurrences": 169,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 0,
+            "view_only": 0,
+            "unseen": 169
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        }
+      },
+      "triple_miss_evidence_sha256": "b7919538a70a07ed74df856e275577ee9fdc09fe6648863bd21bcc78dfd8da8b"
+    },
+    "2015-07": {
+      "training_utc_ms_start_inclusive_end_exclusive": [
+        1430697600000,
+        1435708800000
+      ],
+      "development_utc_ms_start_inclusive_end_exclusive": [
+        1435708800000,
+        1438387200000
+      ],
+      "all_opportunities": 5761,
+      "all_opportunity_visitors": 2971,
+      "scorable_queries": 2051,
+      "scorable_visitors": 511,
+      "pre_month_catalogs": {
+        "training_purchase_items": 6180,
+        "training_cart_items": 13368,
+        "training_view_items": 161912,
+        "distinct_pre_month_items_across_three_actions": 162081
+      },
+      "frozen_pair_sha256": {
+        "cobuy": "60e984c6d904c44f4a45305ccc1c412e524e4a5ab04e23e8ae4413e8b621cd06",
+        "coadd": "a18076b10d994bf4430ffb1703a3ef3ef4736613aba47bc9b95104fe7f0bd522"
+      },
+      "joint_slots_sources_and_targets_sha256": "85be1bd4c86e81fd66e77de365b3437ab5e435eeff6718afab7f9fcc400f00d6",
+      "triple_miss_queries": 1779,
+      "triple_miss_visitors": 484,
+      "share_of_scorable_queries_with_triple_miss": 0.8673817649926865,
+      "by_highest_pre_month_evidence": {
+        "purchased": {
+          "queries": 880,
+          "distinct_visitors": 289,
+          "share_of_all_triple_misses": 0.4946599213041034,
+          "share_of_all_scorable_queries": 0.42905899561189664,
+          "distinct_target_items": 773,
+          "target_occurrences": 3060,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 1297,
+            "cart_no_purchase": 425,
+            "view_only": 997,
+            "unseen": 341
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 24,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 24,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        },
+        "cart_no_purchase": {
+          "queries": 388,
+          "distinct_visitors": 201,
+          "share_of_all_triple_misses": 0.2181000562113547,
+          "share_of_all_scorable_queries": 0.18917601170160897,
+          "distinct_target_items": 478,
+          "target_occurrences": 861,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 459,
+            "view_only": 359,
+            "unseen": 43
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        },
+        "view_only": {
+          "queries": 445,
+          "distinct_visitors": 247,
+          "share_of_all_triple_misses": 0.2501405283867341,
+          "share_of_all_scorable_queries": 0.21696733300828863,
+          "distinct_target_items": 505,
+          "target_occurrences": 687,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 0,
+            "view_only": 613,
+            "unseen": 74
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        },
+        "unseen": {
+          "queries": 66,
+          "distinct_visitors": 45,
+          "share_of_all_triple_misses": 0.03709949409780776,
+          "share_of_all_scorable_queries": 0.03217942467089225,
+          "distinct_target_items": 63,
+          "target_occurrences": 91,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 0,
+            "view_only": 0,
+            "unseen": 91
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        }
+      },
+      "triple_miss_evidence_sha256": "9e45bfd8cb77afb640314fbadf8045b00b1185971a1b43199e28a4c85064de91"
+    },
+    "2015-08": {
+      "training_utc_ms_start_inclusive_end_exclusive": [
+        1430697600000,
+        1438387200000
+      ],
+      "development_utc_ms_start_inclusive_end_exclusive": [
+        1438387200000,
+        1441065600000
+      ],
+      "all_opportunities": 4613,
+      "all_opportunity_visitors": 2498,
+      "scorable_queries": 1477,
+      "scorable_visitors": 383,
+      "pre_month_catalogs": {
+        "training_purchase_items": 8957,
+        "training_cart_items": 18303,
+        "training_view_items": 198946,
+        "distinct_pre_month_items_across_three_actions": 199125
+      },
+      "frozen_pair_sha256": {
+        "cobuy": "8dda54191a4004e215c80dd2e43f5447b0cb576ab4af940f13122b07e41efe36",
+        "coadd": "121f9c7451d8b562baa8ed7ab0b460f48a9bd97a1f4be02d3f730acd523afad0"
+      },
+      "joint_slots_sources_and_targets_sha256": "9e81ceee480408366a4035eedd0139c8f1c4b2e8b61024c3b12cce7b9a03d2f1",
+      "triple_miss_queries": 1260,
+      "triple_miss_visitors": 364,
+      "share_of_scorable_queries_with_triple_miss": 0.8530805687203792,
+      "by_highest_pre_month_evidence": {
+        "purchased": {
+          "queries": 722,
+          "distinct_visitors": 231,
+          "share_of_all_triple_misses": 0.573015873015873,
+          "share_of_all_scorable_queries": 0.4888287068381855,
+          "distinct_target_items": 731,
+          "target_occurrences": 2739,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 1166,
+            "cart_no_purchase": 618,
+            "view_only": 789,
+            "unseen": 166
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 23,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 1,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 1
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 23,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 1,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 1
+          }
+        },
+        "cart_no_purchase": {
+          "queries": 236,
+          "distinct_visitors": 133,
+          "share_of_all_triple_misses": 0.1873015873015873,
+          "share_of_all_scorable_queries": 0.15978334461746785,
+          "distinct_target_items": 274,
+          "target_occurrences": 418,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 283,
+            "view_only": 124,
+            "unseen": 11
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 1,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        },
+        "view_only": {
+          "queries": 258,
+          "distinct_visitors": 149,
+          "share_of_all_triple_misses": 0.20476190476190476,
+          "share_of_all_scorable_queries": 0.17467840216655384,
+          "distinct_target_items": 272,
+          "target_occurrences": 372,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 0,
+            "view_only": 352,
+            "unseen": 20
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        },
+        "unseen": {
+          "queries": 44,
+          "distinct_visitors": 33,
+          "share_of_all_triple_misses": 0.03492063492063492,
+          "share_of_all_scorable_queries": 0.02979011509817197,
+          "distinct_target_items": 43,
+          "target_occurrences": 48,
+          "target_occurrences_by_own_evidence": {
+            "purchased": 0,
+            "cart_no_purchase": 0,
+            "view_only": 0,
+            "unseen": 48
+          },
+          "queries_with_any_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          },
+          "queries_with_purchased_target_pair_signal": {
+            "any_cobuy_pair": 0,
+            "cobuy_at_least_two_visitors": 0,
+            "coadd_at_least_two_visitors": 0,
+            "frozen_cobuy_top_ten": 0,
+            "frozen_coadd_top_ten": 0
+          }
+        }
+      },
+      "triple_miss_evidence_sha256": "0c27ead9189e6e0e3a141e1cdc1de3cdb3f7c186f7ad5f30691eee8bb2a9ebb7"
+    }
+  },
+  "limits": "Historical catalog or pair membership establishes training evidence, not an actual displayed rank or an observed effect on sales. Later events and the reserved September set are excluded.",
+  "new_models_or_candidates": 0,
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}

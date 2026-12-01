@@ -59,6 +59,8 @@
 
 圖中的長條是各月前十名命中率，數字是命中查詢數。下半部用訪客成對重抽，顯示六月與七月的命中率差區間均在零以下，八月則跨過零。[從兩筆真實交易看換席](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/) · [由月報重建圖表](scripts/plot_purchase_fallback_comparison.py)
 
+三榜都漏掉的搭配，單靠重排直接共同購買席能救回多少？六月、七月、八月分別有 1,438、1,779、1,260 次三榜全漏。八月其中 722 次至少有一件目標在訓練期賣過，但沒有任何一件與查詢商品達到「至少兩位訪客曾共同購買」的門檻。三個月都沒有可直接搬入前十的合格共同購買配對。[按月初前購買、加購、瀏覽紀錄拆解漏失](docs/PROJECT_PROGRESS.md#purchase-fallback-misses)
+
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
 
 <a id="returning-home-promotion-figure"></a>
