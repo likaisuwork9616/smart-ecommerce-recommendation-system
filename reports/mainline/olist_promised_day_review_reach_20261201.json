@@ -1,0 +1,429 @@
+{
+  "role": "Already-inspected Olist approval months. Count future first known review outcomes after each retrospective signal.",
+  "frozen_opportunity_protocol_sha256": "bbc2d28646af77c5ef0ef16ea58be4301df0295a18083b83bb8ba167cc9b9f79",
+  "months": {
+    "2017-12": {
+      "all_original_orders": {
+        "orders": 5832,
+        "low": 935,
+        "high": 4333,
+        "neutral": 472,
+        "unknown": 92,
+        "low_fraction_among_known_binary": 0.17748671222475323
+      },
+      "late_at_delivery": {
+        "orders": 140,
+        "low": 37,
+        "high": 73,
+        "neutral": 19,
+        "unknown": 11,
+        "low_fraction_among_known_binary": 0.33636363636363636
+      },
+      "promised_day": {
+        "orders": 599,
+        "low": 416,
+        "high": 114,
+        "neutral": 42,
+        "unknown": 27,
+        "low_fraction_among_known_binary": 0.7849056603773585
+      },
+      "paired_groups": {
+        "both": {
+          "orders": 140,
+          "low": 37,
+          "high": 73,
+          "neutral": 19,
+          "unknown": 11,
+          "low_fraction_among_known_binary": 0.33636363636363636
+        },
+        "promised_day_only": {
+          "orders": 459,
+          "low": 379,
+          "high": 41,
+          "neutral": 23,
+          "unknown": 16,
+          "low_fraction_among_known_binary": 0.9023809523809524
+        },
+        "delivery_only": {
+          "orders": 0,
+          "low": 0,
+          "high": 0,
+          "neutral": 0,
+          "unknown": 0,
+          "low_fraction_among_known_binary": null
+        },
+        "neither": {
+          "orders": 5233,
+          "low": 519,
+          "high": 4219,
+          "neutral": 430,
+          "unknown": 65,
+          "low_fraction_among_known_binary": 0.10953989024905023
+        }
+      },
+      "net_additional_low": 379,
+      "added_orders_without_any_delivery_timestamp": {
+        "orders": 156,
+        "low": 128,
+        "high": 12,
+        "neutral": 3,
+        "unknown": 13,
+        "low_fraction_among_known_binary": 0.9142857142857143
+      },
+      "net_low_after_removing_all_missing_delivery_timestamps": 251,
+      "added_low_by_original_delivery_state": {
+        "no_delivery_timestamp": 128,
+        "delivery_before_approval": 0,
+        "delivery_at_or_after_h60": 14,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 237,
+        "eligible_at_delivery": 0
+      },
+      "time_in_hours": {
+        "earlier_observation_for_shared_low": {
+          "low_orders": 37,
+          "hours_p25": 19.127222222222223,
+          "hours_median": 22.07472222222222,
+          "hours_p75": 68.94055555555556,
+          "elapsed_time_bands": {
+            "up_to_1_hour": 0,
+            "over_1_to_24_hours": 22,
+            "over_24_to_72_hours": 7,
+            "over_72_hours": 8
+          }
+        },
+        "time_to_answer_for_added_low": {
+          "low_orders": 379,
+          "hours_p25": 35.562361111111116,
+          "hours_median": 59.728611111111114,
+          "hours_p75": 105.54097222222222,
+          "elapsed_time_bands": {
+            "up_to_1_hour": 0,
+            "over_1_to_24_hours": 29,
+            "over_24_to_72_hours": 188,
+            "over_72_hours": 162
+          }
+        }
+      }
+    },
+    "2018-02": {
+      "all_original_orders": {
+        "orders": 6706,
+        "low": 1361,
+        "high": 4635,
+        "neutral": 615,
+        "unknown": 95,
+        "low_fraction_among_known_binary": 0.22698465643762508
+      },
+      "late_at_delivery": {
+        "orders": 202,
+        "low": 45,
+        "high": 104,
+        "neutral": 34,
+        "unknown": 19,
+        "low_fraction_among_known_binary": 0.30201342281879195
+      },
+      "promised_day": {
+        "orders": 1045,
+        "low": 760,
+        "high": 161,
+        "neutral": 94,
+        "unknown": 30,
+        "low_fraction_among_known_binary": 0.8251900108577633
+      },
+      "paired_groups": {
+        "both": {
+          "orders": 202,
+          "low": 45,
+          "high": 104,
+          "neutral": 34,
+          "unknown": 19,
+          "low_fraction_among_known_binary": 0.30201342281879195
+        },
+        "promised_day_only": {
+          "orders": 843,
+          "low": 715,
+          "high": 57,
+          "neutral": 60,
+          "unknown": 11,
+          "low_fraction_among_known_binary": 0.9261658031088082
+        },
+        "delivery_only": {
+          "orders": 0,
+          "low": 0,
+          "high": 0,
+          "neutral": 0,
+          "unknown": 0,
+          "low_fraction_among_known_binary": null
+        },
+        "neither": {
+          "orders": 5661,
+          "low": 601,
+          "high": 4474,
+          "neutral": 521,
+          "unknown": 65,
+          "low_fraction_among_known_binary": 0.11842364532019704
+        }
+      },
+      "net_additional_low": 715,
+      "added_orders_without_any_delivery_timestamp": {
+        "orders": 163,
+        "low": 127,
+        "high": 16,
+        "neutral": 10,
+        "unknown": 10,
+        "low_fraction_among_known_binary": 0.8881118881118881
+      },
+      "net_low_after_removing_all_missing_delivery_timestamps": 588,
+      "added_low_by_original_delivery_state": {
+        "no_delivery_timestamp": 127,
+        "delivery_before_approval": 0,
+        "delivery_at_or_after_h60": 40,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 548,
+        "eligible_at_delivery": 0
+      },
+      "time_in_hours": {
+        "earlier_observation_for_shared_low": {
+          "low_orders": 45,
+          "hours_p25": 20.705277777777777,
+          "hours_median": 26.139444444444443,
+          "hours_p75": 67.87861111111111,
+          "elapsed_time_bands": {
+            "up_to_1_hour": 1,
+            "over_1_to_24_hours": 18,
+            "over_24_to_72_hours": 15,
+            "over_72_hours": 11
+          }
+        },
+        "time_to_answer_for_added_low": {
+          "low_orders": 715,
+          "hours_p25": 36.92027777777778,
+          "hours_median": 60.24722222222222,
+          "hours_p75": 97.02902777777777,
+          "elapsed_time_bands": {
+            "up_to_1_hour": 0,
+            "over_1_to_24_hours": 0,
+            "over_24_to_72_hours": 414,
+            "over_72_hours": 301
+          }
+        }
+      }
+    },
+    "2018-04": {
+      "all_original_orders": {
+        "orders": 6778,
+        "low": 870,
+        "high": 5323,
+        "neutral": 511,
+        "unknown": 74,
+        "low_fraction_among_known_binary": 0.14048118843855967
+      },
+      "late_at_delivery": {
+        "orders": 106,
+        "low": 27,
+        "high": 53,
+        "neutral": 18,
+        "unknown": 8,
+        "low_fraction_among_known_binary": 0.3375
+      },
+      "promised_day": {
+        "orders": 441,
+        "low": 280,
+        "high": 95,
+        "neutral": 47,
+        "unknown": 19,
+        "low_fraction_among_known_binary": 0.7466666666666667
+      },
+      "paired_groups": {
+        "both": {
+          "orders": 106,
+          "low": 27,
+          "high": 53,
+          "neutral": 18,
+          "unknown": 8,
+          "low_fraction_among_known_binary": 0.3375
+        },
+        "promised_day_only": {
+          "orders": 335,
+          "low": 253,
+          "high": 42,
+          "neutral": 29,
+          "unknown": 11,
+          "low_fraction_among_known_binary": 0.8576271186440678
+        },
+        "delivery_only": {
+          "orders": 0,
+          "low": 0,
+          "high": 0,
+          "neutral": 0,
+          "unknown": 0,
+          "low_fraction_among_known_binary": null
+        },
+        "neither": {
+          "orders": 6337,
+          "low": 590,
+          "high": 5228,
+          "neutral": 464,
+          "unknown": 55,
+          "low_fraction_among_known_binary": 0.10140941904434514
+        }
+      },
+      "net_additional_low": 253,
+      "added_orders_without_any_delivery_timestamp": {
+        "orders": 135,
+        "low": 94,
+        "high": 22,
+        "neutral": 9,
+        "unknown": 10,
+        "low_fraction_among_known_binary": 0.8103448275862069
+      },
+      "net_low_after_removing_all_missing_delivery_timestamps": 159,
+      "added_low_by_original_delivery_state": {
+        "no_delivery_timestamp": 94,
+        "delivery_before_approval": 0,
+        "delivery_at_or_after_h60": 12,
+        "no_promised_date": 0,
+        "unpositionable_answer_clock": 0,
+        "answer_at_or_before_delivery": 147,
+        "eligible_at_delivery": 0
+      },
+      "time_in_hours": {
+        "earlier_observation_for_shared_low": {
+          "low_orders": 27,
+          "hours_p25": 22.260555555555555,
+          "hours_median": 43.68277777777778,
+          "hours_p75": 68.51180555555555,
+          "elapsed_time_bands": {
+            "up_to_1_hour": 1,
+            "over_1_to_24_hours": 7,
+            "over_24_to_72_hours": 13,
+            "over_72_hours": 6
+          }
+        },
+        "time_to_answer_for_added_low": {
+          "low_orders": 253,
+          "hours_p25": 38.986111111111114,
+          "hours_median": 68.17277777777778,
+          "hours_p75": 109.02333333333333,
+          "elapsed_time_bands": {
+            "up_to_1_hour": 0,
+            "over_1_to_24_hours": 0,
+            "over_24_to_72_hours": 132,
+            "over_72_hours": 121
+          }
+        }
+      }
+    }
+  },
+  "all_three_months": {
+    "all_original_orders": {
+      "orders": 19316,
+      "low": 3166,
+      "high": 14291,
+      "neutral": 1598,
+      "unknown": 261,
+      "low_fraction_among_known_binary": 0.18135991292891104
+    },
+    "late_at_delivery": {
+      "orders": 448,
+      "low": 109,
+      "high": 230,
+      "neutral": 71,
+      "unknown": 38,
+      "low_fraction_among_known_binary": 0.3215339233038348
+    },
+    "promised_day": {
+      "orders": 2085,
+      "low": 1456,
+      "high": 370,
+      "neutral": 183,
+      "unknown": 76,
+      "low_fraction_among_known_binary": 0.7973713033953997
+    },
+    "paired_groups": {
+      "both": {
+        "orders": 448,
+        "low": 109,
+        "high": 230,
+        "neutral": 71,
+        "unknown": 38,
+        "low_fraction_among_known_binary": 0.3215339233038348
+      },
+      "promised_day_only": {
+        "orders": 1637,
+        "low": 1347,
+        "high": 140,
+        "neutral": 112,
+        "unknown": 38,
+        "low_fraction_among_known_binary": 0.9058507061197041
+      },
+      "delivery_only": {
+        "orders": 0,
+        "low": 0,
+        "high": 0,
+        "neutral": 0,
+        "unknown": 0,
+        "low_fraction_among_known_binary": null
+      },
+      "neither": {
+        "orders": 17231,
+        "low": 1710,
+        "high": 13921,
+        "neutral": 1415,
+        "unknown": 185,
+        "low_fraction_among_known_binary": 0.10939799117139018
+      }
+    },
+    "net_additional_low": 1347,
+    "added_orders_without_any_delivery_timestamp": {
+      "orders": 454,
+      "low": 349,
+      "high": 50,
+      "neutral": 22,
+      "unknown": 33,
+      "low_fraction_among_known_binary": 0.87468671679198
+    },
+    "net_low_after_removing_all_missing_delivery_timestamps": 998,
+    "added_low_by_original_delivery_state": {
+      "no_delivery_timestamp": 349,
+      "delivery_before_approval": 0,
+      "delivery_at_or_after_h60": 66,
+      "no_promised_date": 0,
+      "unpositionable_answer_clock": 0,
+      "answer_at_or_before_delivery": 932,
+      "eligible_at_delivery": 0
+    },
+    "time_in_hours": {
+      "earlier_observation_for_shared_low": {
+        "low_orders": 109,
+        "hours_p25": 20.449444444444445,
+        "hours_median": 26.139444444444443,
+        "hours_p75": 68.94055555555556,
+        "elapsed_time_bands": {
+          "up_to_1_hour": 2,
+          "over_1_to_24_hours": 47,
+          "over_24_to_72_hours": 35,
+          "over_72_hours": 25
+        }
+      },
+      "time_to_answer_for_added_low": {
+        "low_orders": 1347,
+        "hours_p25": 36.744305555555556,
+        "hours_median": 61.977222222222224,
+        "hours_p75": 105.38236111111111,
+        "elapsed_time_bands": {
+          "up_to_1_hour": 0,
+          "over_1_to_24_hours": 29,
+          "over_24_to_72_hours": 734,
+          "over_72_hours": 584
+        }
+      }
+    }
+  },
+  "limitations": "Missing delivery does not prove an order was still in transit. Promise revisions, ingestion clocks, service contacts and causal effects are unavailable. No delay alerts were issued.",
+  "new_fits": 0,
+  "holdout_orders_scored": 0
+}
