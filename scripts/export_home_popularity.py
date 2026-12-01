@@ -34,19 +34,24 @@ def basket_rankings(db):
     return {"cart": ranked_counts(carts), "purchase": ranked_counts(purchases)}
 
 
-def export():
-    release = json.loads((ROOT / RELEASE).read_bytes())
+def verified_rankings(root=ROOT):
+    """Return the original item IDs and counts for the three frozen training lists."""
+    release = json.loads((root / RELEASE).read_bytes())
     for path, entries in ((POPULARITY, release["sources"]), (DB, release["external_dependencies"])):
         receipt = next(row for row in entries if row["path"] == path)
-        local = ROOT / path
+        local = root / path
         if local.stat().st_size != receipt["bytes"] or sha(local) != receipt["sha256"]:
             raise ValueError(f"Source differs from the frozen training release: {path}")
 
-    rankings = {"browse": ranked_counts(read_counts(ROOT / POPULARITY, "count"))}
-    uri = (ROOT / DB).resolve().as_uri() + "?mode=ro&immutable=1"
+    rankings = {"browse": ranked_counts(read_counts(root / POPULARITY, "count"))}
+    uri = (root / DB).resolve().as_uri() + "?mode=ro&immutable=1"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         rankings.update(basket_rankings(db))
+    return rankings
 
+
+def export():
+    rankings = verified_rankings()
     aliases = json.loads(CASES.read_bytes())["popular"]["rankings"]
     public = {}
     binding = hashlib.sha256()

@@ -1,0 +1,141 @@
+from contextlib import contextmanager
+import hashlib
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import socket
+from threading import Thread
+import time
+import unittest
+from unittest.mock import patch
+
+import uvicorn
+
+from api.main import AS_OF, Catalog, create_app
+from scripts.c1_demo_model import SUPPORT
+from scripts.evaluate_cart_recommendations import ROOT
+from scripts.export_home_popularity import CASES, OUTPUT as POPULAR_SNAPSHOT
+from scripts.export_popular_product_recommendations import ALIAS_DIGEST, SOURCE_RECEIPT
+
+
+@contextmanager
+def local_server(app):
+    """Exercise the actual loopback HTTP and JSON protocol, with the OS selecting an available port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(('127.0.0.1', 0))
+        server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=0, log_level='error', access_log=False))
+        thread = Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 15
+            while not server.started:
+                if not thread.is_alive() or time.monotonic() >= deadline:
+                    raise RuntimeError('Loopback API did not start')
+                time.sleep(0.01)
+            yield sock.getsockname()[1]
+        finally:
+            server.should_exit = True
+            thread.join(15)
+
+
+def request(port, path):
+    connection = HTTPConnection('127.0.0.1', port, timeout=180)
+    try:
+        connection.request('GET', path)
+        response = connection.getresponse()
+        body = response.read()
+        return response.status, json.loads(body) if 'json' in response.headers.get('content-type', '') else body
+    finally:
+        connection.close()
+
+
+class BrowseFixture:
+    def search(self, item, limit):
+        return [{'item_id': '123'}] if '123'.startswith(item) else []
+
+    def recommend(self, item):
+        if item != '123':
+            raise KeyError(item)
+        return {'recommendations': [{'item_id': str(i), 'rank': i, 'source': 'cooccurrence'} for i in range(1, 11)]}
+
+
+class BasketFixture:
+    item_ids = {'456'}
+
+    def recommend(self, scenario, item):
+        source = {'cart': 'coadd', 'purchase': 'cobuy'}[scenario]
+        return {'recommendations': [{'item_id': str(i), 'rank': i, 'source': source if i == 1 else 'popular'}
+                                    for i in range(1, 11)]}
+
+
+class LocalApiTests(unittest.TestCase):
+    def test_rankings_validation_openapi_and_catalog_boundaries_over_http(self):
+        fake_popular = {s: [('123', 70), ('456', 29)] for s in ('browse', 'cart', 'purchase')}
+        with (patch('api.main.C1DemoModel.load', return_value=BrowseFixture()) as browse,
+              patch('api.main.BasketDemoModel.load', return_value=BasketFixture()) as baskets,
+              patch('api.main.verified_rankings', return_value=fake_popular) as popularity,
+              local_server(create_app(Catalog(Path('.')))) as port):
+            status, spec = request(port, '/openapi.json')
+            self.assertEqual(status, 200)
+            self.assertEqual(len(spec['paths']), 4)
+            self.assertIn('404', spec['paths']['/api/recommendations/also-viewed/{item_id}']['get']['responses'])
+            self.assertEqual(request(port, '/docs')[0], 200)
+            for route, item, scenario, strategy, first_source in [
+                ('also-viewed', '123', 'browse', 'also_viewed', 'cooccurrence'),
+                ('also-added', '123', 'cart', 'also_added', 'coadd'),
+                ('also-bought', '456', 'purchase', 'also_bought', 'cobuy'),
+            ]:
+                status, data = request(port, f'/api/recommendations/{route}/{item}?top_k=2')
+                self.assertEqual((status, data['as_of'], data['strategy'], data['scenario'], data['item_id']),
+                                 (200, AS_OF, strategy, scenario, item))
+                self.assertEqual(len(data['recommendations']), 2)
+                self.assertEqual(data['recommendations'][0], {'rank': 1, 'item_id': '1', 'source': first_source})
+            for scenario, source in [('browse', 'popularity'), ('cart', 'popular'), ('purchase', 'popular')]:
+                status, data = request(port, f'/api/popular-products?scenario={scenario}&top_k=1')
+                self.assertEqual((status, data['item_id']), (200, None))
+                self.assertEqual(data['recommendations'], [{'rank': 1, 'item_id': '123', 'source': source, 'count': 70}])
+            for path in ('/api/popular-products?top_k=0', '/api/popular-products?top_k=11',
+                         '/api/popular-products?scenario=unknown', '/api/recommendations/also-added/nonnumeric'):
+                self.assertEqual(request(port, path)[0], 422)
+            self.assertEqual(request(port, '/api/recommendations/also-added/12')[0], 404)  # prefix isn't an item
+            self.assertEqual(request(port, '/api/recommendations/also-viewed/456')[0], 404)
+            self.assertEqual((browse.call_count, baskets.call_count, popularity.call_count), (1, 1, 1))
+
+    def test_missing_models_return_503_and_loading_can_be_retried(self):
+        with (patch('api.main.C1DemoModel.load', side_effect=[FileNotFoundError(), BrowseFixture()]),
+              local_server(create_app()) as port):
+            status, body = request(port, '/api/recommendations/also-viewed/123')
+            self.assertEqual(status, 503)
+            self.assertIn('detail', body)
+            self.assertEqual(request(port, '/api/recommendations/also-viewed/123')[0], 200)
+
+
+@unittest.skipUnless(SOURCE_RECEIPT.is_file() and (ROOT / SUPPORT).is_file(), 'Requires the local frozen training artifacts')
+class FrozenLocalApiTests(unittest.TestCase):
+    def test_thirty_popular_slots_and_sixty_product_slots_match_published_snapshots(self):
+        aliases = json.loads(SOURCE_RECEIPT.read_bytes())['aliases']
+        self.assertEqual(hashlib.sha256(json.dumps(aliases, sort_keys=True, separators=(',', ':')).encode('ascii')).hexdigest(), ALIAS_DIGEST)
+        original = {alias: item for item, alias in aliases.items()}
+        popular = json.loads(POPULAR_SNAPSHOT.read_bytes())['rankings']
+        cases = json.loads(CASES.read_bytes())
+        routes = {'browse': 'also-viewed', 'cart': 'also-added', 'purchase': 'also-bought'}
+        with local_server(create_app()) as port:
+            for scenario, route in routes.items():
+                status, body = request(port, f'/api/popular-products?scenario={scenario}')
+                self.assertEqual(status, 200)
+                rows = body['recommendations']
+                self.assertEqual([(aliases[row['item_id']], row['count']) for row in rows],
+                                 [(row['item'], row['count']) for row in popular[scenario]])
+                for case in cases.values():
+                    status, body = request(port, f'/api/recommendations/{route}/{original[case["item"]]}')
+                    self.assertEqual(status, 200)
+                    rows = body['recommendations']
+                    self.assertEqual([row['rank'] for row in rows], list(range(1, 11)))
+                    # The static showcase uses one label for both models' popularity fallback.
+                    public_sources = {'popularity': 'popular'}
+                    self.assertEqual([[aliases[row['item_id']], public_sources.get(row['source'], row['source'])]
+                                      for row in rows], case['rankings'][scenario])
+
+
+if __name__ == '__main__':
+    unittest.main()

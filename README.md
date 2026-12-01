@@ -973,6 +973,14 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 ## 開啟商品推薦網頁
 
+原規劃中的 FastAPI 已有本機入口。熱門榜可選瀏覽、加購、購買，三種商品推薦共用固定的八月初訓練模型。需要原始匿名商品編號時，先從熱門榜取得一件，再查它的推薦。若直接使用線上作品集，則可從本文開頭進入公開展示。
+
+```powershell
+.\.venv\Scripts\python.exe -m api.main --port 8000
+```
+
+[本機 FastAPI 文件](http://127.0.0.1:8000/docs) · [熱門加購前三件](http://127.0.0.1:8000/api/popular-products?scenario=cart&top_k=3) · [四個端點與錯誤回應](docs/PROJECT_PROGRESS.md#local-fastapi)
+
 先備妥專案虛擬環境與 Stage 10 商品查詢模型。[模型檔案與啟動說明](docs/PROJECT_ARCHIVE.md#開啟商品推薦網頁)
 
 要查詢加購和購買推薦，將已驗證的 Stage 8 事件資料庫還原到 `shop-mysql-runtime/retailrocket_dataset_v1/builder.sqlite`。服務啟動時用 2015-05-04 至 2015-08-01 前的固定 UTC 訓練資料建立兩種推薦索引，並核對既有訓練報告。[加購報告](reports/stage13/retailrocket_cart_next_add_201508.json) · [購買報告](reports/stage13/retailrocket_purchase_basket_201508.json)

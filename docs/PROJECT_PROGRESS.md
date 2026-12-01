@@ -4,6 +4,28 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="local-fastapi"></a>
+
+## 原規劃的 FastAPI 熱門與商品推薦端點
+
+本機服務預設只綁 `127.0.0.1:8000`。可從 `/docs` 試送請求，或下載 `/openapi.json`。每個回應含訓練截點、策略、場景、查詢商品與名次；熱門榜每席有實際訓練次數，商品推薦每席有直接配對或熱門補位來源。
+
+| 端點 | 取得的榜單 |
+| --- | --- |
+| `GET /api/popular-products?scenario=cart&top_k=3` | 熱門加購前三件；場景也可選 `browse` 或 `purchase` |
+| `GET /api/recommendations/also-viewed/{item_id}` | 指定商品的共同瀏覽榜 |
+| `GET /api/recommendations/also-added/{item_id}` | 共同加購優先，再以熱門加購補位 |
+| `GET /api/recommendations/also-bought/{item_id}` | 同交易共同購買優先，再以熱門購買補位 |
+
+席數可取 1 至 10，預設 10。以本機熱門榜回傳的商品編號查詢。本機使用資料集內的匿名編號，公開作品集另使用展示代號。無該商品回 404、格式或席數不合法回 422、缺少核對過的資料或模型回 503。模型在第一次使用時核對並載入，缺檔補回後可以重試。此階段對外提供的是既有訓練榜單，個人化權重及同類補位仍保留在研究範圍。[API 程式](../api/main.py) · [原始 Stage 11 規劃](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/5efc15ce85efa2929808c2d71b9d1a57be510ba0/README.md)
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m api.main --port 8000
+```
+
+已以實際 HTTP 核對三張熱門榜共 30 席的商品與次數，兩件參考商品在三種推薦的 60 席也與先前公開結果一致。專案虛擬環境已確認所有鎖定版本一致，套件相依檢查通過。[HTTP 核對測試](../tests/test_local_recommendation_api.py)
+
 <a id="local-category-preview"></a>
 
 ## 在本機輸入任一商品與八月時點，比較同類補位
