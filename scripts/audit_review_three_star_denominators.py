@@ -14,7 +14,7 @@ from scripts.run_review_baseline import REPORT as SCORES_REPORT
 OUTPUT = frozen.ROOT / 'reports/mainline/olist_review_three_star_denominators_20261201.json'
 
 
-def star_counts(labels, reviews):
+def known_first_stars(labels, reviews):
     """Look up only usable labels by their original order and selected first-answer clock."""
     support, usable, _ = label_support(labels)
     known = labels.loc[usable, ['order_id', 'first_visible_answer_at', 'y']]
@@ -23,8 +23,13 @@ def star_counts(labels, reviews):
     if (len(match) != len(known) or not match.score.isin([1, 2, 3, 4, 5]).all()
             or not match.score.le(2).eq(match.y.astype(bool)).all()):
         raise ValueError('Each usable binary label must resolve to exactly one consistent first-answer star')
-    results = {'full_orders': len(labels), 'low_1_2': int(match.score.le(2).sum()),
-               'neutral_3': int(match.score.eq(3).sum()), 'high_4_5': int(match.score.ge(4).sum()),
+    return match.set_index('order_id').score, support
+
+
+def star_counts(labels, reviews):
+    stars, support = known_first_stars(labels, reviews)
+    results = {'full_orders': len(labels), 'low_1_2': int(stars.le(2).sum()),
+               'neutral_3': int(stars.eq(3).sum()), 'high_4_5': int(stars.ge(4).sum()),
                'original_unknown_or_ineligible': support['unknown_or_ineligible_labels']}
     if sum(results[k] for k in ('low_1_2', 'neutral_3', 'high_4_5', 'original_unknown_or_ineligible')) != len(labels):
         raise ValueError('The four mutually exclusive groups do not reconstruct the original outer roster')

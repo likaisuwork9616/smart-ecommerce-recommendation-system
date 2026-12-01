@@ -1,0 +1,97 @@
+{
+  "scope": "New Olist development reproduction; no individual historical ledger obtained. Same reconstructed probabilities with two evaluation label sets; no strict-target retraining.",
+  "protocol_sha256": "068af5a32299aadf38c98feb06ef7ebcec0644428c0fe2800256e00bb885e97f",
+  "months": {
+    "2017-12": {
+      "outer_orders_scored": 5832,
+      "training_eligible": 27108,
+      "selected_C": 0.1,
+      "unknown_orders": 92,
+      "known_three_star_orders_removed": 472,
+      "matched_all_original_model_and_reference_metrics": true,
+      "original": {
+        "known_orders": 5740,
+        "low_orders": 935,
+        "roc_auc": 0.5180245622040321,
+        "average_precision": 0.1771180765346239,
+        "low_fraction": 0.16289198606271776,
+        "ap_above_constant": 0.01422609047190615
+      },
+      "without_three": {
+        "known_orders": 5268,
+        "low_orders": 935,
+        "roc_auc": 0.5203998415344989,
+        "average_precision": 0.19285438303559324,
+        "low_fraction": 0.17748671222475323,
+        "ap_above_constant": 0.015367670810840006
+      }
+    },
+    "2018-02": {
+      "outer_orders_scored": 6706,
+      "training_eligible": 39448,
+      "selected_C": 0.1,
+      "unknown_orders": 95,
+      "known_three_star_orders_removed": 615,
+      "matched_all_original_model_and_reference_metrics": true,
+      "original": {
+        "known_orders": 6611,
+        "low_orders": 1361,
+        "roc_auc": 0.49033112907176096,
+        "average_precision": 0.20207709645790162,
+        "low_fraction": 0.20586900620178492,
+        "ap_above_constant": -0.0037919097438832983
+      },
+      "without_three": {
+        "known_orders": 5996,
+        "low_orders": 1361,
+        "roc_auc": 0.4886988991373974,
+        "average_precision": 0.22297227825667448,
+        "low_fraction": 0.22698465643762508,
+        "ap_above_constant": -0.004012378180950599
+      }
+    },
+    "2018-04": {
+      "outer_orders_scored": 6778,
+      "training_eligible": 51433,
+      "selected_C": 0.1,
+      "unknown_orders": 74,
+      "known_three_star_orders_removed": 511,
+      "matched_all_original_model_and_reference_metrics": true,
+      "original": {
+        "known_orders": 6704,
+        "low_orders": 870,
+        "roc_auc": 0.5081961076369597,
+        "average_precision": 0.13358873543850852,
+        "low_fraction": 0.12977326968973746,
+        "ap_above_constant": 0.003815465748771063
+      },
+      "without_three": {
+        "known_orders": 6193,
+        "low_orders": 870,
+        "roc_auc": 0.5099427554680296,
+        "average_precision": 0.14538739496746048,
+        "low_fraction": 0.14048118843855967,
+        "ap_above_constant": 0.004906206528900808
+      }
+    }
+  },
+  "equal_month_macro": {
+    "original": {
+      "roc_auc": 0.5055172663042509,
+      "average_precision": 0.17092796947701136,
+      "low_fraction": 0.16617808731808004,
+      "ap_above_constant": 0.004749882158931305
+    },
+    "without_three": {
+      "roc_auc": 0.5063471653799753,
+      "average_precision": 0.18707135208657608,
+      "low_fraction": 0.18165085236697934,
+      "ap_above_constant": 0.005420499719596739
+    }
+  },
+  "new_outer_fits": 3,
+  "new_inner_fits": 0,
+  "full_outer_orders_scored": 19316,
+  "individual_scores_published": 0,
+  "holdout_orders_scored": 0
+}

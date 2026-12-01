@@ -6,7 +6,7 @@
 | --- | --- |
 | 1　資料與專案環境 | Olist 九張資料表可在 MySQL 重建。Notebook、SQL 和本機安裝入口都已納入版本管理。[資料表關係](olist_core_erd.png) · [環境與匯入](LOCAL_SETUP.md) |
 | 2　Olist SQL 與商業分析 | 十條原 SQL 已在 MySQL 8.4.11 唯讀快照執行，也用來源 CSV 獨立重算。96,478 筆已送達訂單含運平均 R$159.83，前十大品類占全狀態不含運商品金額 62.36%。[十題結果與八張原圖](STAGE3_BUSINESS_ANALYSIS.md#ten-queries) |
-| 3　訂單預測與顧客分群 | 每日 10% 提醒已有離線對帳。低星分析量出原規劃與實作對三星的分母差。UCI 首年買 1 次和至少 7 次的顧客，隔年完整活躍率為 38.40% 和 91.61%。[延遲提醒](STAGE4_OFFLINE_DAILY_ACCEPTANCE.md) · [三星訂單](STAGE5_MODEL_APPLICABILITY.md#three-star-denominators) · [五組顧客圖](images/uci-rfm-frequency-next-year-activity.png) |
+| 3　訂單預測與顧客分群 | 每日 10% 提醒有離線回測。四欄低星模型已在三個開發月重建，排除三星後，平均 ROC-AUC 從 0.5055 變為 0.5063。UCI 首年買 1 次和至少 7 次的顧客，隔年完整活躍率為 38.40% 和 91.61%。[延遲提醒](STAGE4_OFFLINE_DAILY_ACCEPTANCE.md) · [排除三星的逐月比較](STAGE5_MODEL_APPLICABILITY.md#star-separation-results) · [五組顧客圖](images/uci-rfm-frequency-next-year-activity.png) |
 | 4　營運 Dashboard | 暫緩。每日完整訂單名冊、資料首次可查時間與日結對帳仍待上游提供；現階段可看既有商業分析圖表。[資料缺口](PROJECT_PROGRESS.md#daily10-source-check) |
 | 5　Retailrocket 行為分析 | 已用同一訪客、同一商品和明確觀察窗重建購物漏斗。七月 534,999 組可追滿 24 小時的瀏覽中，10,552 組後續加購，3,845 組在加購後購買。[互動漏斗](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/) · [重建 SQL](../sql/retailrocket_item_funnel.sql) |
 | 6　首頁熱門商品 | 瀏覽、加購與購買熱門前十名已公開，可直接點商品。新訪客首看榜與回訪者榜有成對開發回測，首頁預設仍用原榜。[熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) · [新訪客雙榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/home-first-view/) |

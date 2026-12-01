@@ -2,7 +2,7 @@
 
 **Stage 5 已完成歷史開發回測，正式營運適用性仍待資料。** 四欄模型是原開發基準，移除月份的三欄模型在三個開發月都得到略低的平均精確率。這裡也追蹤最初規劃排除三星後，能用現有快照驗到哪一步。
 
-本文數字引用[四欄正式報告](../reports/stage5/review_baseline_training.json)、[三欄正式報告](../reports/stage5/review_month_ablation_training.json)及[三欄交付驗收](../reports/stage5/review_month_ablation_training_acceptance.json)，沒有建立另一份模型成績。原執行方法見[四欄文件](STAGE5_REVIEW_OFFLINE_BASELINE.md)與[三欄文件](STAGE5_REVIEW_MONTH_ABLATION_RESULTS.md)。
+原四欄與三欄的比較依據兩份歷史報告與交付驗收。排除三星的數字來自下方另列的重建實驗。[四欄原報告](../reports/stage5/review_baseline_training.json) · [三欄原報告](../reports/stage5/review_month_ablation_training.json) · [三欄交付驗收](../reports/stage5/review_month_ablation_training_acceptance.json)
 
 ## 研究問題、母體與時間界線
 
@@ -19,7 +19,7 @@
 | 2018-04 | 870 | 511 | 5,323 | 74 | 6,704 → 6,193 | 12.98% → 14.05% |
 | 合計 | 3,166 | 1,598 | 14,291 | 261 | 19,055 → 17,457 | 16.62% → 18.14% |
 
-三星占原可評分母的 8.39%。此處可重現每一組的分母改變；目前工作區欠缺保留原順序的單筆四欄模型分數與校驗名冊，無從重算排除三星後的 ROC-AUC 或平均精確率（AP）。歷史報告的模型數字仍限於原定義。可執行 `python -m scripts.audit_review_three_star_denominators --check`。[來源指紋、原完整率與核對結果](../reports/mainline/olist_review_three_star_denominators_20261201.json)
+三星占原可評分母的 8.39%。原研究留下了彙總指標，私有逐單分數與校驗名冊目前缺件。這張表可用 `python -m scripts.audit_review_three_star_denominators --check` 單獨核對。[來源指紋、原完整率與核對結果](../reports/mainline/olist_review_three_star_denominators_20261201.json)
 
 <a id="star-separation-protocol"></a>
 
@@ -35,6 +35,21 @@
 | 看哪個結果 | 逐月列 ROC-AUC、AP、低星占比和 AP 減低星占比。三個月另取等權平均。排除三星本身會提高低星占比，因此改善多少要對照當月常數 AP。 |
 
 執行 `python -m scripts.review_star_separation_protocol --check` 可核對原始訂單與評論來源、模型程式版本、三個開發月及參數。這個入口只核對規格。[已凍結的重建與評分規格](../reports/mainline/olist_review_star_separation_protocol_20261201.json)
+
+<a id="star-separation-results"></a>
+
+### 排除三星，四個核准時點欄位更能分辨低評嗎？
+
+三次重新訓練對 19,316 張開發訂單出分。原定義下，三個月的模型、常數參照、逐項指標和未知原因全部對回歷史報告。接著只從評分對象排除三星，逐張訂單使用同一個重建分數。下表採 0 到 1 尺度。ROC-AUC 約 0.5 表示低星與其他評分的排序接近隨機。
+
+| 核准月 | 已知訂單：原 → 排除三星 | ROC-AUC：原 → 排除三星 | AP：原 → 排除三星 | AP 減當月低星占比：原 → 排除三星 |
+| --- | ---: | ---: | ---: | ---: |
+| 2017-12 | 5,740 → 5,268 | 0.5180 → 0.5204 | 0.1771 → 0.1929 | +0.0142 → +0.0154 |
+| 2018-02 | 6,611 → 5,996 | 0.4903 → 0.4887 | 0.2021 → 0.2230 | −0.0038 → −0.0040 |
+| 2018-04 | 6,704 → 6,193 | 0.5082 → 0.5099 | 0.1336 → 0.1454 | +0.0038 → +0.0049 |
+| 三個月等權平均 | — | **0.5055 → 0.5063** | **0.1709 → 0.1871** | **+0.0047 → +0.0054** |
+
+二月即使移除三星，模型的 AP 仍低於當月低星占比。原四欄只用了購買月份、星期、時段與核准等待時間，在這三個已見月份辨識力都很弱。這次比較的是同一批重新產生的分數，尚無歷史逐單檔可逐值比對。執行 `python -m scripts.reproduce_review_star_separation --check` 可重建三個外層模型並核對結果。[三個月分母、各項指標與重建範圍](../reports/mainline/olist_review_star_separation_reproduction_20261201.json)
 
 ### 原研究設定
 
