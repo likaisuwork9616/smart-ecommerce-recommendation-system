@@ -30,12 +30,12 @@ def month_summary(funnel, journey):
     }
 
 
-def select_cases(examples, provenance):
+def select_cases(examples, provenance, *, on_case=None):
     """Prefer the first exclusive hit from a direct pair in frozen visitor order."""
     cases = {}
     for label, arm, direct_source, prefix in (('browse_only', 'browse', 'co_browse', 'A'),
                                               ('cart_only', 'cart_fill', 'co_add', 'B')):
-        fallback = None
+        chosen = None
         for seed, targets, browsed, carted in examples[label]:
             annotated = provenance(seed)
             if any(tuple(item for item, _ in annotated[name]) != ranking
@@ -46,22 +46,28 @@ def select_cases(examples, provenance):
                 raise ValueError('The selected winning list must contain an actual next-cart target')
             observed = seed, targets, annotated
             if annotated[arm][rank - 1][1] == direct_source:
-                cases[label] = encode_case(prefix, *observed)
+                chosen = observed
                 break
-            if fallback is None:
-                fallback = observed
-        if label not in cases:
-            if label == 'browse_only' or fallback is None:
-                raise ValueError(f'No eligible {label} example in the August replay')
-            cases[label] = encode_case(prefix, *fallback)
+            if label == 'cart_only' and chosen is None:
+                chosen = observed
+        if chosen is None:
+            raise ValueError(f'No eligible {label} example in the August replay')
+        seed, targets, annotated = chosen
+        cases[label] = encode_case(prefix, seed, targets, annotated)
+        if on_case is not None:
+            on_case(prefix, seed, targets, annotated)
     return cases
 
 
-def encode_case(prefix, seed, targets, annotated):
+def case_aliases(prefix, seed, targets, annotated):
     ordered_targets = sorted(targets, key=int)
     items = [seed, *ordered_targets, *(item for slots in annotated.values() for item, _ in slots)]
-    aliases = {item: f'{prefix}{index:02d}' for index, item in enumerate(dict.fromkeys(items), 1)}
-    result = {'seed': aliases[seed], 'targets': [aliases[target] for target in ordered_targets]}
+    return {item: f'{prefix}{index:02d}' for index, item in enumerate(dict.fromkeys(items), 1)}
+
+
+def encode_case(prefix, seed, targets, annotated):
+    aliases = case_aliases(prefix, seed, targets, annotated)
+    result = {'seed': aliases[seed], 'targets': [aliases[target] for target in sorted(targets, key=int)]}
     for arm, slots in annotated.items():
         result[arm] = {
             'hit_rank': first_hit([item for item, _ in slots], targets),
@@ -71,7 +77,7 @@ def encode_case(prefix, seed, targets, annotated):
     return result
 
 
-def export():
+def export(*, on_case=None):
     funnel = json.loads(FUNNEL_REPORT.read_bytes())['months']
     journeys = json.loads(CART_JOURNEY_REPORT.read_bytes())['months']
     cart_reference = json.loads((ROOT / CART_REPORT).read_bytes())
@@ -110,7 +116,7 @@ def export():
             'cart_fill': [(item, cart_sources[source]) for item, source in popular_fill(*cart.rank(seed))],
         }
 
-    return {'schema_version': 1, 'months': months, 'cases': select_cases(examples, provenance)}
+    return {'schema_version': 1, 'months': months, 'cases': select_cases(examples, provenance, on_case=on_case)}
 
 
 def main():

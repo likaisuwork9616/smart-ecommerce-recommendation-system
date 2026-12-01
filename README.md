@@ -901,6 +901,8 @@ K1 漏掉的查詢中，有 2,635 筆的最近合格商品就是實際目標。�
 
 **在兩個八月案例裡，命中的席位來源不同。** 案例 A 首看 A01，接著加購 A02，只有瀏覽榜的第 7 名直接共同瀏覽猜中。案例 B 首看 B01，接著加購 B02，只有加購榜的第 4 名熱門補位猜中。可並排看兩榜十席、各席來源與實際目標。[看瀏覽榜第 7 名](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=replay&case=browse_only) · [看加購榜第 4 名](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=replay&case=cart_only)
 
+兩個案例的首看、實際加購商品與全部 40 席都可點進商品推薦。從案例 B 第 4 席點進 B02，它自己的瀏覽榜和加購榜各有十件直接配對，購買榜則全由熱門商品補滿。切換後可用頁面的返回連結回到案例 B 原本的加購榜第 4 席。[從 B02 的加購推薦開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=B02&mode=cart&from=view-to-cart&case=cart_only&arm=cart_fill&rank=4)
+
 <a id="directional-view-cart"></a>
 
 ### 過去有人看 A 後加購 B，商品頁就該把 B 排前面嗎？

@@ -4,6 +4,21 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 本頁每一輪只留一列摘要，完整方法、數字與驗證寫在各輪文件；首頁只摘要目前結果。三個研究反覆使用的 2017-12、2018-02、2018-04 是已檢視的開發回測月份，不能當成未知資料成績。
 
+<a id="view-cart-case-products"></a>
+
+## 2026-12-01｜從加購回放的商品點進三種推薦，再回原席
+
+兩個八月回放案例共有 40 席、39 個上榜商品代號。加上兩件首看商品共 41 個案例內代號，每個代號各有瀏覽、加購與購買的十件推薦。A、B 案例沿用原先各自的匿名代號。新遇到的推薦商品接續該案例代號，既有榜單與命中標記均可對回原公開快照。
+
+點瀏覽榜會先開商品的瀏覽推薦，點加購榜會先開加購推薦。商品頁的返回連結與瀏覽器上一頁都會還原案例、榜別和席次，並將鍵盤焦點移回該商品。從首看或實際加購連結進入，則回到同一欄位。已逐席核對兩個案例各兩張十席榜與商品頁的三種推薦。[從案例 B 的命中席開始](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/view-to-cart/?panel=replay&case=cart_only#cart_fill-4) · [匿名商品推薦](../docs/recommendation-demo/view-cart-products.json)
+
+可在備有凍結模型與開發資料的專案根目錄核對 41 個商品代號的推薦。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.export_view_cart_case_products --check
+.\.venv\Scripts\python.exe -B -m unittest tests.test_export_view_cart_case_products tests.test_export_view_cart_journey
+```
+
 <a id="single-product-next-view"></a>
 
 ## 2026-12-01｜七、八月所有單件商品頁的下一次瀏覽基準

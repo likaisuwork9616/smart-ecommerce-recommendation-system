@@ -28,7 +28,7 @@ const isProduct = params.has("item");
 const from = params.get("from");
 let selectedMode = [params.get("mode"), from, "browse"].find((mode) => Object.hasOwn(modeInfo, mode));
 const originMode = Object.hasOwn(modeInfo, from) ? from : selectedMode;
-const productOrigin = ["home-first-view", "returning-home", "returning-promotion"].includes(from) ? from : originMode;
+const productOrigin = ["home-first-view", "returning-home", "returning-promotion", "view-to-cart"].includes(from) ? from : originMode;
 let selectedKey = isProduct ? params.get("item") :
   caseButtons.find((button) => button.dataset.case === params.get("case"))?.dataset.case ?? "paired";
 let entries;
@@ -49,6 +49,25 @@ if (isProduct) {
     const link = element("back-to-first-view");
     link.href = url.href;
     link.textContent = "回新訪客雙榜";
+  } else if (productOrigin === "view-to-cart") {
+    const url = new URL("../view-to-cart/", location.href);
+    url.searchParams.set("panel", "replay");
+    const caseId = params.get("case") === "cart_only" ? "cart_only" : "browse_only";
+    url.searchParams.set("case", caseId);
+    if (params.get("month") === "2015-07") url.searchParams.set("month", "2015-07");
+    if (params.get("window") === "30_minutes") url.searchParams.set("window", "30_minutes");
+    const arm = params.get("arm");
+    const rank = params.get("rank");
+    const back = element("back-to-view-to-cart");
+    back.textContent = "回八月加購案例";
+    if (["browse", "cart_fill"].includes(arm) && /^(?:[1-9]|10)$/.test(rank)) {
+      url.hash = arm + "-" + rank;
+      back.textContent += " · " + (arm === "browse" ? "瀏覽榜" : "加購榜") + "第 " + rank + " 名";
+    } else if (/^(seed|target-\d+)$/.test(params.get("position"))) {
+      url.hash = params.get("position");
+      back.textContent += params.get("position") === "seed" ? " · 首看商品" : " · 實際加購商品";
+    }
+    back.href = url.href;
   } else if (productOrigin === "returning-home" || productOrigin === "returning-promotion") {
     const promotion = productOrigin === "returning-promotion";
     const url = new URL("../" + productOrigin + "/", location.href);
@@ -125,7 +144,9 @@ function render() {
   element("ranking-rows").replaceChildren(body);
 
   let note = "前十名都有" + mode.shared + "支持。";
-  if (fallbackCount === rows.length) {
+  if (!rows.length) {
+    note = "這件商品缺少該榜所需的訓練紀錄，沒有可顯示的推薦。";
+  } else if (fallbackCount === rows.length) {
     note = "這件商品的" + mode.shared + "榜為空，十席都依該情境的熱門榜補位。";
   } else if (fallbackCount > 0) {
     note = "先保留" + mode.shared + "的名次，再從該情境的熱門榜補滿十席。";
@@ -170,7 +191,9 @@ async function load() {
   try {
     const extraFiles = ["returning-home-products.json", "returning-home-promotion-products.json"];
     if (productOrigin === "returning-promotion") extraFiles.reverse();
-    const files = isProduct ? ["popular-products.json", ...extraFiles] : ["cases.json"];
+    const files = isProduct
+      ? (/^[AB]\d{2,}$/.test(selectedKey) ? ["view-cart-products.json"] : ["popular-products.json", ...extraFiles])
+      : ["cases.json"];
     for (const file of files) {
       entries = await readEntries(file);
       if (Object.hasOwn(entries, selectedKey)) break;

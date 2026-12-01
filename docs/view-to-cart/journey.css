@@ -17,6 +17,7 @@
 .replay th:first-child { width: 16%; }
 .replay th, .replay td { text-align: left; }
 .replay small { display: block; color: var(--muted); }
+.replay a { display: inline-block; padding-block: .3rem; font-weight: 700; text-underline-offset: .2em; }
 .replay .hit { background: var(--shared-bg); }
 .replay .hit strong { display: block; color: var(--shared-text); }
 .finding { padding: .75rem 1rem; margin: .9rem 0; background: #edf3e4; border-left: 3px solid var(--forest); }

@@ -59,8 +59,29 @@ function renderRankings(state, month) {
     " 人在觀察時間內沒有加購，" + integer.format(cohort.next_cart_only_seed) + " 人只加購首看商品。";
 }
 
-function rankCell(td, slot, targets) {
-  td.append(document.createTextNode("商品 " + slot.item));
+function productLink(item, arm, state, position, rank = null) {
+  const link = document.createElement("a");
+  const url = new URL("../products/", location.href);
+  url.search = new URLSearchParams({
+    item, mode: arm === "browse" ? "browse" : "cart", from: "view-to-cart",
+    case: state.case, arm, month: state.month, window: state.window
+  }).toString();
+  if (rank === null) url.searchParams.set("position", position);
+  else url.searchParams.set("rank", String(rank));
+  link.href = url.href;
+  link.id = position;
+  link.textContent = "商品 " + item;
+  link.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const here = new URL(location.href);
+    here.hash = link.id;
+    history.replaceState(null, "", here);
+  });
+  return link;
+}
+
+function rankCell(td, slot, targets, arm, state) {
+  td.append(productLink(slot.item, arm, state, arm + "-" + slot.rank, slot.rank));
   const source = document.createElement("small");
   source.textContent = sourceNames[slot.source];
   td.append(source);
@@ -72,9 +93,14 @@ function rankCell(td, slot, targets) {
   }
 }
 
-function renderReplay(example) {
-  element("replay-scope").textContent = "首看商品 " + example.seed + "，下一次加購的其他商品為 " +
-    example.targets.join("、") + "。";
+function renderReplay(example, state) {
+  const scope = element("replay-scope");
+  scope.replaceChildren("訪客首看", productLink(example.seed, "browse", state, "seed"), "，下一次加購");
+  example.targets.forEach((item, index) => {
+    if (index) scope.append("、");
+    scope.append(productLink(item, "cart_fill", state, "target-" + index));
+  });
+  scope.append("。");
   function outcome(arm) {
     if (arm.hit_rank === null) return "前十名未命中";
     return "第 " + arm.hit_rank + " 名命中（" + sourceNames[arm.slots[arm.hit_rank - 1].source] + "）";
@@ -83,8 +109,8 @@ function renderReplay(example) {
     "，加購榜" + outcome(example.cart_fill) + "。";
   element("replay-rows").replaceChildren(...example.browse.slots.map((slot, index) => {
     const tr = row(String(slot.rank), []);
-    rankCell(tr.insertCell(), slot, example.targets);
-    rankCell(tr.insertCell(), example.cart_fill.slots[index], example.targets);
+    rankCell(tr.insertCell(), slot, example.targets, "browse", state);
+    rankCell(tr.insertCell(), example.cart_fill.slots[index], example.targets, "cart_fill", state);
     return tr;
   }));
 }
@@ -105,7 +131,18 @@ function activate(data) {
     }
     if (state.panel === "funnel") renderFunnel(state, month);
     if (state.panel === "rankings") renderRankings(state, month);
-    if (state.panel === "replay") renderReplay(data.cases[state.case]);
+    if (state.panel === "replay") {
+      renderReplay(data.cases[state.case], state);
+      const seat = location.hash.slice(1);
+      if (/^((browse|cart_fill)-(10|[1-9])|seed|target-\d+)$/.test(seat)) {
+        requestAnimationFrame(() => {
+          const link = element(seat);
+          if (!link) return;
+          link.focus({ preventScroll: true });
+          link.scrollIntoView({ block: "center" });
+        });
+      }
+    }
     const title = element(state.panel + "-title").textContent;
     element("announcement").textContent = state.panel === "replay" ? element("replay-hit").textContent :
       monthNames[state.month] + "，" + title + (state.panel === "funnel" ? "，" + windowNames[state.window] : "");
@@ -115,6 +152,7 @@ function activate(data) {
     if (currentState()[key] === value) return;
     const url = new URL(location.href);
     url.searchParams.set(key, value);
+    url.hash = "";
     history.pushState(null, "", url);
     render();
   }
@@ -125,6 +163,9 @@ function activate(data) {
     element(key).addEventListener("change", event => setChoice(key, event.target.value));
   }
   window.addEventListener("popstate", render);
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) render();
+  });
   render();
   element("load-message").hidden = true;
   element("interactive").hidden = false;
