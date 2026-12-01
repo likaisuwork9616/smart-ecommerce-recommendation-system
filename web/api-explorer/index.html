@@ -17,11 +17,13 @@
       <div><h1>熱門榜與商品推薦</h1><p class="intro-copy">點選熱門商品或輸入商品編號，看看其他訪客也瀏覽、加購或買了什麼。</p></div>
       <div class="snapshot"><span>歷史訓練資料截點</span><strong id="as-of">2015-08-01 UTC</strong></div>
     </section>
+    <p class="catalog-description" id="catalog-description" hidden></p>
     <div class="explorer">
       <section class="case-picker" aria-label="查詢商品">
         <h2>查詢商品</h2>
         <form id="lookup"><label for="item">商品編號</label>
           <input id="item" type="text" required inputmode="numeric" maxlength="20" pattern="[0-9]{1,20}" autocomplete="off">
+          <datalist id="public-items"></datalist>
           <button type="submit">看商品推薦</button>
         </form>
         <a id="home" href="/">看熱門榜</a>

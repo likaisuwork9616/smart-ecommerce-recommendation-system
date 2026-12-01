@@ -975,6 +975,16 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 ## 開啟商品推薦網頁
 
+**剛下載專案、手邊沒有 Retailrocket 原始資料，也能啟動 FastAPI 和網頁。** 公開模式讀版本庫內的 63 張匿名商品卡。從 `pub-A` 看有共同配對的商品，或選 `pub-B` 看三張榜都由熱門補位的案例。已有專案虛擬環境可從第二行開始。
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -c requirements-lock.txt -r api/requirements.txt
+.\.venv\Scripts\python.exe -m api.public_demo --port 8001
+```
+
+[開啟本機公開模式](http://127.0.0.1:8001/) · [直接看 pub-A 的瀏覽榜](http://127.0.0.1:8001/?item_id=pub-A) · [可查商品清單](http://127.0.0.1:8001/api/catalog-info) · [公開模式的範圍](docs/PROJECT_PROGRESS.md#fastapi-public-demo)
+
 原規劃中的 FastAPI 已有本機入口。熱門榜可選瀏覽、加購、購買，三種商品推薦共用固定的八月初訓練模型。需要原始匿名商品編號時，先從熱門榜取得一件，再查它的推薦。若直接使用線上作品集，則可從本文開頭進入公開展示。
 
 ```powershell

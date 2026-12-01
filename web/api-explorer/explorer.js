@@ -10,6 +10,30 @@ const sources = {cooccurrence: "共同瀏覽", coadd: "共同加購", cobuy: "�
   popularity: "熱門補位", popular: "熱門補位"};
 const format = new Intl.NumberFormat("zh-TW");
 let activeRequest;
+let catalogRequest;
+
+function loadCatalog() {
+  if (!catalogRequest) {
+    catalogRequest = fetch("/api/catalog-info").then(async response => {
+      if (!response.ok) throw new Error("無法讀取目前資料模式，請重新整理。");
+      const info = await response.json();
+      const publicDemo = info.mode === "public_demo";
+      el("catalog-description").textContent = publicDemo
+        ? `公開作品集模式 · ${info.product_count} 張商品卡。使用 pub- 展示代號，有連結的商品可繼續點入。`
+        : info.description;
+      el("catalog-description").hidden = false;
+      if (publicDemo) {
+        el("item").inputMode = "text";
+        el("item").pattern = "pub-(?:[0-9]+|A|B)";
+        el("item").placeholder = "例如 pub-06";
+        el("item").setAttribute("list", "public-items");
+        el("public-items").replaceChildren(...info.product_ids.map(id => new Option(id, id)));
+      }
+      return publicDemo ? new Set(info.product_ids) : null;
+    }).catch(error => { catalogRequest = null; throw error; });
+  }
+  return catalogRequest;
+}
 
 function view() {
   const params = new URLSearchParams(location.search);
@@ -54,7 +78,10 @@ async function render(restoreFocus) {
   el("json-link").href = endpoint;
   el("message").textContent = "正在讀取本機榜單…";
   try {
-    if (!popular && !/^[0-9]{1,20}$/.test(item)) throw new Error("商品編號須為 1 至 20 碼數字。");
+    const publicItems = await loadCatalog();
+    if (activeRequest !== controller) return;
+    if (!popular && !publicItems && !/^[0-9]{1,20}$/.test(item)) throw new Error("商品編號須為 1 至 20 碼數字。");
+    if (!popular && publicItems && !publicItems.has(item)) throw new Error("此代號未收錄在公開商品卡中，請從熱門榜選取或輸入完整 pub- 代號。");
     const response = await fetch(endpoint, {signal: controller.signal});
     const data = await response.json();
     if (!response.ok) {
@@ -67,12 +94,17 @@ async function render(restoreFocus) {
       rank.scope = "row";
       rank.textContent = slot.rank;
       const product = row.insertCell();
-      const link = document.createElement("a");
-      link.id = "seat-" + slot.rank;
-      link.href = address(mode, slot.item_id);
-      link.textContent = "#" + slot.item_id;
-      link.setAttribute("aria-label", `查看商品 ${slot.item_id} 的${config.label}推薦`);
-      product.append(link);
+      const canOpen = !publicItems || publicItems.has(slot.item_id);
+      const itemLabel = document.createElement(canOpen ? "a" : "span");
+      itemLabel.textContent = "#" + slot.item_id;
+      if (canOpen) {
+        itemLabel.id = "seat-" + slot.rank;
+        itemLabel.href = address(mode, slot.item_id);
+        itemLabel.setAttribute("aria-label", `查看商品 ${slot.item_id} 的${config.label}推薦`);
+      } else {
+        itemLabel.className = "snapshot-item";
+      }
+      product.append(itemLabel);
       const basis = row.insertCell();
       basis.textContent = popular ? format.format(slot.count) : sources[slot.source];
       row.prepend(rank);

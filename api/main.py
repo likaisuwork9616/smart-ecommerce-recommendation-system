@@ -4,42 +4,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 import sqlite3
 from threading import Lock
-from typing import Annotated, Literal
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Path as ApiPath, Query
-from pydantic import BaseModel
+from fastapi import HTTPException, Path as ApiPath
 
-from api.explorer import mount_explorer
+from api.routes import create_service
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.c1_demo_model import C1DemoModel
-from scripts.evaluate_cart_recommendations import ROOT, TOP_K, WINDOWS
+from scripts.evaluate_cart_recommendations import ROOT, WINDOWS
 from scripts.export_home_popularity import verified_rankings
 
 
 AS_OF = datetime.fromtimestamp(WINDOWS['train'][1] / 1000, UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
-Scenario = Literal['browse', 'cart', 'purchase']
-TopK = Annotated[int, Query(ge=1, le=TOP_K, description='傳回的席數')]
 ItemId = Annotated[str, ApiPath(pattern=r'^[0-9]+$', description='訓練資料中的匿名數字商品 ID')]
-STRATEGIES = {'browse': 'also_viewed', 'cart': 'also_added', 'purchase': 'also_bought'}
-
-
-class RankedItem(BaseModel):
-    rank: int
-    item_id: str
-    source: Literal['cooccurrence', 'popularity', 'coadd', 'cobuy', 'popular']
-    count: int | None = None
-
-
-class Recommendations(BaseModel):
-    as_of: str
-    strategy: Literal['popular', 'also_viewed', 'also_added', 'also_bought']
-    scenario: Scenario
-    item_id: str | None
-    recommendations: list[RankedItem]
-
-
-class ErrorDetail(BaseModel):
-    detail: str
+DESCRIPTION = '本機訓練模式。使用 2015 年 8 月 1 日 UTC 前的訓練資料。請輸入資料集的匿名數字商品 ID。'
 
 
 class Catalog:
@@ -48,6 +26,9 @@ class Catalog:
         self.root = root
         self._loaded = {}
         self._lock = Lock()
+
+    def info(self):
+        return {'mode': 'training', 'product_count': None, 'product_ids': None, 'description': DESCRIPTION}
 
     def _get(self, key, loader):
         with self._lock:
@@ -87,38 +68,7 @@ class Catalog:
 
 def create_app(catalog=None):
     data = catalog if catalog is not None else Catalog()
-    service = FastAPI(title='本機商品推薦 API', version='1.0.0',
-                      description='使用 2015 年 8 月 1 日 UTC 前的訓練資料。商品 ID 為原資料中的匿名數字字串。')
-    unavailable = {503: {'model': ErrorDetail, 'description': '本機資料或推薦索引無法載入'}}
-    product_errors = {404: {'model': ErrorDetail, 'description': '訓練目錄中找不到該商品'}, **unavailable}
-
-    @service.get('/api/popular-products', response_model=Recommendations, response_model_exclude_unset=True,
-                 responses=unavailable, summary='依瀏覽、加購或購買取得熱門商品')
-    def popular_products(scenario: Scenario = 'browse', top_k: TopK = TOP_K):
-        return {'as_of': AS_OF, 'strategy': 'popular', 'scenario': scenario, 'item_id': None,
-                'recommendations': data.popular(scenario, top_k)}
-
-    def recommend(scenario, item, top_k):
-        return {'as_of': AS_OF, 'strategy': STRATEGIES[scenario], 'scenario': scenario, 'item_id': item,
-                'recommendations': data.for_product(scenario, item, top_k)}
-
-    @service.get('/api/recommendations/also-viewed/{item_id}', response_model=Recommendations,
-                 response_model_exclude_unset=True, responses=product_errors, summary='其他人也看了')
-    def also_viewed(item_id: ItemId, top_k: TopK = TOP_K):
-        return recommend('browse', item_id, top_k)
-
-    @service.get('/api/recommendations/also-added/{item_id}', response_model=Recommendations,
-                 response_model_exclude_unset=True, responses=product_errors, summary='其他人也加入購物車')
-    def also_added(item_id: ItemId, top_k: TopK = TOP_K):
-        return recommend('cart', item_id, top_k)
-
-    @service.get('/api/recommendations/also-bought/{item_id}', response_model=Recommendations,
-                 response_model_exclude_unset=True, responses=product_errors, summary='其他人也買了')
-    def also_bought(item_id: ItemId, top_k: TopK = TOP_K):
-        return recommend('purchase', item_id, top_k)
-
-    mount_explorer(service)
-    return service
+    return create_service(data, title='本機商品推薦 API', description=DESCRIPTION, as_of=AS_OF, item_id_type=ItemId)
 
 
 app = create_app()

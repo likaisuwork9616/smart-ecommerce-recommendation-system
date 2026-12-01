@@ -77,9 +77,13 @@ class LocalApiTests(unittest.TestCase):
               local_server(create_app(Catalog(Path('.')))) as port):
             status, spec = request(port, '/openapi.json')
             self.assertEqual(status, 200)
-            self.assertEqual(len(spec['paths']), 4)
+            self.assertEqual(len(spec['paths']), 5)
             self.assertIn('404', spec['paths']['/api/recommendations/also-viewed/{item_id}']['get']['responses'])
             self.assertEqual(request(port, '/docs')[0], 200)
+            status, info = request(port, '/api/catalog-info')
+            self.assertEqual((status, info['mode'], info['product_count'], info['product_ids']), (200, 'training', None, None))
+            self.assertIn('數字', info['description'])
+            self.assertEqual((browse.call_count, baskets.call_count, popularity.call_count), (0, 0, 0))
             for route, item, scenario, strategy, first_source in [
                 ('also-viewed', '123', 'browse', 'also_viewed', 'cooccurrence'),
                 ('also-added', '123', 'cart', 'also_added', 'coadd'),
@@ -95,7 +99,8 @@ class LocalApiTests(unittest.TestCase):
                 self.assertEqual((status, data['item_id']), (200, None))
                 self.assertEqual(data['recommendations'], [{'rank': 1, 'item_id': '123', 'source': source, 'count': 70}])
             for path in ('/api/popular-products?top_k=0', '/api/popular-products?top_k=11',
-                         '/api/popular-products?scenario=unknown', '/api/recommendations/also-added/nonnumeric'):
+                         '/api/popular-products?scenario=unknown', '/api/recommendations/also-added/nonnumeric',
+                         '/api/recommendations/also-viewed/pub-06'):
                 self.assertEqual(request(port, path)[0], 422)
             self.assertEqual(request(port, '/api/recommendations/also-added/12')[0], 404)  # prefix isn't an item
             self.assertEqual(request(port, '/api/recommendations/also-viewed/456')[0], 404)

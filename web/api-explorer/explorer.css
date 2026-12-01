@@ -8,6 +8,8 @@
 .case-picker a { display: inline-block; padding: .4rem 0; text-underline-offset: .2em; }
 .ranking a { display: inline-block; padding: .38rem 0; font: 650 .98rem var(--mono); text-underline-offset: .2em; }
 .api-note { margin: .8rem 1rem; color: var(--muted); }
+.catalog-description { margin: 0 0 1rem; padding: .7rem 1rem; background: var(--shared-bg); border-left: 3px solid var(--forest); }
+.snapshot-item { font-family: var(--mono); }
 @media (max-width: 700px) {
   .explorer { grid-template-columns: 1fr; }
   .results-header { flex-wrap: wrap; }
