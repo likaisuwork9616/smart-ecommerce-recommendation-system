@@ -75,6 +75,8 @@
 
 直接跟商品頁目前的「共同購買、全站熱門補滿」比較，跨類候選六月多猜中 **58 次**、七月 **193 次**、八月 **103 次**。對另一個共同加購補位候選則淨增 43、159、64 次。這六組開發比較的命中率差與 MRR@10 差的成對區間都高於零。既有正式門檻綁定另一對榜單，尚無跨類候選的正式成績。[原購買預設與兩個研究候選逐月比較](docs/PROJECT_PROGRESS.md#purchase-cross-predecessors)
 
+這項候選已留存計分前規格、首版程式、逐席指紋和獨立核驗入口。三個月的開發結果可以重現；要決定換預設，下一步是先選定正式對照和採用門檻，再用獲授權的獨立名冊評分。[跨類購買候選交接清單](docs/PROJECT_PROGRESS.md#purchase-cross-handoff)
+
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
 
 公開的 63 張商品卡也可在「購買」模式切換這項對照。其中 13 張換了前十成員，50 張的商品、名次與來源都相同。126 張榜、1,260 席已逐席對回訓練榜；照常從回放進入商品時，也能回到原榜同一席。`python -m scripts.verify_public_purchase_comparison --public-only` 可用版本庫內的公開卡片核對。[公開匿名榜與訓練榜核對結果](reports/mainline/public_purchase_comparison_verification_20261201.json)

@@ -20,6 +20,20 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 三個月的命中率差區間下限都高於零，七月和八月的排名差區間也都高於零。六月的 MRR@10 區間略跨過零。這些月份已用於開發，正式採用與營收效果仍待各自的獨立資料。重跑 `python -m scripts.evaluate_purchase_category_to_item --check` 可對照正式聚合，再以 `python -m scripts.verify_purchase_category_to_item --check` 從交易獨立重建訓練與逐席結果。[完整三個月報告](../reports/mainline/recommendation_purchase_category_to_item_20261201.json)
 
+<a id="purchase-cross-handoff"></a>
+
+### 哪些已可重現，哪些要等正式驗收？
+
+| 項目 | 目前可查證的版本／狀態 |
+| --- | --- |
+| 產榜規則 | [第一次計分前的版本](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/blob/210d18c6e628f99f87a3b72a4594a012ae996a73/docs/PURCHASE_CATEGORY_TO_ITEM_DEVELOPMENT.md)已保存種子與目標類別的截點、訓練訪客計票和同分排序。 |
+| 實作與開發回測 | [三個月的首次計分版本](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/commit/96a56a7b6e545f30421c451a838577354b04ef30)包含主程式、獨立核對程式及名冊／逐席指紋。兩支程式的 `--check` 可重現已見月份。 |
+| 目前對照 | [四榜逐月成績](#purchase-cross-predecessors)都以同一個交易商品為起點，目標是同筆訂單的其他商品。現行展示預設使用共同購買再補全站熱門。 |
+| 獨立名冊與採用 | 目前正式計分 0 筆。接到新名冊時，需先確認可使用的 UTC 期間、訪客與交易鍵、交易商品與事件時間、訓練窗口和歷史類別版本，才能在同批查詢生成兩榜。 |
+| 決定是否換榜 | 在讀取新名冊的答案前，選定正式對照是展示預設或同類熱門、確認兩榜覆蓋與可評分母、鎖定最低命中率和排名改善條件。現有正式門檻有自己的固定策略配對。 |
+
+九月保留測試仍封存。即使將來通過離線採用門檻，計算推薦帶來的額外成交仍需要實際曝光、指派與購買紀錄。
+
 <a id="purchase-cross-predecessors"></a>
 
 ## 跨類購買榜和商品頁目前提供的榜單相比如何？
