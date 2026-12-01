@@ -66,6 +66,12 @@
 
 先將商品合到類別層級，六月、七月、八月三榜全漏的查詢中，分別有 **47、346、315 次**的目標只能透過不同類別的共同購買關係接上。八月的 315 次占當月全漏查詢的四分之一。類別能連上，只代表有線索；對應商品能否擠進前十，仍要逐筆排榜。[可連條件、重疊與完整分母](docs/PROJECT_PROGRESS.md#category-reach)
 
+<a id="purchase-cross-category-figure"></a>
+
+![跨類購買候選相較同類熱門補位，六月、七月、八月分別淨增 7、107、79 次前十命中。命中率差的三個成對區間均大於零。另有 6、82、40 筆是原本三張購買榜都錯過的搭配。](docs/images/purchase-cross-category-june-august.png)
+
+圖上「新增」以同類熱門基準為準；下方另列原三榜全漏的查詢，所以兩個數字會不同。七月的 109 次新增中，有 82 次連原全站熱門與共同加購榜也沒命中。[由三個月聚合報告重建圖表](scripts/plot_purchase_category_to_item.py)
+
 在[八月新增命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=august-gain)案例，前八席共同購買保留下來，第九席補入的 A02 正好在同筆交易裡。切到[七月失去命中](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=july-loss)，原榜第 4 名 J06 也在同筆交易裡，換成十件共同加購商品後它掉出榜外。兩張榜每一席都標有來源，同筆買下的其他商品列在表頭。
 
 公開的 63 張商品卡也可在「購買」模式切換這項對照。其中 13 張換了前十成員，50 張的商品、名次與來源都相同。126 張榜、1,260 席已逐席對回訓練榜；照常從回放進入商品時，也能回到原榜同一席。`python -m scripts.verify_public_purchase_comparison --public-only` 可用版本庫內的公開卡片核對。[公開匿名榜與訓練榜核對結果](reports/mainline/public_purchase_comparison_verification_20261201.json)
