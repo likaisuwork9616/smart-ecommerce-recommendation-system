@@ -4,6 +4,7 @@ from http.client import HTTPConnection
 import json
 from pathlib import Path
 import socket
+from tempfile import TemporaryDirectory
 from threading import Thread
 import time
 import unittest
@@ -71,10 +72,11 @@ class BasketFixture:
 class LocalApiTests(unittest.TestCase):
     def test_rankings_validation_openapi_and_catalog_boundaries_over_http(self):
         fake_popular = {s: [('123', 70), ('456', 29)] for s in ('browse', 'cart', 'purchase')}
-        with (patch('api.main.C1DemoModel.load', return_value=BrowseFixture()) as browse,
+        with (TemporaryDirectory() as empty_root,
+              patch('api.main.C1DemoModel.load', return_value=BrowseFixture()) as browse,
               patch('api.main.BasketDemoModel.load', return_value=BasketFixture()) as baskets,
               patch('api.main.verified_rankings', return_value=fake_popular) as popularity,
-              local_server(create_app(Catalog(Path('.')))) as port):
+              local_server(create_app(Catalog(Path(empty_root)))) as port):
             status, spec = request(port, '/openapi.json')
             self.assertEqual(status, 200)
             self.assertEqual(len(spec['paths']), 5)

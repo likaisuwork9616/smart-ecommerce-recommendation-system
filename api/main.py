@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import HTTPException, Path as ApiPath
 
 from api.routes import create_service
+from api.serving_cache import load_if_prepared
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.c1_demo_model import C1DemoModel
 from scripts.evaluate_cart_recommendations import ROOT, WINDOWS
@@ -22,13 +23,17 @@ DESCRIPTION = '本機訓練模式。使用 2015 年 8 月 1 日 UTC 前的訓練
 
 class Catalog:
     """Load each accepted model once per running service, including simultaneous first requests."""
-    def __init__(self, root: Path = ROOT):
+    def __init__(self, root: Path = ROOT, *, use_prepared=True):
         self.root = root
+        self.use_prepared = use_prepared
         self._loaded = {}
         self._lock = Lock()
 
     def info(self):
         return {'mode': 'training', 'product_count': None, 'product_ids': None, 'description': DESCRIPTION}
+
+    def _prepared(self):
+        return self._get('prepared', load_if_prepared) if self.use_prepared else None
 
     def _get(self, key, loader):
         with self._lock:
@@ -40,7 +45,9 @@ class Catalog:
             return self._loaded[key]
 
     def popular(self, scenario, top_k):
-        ranking = self._get('popular', verified_rankings)[scenario]
+        prepared = self._prepared()
+        rankings = self._get('popular', verified_rankings) if prepared is None else prepared.popularity
+        ranking = rankings[scenario]
         source = 'popularity' if scenario == 'browse' else 'popular'
         return [{'rank': rank, 'item_id': item, 'source': source, 'count': count}
                 for rank, (item, count) in enumerate(ranking[:top_k], 1)]
@@ -50,7 +57,8 @@ class Catalog:
             if scenario == 'browse':
                 model = self._get('browse', C1DemoModel.load)
             else:
-                model = self._get('basket', BasketDemoModel.load)
+                prepared = self._prepared()
+                model = self._get('basket', BasketDemoModel.load) if prepared is None else prepared.baskets
                 if item not in model.item_ids:
                     browsing = self._get('browse', C1DemoModel.load)
                     exact = browsing.search(item, limit=1)
@@ -79,4 +87,7 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8000)
-    uvicorn.run(app, host='127.0.0.1', port=parser.parse_args().port)
+    parser.add_argument('--no-prepared-index', action='store_true', help='Use the original loaders even if the private artifact is installed.')
+    args = parser.parse_args()
+    service = create_app(Catalog(use_prepared=False)) if args.no_prepared_index else app
+    uvicorn.run(service, host='127.0.0.1', port=args.port)

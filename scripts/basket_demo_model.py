@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 from scripts.evaluate_cart_popular_fill import popular_fill
-from scripts.evaluate_cart_recommendations import DB, TOP_K, WINDOWS, activity_rows, build_model
+from scripts.evaluate_cart_recommendations import CartModel, DB, TOP_K, WINDOWS, activity_rows, build_model
 from scripts.evaluate_purchase_baskets import build_baskets, build_lists, purchase_rows
 
 
@@ -17,6 +17,7 @@ class BasketDemoModel:
     def __init__(self, cart_model, purchase_neighbors, popular_purchases):
         self._cart = cart_model
         self._purchase_neighbors = purchase_neighbors
+        self._popular_purchases = popular_purchases
         self._purchase_prefix = popular_purchases[:TOP_K + 1]
         self.item_ids = frozenset(cart_model.cart_items).union(popular_purchases)
 
@@ -37,6 +38,16 @@ class BasketDemoModel:
         if cart.training != cart_report["training"] or {**counts, **support} != purchase_report["training"]:
             raise ValueError("加購或購買索引與已驗證的訓練統計不符。")
         return cls(cart, neighbors, popularity)
+
+    def serving_state(self):
+        return {'cart_neighbors': self._cart.neighbors, 'cart_popular_prefix': self._cart.popular_prefix,
+                'cart_items': sorted(self._cart.cart_items, key=int), 'cart_training': self._cart.training,
+                'purchase_neighbors': self._purchase_neighbors, 'popular_purchases': self._popular_purchases}
+
+    @classmethod
+    def from_serving_state(cls, state):
+        cart = CartModel(state['cart_neighbors'], state['cart_popular_prefix'], set(state['cart_items']), state['cart_training'])
+        return cls(cart, state['purchase_neighbors'], state['popular_purchases'])
 
     def recommend(self, scenario, item_id):
         if scenario == "cart":

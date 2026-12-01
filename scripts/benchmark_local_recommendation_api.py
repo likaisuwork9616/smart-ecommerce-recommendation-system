@@ -26,7 +26,7 @@ ROUTES = {'browse': 'also-viewed', 'cart': 'also-added', 'purchase': 'also-bough
 COLD = ('popular_browse', 'browse_paired', 'cart_paired')
 MODULES = {'public_demo': 'api.public_demo:app', 'training': 'api.main:app'}
 SOURCES = ('api/main.py', 'api/routes.py', 'api/public_demo.py', 'scripts/c1_demo_model.py',
-           'scripts/basket_demo_model.py', 'scripts/export_home_popularity.py')
+           'api/serving_cache.py', 'scripts/basket_demo_model.py', 'scripts/export_home_popularity.py')
 AS_OF = '2015-08-01T00:00:00Z'
 
 
@@ -82,20 +82,25 @@ def fetch(port, path, timeout=240):
         connection.close()
 
 
-def worker(mode):
+def worker(mode, training_indexes):
     # Reserve the kernel-selected port before announcing it; no port selection race between workers.
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(('127.0.0.1', 0))
         print(sock.getsockname()[1], flush=True)
         import uvicorn
-        uvicorn.Server(uvicorn.Config(MODULES[mode], log_level='error', access_log=False)).run(sockets=[sock])
+        app = MODULES[mode]
+        if mode == 'training' and training_indexes == 'original':
+            from api.main import Catalog, create_app
+            app = create_app(Catalog(use_prepared=False))
+        uvicorn.Server(uvicorn.Config(app, log_level='error', access_log=False)).run(sockets=[sock])
 
 
 @contextmanager
-def server(mode):
+def server(mode, training_indexes='auto'):
     flags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name == 'nt' else 0
     started = time.perf_counter_ns()
-    process = subprocess.Popen([sys.executable, '-B', '-m', 'scripts.benchmark_local_recommendation_api', '--worker', mode],
+    process = subprocess.Popen([sys.executable, '-B', '-m', 'scripts.benchmark_local_recommendation_api', '--worker', mode,
+                                '--training-indexes', training_indexes],
                                cwd=ROOT, stdout=subprocess.PIPE, text=True, creationflags=flags)
     try:
         port = int(process.stdout.readline())
@@ -137,7 +142,7 @@ def distribution(samples):
             'min_ms': round(ordered[0], 3) if ordered else None, 'max_ms': round(ordered[-1], 3) if ordered else None}
 
 
-def collect(mode, rounds, cycles):
+def collect(mode, rounds, cycles, training_indexes='auto'):
     requests = requests_for(mode)
     cold, warm = defaultdict(list), defaultdict(list)
     failures = {'cold': defaultdict(int), 'warm': defaultdict(int)}
@@ -147,7 +152,7 @@ def collect(mode, rounds, cycles):
         rotate = index % len(COLD)
         cold_order = COLD[rotate:] + COLD[:rotate]
         rng = random.Random(72341 + index)
-        with server(mode) as (port, ready_ms):
+        with server(mode, training_indexes) as (port, ready_ms):
             startup.append(ready_ms)
             cold_ms = {}
             for key in cold_order:
@@ -160,7 +165,7 @@ def collect(mode, rounds, cycles):
                 for key in sequence:
                     failures['warm'][key] += measure(port, requests[key], warm[key])
         per_round.append({'ready_ms': round(ready_ms, 3), 'cold_order': list(cold_order), 'cold_ms': cold_ms})
-        print(f'{mode} round {index + 1}/{rounds} complete', flush=True)
+        print(f'{mode} round {index + 1}/{rounds} complete: cold ms {cold_ms}', flush=True)
     return {'readiness': distribution(startup), 'cold_rounds': per_round,
             **{phase: {key: {**distribution(values), 'unexpected_failures': failures[phase][key]}
                        for key, values in samples.items()} for phase, samples in [('cold', cold), ('warm', warm)]}}
@@ -194,10 +199,32 @@ def verify(report):
                     raise ValueError(f'{mode} {phase} has failed checks or incomplete measurements')
 
 
+def compare(base, current):
+    verify(base)
+    verify(current)
+    for field in ('rounds_per_mode', 'warm_cycles_per_round'):
+        if base[field] != current[field]:
+            raise ValueError('Before/after measurements use different sample sizes')
+    if base['modes'].keys() != current['modes'].keys():
+        raise ValueError('Before/after measurements cover different modes')
+    comparison = {}
+    for mode in current['modes']:
+        def joint(result):
+            rows = result['modes'][mode]['cold_rounds']
+            return distribution([r['cold_ms']['popular_browse'] + r['cold_ms']['cart_paired'] for r in rows])
+        old, new = joint(base), joint(current)
+        comparison[mode] = {'before': old, 'after': new, 'p50_reduction_percent': round(100 * (1 - new['p50_ms'] / old['p50_ms']), 3)}
+    return {'metric': 'Per process, sum the first popularity and basket HTTP calls. The prepared artifact is shared between these groups.',
+            'baseline_started_utc': base['started_utc'], 'modes': comparison}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--worker', choices=MODULES, help=argparse.SUPPRESS)
     parser.add_argument('--mode', choices=['both', *MODULES], default='both')
+    parser.add_argument('--training-indexes', choices=['original', 'prepared', 'auto'], default='original',
+                        help='Original is reproducible even when a prepared artifact exists.')
+    parser.add_argument('--baseline', type=Path, help='Compare to an earlier measured report with the same cases and sample sizes.')
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--warm-cycles', type=int, default=20)
     parser.add_argument('--concurrent-work', required=False, help='Describe overlapping workload without machine identifiers.')
@@ -205,19 +232,32 @@ def main():
     parser.add_argument('--check', action='store_true', help='Verify the counts, zero failures and percentile bounds in the saved run.')
     args = parser.parse_args()
     if args.worker:
-        return worker(args.worker)
+        return worker(args.worker, args.training_indexes)
+    base = json.loads(args.baseline.read_bytes()) if args.baseline else None
     if args.check:
-        verify(json.loads(args.output.read_bytes()))
+        report = json.loads(args.output.read_bytes())
+        verify(report)
+        if base is not None and report.get('comparison') != compare(base, report):
+            raise ValueError('Saved before/after comparison differs from the measurements')
         print('Measurement counts, response matches, and percentile bounds verified.')
         return
     if args.rounds < 3 or args.warm_cycles < 1:
         parser.error('Use at least 3 fresh processes per mode and 1 warm cycle per process')
     modes = MODULES if args.mode == 'both' else [args.mode]
+    artifact = None
+    if 'training' in modes and args.training_indexes == 'prepared':
+        from api.serving_cache import CACHE, MANIFEST, identity
+        expected = json.loads((ROOT / MANIFEST).read_bytes())['artifact']
+        if identity((ROOT / CACHE).read_bytes()) != expected:
+            raise ValueError('Prepare the versioned private artifact before running this benchmark')
+        artifact = expected
     hashes = {p: sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES}
     report = {'started_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'platform': platform.system(),
               'python': platform.python_version(), 'packages': {p: version(p) for p in ('fastapi', 'uvicorn')},
               'logical_processors': os.cpu_count(), 'rounds_per_mode': args.rounds,
               'warm_cycles_per_round': args.warm_cycles, 'source_sha256': hashes,
+              'training_indexes': args.training_indexes if 'training' in modes else None,
+              'private_artifact_identity': artifact,
               'concurrent_work_reported': args.concurrent_work or 'unspecified',
               'method': 'Single loopback client, one fresh TCP connection per request, sequential subprocesses, OS caches untouched. '
                         'Startup includes interpreter, imports and first successful catalog-info response. Cold is first HTTP call per index group '
@@ -227,9 +267,13 @@ def main():
                         'Nearest-rank percentiles of successful requests. Cold p95 is the observed maximum for 3 rounds. '
                         'This is neither a concurrency/load test nor a production latency guarantee.',
               'windows_worker_priority': 'below_normal' if os.name == 'nt' else None,
-              'modes': {mode: collect(mode, args.rounds, args.warm_cycles) for mode in modes}}
+              'modes': {mode: collect(mode, args.rounds, args.warm_cycles, args.training_indexes) for mode in modes}}
     if any(sha256((ROOT / p).read_bytes()).hexdigest() != digest for p, digest in hashes.items()):
         raise ValueError('API source changed during the run')
+    if artifact is not None and identity((ROOT / CACHE).read_bytes()) != artifact:
+        raise ValueError('Private prepared artifact changed during the run')
+    if base is not None:
+        report['comparison'] = compare(base, report)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')
     verify(report)

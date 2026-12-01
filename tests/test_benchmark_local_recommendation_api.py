@@ -1,3 +1,4 @@
+import json
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -14,6 +15,14 @@ class BenchmarkTests(TestCase):
                          {'n': 3, 'min_ms': 10, 'p50_ms': 20, 'p95_ms': 30, 'max_ms': 30})
         self.assertEqual(benchmark.distribution(range(1, 21))['p95_ms'], 19)
         self.assertIsNone(benchmark.distribution([])['p50_ms'])
+
+    def test_joint_cold_latency_pairs_the_first_requests_within_each_process(self):
+        report = json.loads((benchmark.ROOT / 'reports/mainline/local_recommendation_api_latency_20261201.json').read_bytes())
+        result = benchmark.compare(report, report)['modes']['training']
+        times = [sum((row['cold_ms']['cart_paired'], row['cold_ms']['popular_browse']))
+                 for row in report['modes']['training']['cold_rounds']]
+        self.assertEqual(result['before'], benchmark.distribution(times))
+        self.assertEqual(result['p50_reduction_percent'], 0)
 
     def test_correctness_is_checked_before_counting_a_latency_sample(self):
         samples = []

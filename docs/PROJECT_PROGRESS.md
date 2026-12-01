@@ -28,6 +28,26 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 同一台機器可用 `python -m scripts.benchmark_local_recommendation_api` 重跑，預設另寫到本機 `.runtime/benchmarks/`。核對已發布報告可執行 `python -m scripts.benchmark_local_recommendation_api --check --output reports/mainline/local_recommendation_api_latency_20261201.json`。
 
+<a id="fastapi-prepared-index"></a>
+
+## 把熱門榜和購物索引準備好，再開本機服務
+
+用既有完整訓練檔重建一份 282,046 位元組的本機 JSON，含熱門榜、購物目錄及直接配對。準備程式逐一重建兩種購物榜，核對全部 18,626 件商品、外加一件目錄外商品，共 37,254 張榜，並核對熱門三榜的 30 席。固定 SHA-256 與範圍收據納入 Git，含商品索引的 JSON 留在本機。服務仍會核對原料與索引的完整內容指紋，同一程序共用已讀入的索引。[版本收據](../reports/mainline/local_recommendation_serving_manifest_v1.json)
+
+| 本機同一程序的首查熱門＋首查購物 | 原流程 | 已準備索引 |
+| --- | ---: | ---: |
+| 三次新程序中位數 | 111.23 秒 | 5.60 秒 |
+| 三輪範圍 | 102.21–113.65 秒 | 5.34–5.93 秒 |
+
+合計等待縮短 94.97%。暖查各成功路由的中位數為 2.16–4.45 毫秒，當時另有開發作業，這次觀察到的暖查尾端耗時比原輪更長。完整測量保留各次請求順序及作業條件。[原流程與準備後的數字](../reports/mainline/local_recommendation_api_prepared_latency_20261201.json)
+
+```powershell
+.\.venv\Scripts\python.exe -m api.serving_cache --prepare
+.\.venv\Scripts\python.exe -m api.main
+```
+
+需要重驗已安裝的索引時執行 `python -m api.serving_cache --check`。啟動時缺少這個選用檔案會使用原始載入器；索引或原料對不上已知版本時，服務會回 503。可用 `python -m api.main --no-prepared-index` 明確選擇原流程。
+
 <a id="fastapi-public-demo"></a>
 
 ## 只用公開商品卡啟動 FastAPI 與網頁

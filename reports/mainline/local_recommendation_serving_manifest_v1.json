@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "inputs": {
+    "train_window_ms": [
+      1430697600000,
+      1438387200000
+    ],
+    "files": {
+      "shop-mysql-runtime/retailrocket_dataset_v1/builder.sqlite": {
+        "bytes": 1734836224,
+        "sha256": "5d7d49ec632c911c0d8e277674dd4d7ef46754886c4aeab3e77eeb21fe662503"
+      },
+      "shop-mysql-runtime/retailrocket_popularity_v1/development/item_counts.csv": {
+        "bytes": 1784882,
+        "sha256": "def7a6d1ea99e86fa75b5cad2669c88f0280c588fb08a04c7dbc18ac1f999f89"
+      }
+    },
+    "cart_training_sha256": "9f81a379d2a0e4d1f8b71d2ba0e5f888a89e0186c17424a1ba900c1185b93bd8",
+    "purchase_training_sha256": "eaac4533ad8fda3ef95e58590aa54c8ae3b4e52dca83b7b3db69f8cdbf2eb08e"
+  },
+  "artifact": {
+    "bytes": 282046,
+    "sha256": "eaefc26bba30b82dd249b16ff4e2e101c0432988bde3a47768a09910d9d2064f"
+  },
+  "equivalence": {
+    "basket_catalog_items": 18626,
+    "outside_catalog_probes": 1,
+    "basket_rankings_compared": 37254,
+    "basket_rankings_sha256": "ede9eae06b9172fc03ed99c732c6cd74846d862e413658d3ebb64dd6eaaf4e60",
+    "popular_slots_compared": 30
+  }
+}
