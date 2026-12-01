@@ -10,6 +10,7 @@
 | 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)列出新增、失去和區間。從[八月跨類救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)開始，可逐席切換跨類或共同加購的命中與擠失。 |
 | 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[送達與低星的 SQL](docs/OLIST_DELIVERY_REVIEW.md#delivery-review-sql)可重建 51 個逐月數字。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
+| 什麼時點看得到後來的低星？ | [晚到訂單的逐月對照圖](#olist-promise-review-figure)列出承諾日翌日與實際晚到送達的差異，並拆開已答評、缺送達紀錄及超出觀察窗的訂單。 |
 | 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [自選商品查跨類補位與可查範圍](#local-purchase-cross-category) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
 
 ## 從首頁熱門榜逛到商品頁
@@ -1097,6 +1098,12 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 把查看時間提到承諾日翌日零時，三個月找到 2,085 張尚無送達或回答紀錄的訂單，涵蓋原先 448 張晚到且送達時未答評的訂單，另多出 1,637 張。當中 454 張直到快照結束仍缺送達紀錄，另列核對。這一階段量的是可查看的訂單數。[逐月重疊與時間邊界](docs/OLIST_DELIVERY_REVIEW.md#promise-checkpoint)
 
 在原 3,166 張已知低星裡，承諾日翌日能在首答前觀察到 **1,456 張**，等到晚到送達則有 **109 張**。逐單配對新增 1,347、失去 0；排除整份快照都缺送達時間的訂單後仍淨增 998 張。新增低星從查看點到回答的中位時間為 61.98 小時。這是可觀察範圍，客服介入後能否改善評分仍待驗。[逐月增失、其他星等與時間差](docs/OLIST_DELIVERY_REVIEW.md#promise-reach)
+
+<a id="olist-promise-review-figure"></a>
+
+![在同一批 Olist 開發訂單上，從實際晚到送達改為承諾日翌日查看，三個月能在回答前觀察到的低星分別從 37、45、27 張升為 416、760、280 張。新增 1,347 張中，有 932 張等到送達已回答、349 張缺送達時間、66 張送達時已到 60 天期限。](docs/images/olist-promised-day-low-review-reach.png)
+
+這張圖可直接從公開的月報重畫。執行 `python -m scripts.plot_promised_day_review_reach --check` 可核對圖檔。[產圖程式](scripts/plot_promised_day_review_reach.py) · [逐月資料](reports/mainline/olist_promised_day_review_reach_20261201.json)
 
 原本新增的 1,347 張低星中，有 1,295 張到查看日之後才有評論建立紀錄，50 張同日，2 張更早。整批評論建立時間都只到日期；即使把同日一律當作已建立，提早時點仍比晚到送達多涵蓋 1,338 張低星。[評論建立日與回答時刻的差別](docs/OLIST_DELIVERY_REVIEW.md#review-creation)
 
