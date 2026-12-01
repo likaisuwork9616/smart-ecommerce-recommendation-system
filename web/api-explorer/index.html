@@ -37,7 +37,15 @@
             <button type="button" data-mode="purchase">購買</button>
           </div>
         </div>
-        <p class="compare-action" hidden id="compare-action"><a id="compare-link" href="/">比較共同加購補位</a></p>
+        <nav class="compare-action" hidden id="compare-action" aria-label="購買補位對照">
+          <a id="compare-link" href="/">比較共同加購補位</a>
+          <a id="cross-link" href="/">比較跨類購買補位</a>
+        </nav>
+        <form class="cross-clock" id="cross-clock" hidden>
+          <label for="query-clock">種子商品的類別查詢時間（UTC）</label>
+          <div><input id="query-clock" type="datetime-local" required min="2015-08-01T00:00:00"
+            max="2015-08-31T23:59:59.999" step="0.001"><button type="submit" id="apply-clock">更新時間</button></div>
+        </form>
         <p id="message" class="message" role="status" aria-atomic="true">正在載入熱門榜…</p>
         <table id="table" class="ranking" hidden>
           <caption class="sr-only">按商品編號，可查看該商品在相同場景的推薦。</caption>
@@ -45,8 +53,8 @@
           <tbody id="rows"></tbody>
         </table>
         <table id="comparison" class="ranking purchase-comparison" hidden>
-          <caption class="sr-only">原購買榜與優先用共同加購補位的購買榜，依名次並列。每件商品下方標出推薦來源。</caption>
-          <thead><tr><th scope="col">名次</th><th scope="col">原購買榜</th><th scope="col">共同加購補位榜</th></tr></thead>
+          <caption class="sr-only">兩張購買榜依名次並列。每件商品下方標出推薦來源。</caption>
+          <thead><tr><th scope="col">名次</th><th scope="col" id="baseline-title">原購買榜</th><th scope="col" id="candidate-title">共同加購補位榜</th></tr></thead>
           <tbody id="compare-rows"></tbody>
         </table>
         <p id="note" class="api-note"></p>

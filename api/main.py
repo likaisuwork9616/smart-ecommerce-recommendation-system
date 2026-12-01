@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import HTTPException, Path as ApiPath
 
 from api.purchase_comparison import mount_purchase_comparison
+from api.purchase_cross_category import PurchaseCategoryModel, mount_purchase_category_comparison
 from api.routes import create_service
 from api.serving_cache import load_if_prepared
 from api.visitor_explorer import mount_visitor_explorer
@@ -40,6 +41,9 @@ class Catalog:
 
     def browse_model(self):
         return self._get('browse', C1DemoModel.load)
+
+    def purchase_category_model(self):
+        return self._get('purchase_cross_category', PurchaseCategoryModel.load)
 
     def _get(self, key, loader):
         with self._lock:
@@ -84,6 +88,7 @@ def create_app(catalog=None):
     data = catalog if catalog is not None else Catalog()
     service = create_service(data, title='本機商品推薦 API', description=DESCRIPTION, as_of=AS_OF, item_id_type=ItemId)
     mount_purchase_comparison(service, data, as_of=AS_OF, item_id_type=ItemId)
+    mount_purchase_category_comparison(service, data, as_of=AS_OF, item_id_type=ItemId)
     mount_visitor_history(service, data)
     mount_visitor_explorer(service, data)
     return service

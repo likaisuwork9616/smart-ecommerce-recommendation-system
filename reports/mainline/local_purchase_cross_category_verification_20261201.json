@@ -1,0 +1,25 @@
+{
+  "scope": "Local training-mode QA on the frozen August development roster; no exposure or sales labels.",
+  "scorable_august_queries_compared_at_transaction_time": 1477,
+  "baseline_and_candidate_seats_compared": 29540,
+  "historical_queries_http_200_with_matching_rankings_and_support": 1396,
+  "historical_queries_http_404_also_absent_from_original_product_catalog": 81,
+  "distinct_outside_catalog_seeds_http_404": 74,
+  "cross_seats_with_matching_support_and_target_category": 3064,
+  "homepage_products_verified_via_http": 10,
+  "http_cases": {
+    "cross-loss": {
+      "http_status": 200,
+      "baseline_first_hit": 7,
+      "candidate_first_hit": null
+    },
+    "cross-gain": {
+      "http_status": 200,
+      "baseline_first_hit": null,
+      "candidate_first_hit": 2
+    }
+  },
+  "frozen_candidate_sha256": "d6242d46689b8e4f139cb0c5067c92520a8b6e2b0f8b46a95dbcf6c6dfee3350",
+  "local_rankings_and_support_sha256": "aad1fdd964d9551e763528ffc265071aad42e33871523b0165a1b8c6230f270b",
+  "reserved_test_ranked_queries": 0
+}

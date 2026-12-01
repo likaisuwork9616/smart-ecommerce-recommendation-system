@@ -9,7 +9,7 @@
 | 同筆購買能多猜中幾次？ | [跨類購買三個月成效圖](#purchase-cross-category-figure)列出新增、失去和區間。從[八月跨類救回案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)開始，可逐席切換跨類或共同加購的命中與擠失。 |
 | 瀏覽與加購的成效 | [逐月成效卡](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html)列分母、增失與區間；[八月案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/)可逐席驗查哪件商品命中或被擠掉。 |
 | SQL、商業分析與顧客分群 | [十個訂單問題與 SQL 結果](docs/STAGE3_BUSINESS_ANALYSIS.md#ten-queries)涵蓋客單價、品類與延遲定義。[顧客跨年分群圖](#rfm-frequency-figure)列出不同購買頻率的五組人數與隔年活動。 |
-| 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
+| 執行程式或核對整體進度 | [免安裝查看 FastAPI 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) · [63 張商品卡的本機 API](#開啟商品推薦網頁) · [自選商品查跨類補位與可查範圍](#local-purchase-cross-category) · [最早十二階段與現況對照](docs/PORTFOLIO_GUIDE.md)。 |
 
 ## 從首頁熱門榜逛到商品頁
 
@@ -1090,6 +1090,12 @@ python3.12 -m venv .venv
 常用完整訓練模式時，可先執行 `python -m api.serving_cache --prepare` 再啟動服務。三輪實測中，同一程序首次查熱門榜和購物榜的合計等待，中位數由 111.23 秒降到 5.60 秒。18,626 件目錄商品的兩種購物榜與原模型逐席相同。[準備方式、範圍與前後比較](docs/PROJECT_PROGRESS.md#fastapi-prepared-index)
 
 **用自己選的商品比較購買補位。** 完整訓練模式開啟[本機熱門購買榜](http://127.0.0.1:8000/?scenario=purchase)，點第一名，再選「比較共同加購補位」。兩榜逐席顯示名次、商品與來源，點進任一席看其他商品後，按上一頁可回到同一席。18,626 件訓練購物商品已逐一透過 HTTP 比對，995 件用到共同加購，其中 983 件換了前十成員、11 件只換名次、1 件只換了推薦來源。這些數字衡量可查榜單的改變。正式購買頁仍先顯示原共同購買榜。[完整 HTTP 核對](reports/mainline/local_purchase_comparison_api_verification_20261201.json) · [免安裝看兩筆交易案例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/)
+
+<a id="local-purchase-cross-category"></a>
+
+**看不同類別的商品怎麼進入前十。** 在同一個[本機熱門購買榜](http://127.0.0.1:8000/?scenario=purchase)點第四名，再選「比較跨類購買補位」。可選八月的 UTC 時間，並排看同類熱門補位與跨類購買補位，每個跨類席都列出支持這個搭配的訓練訪客數。選八月一日零時可看到五個跨類席。計算使用查詢當時已知的商品類別，當毫秒寫入的類別更新從下一毫秒生效。
+
+八月 1,477 筆可計分查詢的兩榜共 **29,540 席**，和離線回測逐席相同，其中 3,064 個跨類席的支持人數與目標類別也一致。透過商品頁實查，**1,396 筆（94.52%）**能開出相同榜單；其餘 81 筆涉及 74 件訓練目錄外商品，原商品頁和比較頁均回 404。94.52% 表示這批歷史查詢能在本機商品頁重看的比例。沒有研究資料也可線上看[第 2 名救回](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-gain)與[原第 7 名被擠出](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/purchase-fallback/?case=cross-loss)。[八月完整核對報告](reports/mainline/local_purchase_cross_category_verification_20261201.json)
 
 想看個人化從哪一刻開始，啟動完整模式後開啟[訪客瀏覽推薦](http://127.0.0.1:8000/visitor/)。頁面會從本機八月資料找出同一位新訪客，讓你切換「首看前一毫秒」與「剛看完首件商品」。前者十席全由熱門補位，後者至少一席有直接共同瀏覽配對。也可手動查其他訪客和時間，點入商品後按上一頁會回到原席。[使用範圍與 HTTP 核對](docs/PROJECT_PROGRESS.md#visitor-history-api)
 
