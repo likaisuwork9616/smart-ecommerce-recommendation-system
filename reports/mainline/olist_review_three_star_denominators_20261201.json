@@ -1,0 +1,129 @@
+{
+  "scope": "Three previously inspected Olist outer evaluation months of approved orders; one order per row.",
+  "dataset_contract": "reports/stage5/review_dataset_specification.json",
+  "original_four_feature_report": "reports/stage5/review_baseline_training.json",
+  "verified_source_files": [
+    {
+      "bytes": 14451670,
+      "path": "data/raw/olist/olist_order_reviews_dataset.csv",
+      "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7"
+    },
+    {
+      "bytes": 17654914,
+      "path": "data/raw/olist/olist_orders_dataset.csv",
+      "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf"
+    }
+  ],
+  "rules": {
+    "label": "Use the original H60 eligibility and the original first-answer timestamp, even if a later review exists. Eligible answers lie after approval and at or before approval plus 60 elapsed days. Window maturity and answer visibility use the exclusive July 1, 2018 cutoff on the snapshot clock.",
+    "alternative": "Remove only known, eligible three-star first answers from the comparison. Unknown or originally ineligible orders remain a separate group in both definitions.",
+    "metrics": "Original ROC-AUC and AP are copied from the verified four-feature development report. The private, per-order outer score ledger and its manifest were unavailable in this checkout. Aggregate scores cannot identify the score ranks of three-star orders; alternative metrics are uncomputed.",
+    "limitations": "This retrospective dataset does not establish ingestion completeness, live eligibility, or true outcomes for nonresponding orders. Positive fractions describe selected labeled orders."
+  },
+  "months": {
+    "2017-12": {
+      "full_orders": 5832,
+      "low_1_2": 935,
+      "neutral_3": 472,
+      "high_4_5": 4333,
+      "original_unknown_or_ineligible": 92,
+      "known_orders_1_2_vs_3_5": 5740,
+      "known_orders_1_2_vs_4_5": 5268,
+      "fraction_of_previously_known_orders_removed": 0.08222996515679443,
+      "low_fraction_1_2_vs_3_5": 0.16289198606271776,
+      "low_fraction_1_2_vs_4_5": 0.17748671222475323,
+      "original_unknown_by_reason": {
+        "immature_observation_window": 0,
+        "unpositionable_answer_source_quality": 0,
+        "invalid_visible_review_quality": 0,
+        "ambiguous_first_answer_tie": 0,
+        "first_answer_not_after_approval": 0,
+        "late_answer_unknown": 27,
+        "no_visible_answer_at_cutoff": 65
+      },
+      "published_four_feature_1_2_vs_3_5": {
+        "roc_auc": 0.5180245622040321,
+        "average_precision": 0.1771180765346239
+      },
+      "fixed_score_1_2_vs_4_5": {
+        "roc_auc": null,
+        "average_precision": null
+      }
+    },
+    "2018-02": {
+      "full_orders": 6706,
+      "low_1_2": 1361,
+      "neutral_3": 615,
+      "high_4_5": 4635,
+      "original_unknown_or_ineligible": 95,
+      "known_orders_1_2_vs_3_5": 6611,
+      "known_orders_1_2_vs_4_5": 5996,
+      "fraction_of_previously_known_orders_removed": 0.09302677355921948,
+      "low_fraction_1_2_vs_3_5": 0.20586900620178492,
+      "low_fraction_1_2_vs_4_5": 0.22698465643762508,
+      "original_unknown_by_reason": {
+        "immature_observation_window": 0,
+        "unpositionable_answer_source_quality": 0,
+        "invalid_visible_review_quality": 0,
+        "ambiguous_first_answer_tie": 0,
+        "first_answer_not_after_approval": 0,
+        "late_answer_unknown": 27,
+        "no_visible_answer_at_cutoff": 68
+      },
+      "published_four_feature_1_2_vs_3_5": {
+        "roc_auc": 0.49033112907176096,
+        "average_precision": 0.20207709645790162
+      },
+      "fixed_score_1_2_vs_4_5": {
+        "roc_auc": null,
+        "average_precision": null
+      }
+    },
+    "2018-04": {
+      "full_orders": 6778,
+      "low_1_2": 870,
+      "neutral_3": 511,
+      "high_4_5": 5323,
+      "original_unknown_or_ineligible": 74,
+      "known_orders_1_2_vs_3_5": 6704,
+      "known_orders_1_2_vs_4_5": 6193,
+      "fraction_of_previously_known_orders_removed": 0.07622315035799522,
+      "low_fraction_1_2_vs_3_5": 0.12977326968973746,
+      "low_fraction_1_2_vs_4_5": 0.14048118843855967,
+      "original_unknown_by_reason": {
+        "immature_observation_window": 0,
+        "unpositionable_answer_source_quality": 0,
+        "invalid_visible_review_quality": 0,
+        "ambiguous_first_answer_tie": 0,
+        "first_answer_not_after_approval": 4,
+        "late_answer_unknown": 5,
+        "no_visible_answer_at_cutoff": 65
+      },
+      "published_four_feature_1_2_vs_3_5": {
+        "roc_auc": 0.5081961076369597,
+        "average_precision": 0.13358873543850852
+      },
+      "fixed_score_1_2_vs_4_5": {
+        "roc_auc": null,
+        "average_precision": null
+      }
+    }
+  },
+  "totals": {
+    "full_orders": 19316,
+    "low_1_2": 3166,
+    "neutral_3": 1598,
+    "high_4_5": 14291,
+    "original_unknown_or_ineligible": 261,
+    "known_orders_1_2_vs_3_5": 19055,
+    "known_orders_1_2_vs_4_5": 17457,
+    "fraction_of_previously_known_orders_removed": 0.083862503279979,
+    "low_fraction_1_2_vs_3_5": 0.16615061663605352,
+    "low_fraction_1_2_vs_4_5": 0.18135991292891104
+  },
+  "fits": 0,
+  "predictions": 0,
+  "private_score_rows_used": 0,
+  "performance_metrics_recomputed": 0,
+  "other_outer_months_scored": 0
+}
