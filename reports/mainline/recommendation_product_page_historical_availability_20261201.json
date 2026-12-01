@@ -1,0 +1,3354 @@
+{
+  "role": "Retrospective historical available-state diagnosis on single-item product pages, June to August 2015",
+  "references": [
+    "reports/mainline/recommendation_june_single_product_category_fill_20261201.json",
+    "reports/mainline/recommendation_single_product_category_fill_20261201.json",
+    "reports/mainline/recommendation_monthly_category_snapshot_20261201.json"
+  ],
+  "rules": {
+    "arms": "G serves the original C1 on warm items, global training popularity on cold items. W is the frozen full category-fill policy using the seed category strictly before each query.",
+    "clock": "On each recommended item take the latest available version strictly before the view. A missing, conflicting or invalid latest version is unknown. The orphan flag belongs to categoryid.",
+    "filter": "Delete only seats with a known 0. Keep unknowns, preserve order and leave holes unfilled by other products. Re-evaluate the first remaining target against the entire next-view basket.",
+    "denominator": "Retain all original queries for coverage, hit rate and MRR, including filtered-empty lists, repeat-only targets and targets outside the catalogue. A seat counts once per list, including the same product appearing on other queries."
+  },
+  "cumulative_available_versions_strictly_before_month_end": {
+    "2015-06": {
+      "known_one": 266021,
+      "known_zero": 504327,
+      "unknown": 0
+    },
+    "2015-07": {
+      "known_one": 414961,
+      "known_zero": 617350,
+      "unknown": 0
+    },
+    "2015-08": {
+      "known_one": 581448,
+      "known_zero": 785473,
+      "unknown": 0
+    }
+  },
+  "months": {
+    "2015-06": {
+      "single_page_roster_sha256": "72164bd033ffd2d7c864394b1ba7d8d7cd504188e9f8de41978da83d89155e66",
+      "frozen_four_arm_rankings_sha256": "d2250d4f00703c1dbfc500758acba237887f29da92843dbda567ab95bc8ead33",
+      "paired_rankings_seat_states_and_first_hits_sha256": "27302761ccc0bbb93132c234159481996605ac3673bc8ab8a634cb0ec146e04b",
+      "scopes": {
+        "all": {
+          "global_on_cold": {
+            "queries": 214724,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 1019770,
+                "known_zero": 262259,
+                "unknown": 101269
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 361528,
+                "known_zero": 390213,
+                "unknown": 12201
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 28091,
+                "known_zero": 2569,
+                "unknown": 2061
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 35,
+                "known_zero": 4,
+                "unknown": 1
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 28091,
+                "known_zero": 0,
+                "unknown": 2061
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 35,
+                "known_zero": 0,
+                "unknown": 1
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              31,
+              262,
+              973,
+              2104,
+              5822,
+              65792,
+              27320,
+              21326,
+              27764,
+              34614,
+              28716
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              636,
+              1084,
+              1912,
+              4146,
+              19152,
+              62490,
+              28290,
+              26146,
+              29968,
+              26612,
+              14288
+            ],
+            "coverage_before_ten": 214724,
+            "coverage_after_any": 214693,
+            "coverage_after_ten": 28716,
+            "coverage_after_any_rate": 0.9998556286209274,
+            "coverage_after_ten_rate": 0.13373446843389653,
+            "mean_remaining_seats": 6.961345727538608,
+            "mean_known_one_seats": 6.432899908720032,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 30188,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 2573,
+              "both_missed": 181963,
+              "net_hits": -2573,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1002,
+                457,
+                291,
+                223,
+                142,
+                135,
+                105,
+                89,
+                78,
+                51
+              ],
+              "baseline": {
+                "hits_at_10": 32761,
+                "hit_rate_at_10": 0.15257260483224977,
+                "first_hit_counts_rank_1_to_10": [
+                  10454,
+                  6025,
+                  4125,
+                  2946,
+                  2249,
+                  1856,
+                  1591,
+                  1275,
+                  1120,
+                  1120
+                ],
+                "mrr_at_10": 0.07898622646776089
+              },
+              "candidate": {
+                "hits_at_10": 30188,
+                "hit_rate_at_10": 0.14058978036921815,
+                "first_hit_counts_rank_1_to_10": [
+                  10642,
+                  5892,
+                  3937,
+                  2804,
+                  2109,
+                  1645,
+                  1244,
+                  970,
+                  649,
+                  296
+                ],
+                "mrr_at_10": 0.07776483018584507
+              },
+              "hit_rate_change_percentage_points": -1.1982824463031612,
+              "mrr_at_10_delta": -0.0012213962819158236,
+              "scored_queries": 214724,
+              "distinct_visitors": 70779,
+              "changed_rankings": 186008,
+              "changed_ranking_rate": 0.8662655315661034,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 70779,
+                "hit_rate_delta_95_percentile": [
+                  -0.01293522640650956,
+                  -0.011130470057687112
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -1.293522640650956,
+                  -1.1130470057687112
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.0017670121918355198,
+                  -0.0007346945729029228
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 214724,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 1019770,
+                "known_zero": 262259,
+                "unknown": 101269
+              },
+              "category_popularity": {
+                "known_one": 342505,
+                "known_zero": 190405,
+                "unknown": 35903
+              },
+              "global_popularity": {
+                "known_one": 92053,
+                "known_zero": 99393,
+                "unknown": 3683
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 28091,
+                "known_zero": 2569,
+                "unknown": 2061
+              },
+              "category_popularity": {
+                "known_one": 3606,
+                "known_zero": 435,
+                "unknown": 218
+              },
+              "global_popularity": {
+                "known_one": 9,
+                "known_zero": 1,
+                "unknown": 1
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 28091,
+                "known_zero": 0,
+                "unknown": 2061
+              },
+              "category_popularity": {
+                "known_one": 3606,
+                "known_zero": 0,
+                "unknown": 218
+              },
+              "global_popularity": {
+                "known_one": 9,
+                "known_zero": 0,
+                "unknown": 1
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              728,
+              1178,
+              2161,
+              4109,
+              7067,
+              28382,
+              23235,
+              29860,
+              38357,
+              44578,
+              35069
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              2366,
+              2195,
+              3587,
+              5838,
+              15161,
+              30755,
+              29567,
+              34818,
+              39170,
+              34132,
+              17135
+            ],
+            "coverage_before_ten": 214724,
+            "coverage_after_any": 213996,
+            "coverage_after_ten": 35069,
+            "coverage_after_any_rate": 0.9966096011624225,
+            "coverage_after_ten_rate": 0.16332128686127306,
+            "mean_remaining_seats": 7.428992567202548,
+            "mean_known_one_seats": 6.7730109349676795,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 33986,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 3005,
+              "both_missed": 177733,
+              "net_hits": -3005,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1041,
+                492,
+                340,
+                267,
+                181,
+                176,
+                158,
+                132,
+                127,
+                91
+              ],
+              "baseline": {
+                "hits_at_10": 36991,
+                "hit_rate_at_10": 0.17227231236377863,
+                "first_hit_counts_rank_1_to_10": [
+                  10889,
+                  6478,
+                  4530,
+                  3400,
+                  2697,
+                  2302,
+                  1961,
+                  1678,
+                  1538,
+                  1518
+                ],
+                "mrr_at_10": 0.08487010493795949
+              },
+              "candidate": {
+                "hits_at_10": 33986,
+                "hit_rate_at_10": 0.15827760287625045,
+                "first_hit_counts_rank_1_to_10": [
+                  11249,
+                  6515,
+                  4452,
+                  3362,
+                  2557,
+                  2059,
+                  1533,
+                  1170,
+                  757,
+                  332
+                ],
+                "mrr_at_10": 0.08461153749826651
+              },
+              "hit_rate_change_percentage_points": -1.3994709487528176,
+              "mrr_at_10_delta": -0.0002585674396929777,
+              "scored_queries": 214724,
+              "distinct_visitors": 70779,
+              "changed_rankings": 179655,
+              "changed_ranking_rate": 0.8366787131387269,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 70779,
+                "hit_rate_delta_95_percentile": [
+                  -0.014995511522630988,
+                  -0.01312190442035161
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -1.4995511522630989,
+                  -1.3121904420351609
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.000797296949800616,
+                  0.0002454806585244776
+                ]
+              }
+            }
+          }
+        },
+        "cold": {
+          "global_on_cold": {
+            "queries": 28964,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 140129,
+                "known_zero": 144820,
+                "unknown": 4691
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 10,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 10,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              28964,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              0,
+              0,
+              0,
+              0,
+              4691,
+              24273,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "coverage_before_ten": 28964,
+            "coverage_after_any": 28964,
+            "coverage_after_ten": 0,
+            "coverage_after_any_rate": 1.0,
+            "coverage_after_ten_rate": 0.0,
+            "mean_remaining_seats": 5.0,
+            "mean_known_one_seats": 4.838040325921834,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 10,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 0,
+              "both_missed": 28954,
+              "net_hits": 0,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "baseline": {
+                "hits_at_10": 10,
+                "hit_rate_at_10": 0.00034525618008562355,
+                "first_hit_counts_rank_1_to_10": [
+                  1,
+                  0,
+                  0,
+                  0,
+                  5,
+                  0,
+                  1,
+                  2,
+                  1,
+                  0
+                ],
+                "mrr_at_10": 8.645105144207478e-05
+              },
+              "candidate": {
+                "hits_at_10": 10,
+                "hit_rate_at_10": 0.00034525618008562355,
+                "first_hit_counts_rank_1_to_10": [
+                  1,
+                  5,
+                  1,
+                  2,
+                  1,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "mrr_at_10": 0.00015651613497214933
+              },
+              "hit_rate_change_percentage_points": 0.0,
+              "mrr_at_10_delta": 7.006508353007455e-05,
+              "scored_queries": 28964,
+              "distinct_visitors": 13892,
+              "changed_rankings": 28964,
+              "changed_ranking_rate": 1.0,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 13892,
+                "hit_rate_delta_95_percentile": [
+                  0.0,
+                  0.0
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  0.0,
+                  0.0
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  2.53959993811576e-05,
+                  0.00012642703318261714
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 28964,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 119776,
+                "known_zero": 66923,
+                "unknown": 12186
+              },
+              "global_popularity": {
+                "known_one": 43737,
+                "known_zero": 45474,
+                "unknown": 1544
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 1012,
+                "known_zero": 115,
+                "unknown": 51
+              },
+              "global_popularity": {
+                "known_one": 4,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 1012,
+                "known_zero": 0,
+                "unknown": 51
+              },
+              "global_popularity": {
+                "known_one": 4,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              302,
+              364,
+              559,
+              983,
+              1394,
+              11117,
+              2995,
+              3384,
+              2925,
+              2817,
+              2124
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              711,
+              493,
+              710,
+              904,
+              3594,
+              9941,
+              3860,
+              2799,
+              2578,
+              2310,
+              1064
+            ],
+            "coverage_before_ten": 28964,
+            "coverage_after_any": 28662,
+            "coverage_after_ten": 2124,
+            "coverage_after_any_rate": 0.9895732633614142,
+            "coverage_after_ten_rate": 0.07333241265018643,
+            "mean_remaining_seats": 6.119424112691617,
+            "mean_known_one_seats": 5.645387377434056,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 1067,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 115,
+              "both_missed": 27782,
+              "net_hits": -115,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                21,
+                13,
+                10,
+                6,
+                5,
+                14,
+                15,
+                10,
+                10,
+                11
+              ],
+              "baseline": {
+                "hits_at_10": 1182,
+                "hit_rate_at_10": 0.0408092804861207,
+                "first_hit_counts_rank_1_to_10": [
+                  181,
+                  168,
+                  122,
+                  114,
+                  116,
+                  118,
+                  95,
+                  84,
+                  94,
+                  90
+                ],
+                "mrr_at_10": 0.014519721252216764
+              },
+              "candidate": {
+                "hits_at_10": 1067,
+                "hit_rate_at_10": 0.03683883441513603,
+                "first_hit_counts_rank_1_to_10": [
+                  227,
+                  202,
+                  157,
+                  161,
+                  107,
+                  87,
+                  49,
+                  42,
+                  27,
+                  8
+                ],
+                "mrr_at_10": 0.01631450536297933
+              },
+              "hit_rate_change_percentage_points": -0.39704460709846706,
+              "mrr_at_10_delta": 0.0017947841107625664,
+              "scored_queries": 28964,
+              "distinct_visitors": 13892,
+              "changed_rankings": 26840,
+              "changed_ranking_rate": 0.9266675873498136,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 13892,
+                "hit_rate_delta_95_percentile": [
+                  -0.004781477141730257,
+                  -0.003234371854184982
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -0.4781477141730257,
+                  -0.3234371854184982
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  0.001209945544083416,
+                  0.002355280336155519
+                ]
+              }
+            }
+          }
+        },
+        "warm": {
+          "global_on_cold": {
+            "queries": 185760,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 1019770,
+                "known_zero": 262259,
+                "unknown": 101269
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 221399,
+                "known_zero": 245393,
+                "unknown": 7510
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 28091,
+                "known_zero": 2569,
+                "unknown": 2061
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 25,
+                "known_zero": 4,
+                "unknown": 1
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 28091,
+                "known_zero": 0,
+                "unknown": 2061
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 25,
+                "known_zero": 0,
+                "unknown": 1
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              31,
+              262,
+              973,
+              2104,
+              5822,
+              36828,
+              27320,
+              21326,
+              27764,
+              34614,
+              28716
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              636,
+              1084,
+              1912,
+              4146,
+              14461,
+              38217,
+              28290,
+              26146,
+              29968,
+              26612,
+              14288
+            ],
+            "coverage_before_ten": 185760,
+            "coverage_after_any": 185729,
+            "coverage_after_ten": 28716,
+            "coverage_after_any_rate": 0.9998331180017227,
+            "coverage_after_ten_rate": 0.15458656330749354,
+            "mean_remaining_seats": 7.267161929371231,
+            "mean_known_one_seats": 6.681572997416021,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 30178,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 2573,
+              "both_missed": 153009,
+              "net_hits": -2573,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1002,
+                457,
+                291,
+                223,
+                142,
+                135,
+                105,
+                89,
+                78,
+                51
+              ],
+              "baseline": {
+                "hits_at_10": 32751,
+                "hit_rate_at_10": 0.17630813953488372,
+                "first_hit_counts_rank_1_to_10": [
+                  10453,
+                  6025,
+                  4125,
+                  2946,
+                  2244,
+                  1856,
+                  1590,
+                  1273,
+                  1119,
+                  1120
+                ],
+                "mrr_at_10": 0.09128840721258356
+              },
+              "candidate": {
+                "hits_at_10": 30178,
+                "hit_rate_at_10": 0.1624569336778639,
+                "first_hit_counts_rank_1_to_10": [
+                  10641,
+                  5887,
+                  3936,
+                  2802,
+                  2108,
+                  1645,
+                  1244,
+                  970,
+                  649,
+                  296
+                ],
+                "mrr_at_10": 0.08986564418331215
+              },
+              "hit_rate_change_percentage_points": -1.385120585701981,
+              "mrr_at_10_delta": -0.0014227630292714122,
+              "scored_queries": 185760,
+              "distinct_visitors": 63495,
+              "changed_rankings": 157044,
+              "changed_ranking_rate": 0.8454134366925065,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 63495,
+                "hit_rate_delta_95_percentile": [
+                  -0.014911764657334507,
+                  -0.012829690351743169
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -1.4911764657334508,
+                  -1.2829690351743168
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.002005851914487635,
+                  -0.000837696016064472
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 185760,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 1019770,
+                "known_zero": 262259,
+                "unknown": 101269
+              },
+              "category_popularity": {
+                "known_one": 222729,
+                "known_zero": 123482,
+                "unknown": 23717
+              },
+              "global_popularity": {
+                "known_one": 48316,
+                "known_zero": 53919,
+                "unknown": 2139
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 28091,
+                "known_zero": 2569,
+                "unknown": 2061
+              },
+              "category_popularity": {
+                "known_one": 2594,
+                "known_zero": 320,
+                "unknown": 167
+              },
+              "global_popularity": {
+                "known_one": 5,
+                "known_zero": 1,
+                "unknown": 1
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 28091,
+                "known_zero": 0,
+                "unknown": 2061
+              },
+              "category_popularity": {
+                "known_one": 2594,
+                "known_zero": 0,
+                "unknown": 167
+              },
+              "global_popularity": {
+                "known_one": 5,
+                "known_zero": 0,
+                "unknown": 1
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              426,
+              814,
+              1602,
+              3126,
+              5673,
+              17265,
+              20240,
+              26476,
+              35432,
+              41761,
+              32945
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              1655,
+              1702,
+              2877,
+              4934,
+              11567,
+              20814,
+              25707,
+              32019,
+              36592,
+              31822,
+              16071
+            ],
+            "coverage_before_ten": 185760,
+            "coverage_after_any": 185334,
+            "coverage_after_ten": 32945,
+            "coverage_after_any_rate": 0.9977067183462532,
+            "coverage_after_ten_rate": 0.1773524978466839,
+            "mean_remaining_seats": 7.633182601205857,
+            "mean_known_one_seats": 6.948831826012059,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 32919,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 2890,
+              "both_missed": 149951,
+              "net_hits": -2890,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1020,
+                479,
+                330,
+                261,
+                176,
+                162,
+                143,
+                122,
+                117,
+                80
+              ],
+              "baseline": {
+                "hits_at_10": 35809,
+                "hit_rate_at_10": 0.19277024117140396,
+                "first_hit_counts_rank_1_to_10": [
+                  10708,
+                  6310,
+                  4408,
+                  3286,
+                  2581,
+                  2184,
+                  1866,
+                  1594,
+                  1444,
+                  1428
+                ],
+                "mrr_at_10": 0.09583925068017445
+              },
+              "candidate": {
+                "hits_at_10": 32919,
+                "hit_rate_at_10": 0.1772125322997416,
+                "first_hit_counts_rank_1_to_10": [
+                  11022,
+                  6313,
+                  4295,
+                  3201,
+                  2450,
+                  1972,
+                  1484,
+                  1128,
+                  730,
+                  324
+                ],
+                "mrr_at_10": 0.09526052134175518
+              },
+              "hit_rate_change_percentage_points": -1.555770887166236,
+              "mrr_at_10_delta": -0.0005787293384192649,
+              "scored_queries": 185760,
+              "distinct_visitors": 63495,
+              "changed_rankings": 152815,
+              "changed_ranking_rate": 0.8226475021533161,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 63495,
+                "hit_rate_delta_95_percentile": [
+                  -0.01663191490648562,
+                  -0.014536827332462646
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -1.663191490648562,
+                  -1.4536827332462647
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.0011788136377877797,
+                  2.8473959573503898e-05
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "2015-07": {
+      "single_page_roster_sha256": "8fca583d267c54fd55a3b34450dee005c8e0b55301a688af7efdb32264568661",
+      "frozen_four_arm_rankings_sha256": "0226255b0012a1607527c649522cdc68b453ee1e5e6c8c375cadc0f9c0d594a4",
+      "paired_rankings_seat_states_and_first_hits_sha256": "f7653336e2c273a1e2f1955dc57811474eb8c512b69c6189574c93cebfadb1b0",
+      "scopes": {
+        "all": {
+          "global_on_cold": {
+            "queries": 229186,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 1105821,
+                "known_zero": 456122,
+                "unknown": 40225
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 390318,
+                "known_zero": 299374,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 31065,
+                "known_zero": 4046,
+                "unknown": 566
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 35,
+                "known_zero": 7,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 31066,
+                "known_zero": 0,
+                "unknown": 566
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 35,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              1608,
+              1561,
+              3109,
+              4885,
+              12142,
+              31816,
+              63126,
+              29526,
+              31389,
+              30508,
+              19516
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              2467,
+              2226,
+              3945,
+              6134,
+              14009,
+              32923,
+              62857,
+              29533,
+              29798,
+              28227,
+              17067
+            ],
+            "coverage_before_ten": 229186,
+            "coverage_after_any": 227578,
+            "coverage_after_ten": 19516,
+            "coverage_after_any_rate": 0.9929838646339654,
+            "coverage_after_ten_rate": 0.08515354341015595,
+            "mean_remaining_seats": 6.703568280785039,
+            "mean_known_one_seats": 6.5280558149276136,
+            "original_zero_first_hits_preserved_by_other_target": 1,
+            "removed_known_zero_vs_original": {
+              "both_hit": 31667,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 4052,
+              "both_missed": 193467,
+              "net_hits": -4052,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1345,
+                629,
+                477,
+                392,
+                321,
+                193,
+                209,
+                204,
+                161,
+                121
+              ],
+              "baseline": {
+                "hits_at_10": 35719,
+                "hit_rate_at_10": 0.15585157906678418,
+                "first_hit_counts_rank_1_to_10": [
+                  10969,
+                  6426,
+                  4439,
+                  3431,
+                  2596,
+                  2084,
+                  1777,
+                  1526,
+                  1308,
+                  1163
+                ],
+                "mrr_at_10": 0.07894108050313055
+              },
+              "candidate": {
+                "hits_at_10": 31667,
+                "hit_rate_at_10": 0.13817161606729905,
+                "first_hit_counts_rank_1_to_10": [
+                  11488,
+                  6370,
+                  4198,
+                  3035,
+                  2139,
+                  1610,
+                  1239,
+                  839,
+                  529,
+                  220
+                ],
+                "mrr_at_10": 0.07805829956648506
+              },
+              "hit_rate_change_percentage_points": -1.7679962999485135,
+              "mrr_at_10_delta": -0.0008827809366454831,
+              "scored_queries": 229186,
+              "distinct_visitors": 78127,
+              "changed_rankings": 209670,
+              "changed_ranking_rate": 0.9148464565898441,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 78127,
+                "hit_rate_delta_95_percentile": [
+                  -0.01867805527606266,
+                  -0.016720268118125336
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -1.8678055276062662,
+                  -1.6720268118125337
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.001391897782399861,
+                  -0.0003821763025804193
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 229186,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 1105821,
+                "known_zero": 456122,
+                "unknown": 40225
+              },
+              "category_popularity": {
+                "known_one": 338954,
+                "known_zero": 247827,
+                "unknown": 204
+              },
+              "global_popularity": {
+                "known_one": 58324,
+                "known_zero": 44383,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 31065,
+                "known_zero": 4046,
+                "unknown": 566
+              },
+              "category_popularity": {
+                "known_one": 3192,
+                "known_zero": 448,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 4,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 31066,
+                "known_zero": 0,
+                "unknown": 566
+              },
+              "category_popularity": {
+                "known_one": 3192,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 4,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              3934,
+              3421,
+              5418,
+              9157,
+              14061,
+              24326,
+              35862,
+              35379,
+              38604,
+              37971,
+              21053
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              4958,
+              4081,
+              6185,
+              10377,
+              15481,
+              25523,
+              36009,
+              35439,
+              36891,
+              35697,
+              18545
+            ],
+            "coverage_before_ten": 229186,
+            "coverage_after_any": 225252,
+            "coverage_after_ten": 21053,
+            "coverage_after_any_rate": 0.982834902655485,
+            "coverage_after_ten_rate": 0.0918598867295559,
+            "mean_remaining_seats": 6.734826734617298,
+            "mean_known_one_seats": 6.55842416203433,
+            "original_zero_first_hits_preserved_by_other_target": 1,
+            "removed_known_zero_vs_original": {
+              "both_hit": 34828,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 4493,
+              "both_missed": 189865,
+              "net_hits": -4493,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1404,
+                675,
+                521,
+                436,
+                359,
+                226,
+                261,
+                233,
+                212,
+                166
+              ],
+              "baseline": {
+                "hits_at_10": 39321,
+                "hit_rate_at_10": 0.17156807134816263,
+                "first_hit_counts_rank_1_to_10": [
+                  11283,
+                  6762,
+                  4799,
+                  3830,
+                  2974,
+                  2441,
+                  2149,
+                  1889,
+                  1678,
+                  1516
+                ],
+                "mrr_at_10": 0.08335574356393691
+              },
+              "candidate": {
+                "hits_at_10": 34828,
+                "hit_rate_at_10": 0.15196390704493293,
+                "first_hit_counts_rank_1_to_10": [
+                  12039,
+                  6983,
+                  4699,
+                  3501,
+                  2512,
+                  1882,
+                  1436,
+                  948,
+                  595,
+                  233
+                ],
+                "mrr_at_10": 0.08378000387569035
+              },
+              "hit_rate_change_percentage_points": -1.9604164303229692,
+              "mrr_at_10_delta": 0.00042426031175343826,
+              "scored_queries": 229186,
+              "distinct_visitors": 78127,
+              "changed_rankings": 208133,
+              "changed_ranking_rate": 0.9081401132704441,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 78127,
+                "hit_rate_delta_95_percentile": [
+                  -0.020645808312457804,
+                  -0.018602754786374607
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -2.0645808312457805,
+                  -1.8602754786374607
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.00011268859836570786,
+                  0.0009604645856069111
+                ]
+              }
+            }
+          }
+        },
+        "cold": {
+          "global_on_cold": {
+            "queries": 23243,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 134859,
+                "known_zero": 97571,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 12,
+                "known_zero": 2,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 12,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              4599,
+              18644,
+              0,
+              0,
+              0,
+              0
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              4599,
+              18644,
+              0,
+              0,
+              0,
+              0
+            ],
+            "coverage_before_ten": 23243,
+            "coverage_after_any": 23243,
+            "coverage_after_ten": 0,
+            "coverage_after_any_rate": 1.0,
+            "coverage_after_ten_rate": 0.0,
+            "mean_remaining_seats": 5.802133975820677,
+            "mean_known_one_seats": 5.802133975820677,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 12,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 2,
+              "both_missed": 23229,
+              "net_hits": -2,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0
+              ],
+              "baseline": {
+                "hits_at_10": 14,
+                "hit_rate_at_10": 0.0006023318848685625,
+                "first_hit_counts_rank_1_to_10": [
+                  0,
+                  7,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  3,
+                  1
+                ],
+                "mrr_at_10": 0.00019253108462762982
+              },
+              "candidate": {
+                "hits_at_10": 12,
+                "hit_rate_at_10": 0.0005162844727444822,
+                "first_hit_counts_rank_1_to_10": [
+                  0,
+                  7,
+                  0,
+                  1,
+                  4,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "mrr_at_10": 0.00019575786258228283
+              },
+              "hit_rate_change_percentage_points": -0.008604741212408036,
+              "mrr_at_10_delta": 3.226777954653008e-06,
+              "scored_queries": 23243,
+              "distinct_visitors": 11330,
+              "changed_rankings": 23243,
+              "changed_ranking_rate": 1.0,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 11330,
+                "hit_rate_delta_95_percentile": [
+                  -0.0002221250601599537,
+                  0.0
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -0.022212506015995368,
+                  0.0
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -2.890642839353294e-05,
+                  2.9859264685177435e-05
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 23243,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 105365,
+                "known_zero": 70638,
+                "unknown": 35
+              },
+              "global_popularity": {
+                "known_one": 32441,
+                "known_zero": 23951,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 757,
+                "known_zero": 108,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 3,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 757,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 3,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              849,
+              340,
+              518,
+              1315,
+              1642,
+              3645,
+              6733,
+              2220,
+              2453,
+              3115,
+              413
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              849,
+              340,
+              519,
+              1314,
+              1655,
+              3640,
+              6735,
+              2213,
+              2450,
+              3115,
+              413
+            ],
+            "coverage_before_ten": 23243,
+            "coverage_after_any": 22394,
+            "coverage_after_ten": 413,
+            "coverage_after_any_rate": 0.9634728735533279,
+            "coverage_after_ten_rate": 0.017768790603622596,
+            "mean_remaining_seats": 5.930430667297681,
+            "mean_known_one_seats": 5.92892483758551,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 760,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 108,
+              "both_missed": 22375,
+              "net_hits": -108,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                24,
+                15,
+                14,
+                6,
+                7,
+                8,
+                16,
+                8,
+                8,
+                2
+              ],
+              "baseline": {
+                "hits_at_10": 868,
+                "hit_rate_at_10": 0.03734457686185088,
+                "first_hit_counts_rank_1_to_10": [
+                  127,
+                  104,
+                  114,
+                  90,
+                  88,
+                  77,
+                  86,
+                  69,
+                  56,
+                  57
+                ],
+                "mrr_at_10": 0.013026126999151136
+              },
+              "candidate": {
+                "hits_at_10": 760,
+                "hit_rate_at_10": 0.03269801660715054,
+                "first_hit_counts_rank_1_to_10": [
+                  178,
+                  174,
+                  108,
+                  98,
+                  80,
+                  57,
+                  33,
+                  17,
+                  10,
+                  5
+                ],
+                "mrr_at_10": 0.015464888216899574
+              },
+              "hit_rate_change_percentage_points": -0.464656025470034,
+              "mrr_at_10_delta": 0.0024387612177484384,
+              "scored_queries": 23243,
+              "distinct_visitors": 11330,
+              "changed_rankings": 22830,
+              "changed_ranking_rate": 0.9822312093963774,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 11330,
+                "hit_rate_delta_95_percentile": [
+                  -0.005651028521120569,
+                  -0.003728496817419097
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -0.5651028521120569,
+                  -0.3728496817419097
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  0.0016638985205118789,
+                  0.003251403077817717
+                ]
+              }
+            }
+          }
+        },
+        "warm": {
+          "global_on_cold": {
+            "queries": 205943,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 1105821,
+                "known_zero": 456122,
+                "unknown": 40225
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 255459,
+                "known_zero": 201803,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 31065,
+                "known_zero": 4046,
+                "unknown": 566
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 23,
+                "known_zero": 5,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 31066,
+                "known_zero": 0,
+                "unknown": 566
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 23,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              1608,
+              1561,
+              3109,
+              4885,
+              12142,
+              27217,
+              44482,
+              29526,
+              31389,
+              30508,
+              19516
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              2467,
+              2226,
+              3945,
+              6134,
+              14009,
+              28324,
+              44213,
+              29533,
+              29798,
+              28227,
+              17067
+            ],
+            "coverage_before_ten": 205943,
+            "coverage_after_any": 204335,
+            "coverage_after_ten": 19516,
+            "coverage_after_any_rate": 0.9921920142952176,
+            "coverage_after_ten_rate": 0.094764085208043,
+            "mean_remaining_seats": 6.805305351480749,
+            "mean_known_one_seats": 6.609984316048616,
+            "original_zero_first_hits_preserved_by_other_target": 1,
+            "removed_known_zero_vs_original": {
+              "both_hit": 31655,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 4050,
+              "both_missed": 170238,
+              "net_hits": -4050,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1345,
+                629,
+                477,
+                391,
+                321,
+                193,
+                209,
+                203,
+                161,
+                121
+              ],
+              "baseline": {
+                "hits_at_10": 35705,
+                "hit_rate_at_10": 0.1733732149186911,
+                "first_hit_counts_rank_1_to_10": [
+                  10969,
+                  6419,
+                  4439,
+                  3430,
+                  2596,
+                  2083,
+                  1777,
+                  1525,
+                  1305,
+                  1162
+                ],
+                "mrr_at_10": 0.08782874618797665
+              },
+              "candidate": {
+                "hits_at_10": 31655,
+                "hit_rate_at_10": 0.15370757928164588,
+                "first_hit_counts_rank_1_to_10": [
+                  11488,
+                  6363,
+                  4198,
+                  3034,
+                  2135,
+                  1610,
+                  1239,
+                  839,
+                  529,
+                  220
+                ],
+                "mrr_at_10": 0.0868459692460751
+              },
+              "hit_rate_change_percentage_points": -1.9665635637045202,
+              "mrr_at_10_delta": -0.0009827769419015475,
+              "scored_queries": 205943,
+              "distinct_visitors": 72554,
+              "changed_rankings": 186427,
+              "changed_ranking_rate": 0.905235914791957,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 72554,
+                "hit_rate_delta_95_percentile": [
+                  -0.020767393240245857,
+                  -0.018589504612719843
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -2.0767393240245857,
+                  -1.8589504612719843
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.0015723339008048523,
+                  -0.000440786258327741
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 205943,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 1105821,
+                "known_zero": 456122,
+                "unknown": 40225
+              },
+              "category_popularity": {
+                "known_one": 233589,
+                "known_zero": 177189,
+                "unknown": 169
+              },
+              "global_popularity": {
+                "known_one": 25883,
+                "known_zero": 20432,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 31065,
+                "known_zero": 4046,
+                "unknown": 566
+              },
+              "category_popularity": {
+                "known_one": 2435,
+                "known_zero": 340,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 1,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 31066,
+                "known_zero": 0,
+                "unknown": 566
+              },
+              "category_popularity": {
+                "known_one": 2435,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 1,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              3085,
+              3081,
+              4900,
+              7842,
+              12419,
+              20681,
+              29129,
+              33159,
+              36151,
+              34856,
+              20640
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              4109,
+              3741,
+              5666,
+              9063,
+              13826,
+              21883,
+              29274,
+              33226,
+              34441,
+              32582,
+              18132
+            ],
+            "coverage_before_ten": 205943,
+            "coverage_after_any": 202858,
+            "coverage_after_ten": 20640,
+            "coverage_after_any_rate": 0.9850201269283249,
+            "coverage_after_ten_rate": 0.10022190606138592,
+            "mean_remaining_seats": 6.825611941168187,
+            "mean_known_one_seats": 6.6294702903230505,
+            "original_zero_first_hits_preserved_by_other_target": 1,
+            "removed_known_zero_vs_original": {
+              "both_hit": 34068,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 4385,
+              "both_missed": 167490,
+              "net_hits": -4385,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1380,
+                660,
+                507,
+                430,
+                352,
+                218,
+                245,
+                225,
+                204,
+                164
+              ],
+              "baseline": {
+                "hits_at_10": 38453,
+                "hit_rate_at_10": 0.18671671287686398,
+                "first_hit_counts_rank_1_to_10": [
+                  11156,
+                  6658,
+                  4685,
+                  3740,
+                  2886,
+                  2364,
+                  2063,
+                  1820,
+                  1622,
+                  1459
+                ],
+                "mrr_at_10": 0.09129323732587744
+              },
+              "candidate": {
+                "hits_at_10": 34068,
+                "hit_rate_at_10": 0.16542441355132245,
+                "first_hit_counts_rank_1_to_10": [
+                  11861,
+                  6809,
+                  4591,
+                  3403,
+                  2432,
+                  1825,
+                  1403,
+                  931,
+                  585,
+                  228
+                ],
+                "mrr_at_10": 0.09149013839474306
+              },
+              "hit_rate_change_percentage_points": -2.1292299325541535,
+              "mrr_at_10_delta": 0.00019690106886562087,
+              "scored_queries": 205943,
+              "distinct_visitors": 72554,
+              "changed_rankings": 185303,
+              "changed_ranking_rate": 0.8997780939386141,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 72554,
+                "hit_rate_delta_95_percentile": [
+                  -0.022408112645592608,
+                  -0.020142103005914992
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -2.2408112645592606,
+                  -2.014210300591499
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.00041373835837724355,
+                  0.0007633474832907963
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "2015-08": {
+      "single_page_roster_sha256": "b1c02b7c553c97abb4f3526893339d696f0575aae4e5c0e23169ae0bb28f3dc4",
+      "frozen_four_arm_rankings_sha256": "81d19305649ca7f2c4a5183a1791c96afe7a031d1a1bafe1a0112690696601a8",
+      "paired_rankings_seat_states_and_first_hits_sha256": "db53df3c04e0008e1db1013db0b8dd290d5793b1f54f1bc65cc020357683e835",
+      "scopes": {
+        "all": {
+          "global_on_cold": {
+            "queries": 166841,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 848494,
+                "known_zero": 392653,
+                "unknown": 42142
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 151347,
+                "known_zero": 233774,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 24627,
+                "known_zero": 3627,
+                "unknown": 581
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 16,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 24627,
+                "known_zero": 0,
+                "unknown": 581
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 16,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              1253,
+              2118,
+              4488,
+              16320,
+              17978,
+              25801,
+              18592,
+              21825,
+              23447,
+              21081,
+              13938
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              2847,
+              2988,
+              5642,
+              17190,
+              18484,
+              26137,
+              18918,
+              21628,
+              23101,
+              19394,
+              10512
+            ],
+            "coverage_before_ten": 166841,
+            "coverage_after_any": 165588,
+            "coverage_after_ten": 13938,
+            "coverage_after_any_rate": 0.9924898556110309,
+            "coverage_after_ten_rate": 0.08354061651512518,
+            "mean_remaining_seats": 6.245365347846153,
+            "mean_known_one_seats": 5.992777554677807,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 25224,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 3627,
+              "both_missed": 137990,
+              "net_hits": -3627,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1225,
+                610,
+                405,
+                339,
+                249,
+                208,
+                181,
+                144,
+                148,
+                118
+              ],
+              "baseline": {
+                "hits_at_10": 28851,
+                "hit_rate_at_10": 0.17292512032414095,
+                "first_hit_counts_rank_1_to_10": [
+                  8633,
+                  5396,
+                  3608,
+                  2781,
+                  2216,
+                  1598,
+                  1400,
+                  1163,
+                  1084,
+                  972
+                ],
+                "mrr_at_10": 0.086917900542699
+              },
+              "candidate": {
+                "hits_at_10": 25224,
+                "hit_rate_at_10": 0.15118585959086794,
+                "first_hit_counts_rank_1_to_10": [
+                  9095,
+                  5459,
+                  3323,
+                  2443,
+                  1714,
+                  1229,
+                  901,
+                  596,
+                  337,
+                  127
+                ],
+                "mrr_at_10": 0.08597352407477017
+              },
+              "hit_rate_change_percentage_points": -2.1739260733272996,
+              "mrr_at_10_delta": -0.0009443764679288313,
+              "scored_queries": 166841,
+              "distinct_visitors": 62231,
+              "changed_rankings": 152903,
+              "changed_ranking_rate": 0.9164593834848748,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 62231,
+                "hit_rate_delta_95_percentile": [
+                  -0.023328497629841703,
+                  -0.020468345622266196
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -2.3328497629841705,
+                  -2.0468345622266195
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.0016154619693189319,
+                  -0.0003053393661420142
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 166841,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 848494,
+                "known_zero": 392653,
+                "unknown": 42142
+              },
+              "category_popularity": {
+                "known_one": 160128,
+                "known_zero": 137148,
+                "unknown": 159
+              },
+              "global_popularity": {
+                "known_one": 35193,
+                "known_zero": 52493,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 24627,
+                "known_zero": 3627,
+                "unknown": 581
+              },
+              "category_popularity": {
+                "known_one": 1706,
+                "known_zero": 245,
+                "unknown": 3
+              },
+              "global_popularity": {
+                "known_one": 1,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 24627,
+                "known_zero": 0,
+                "unknown": 581
+              },
+              "category_popularity": {
+                "known_one": 1706,
+                "known_zero": 0,
+                "unknown": 3
+              },
+              "global_popularity": {
+                "known_one": 1,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              2678,
+              3172,
+              4756,
+              9818,
+              12211,
+              19870,
+              23201,
+              25582,
+              27205,
+              23616,
+              14732
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              4373,
+              3983,
+              5702,
+              10636,
+              12713,
+              20538,
+              23559,
+              25459,
+              26755,
+              21859,
+              11264
+            ],
+            "coverage_before_ten": 166841,
+            "coverage_after_any": 164163,
+            "coverage_after_ten": 14732,
+            "coverage_after_any_rate": 0.9839487895661139,
+            "coverage_after_ten_rate": 0.08829963857804736,
+            "mean_remaining_seats": 6.509886658555152,
+            "mean_known_one_seats": 6.256345862228109,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 26918,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 3872,
+              "both_missed": 136051,
+              "net_hits": -3872,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1241,
+                633,
+                435,
+                363,
+                279,
+                233,
+                206,
+                168,
+                171,
+                143
+              ],
+              "baseline": {
+                "hits_at_10": 30790,
+                "hit_rate_at_10": 0.18454696387578592,
+                "first_hit_counts_rank_1_to_10": [
+                  8782,
+                  5576,
+                  3836,
+                  2958,
+                  2416,
+                  1784,
+                  1627,
+                  1370,
+                  1300,
+                  1141
+                ],
+                "mrr_at_10": 0.0900913025927261
+              },
+              "candidate": {
+                "hits_at_10": 26918,
+                "hit_rate_at_10": 0.161339239155843,
+                "first_hit_counts_rank_1_to_10": [
+                  9412,
+                  5815,
+                  3621,
+                  2679,
+                  1908,
+                  1369,
+                  992,
+                  638,
+                  354,
+                  130
+                ],
+                "mrr_at_10": 0.09038434369078516
+              },
+              "hit_rate_change_percentage_points": -2.320772471994294,
+              "mrr_at_10_delta": 0.00029304109805905476,
+              "scored_queries": 166841,
+              "distinct_visitors": 62231,
+              "changed_rankings": 152109,
+              "changed_ranking_rate": 0.9117003614219527,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 62231,
+                "hit_rate_delta_95_percentile": [
+                  -0.024789773488596477,
+                  -0.02191468169699992
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -2.478977348859648,
+                  -2.1914681696999923
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.00038416504142364035,
+                  0.0009546654720898391
+                ]
+              }
+            }
+          }
+        },
+        "cold": {
+          "global_on_cold": {
+            "queries": 11978,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 48755,
+                "known_zero": 71025,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 6,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 6,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              0,
+              0,
+              0,
+              4290,
+              2797,
+              4649,
+              242,
+              0,
+              0,
+              0,
+              0
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              0,
+              0,
+              0,
+              4290,
+              2797,
+              4649,
+              242,
+              0,
+              0,
+              0,
+              0
+            ],
+            "coverage_before_ten": 11978,
+            "coverage_after_any": 11978,
+            "coverage_after_ten": 0,
+            "coverage_after_any_rate": 1.0,
+            "coverage_after_ten_rate": 0.0,
+            "mean_remaining_seats": 4.0703790282184,
+            "mean_known_one_seats": 4.0703790282184,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 6,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 0,
+              "both_missed": 11972,
+              "net_hits": 0,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "baseline": {
+                "hits_at_10": 6,
+                "hit_rate_at_10": 0.0005009183503088997,
+                "first_hit_counts_rank_1_to_10": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  2,
+                  0,
+                  4,
+                  0,
+                  0,
+                  0
+                ],
+                "mrr_at_10": 8.110106624048851e-05
+              },
+              "candidate": {
+                "hits_at_10": 6,
+                "hit_rate_at_10": 0.0005009183503088997,
+                "first_hit_counts_rank_1_to_10": [
+                  0,
+                  2,
+                  4,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "mrr_at_10": 0.00019480158067568316
+              },
+              "hit_rate_change_percentage_points": 0.0,
+              "mrr_at_10_delta": 0.00011370051443519465,
+              "scored_queries": 11978,
+              "distinct_visitors": 5927,
+              "changed_rankings": 11978,
+              "changed_ranking_rate": 1.0,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 5927,
+                "hit_rate_delta_95_percentile": [
+                  0.0,
+                  0.0
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  0.0,
+                  0.0
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  1.6269449754769068e-05,
+                  0.0002483642136699412
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 11978,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 41438,
+                "known_zero": 33227,
+                "unknown": 34
+              },
+              "global_popularity": {
+                "known_one": 18365,
+                "known_zero": 26716,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 355,
+                "known_zero": 42,
+                "unknown": 1
+              },
+              "global_popularity": {
+                "known_one": 1,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "category_popularity": {
+                "known_one": 355,
+                "known_zero": 0,
+                "unknown": 1
+              },
+              "global_popularity": {
+                "known_one": 1,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              435,
+              259,
+              485,
+              2089,
+              1485,
+              2829,
+              1701,
+              791,
+              876,
+              775,
+              253
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              435,
+              259,
+              485,
+              2091,
+              1493,
+              2829,
+              1692,
+              790,
+              880,
+              778,
+              246
+            ],
+            "coverage_before_ten": 11978,
+            "coverage_after_any": 11543,
+            "coverage_after_ten": 253,
+            "coverage_after_any_rate": 0.9636834196026047,
+            "coverage_after_ten_rate": 0.021122057104691935,
+            "mean_remaining_seats": 4.995575221238938,
+            "mean_known_one_seats": 4.992736683920521,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 357,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 42,
+              "both_missed": 11579,
+              "net_hits": -42,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                6,
+                6,
+                5,
+                3,
+                3,
+                7,
+                2,
+                3,
+                4,
+                3
+              ],
+              "baseline": {
+                "hits_at_10": 399,
+                "hit_rate_at_10": 0.033311070295541825,
+                "first_hit_counts_rank_1_to_10": [
+                  60,
+                  55,
+                  40,
+                  31,
+                  53,
+                  36,
+                  32,
+                  25,
+                  38,
+                  29
+                ],
+                "mrr_at_10": 0.011688260488143608
+              },
+              "candidate": {
+                "hits_at_10": 357,
+                "hit_rate_at_10": 0.02980464184337953,
+                "first_hit_counts_rank_1_to_10": [
+                  99,
+                  78,
+                  52,
+                  52,
+                  29,
+                  23,
+                  15,
+                  7,
+                  2,
+                  0
+                ],
+                "mrr_at_10": 0.015128297381177661
+              },
+              "hit_rate_change_percentage_points": -0.35064284521622974,
+              "mrr_at_10_delta": 0.0034400368930340534,
+              "scored_queries": 11978,
+              "distinct_visitors": 5927,
+              "changed_rankings": 11725,
+              "changed_ranking_rate": 0.978877942895308,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 5927,
+                "hit_rate_delta_95_percentile": [
+                  -0.004853152972574308,
+                  -0.0023287308884758647
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -0.4853152972574308,
+                  -0.23287308884758648
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  0.002415016782110855,
+                  0.004592372275950542
+                ]
+              }
+            }
+          }
+        },
+        "warm": {
+          "global_on_cold": {
+            "queries": 154863,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 848494,
+                "known_zero": 392653,
+                "unknown": 42142
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 102592,
+                "known_zero": 162749,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 24627,
+                "known_zero": 3627,
+                "unknown": 581
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 10,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 24627,
+                "known_zero": 0,
+                "unknown": 581
+              },
+              "category_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              },
+              "global_popularity": {
+                "known_one": 10,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              1253,
+              2118,
+              4488,
+              12030,
+              15181,
+              21152,
+              18350,
+              21825,
+              23447,
+              21081,
+              13938
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              2847,
+              2988,
+              5642,
+              12900,
+              15687,
+              21488,
+              18676,
+              21628,
+              23101,
+              19394,
+              10512
+            ],
+            "coverage_before_ten": 154863,
+            "coverage_after_any": 153610,
+            "coverage_after_ten": 13938,
+            "coverage_after_any_rate": 0.9919089776124703,
+            "coverage_after_ten_rate": 0.0900021309157126,
+            "mean_remaining_seats": 6.413591367854168,
+            "mean_known_one_seats": 6.141466974035115,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 25218,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 3627,
+              "both_missed": 126018,
+              "net_hits": -3627,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1225,
+                610,
+                405,
+                339,
+                249,
+                208,
+                181,
+                144,
+                148,
+                118
+              ],
+              "baseline": {
+                "hits_at_10": 28845,
+                "hit_rate_at_10": 0.18626140524205265,
+                "first_hit_counts_rank_1_to_10": [
+                  8633,
+                  5396,
+                  3608,
+                  2781,
+                  2214,
+                  1598,
+                  1396,
+                  1163,
+                  1084,
+                  972
+                ],
+                "mrr_at_10": 0.09363436079549677
+              },
+              "candidate": {
+                "hits_at_10": 25218,
+                "hit_rate_at_10": 0.16284070436450282,
+                "first_hit_counts_rank_1_to_10": [
+                  9095,
+                  5457,
+                  3319,
+                  2443,
+                  1714,
+                  1229,
+                  901,
+                  596,
+                  337,
+                  127
+                ],
+                "mrr_at_10": 0.09260814653484303
+              },
+              "hit_rate_change_percentage_points": -2.3420700877549834,
+              "mrr_at_10_delta": -0.0010262142606537322,
+              "scored_queries": 154863,
+              "distinct_visitors": 59204,
+              "changed_rankings": 140925,
+              "changed_ranking_rate": 0.9099978690842874,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 59204,
+                "hit_rate_delta_95_percentile": [
+                  -0.024992755191708772,
+                  -0.021945609944291733
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -2.4992755191708773,
+                  -2.1945609944291733
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.0017484606468618224,
+                  -0.00031418512425628145
+                ]
+              }
+            }
+          },
+          "category_on_cold_and_warm": {
+            "queries": 154863,
+            "seats_before": {
+              "direct_co_view": {
+                "known_one": 848494,
+                "known_zero": 392653,
+                "unknown": 42142
+              },
+              "category_popularity": {
+                "known_one": 118690,
+                "known_zero": 103921,
+                "unknown": 125
+              },
+              "global_popularity": {
+                "known_one": 16828,
+                "known_zero": 25777,
+                "unknown": 0
+              }
+            },
+            "first_hits_before": {
+              "direct_co_view": {
+                "known_one": 24627,
+                "known_zero": 3627,
+                "unknown": 581
+              },
+              "category_popularity": {
+                "known_one": 1351,
+                "known_zero": 203,
+                "unknown": 2
+              },
+              "global_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "first_hits_after": {
+              "direct_co_view": {
+                "known_one": 24627,
+                "known_zero": 0,
+                "unknown": 581
+              },
+              "category_popularity": {
+                "known_one": 1351,
+                "known_zero": 0,
+                "unknown": 2
+              },
+              "global_popularity": {
+                "known_one": 0,
+                "known_zero": 0,
+                "unknown": 0
+              }
+            },
+            "remaining_seats_histogram_zero_to_ten": [
+              2243,
+              2913,
+              4271,
+              7729,
+              10726,
+              17041,
+              21500,
+              24791,
+              26329,
+              22841,
+              14479
+            ],
+            "known_one_seats_histogram_zero_to_ten": [
+              3938,
+              3724,
+              5217,
+              8545,
+              11220,
+              17709,
+              21867,
+              24669,
+              25875,
+              21081,
+              11018
+            ],
+            "coverage_before_ten": 154863,
+            "coverage_after_any": 152620,
+            "coverage_after_ten": 14479,
+            "coverage_after_any_rate": 0.9855162304746776,
+            "coverage_after_ten_rate": 0.0934955412203044,
+            "mean_remaining_seats": 6.627012262451328,
+            "mean_known_one_seats": 6.3540807035896245,
+            "original_zero_first_hits_preserved_by_other_target": 0,
+            "removed_known_zero_vs_original": {
+              "both_hit": 26561,
+              "candidate_only_gained": 0,
+              "baseline_only_lost": 3830,
+              "both_missed": 124472,
+              "net_hits": -3830,
+              "gained_by_candidate_rank_1_to_10": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "lost_by_baseline_rank_1_to_10": [
+                1235,
+                627,
+                430,
+                360,
+                276,
+                226,
+                204,
+                165,
+                167,
+                140
+              ],
+              "baseline": {
+                "hits_at_10": 30391,
+                "hit_rate_at_10": 0.1962444224895553,
+                "first_hit_counts_rank_1_to_10": [
+                  8722,
+                  5521,
+                  3796,
+                  2927,
+                  2363,
+                  1748,
+                  1595,
+                  1345,
+                  1262,
+                  1112
+                ],
+                "mrr_at_10": 0.09615544727756811
+              },
+              "candidate": {
+                "hits_at_10": 26561,
+                "hit_rate_at_10": 0.1715128855827409,
+                "first_hit_counts_rank_1_to_10": [
+                  9313,
+                  5737,
+                  3569,
+                  2627,
+                  1879,
+                  1346,
+                  977,
+                  631,
+                  352,
+                  130
+                ],
+                "mrr_at_10": 0.09620508152161937
+              },
+              "hit_rate_change_percentage_points": -2.473153690681441,
+              "mrr_at_10_delta": 4.963424405125816e-05,
+              "scored_queries": 154863,
+              "distinct_visitors": 59204,
+              "changed_rankings": 140384,
+              "changed_ranking_rate": 0.9065044587796957,
+              "visitor_bootstrap": {
+                "replicates": 2000,
+                "seed": 20261120,
+                "bit_generator": "NumPy PCG64",
+                "percentiles": [
+                  2.5,
+                  97.5
+                ],
+                "quantile_method": "linear",
+                "visitors": 59204,
+                "hit_rate_delta_95_percentile": [
+                  -0.026337090379279653,
+                  -0.02326681868088665
+                ],
+                "hit_rate_delta_95_percentage_points": [
+                  -2.6337090379279653,
+                  -2.326681868088665
+                ],
+                "mrr_at_10_delta_95_percentile": [
+                  -0.0006902738306712056,
+                  0.0007836487184078398
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "limits": "Stage 8 v1 treats these compressed historical property snapshots as diagnostics. Version timestamps do not measure continuous stock, purchase eligibility, source delivery time or actual exposure. A recorded view can follow a known 0. Known 1 and retained seats (known 1 plus unknown) are distinct.",
+  "product_default": "existing C1 browse list",
+  "formal_acceptance": "pending independent roster",
+  "formal_scored_queries": 0,
+  "reserved_test": "locked",
+  "reserved_test_ranked_queries": 0
+}
