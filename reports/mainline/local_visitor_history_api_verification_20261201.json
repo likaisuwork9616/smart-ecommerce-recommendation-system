@@ -1,0 +1,64 @@
+{
+  "study": "Local training-mode visitor history API verification on exposed August 2015 development data",
+  "reference": "reports/mainline/recommendation_august_personalization_pair_20261124.json",
+  "qualified_event_scope": "May 3 warmup, pre-August train and August through each query; views at the query included, cart/purchase at the query excluded from the reference weighted arm.",
+  "paired_rank_reference": {
+    "rule": "Every 5000th roster position starting at 1, plus 166897 (one-based).",
+    "queries": 35,
+    "sha256": "0148dd41669bfe6717f1c353c07f4ca128235f23658e8443e8340fb3b0c9e12a"
+  },
+  "served_strategy": "browse_history",
+  "expected_successful_http_responses": 42,
+  "rejected_out_of_month_requests": 2,
+  "correct_product_rank_and_source_seats": 413,
+  "source_seats": {
+    "cooccurrence": 320,
+    "popularity": 93
+  },
+  "cases": {
+    "prior_session_changes_ranking": {
+      "seats_checked": 10,
+      "distinct_viewed_items": 3052,
+      "history_items_with_pairs": 2991
+    },
+    "seen_items_without_pairs": {
+      "seats_checked": 10,
+      "distinct_viewed_items": 1,
+      "history_items_with_pairs": 0
+    },
+    "before_simultaneous_views": {
+      "seats_checked": 10,
+      "distinct_viewed_items": 1,
+      "history_items_with_pairs": 1
+    },
+    "at_simultaneous_views": {
+      "seats_checked": 10,
+      "distinct_viewed_items": 3,
+      "history_items_with_pairs": 3
+    },
+    "month_start_no_history": {
+      "seats_checked": 10,
+      "distinct_viewed_items": 0,
+      "history_items_with_pairs": 0
+    },
+    "last_millisecond_no_history": {
+      "seats_checked": 10,
+      "distinct_viewed_items": 0,
+      "history_items_with_pairs": 0
+    },
+    "top_three": {
+      "seats_checked": 3,
+      "distinct_viewed_items": 1,
+      "history_items_with_pairs": 0
+    },
+    "before_august": {
+      "expected_http_status": 422
+    },
+    "end_exclusive": {
+      "expected_http_status": 422
+    }
+  },
+  "ordered_verified_response_sha256": "8779784ab9026de978cf56f30ddeca928970108749e9c6a8d8a8702933a8665b",
+  "formal_scored_queries": 0,
+  "reserved_test_ranked_queries": 0
+}

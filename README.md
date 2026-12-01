@@ -988,7 +988,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 其他人也加入購物車 | 八月補位驗證將前十名命中由 110 次增至 130 次。GitHub 首頁可直接看空榜補位與短榜補位的新增命中及每席來源，本機也可切換兩例。[補位對照圖](#cart-fill-replay-cards) · [補位驗證與回放](docs/PROJECT_PROGRESS.md#cart-popular-fill) |
 | 其他人也買了 | 八月補滿十席命中 113 次，比原熱門購買榜多 19 次。GitHub 與本機都可看兩例的三榜名次及逐席來源。[三榜對照圖](#purchase-fill-replay-cards) |
 | K1 近鄰推薦 | 八月 166,897 筆開發查詢完成獨立驗算，K1 比 C1 淨多命中 47,620 次。可在首頁直接查看兩者成效與限制。[八月驗算紀錄](docs/STAGE12_K1_AUGUST_READBACK_20261119.md) |
-| 個人化推薦 | 八月固定權重回測完成。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訊號覆蓋](#august-personalization-signals) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
+| 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
 | 每日 10% 延遲提醒 | 等待每日完整訂單名冊、資料首次可查時間、歷史版本及日結對帳。收到後再驗證固定 10% 提醒預算的適用性。[資料交接明細](docs/PROJECT_PROGRESS.md#daily10-source-check) |
 
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)

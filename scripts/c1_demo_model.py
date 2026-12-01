@@ -4,7 +4,10 @@ import hashlib
 import json
 import sqlite3
 from bisect import bisect_left
+from collections import defaultdict
 from contextlib import closing
+from fractions import Fraction
+from heapq import nlargest
 from pathlib import Path
 
 
@@ -78,6 +81,28 @@ class C1DemoModel:
         """
         with closing(sqlite3.connect(self._database_uri, uri=True)) as connection:
             return order_single_item_pairs(connection.execute(sql, (item_id, item_id)), self._views)
+
+    def recommend_for_history(self, items, top_k):
+        """Sum exact C1 votes for each distinct previously viewed item in one indexed read."""
+        supported = sorted(self._sessions.keys() & items)
+        scores = defaultdict(Fraction)
+        paired = set()
+        sql = """
+            WITH seeds(item) AS (SELECT value FROM json_each(?))
+            SELECT a,b,n FROM seeds JOIN edges ON a=item
+            UNION ALL
+            SELECT b,a,n FROM seeds JOIN edges ON b=item
+        """
+        if supported:
+            with closing(sqlite3.connect(self._database_uri, uri=True)) as db:
+                for seed, other, count in db.execute(sql, (json.dumps(supported),)):
+                    scores[other] += Fraction(count, self._sessions[seed])
+                    paired.add(seed)
+        ranking = nlargest(top_k, scores, key=lambda i: (scores[i], self._views[i], -int(i)))
+        if len(ranking) < top_k:
+            ranking.extend(item for item in self._popular[:top_k] if item not in scores)
+        return len(paired), [{'rank': n, 'item_id': item, 'source': 'cooccurrence' if item in scores else 'popularity'}
+                             for n, item in enumerate(ranking[:top_k], 1)]
 
     def recommend(self, item_id: str) -> dict:
         item = self._item(item_id)

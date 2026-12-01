@@ -14,7 +14,7 @@
 | 8　其他人也加入購物車 | 同一對商品至少由兩位不同訪客共同加購才建立直接配對。保留直接席、以同類代替全站熱門補位，七月淨增 269 次、八月淨增 207 次。[兩月成效圖](images/basket-category-fill-july-august.png) |
 | 9　其他人也買了 | 用同一訪客同筆交易的其他商品當目標。改補同類在八月多中 24 次，但原本的首名命中損失較多，MRR@10 差為 −0.00769。[購買名次與集中度](PROJECT_PROGRESS.md#purchase-category-rank-attribution) |
 | 10　個人化推薦 | 原定瀏覽、加購、購買權重 1、3、5 已回測。八月 166,897 筆查詢中，比只用瀏覽少中 394 筆，該固定配方已收尾。[成對結果](../README.md#august-personalization-pair) |
-| 11　FastAPI 推薦 API | 本機提供熱門榜和三種商品推薦。完整模型模式讀取訓練檔，作品集模式只需版本庫中的 63 張公開商品卡。兩者使用同一套推薦端點。[API 與啟動指令](PROJECT_PROGRESS.md#local-fastapi) · [公開模式的資料範圍](PROJECT_PROGRESS.md#fastapi-public-demo) |
+| 11　FastAPI 推薦 API | 兩種模式都能查熱門榜及三種商品推薦。完整訓練模式也能依指定時點重現八月訪客的個人瀏覽榜。公開模式提供 63 張商品卡及可直接查看的 HTTP 範例。[訪客歷史與範圍](PROJECT_PROGRESS.md#visitor-history-api) · [API 請求與回應](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/) |
 | 12　AJAX 商品展示 | 本機網頁直接向 FastAPI 讀熱門榜或推薦榜，上一頁可回到原席。GitHub Pages 可免安裝切換匿名商品、研究案例和逐月成效。[公開商品查詢](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/) · [跨月成效](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html) · [本機查詢](../README.md#開啟商品推薦網頁) |
 
 推薦的命中次數衡量歷史下一步是否出現在前十名。原始資料沒有發送推薦的曝光清單或隨機分派，無法估計多帶來多少購買。正式採用仍待獨立名冊，九月保留測試持續封存。[預設推薦的驗收清單](RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)

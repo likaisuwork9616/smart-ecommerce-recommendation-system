@@ -29,6 +29,29 @@ Olist 的資料庫、SQL 與商業分析已有成果，延遲預測、低評分�
 
 匯出程式只需要公開聚合報告與 Python 標準函式庫。執行 `python -m scripts.export_category_scorecards --check` 可核對展示資料，桌面及兩種手機寬度亦已把所有數值、來源連結、網址重開與上一頁逐項比對。[公開成效頁](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/category-fill/evidence.html) · [成效卡資料](category-fill/scores.json)
 
+<a id="visitor-history-api"></a>
+
+## 本機依訪客截至查詢時間的瀏覽歷史推薦
+
+原規劃的第五個推薦端點 `GET /api/recommendations/user/{visitor_id}` 已接上完整訓練模式。它使用八月開發比較中的「只用瀏覽」基準。查詢會累積同訪客從五月 3 日暖身期到指定毫秒的不同瀏覽商品，包含該毫秒的全部瀏覽。每件看過的商品只投一次票，以訓練期共同瀏覽次數除以該商品的工作階段數，再加總各商品的票。平手依訓練瀏覽量與商品編號決定，空席補熱門。八月查詢時所有拿分和熱門補位商品都已有月前瀏覽紀錄。
+
+先啟動 `python -m api.main`，再從本機資料中選一個匿名訪客，在 PowerShell 執行。回應包含時點、不同瀏覽商品數、有共同配對的歷史商品數，以及每席商品、名次與來源。沒有歷史或先前商品都沒有配對時，會取得熱門瀏覽榜。
+
+```powershell
+$visitorId = Read-Host '輸入本機 Retailrocket 匿名訪客編號'
+Invoke-RestMethod ("http://127.0.0.1:8000/api/recommendations/user/{0}?as_of=2015-08-15T12:00:00Z&top_k=10" -f $visitorId)
+```
+
+時間須含時區且落在 2015 年八月 UTC，最細為毫秒。七月底與九月起始時點的兩次請求都在讀取歷史以前回 422。這項回放不會改動首頁選榜。
+
+| 真實 HTTP 核對 | 結果 |
+| --- | --- |
+| 凍結的歷史樣本 | 從原始事件獨立重建 35 筆查詢的瀏覽榜與 1／3／5 加權榜，重現先前發布的雙榜指紋。服務提供瀏覽榜。 |
+| 42 個成功回應 | 名次、商品、來源及歷史數相符。413 席中，320 席為共同瀏覽、93 席為熱門補位。 |
+| 時間與歷史範圍 | 驗過跨次造訪累積 3,052 件不同商品、同一毫秒瀏覽數從 1 件變成 3 件，以及無歷史、無配對與只取前三名。 |
+
+執行 `python -m scripts.verify_visitor_history_api --check` 可用本機凍結名冊、原始行為與 HTTP 重驗。這批開發樣本驗證服務與已知模型的一致性；正式評分仍待獨立名冊。[核對報告](../reports/mainline/local_visitor_history_api_verification_20261201.json) · [原八月權重比較](../README.md#august-personalization-pair)
+
 <a id="fastapi-first-request"></a>
 
 ## 第一次開商品頁，要等多久？

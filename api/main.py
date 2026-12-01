@@ -10,6 +10,7 @@ from fastapi import HTTPException, Path as ApiPath
 
 from api.routes import create_service
 from api.serving_cache import load_if_prepared
+from api.visitor_history import mount_visitor_history
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.c1_demo_model import C1DemoModel
 from scripts.evaluate_cart_recommendations import ROOT, WINDOWS
@@ -35,6 +36,9 @@ class Catalog:
     def _prepared(self):
         return self._get('prepared', load_if_prepared) if self.use_prepared else None
 
+    def browse_model(self):
+        return self._get('browse', C1DemoModel.load)
+
     def _get(self, key, loader):
         with self._lock:
             if key not in self._loaded:
@@ -55,12 +59,12 @@ class Catalog:
     def for_product(self, scenario, item, top_k):
         try:
             if scenario == 'browse':
-                model = self._get('browse', C1DemoModel.load)
+                model = self.browse_model()
             else:
                 prepared = self._prepared()
                 model = self._get('basket', BasketDemoModel.load) if prepared is None else prepared.baskets
                 if item not in model.item_ids:
-                    browsing = self._get('browse', C1DemoModel.load)
+                    browsing = self.browse_model()
                     exact = browsing.search(item, limit=1)
                     if not exact or exact[0]['item_id'] != item:
                         raise HTTPException(404, '訓練商品目錄中找不到這個 ID。')
@@ -76,7 +80,9 @@ class Catalog:
 
 def create_app(catalog=None):
     data = catalog if catalog is not None else Catalog()
-    return create_service(data, title='本機商品推薦 API', description=DESCRIPTION, as_of=AS_OF, item_id_type=ItemId)
+    service = create_service(data, title='本機商品推薦 API', description=DESCRIPTION, as_of=AS_OF, item_id_type=ItemId)
+    mount_visitor_history(service, data)
+    return service
 
 
 app = create_app()

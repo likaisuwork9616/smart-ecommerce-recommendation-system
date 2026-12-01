@@ -1,53 +1,16 @@
-from contextlib import contextmanager
 import hashlib
-from http.client import HTTPConnection
 import json
 from pathlib import Path
-import socket
 from tempfile import TemporaryDirectory
-from threading import Thread
-import time
 import unittest
 from unittest.mock import patch
-
-import uvicorn
 
 from api.main import AS_OF, Catalog, create_app
 from scripts.c1_demo_model import SUPPORT
 from scripts.evaluate_cart_recommendations import ROOT
 from scripts.export_home_popularity import CASES, OUTPUT as POPULAR_SNAPSHOT
 from scripts.export_popular_product_recommendations import ALIAS_DIGEST, SOURCE_RECEIPT
-
-
-@contextmanager
-def local_server(app):
-    """Exercise the actual loopback HTTP and JSON protocol, with the OS selecting an available port."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(('127.0.0.1', 0))
-        server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=0, log_level='error', access_log=False))
-        thread = Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
-        thread.start()
-        try:
-            deadline = time.monotonic() + 15
-            while not server.started:
-                if not thread.is_alive() or time.monotonic() >= deadline:
-                    raise RuntimeError('Loopback API did not start')
-                time.sleep(0.01)
-            yield sock.getsockname()[1]
-        finally:
-            server.should_exit = True
-            thread.join(15)
-
-
-def request(port, path):
-    connection = HTTPConnection('127.0.0.1', port, timeout=180)
-    try:
-        connection.request('GET', path)
-        response = connection.getresponse()
-        body = response.read()
-        return response.status, json.loads(body) if 'json' in response.headers.get('content-type', '') else body
-    finally:
-        connection.close()
+from tests.http_fixture import local_server, request
 
 
 class BrowseFixture:
@@ -79,7 +42,8 @@ class LocalApiTests(unittest.TestCase):
               local_server(create_app(Catalog(Path(empty_root)))) as port):
             status, spec = request(port, '/openapi.json')
             self.assertEqual(status, 200)
-            self.assertEqual(len(spec['paths']), 5)
+            self.assertIn('/api/recommendations/user/{visitor_id}', spec['paths'])
+            self.assertEqual(len(spec['paths']), 6)
             self.assertIn('404', spec['paths']['/api/recommendations/also-viewed/{item_id}']['get']['responses'])
             self.assertEqual(request(port, '/docs')[0], 200)
             status, info = request(port, '/api/catalog-info')
