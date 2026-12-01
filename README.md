@@ -583,6 +583,8 @@
 
 用來計分的名冊、來源與冷暖分組已固定。若讓基準也對所有冷商品補滿熱門十件，全體每筆都有十席可比，同類優先在六月淨增 4,230 筆、七月 3,602 筆、八月 1,939 筆。八月命中率差的訪客成對 95% 區間為 +1.100～+1.232 個百分點。這個場景的商業採用門檻仍待確認。[凍結規則與重跑入口](docs/PRODUCT_PAGE_CATEGORY_DEVELOPMENT.md) · [三個月成對計分報告](reports/mainline/recommendation_product_page_category_scoring_development_20261201.json)
 
+重算 95% 區間時，現在用相同的訪客抽樣順序分別取出查詢數及命中差。八月 62,231 位訪客的核心重抽由 5.40 秒降為 1.27 秒；另一項 287,437 位訪客的首頁完整核對由 111.43 秒降為 88.97 秒。兩份真實名冊的 2,000 次抽樣結果及原有區間都逐一相符。[三輪交錯測量與結果指紋](reports/mainline/recommendation_visitor_bootstrap_benchmark_20261201.json)
+
 商品屬性的 `available` 來自每週快照，相同的連續版本會合併。八月 4,632 筆購買商品事件中，352 筆（7.60%）發生在該商品最近一次紀錄為 0 之後，涉及 246 位訪客、289 件商品。這個欄位適合用來研究歷史狀態；要在前台判斷能否下單，仍需要當時可查的庫存資料。[六月至八月的加購與購買核對](docs/PRODUCT_PAGE_CATEGORY_DEVELOPMENT.md#historical-commerce-availability)
 
 若直接刪除最後一次記為 0 的推薦商品、保留未知且不補空席，八月同類補位榜的命中從 30,790 降為 26,918；166,841 筆查詢中僅 14,732 筆仍有完整十席。流失主要出在原先會命中的直接共同瀏覽席。商品頁繼續沿用現行榜單。[兩張榜逐月對照與每席來源](docs/PRODUCT_PAGE_CATEGORY_DEVELOPMENT.md#historical-seat-availability)

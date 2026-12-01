@@ -1,0 +1,120 @@
+{
+  "role": "August 2015 development-only replay and local performance measurement",
+  "reference_implementation_commit": "287b295d4f6ac3b556bad69f058584a14191b10e",
+  "runtime": {
+    "python": "3.12.10",
+    "numpy": "2.5.4",
+    "os": "Windows",
+    "architecture": "AMD64"
+  },
+  "round_order": [
+    [
+      "legacy",
+      "current"
+    ],
+    [
+      "current",
+      "legacy"
+    ],
+    [
+      "legacy",
+      "current"
+    ]
+  ],
+  "bootstrap": {
+    "replicates": 2000,
+    "seed": 20261120,
+    "bit_generator": "NumPy PCG64",
+    "percentiles": [
+      2.5,
+      97.5
+    ],
+    "quantile_method": "linear"
+  },
+  "core_population": {
+    "report": "reports/mainline/recommendation_single_product_next_view_20261201.json",
+    "single_product_roster_sha256": "b1c02b7c553c97abb4f3526893339d696f0575aae4e5c0e23169ae0bb28f3dc4",
+    "visitor_query_counts_and_net_hits_sha256": "b4033f7d3ffd46e55cfd9847345b615ae16f0a7b5f87daaa691d912b8027958d",
+    "archived_hit_rate_delta_95_percentile": [
+      0.16360749444379447,
+      0.17404832230364842
+    ],
+    "queries": 166841,
+    "visitors": 62231,
+    "visitors_with_multiple_queries": 26503,
+    "largest_cluster_queries": 1399,
+    "visitors_with_positive_delta": 16380,
+    "visitors_with_negative_delta": 155,
+    "net_c1_hits": 28153
+  },
+  "core": {
+    "seconds": {
+      "legacy": [
+        6.868,
+        4.856,
+        5.398
+      ],
+      "current": [
+        1.265,
+        1.544,
+        1.269
+      ]
+    },
+    "median_seconds": {
+      "legacy": 5.398,
+      "current": 1.269
+    },
+    "ratio_of_medians": 4.253743104806935,
+    "same_result_on_all_six_runs": {
+      "interval": {
+        "visitors": 62231,
+        "replicates": 2000,
+        "seed": 20261120,
+        "hit_rate_delta_95_percentile": [
+          0.16360749444379447,
+          0.17404832230364842
+        ]
+      },
+      "ordered_little_endian_float64_draws_sha256": "ea150f2b18f45c9c4e84ad04bb7c611d14ef8f57d4ebb8fe87b1e83ee8c0b6d3"
+    }
+  },
+  "full_check": {
+    "module": "scripts.verify_home_first_view_acceptance_august",
+    "arguments": [
+      "--check"
+    ],
+    "archived_report_sha256": "43077583a63c499e545671622b80cec3ba1f27f49f5c0a3afa1cbf565c4080ce",
+    "seconds": {
+      "legacy": [
+        111.431,
+        129.479,
+        107.732
+      ],
+      "current": [
+        87.196,
+        93.587,
+        88.971
+      ]
+    },
+    "median_seconds": {
+      "legacy": 111.431,
+      "current": 88.971
+    },
+    "ratio_of_medians": 1.2524418068808938,
+    "same_result_on_all_six_runs": {
+      "interval": {
+        "hit_rate_delta_95_percentile": [
+          0.000236573579601791,
+          0.0005775178560867251
+        ],
+        "replicates": 2000,
+        "seed": 20261120,
+        "visitors": 287437
+      },
+      "ordered_little_endian_float64_draws_sha256": "77be0e6b7715bb5b7589e4d0240f88d5475783c18a332fa1b29d5be040b9ca89"
+    }
+  },
+  "timing_notes": "The kernel includes visitor sorting, the complete seeded bootstrap, percentile and draw hash. Each full run starts a fresh Python process and invokes the existing August homepage --check entry with the selected bootstrap; the complete archived JSON must match. Timing depends on this workstation, co-running tasks and filesystem caches.",
+  "formal_scored_queries": 0,
+  "reserved_test_ranked_queries": 0
+}

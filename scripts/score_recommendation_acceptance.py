@@ -42,16 +42,18 @@ def window_ms(window):
 
 
 def visitor_interval(clusters, settings):
-    # One draw per visitor. Summing selected rows implements visitor multiplicities.
-    totals = np.asarray([clusters[v] for v in sorted(clusters)], dtype=np.int64)
+    visitors = len(clusters)
+    if not visitors:
+        raise TypeError("A visitor interval requires a nonempty cluster population")
+    # Keep the two integer columns contiguous and use the same sampled visitor indices on both.
+    counts, deltas = np.asarray([clusters[v] for v in sorted(clusters)], dtype=np.int64).T.copy()
     rng = np.random.Generator(np.random.PCG64(settings["seed"]))
     draws = np.empty(settings["replicates"])
     for index in range(len(draws)):
-        selected = rng.integers(len(totals), size=len(totals))
-        n, delta = totals[selected].sum(axis=0)
-        draws[index] = delta / n
+        selected = rng.integers(visitors, size=visitors)
+        draws[index] = deltas[selected].sum() / counts[selected].sum()
     return {
-        "visitors": len(totals),
+        "visitors": visitors,
         "replicates": len(draws),
         "seed": settings["seed"],
         "hit_rate_delta_95_percentile": np.percentile(
