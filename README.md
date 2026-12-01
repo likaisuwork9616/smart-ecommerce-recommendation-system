@@ -1029,7 +1029,9 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 ## 開啟商品推薦網頁
 
-**剛下載專案、手邊沒有 Retailrocket 原始資料，也能啟動 FastAPI 和網頁。** 以下使用 Python 3.12。公開模式讀版本庫內的 63 張匿名商品卡。從 `pub-A` 看有共同配對的商品，或選 `pub-B` 看三張榜都由熱門補位的案例。已有專案虛擬環境可從第二行開始。
+**剛下載專案、手邊沒有 Retailrocket 原始資料，也能啟動 FastAPI 和網頁。** 以下從專案根目錄執行，使用 Python 3.12。公開模式讀版本庫內的 63 張匿名商品卡。從 `pub-A` 看有共同配對的商品，或選 `pub-B` 看三張榜都由熱門補位的案例。已有專案虛擬環境可從第二行開始。
+
+**Windows PowerShell**
 
 ```powershell
 python -m venv .venv
@@ -1037,11 +1039,19 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m api.public_demo --port 8001
 ```
 
+**Linux 終端機**
+
+```bash
+python3.12 -m venv .venv
+./.venv/bin/python -m pip install -r api/requirements.txt
+./.venv/bin/python -m api.public_demo --port 8001
+```
+
 [開啟本機公開模式](http://127.0.0.1:8001/) · [直接看 pub-A 的瀏覽榜](http://127.0.0.1:8001/?item_id=pub-A) · [可查商品清單](http://127.0.0.1:8001/api/catalog-info) · [公開模式的範圍](docs/PROJECT_PROGRESS.md#fastapi-public-demo)
 
 公開 API 的 14 個套件版本獨立列在 [API 安裝清單](api/requirements.txt)。重現早期 Olist 與 RFM 研究時使用[原研究環境清單](requirements-lock.txt)，它的 2,272 位元組與當時的研究收據逐位元組一致。[完整模式的安裝方式](docs/LOCAL_SETUP.md#在另一台電腦重建)
 
-下載後可在專案根目錄用一行核對作品集：`.\.venv\Scripts\python.exe -m scripts.verify_public_portfolio`。它會暫時啟動公開服務，對照全部 **63 張商品卡、189 張榜、1,890 席推薦**與熱門三榜的 30 席，再核對 12 個保存的 HTTP 範例及 OpenAPI。也會沿首頁可到達的展示頁檢查本機檔案和指定的報告連結。只安裝上述 14 個套件即可執行。[核對程式與範圍](scripts/verify_public_portfolio.py)
+另開終端機，在專案根目錄核對作品集。Windows 執行 `.\.venv\Scripts\python.exe -m scripts.verify_public_portfolio`，Linux 執行 `./.venv/bin/python -m scripts.verify_public_portfolio`。它會暫時啟動自己的公開服務，核對 **63 張商品卡、189 張榜、1,890 席推薦**、熱門三榜的 30 席、12 個保存的 HTTP 範例與 OpenAPI，並檢查從首頁可到達的展示檔案。Windows 已從乾淨副本完成安裝及 HTTP 測試；Linux 已核過 CPython 3.12 x86-64 的套件可取得性與 Bash 語法，尚待實機啟動驗證。[核對程式與範圍](scripts/verify_public_portfolio.py)
 
 只想看程式會收到什麼，可以直接切換 [GitHub Pages 的十二個 API 範例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/)。每個範例保留真實 HTTP 狀態、回應及本機重跑指令，包括同一商品的三種推薦、找不到商品的 404 與席數超界的 422。公開網頁展示已保存的回應，本機服務可以查詢全部 63 張商品卡。[OpenAPI 規格](docs/api/openapi.json) · [重新請求並比對範例的程式](scripts/export_public_api_reference.py)
 

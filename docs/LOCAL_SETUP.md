@@ -2,6 +2,8 @@
 
 此環境建置於 `E:\kai_work\kai自己的\shop`，供 Olist 資料匯入、SQL、EDA 與 Stage 4 模型實驗使用。
 
+第一次開啟作品集，可以直接使用[線上推薦展示](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)。若要在自己電腦操作公開的 63 張商品卡，[本機免資料版](../README.md#開啟商品推薦網頁)提供 Windows 與 Linux 的 Python 3.12 指令，只需安裝 API 套件。以下環境與 MySQL 步驟供有原始資料、準備重跑完整研究的人使用。
+
 ## 本機環境基準
 
 下表記錄已建置的本機版本與位置；套件重現以`requirements-lock.txt`為準，研究進度另見[專案進度](PROJECT_PROGRESS.md)。
@@ -138,7 +140,7 @@ Set-Location -LiteralPath $projectPath
 
 如果全新環境的第一次初始化中途失敗，先看 `.runtime/mysql/initialize.log` 與 `mysql-error.log`。確認本專案的 mysqld 已停止、3307 端口空閒且尚無需要保留的匯入資料，再將 `.runtime/mysql` 改名保留為備份後重跑初始化。若 `scripts/db_config.py` 已存在，先確認是否其實已成功建置；勿直接重建既有資料庫。
 
-Stage 4 的模型訓練、評估與推論已可執行，直接讀 CSV，不依賴 MySQL；詳見 [Stage 4 說明](STAGE4_DELAY_PREDICTION.md)。目前尚未使用 Retailrocket、FastAPI、Streamlit 或前端。
+Stage 4 的模型直接讀取 Olist CSV。Retailrocket 的 FastAPI 和網頁已有公開商品卡與完整訓練兩種操作方式。營運 Dashboard 仍等每日完整訂單與對帳資料。[Stage 4 說明](STAGE4_DELAY_PREDICTION.md) · [推薦服務啟動方式](../README.md#開啟商品推薦網頁)
 
 固定每日10%研究及最新診斷入口集中於[腳本導覽](../scripts/README.md)。不需要為驗證環境就重跑歷史訓練；原始資料、逐筆分數、模型與日誌保持Git忽略，正式聚合報告與實驗路徑依原規格保留。測試命令見[測試說明](../tests/README.md)。
 
