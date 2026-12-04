@@ -113,10 +113,13 @@ class RebuiltCatalog(Catalog):
 
 
 def create_rebuilt_app(catalog=None):
+    from api.cart_preview import mount_cart_preview
+
     data = catalog if catalog is not None else RebuiltCatalog()
     service = create_service(data, as_of=AS_OF, title='本機商品推薦 API', description=REBUILT_DESCRIPTION,
                              item_id_type=ItemId, catalog_info_model=RebuiltCatalogInfo)
     mount_purchase_comparison(service, data, as_of=AS_OF, item_id_type=ItemId)
+    mount_cart_preview(service, data, as_of=AS_OF, item_id_type=ItemId)
     return service
 
 

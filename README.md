@@ -1240,6 +1240,12 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 已在乾淨副本從 ZIP 重建並通過推薦 API 驗證。另將本機索引封成 62,613,748 位元組的 ZIP，在獨立目錄還原後再次通過三種熱門榜、三種商品榜和共同加購補位檢查。索引與備份保留於 Git 忽略的本機路徑。
 
+#### 購物車最近瀏覽對照
+
+重建模式的 `POST /api/recommendations/also-bought/{item_id}/compare-recent-views` 可傳入加購時間 `added_at_ms`，以及各筆瀏覽的 `item_id` 和 `viewed_at_ms`。API 取加購前 30 分鐘內符合條件的最近瀏覽，遇到受保護的末席、並列或候選已在榜上時沿用原榜。
+
+候選會替換現行購買榜的熱門末席，再移到直接共同購買席之後。本機實測兩榜各十席，最近瀏覽商品補到第九名，直接配對的八席均核對一致。[本機 API 文件](http://127.0.0.1:8000/docs)
+
 只想看程式會收到什麼，可以直接切換 [GitHub Pages 的十二個 API 範例](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/api/)。每個範例保留真實 HTTP 狀態、回應及本機重跑指令，包括同一商品的三種推薦、找不到商品的 404 與席數超界的 422。公開網頁展示已保存的回應，本機服務可以查詢全部 63 張商品卡。[OpenAPI 規格](docs/api/openapi.json) · [重新請求並比對範例的程式](scripts/export_public_api_reference.py)
 
 本機實測顯示，完整訓練模式首次建立購物索引的中位數為 81.12 秒，熱門榜為 32.53 秒，共同瀏覽為 2.54 秒。暖機後，成功路由的查詢中位數落在 1.94–4.22 毫秒。公開模式在服務就緒後首次查詢約 2–3 毫秒。[六次程序啟動與 1,218 次查詢的測量方式](docs/PROJECT_PROGRESS.md#fastapi-first-request)
