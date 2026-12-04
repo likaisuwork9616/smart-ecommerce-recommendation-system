@@ -59,6 +59,34 @@
 | D2 | 全N凍結分數的版本／身分／排序／名額／輸出交付，獨立於資料交接驗收 | 驗收者 | `pending_data` |
 | D3 | 分開記資料交接、凍結分數交付及模型適用／正式通知的判定與限制 | 驗收者／使用方 | `pending_data` |
 
+<a id="approval-reconciliation"></a>
+
+## 先核對核准名冊與日結
+
+收到交接後，將上游核准流水及日結收據、本地核准流水及入庫收據分別整理，保留對原始來源的追溯。複製[核准清冊檔案清單](approval_manifest.template.json)到 `.runtime/data_handoffs/<handoff_id>/manifest.json`。原欄名沿用交接字典，以下是供工具讀取的正規化欄位。每個日結修訂各保存一套私有檔案及原始證據。
+
+| 檔案 | 正規化欄位 |
+| --- | --- |
+| `manifest.json` | 填來源系統、範圍、schema、snapshot 或游標版本、資格規則與匿名映射版本。`day.date` 用起始當地日期，`day.timezone` 用 IANA 名稱，`day.start`／`day.end` 填來源確認的兩個實際日界，`batch`／`revision` 都用字串。四份檔案各附同目錄檔名與原始位元組的 SHA-256 小寫十六進位。 |
+| `upstream-close.json` | `source`、`day` 與清單相同。填 `status` 和 `closed_at`，`partitions` 列出所有應有的分區。每個分區填 `partition`、`checkpoint`、整數 `event_revisions` 和 `eligible_orders`。checkpoint 是由來源定義的 snapshot、游標或 watermark 識別。零筆分區仍填兩個 0 及 checkpoint。 |
+| `local-ingestion.json` | 同一套 `source`、`day` 及 `partitions`，由本地入庫證據填寫。每個分區另填 `received_at`、`persisted_at`、`queryable_at`。整批另填日結訊號的 `close_received_at`、`close_persisted_at`、`close_queryable_at`，以及本地名冊 `frozen_at`。 |
+| 兩份流水 JSONL | 以 UTF-8 每行一筆，含 `partition`、`order_id`、`approval_event_id`、`approval_revision`、`occurred_at`、`disposition`。ID 與修訂號用字串。時間是該版本歸屬核准日的核准事件時間，保留實際偏移。每個事件修訂各一列，`disposition` 用 `eligible`、`ineligible`、`superseded`、`quarantined` 記來源決定的處置。所有列都計入事件修訂數，只有 `eligible` 計入唯一訂單數。 |
+
+時間使用有明確 UTC 偏移的 RFC 3339，精度至微秒。工具以同一瞬間比對時間，核准日以半開區間 `[start,end)` 比對。提供方確認當地日切、DST、原時鐘精度、來源資格、逐修訂處置與 checkpoint 保證，並把證據寫入[驗收紀錄](acceptance_record.template.md)。
+
+```powershell
+$manifest = '.runtime/data_handoffs/<handoff_id>/manifest.json'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_approval_handoff --manifest $manifest
+```
+
+| 回傳碼 | 狀態與處置 |
+| --- | --- |
+| `0` | `reconciled`。摘要列出分區、各處置筆數、同一份唯一訂單名冊及其 `floor(N/10)` 上限。驗收者仍需查獨立來源、映射、資格規則、原時鐘和日結語義。 |
+| `1` | `mismatch`。修訂、分區、時間、筆數、ID 或檔案指紋有差異，或仍有隔離列。先處理原因，摘要不給名額。 |
+| `2` | `pending_data`。檔案或必填值尚缺，或上游仍未結清這個修訂。 |
+
+摘要只列統計與對帳狀態。名冊與日結對上後，再驗每張訂單在核准時點取得的特徵版本、凍結分數與模型適用性。合成測試可用 `python -m unittest tests.test_check_daily_approval_handoff -q` 重跑，包含同筆數異 ID、未申報的零筆分區、跨日界、夏令時間與未入庫完成等情境。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

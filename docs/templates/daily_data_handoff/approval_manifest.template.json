@@ -1,0 +1,25 @@
+{
+  "schema": "daily_approval_handoff_v1",
+  "source": {
+    "system": null,
+    "scope": null,
+    "schema_version": null,
+    "snapshot": null,
+    "eligibility_rule": null,
+    "identity_mapping": null
+  },
+  "day": {
+    "date": null,
+    "timezone": null,
+    "start": null,
+    "end": null,
+    "batch": null,
+    "revision": null
+  },
+  "files": {
+    "upstream_close": {"file": "upstream-close.json", "sha256": null},
+    "local_ingestion": {"file": "local-ingestion.json", "sha256": null},
+    "upstream_approvals": {"file": "upstream-approvals.jsonl", "sha256": null},
+    "local_approvals": {"file": "local-approvals.jsonl", "sha256": null}
+  }
+}

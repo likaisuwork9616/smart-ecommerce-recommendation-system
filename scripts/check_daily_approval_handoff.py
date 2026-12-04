@@ -1,0 +1,296 @@
+"""Reconcile the upstream close and local approval ledger for one frozen day."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+SCHEMA = "daily_approval_handoff_v1"
+FILES = ("upstream_close", "local_ingestion", "upstream_approvals", "local_approvals")
+SOURCE_FIELDS = ("system", "scope", "schema_version", "snapshot", "eligibility_rule", "identity_mapping")
+DISPOSITIONS = ("eligible", "ineligible", "superseded", "quarantined")
+STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:[0-5]\d)", re.ASCII)
+
+
+class HandoffError(ValueError):
+    pass
+
+
+class PendingData(HandoffError):
+    pass
+
+
+def field(record, name, where, expected):
+    label = f"{where}.{name}"
+    if not isinstance(record, dict):
+        raise HandoffError(f"{where} must be an object")
+    value = record.get(name)
+    if value is None:
+        raise PendingData(f"Missing {label}")
+    if type(value) is not expected:
+        raise HandoffError(f"Invalid type for {label}")
+    if expected is str and (not value or value != value.strip()):
+        raise HandoffError(f"Expected nonempty text without outer whitespace for {label}")
+    return value
+
+
+def timestamp(record, name, where):
+    value = field(record, name, where, str)
+    if not STAMP.fullmatch(value) or value.endswith("-00:00"):
+        raise HandoffError(f"{where}.{name} requires RFC 3339 with a known UTC offset and at most six fractional digits")
+    try:
+        return datetime.fromisoformat(value).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        raise HandoffError(f"Invalid timestamp for {where}.{name}") from None
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON field")
+        result[key] = value
+    return result
+
+
+def parse_object(raw, label):
+    try:
+        parsed = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object)
+    except (ValueError, RecursionError):
+        raise HandoffError(f"Malformed JSON in {label}") from None
+    if not isinstance(parsed, dict):
+        raise HandoffError(f"{label} must be a JSON object")
+    return parsed
+
+
+def read_object(path, label, digest=None):
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        raise PendingData(f"Missing file for {label}") from None
+    except OSError:
+        raise HandoffError(f"Cannot read file for {label}") from None
+    if digest is not None and sha256(raw).hexdigest() != digest:
+        raise HandoffError(f"SHA-256 mismatch in {label}")
+    return parse_object(raw, label)
+
+
+def file_descriptor(root, descriptor, label, suffix):
+    name = field(descriptor, "file", label, str)
+    digest = field(descriptor, "sha256", label, str)
+    if re.search(r'[/\\:\x00-\x1f<>"|?*]', name) or Path(name).suffix != suffix:
+        raise HandoffError(f"Use a {suffix} basename for {label}")
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise HandoffError(f"Expected lowercase SHA-256 for {label}")
+    try:
+        path = (root / name).resolve()
+    except (OSError, RuntimeError):
+        raise HandoffError(f"Cannot resolve file for {label}") from None
+    if path.parent != root:
+        raise HandoffError(f"File for {label} must stay in the handoff directory")
+    return path, digest
+
+
+@dataclass(frozen=True)
+class ApprovalDay:
+    date: date
+    start: datetime
+    end: datetime
+
+    @classmethod
+    def from_record(cls, record):
+        value = field(record, "date", "day", str)
+        zone_name = field(record, "timezone", "day", str)
+        field(record, "batch", "day", str)
+        field(record, "revision", "day", str)
+        start, end = (timestamp(record, name, "day") for name in ("start", "end"))
+        try:
+            day = date.fromisoformat(value)
+            zone = ZoneInfo(zone_name)
+            local_days = start.astimezone(zone).date(), end.astimezone(zone).date()
+            expected_days = day, day + timedelta(days=1)
+        except ZoneInfoNotFoundError:
+            raise PendingData("The business timezone is unavailable in the IANA timezone database") from None
+        except (ValueError, OverflowError):
+            raise HandoffError("Invalid business date or timezone") from None
+        if value != day.isoformat() or local_days != expected_days or start >= end:
+            raise HandoffError("Day boundaries must span the declared local dates in a half-open interval")
+        return cls(day, start, end)
+
+
+def ordered_clock(record, label, names):
+    clocks = tuple(timestamp(record, name, label) for name in names)
+    if list(clocks) != sorted(clocks):
+        raise HandoffError(f"Received, persisted and queryable clocks are out of order for {label}")
+    return clocks[0], clocks[-1]
+
+
+def partitions(record, label, freeze_time=None):
+    result = {}
+    rows = field(record, "partitions", label, list)
+    if not rows:
+        raise PendingData(f"No declared partitions for {label}")
+    for row in rows:
+        name = field(row, "partition", label, str)
+        checkpoint = field(row, "checkpoint", label, str)
+        events = field(row, "event_revisions", label, int)
+        orders = field(row, "eligible_orders", label, int)
+        if name in result or not 0 <= orders <= events:
+            raise HandoffError(f"Duplicate partition or inconsistent counts in {label}")
+        if freeze_time is not None:
+            _, queryable = ordered_clock(row, label, ("received_at", "persisted_at", "queryable_at"))
+            if queryable > freeze_time:
+                raise HandoffError("Partition was first queryable after the local roster was frozen")
+        result[name] = (checkpoint, events, orders)
+    return result
+
+
+@dataclass(frozen=True)
+class Approval:
+    partition: str
+    order_id: str
+    occurred_at: datetime
+    disposition: str
+
+
+def read_approvals(path, expected_digest, label, expected_partitions, day):
+    ledger = {}
+    order_clocks = {}
+    events = Counter()
+    eligible = Counter()
+    digest = sha256()
+    try:
+        with path.open("rb") as stream:
+            for line_number, raw in enumerate(stream, 1):
+                digest.update(raw)
+                where = f"{label} row {line_number}"
+                row = parse_object(raw, where)
+                partition, order, event, revision, disposition = (
+                    field(row, name, where, str) for name in
+                    ("partition", "order_id", "approval_event_id", "approval_revision", "disposition")
+                )
+                when = timestamp(row, "occurred_at", where)
+                key = event, revision
+                if key in ledger:
+                    raise HandoffError(f"Duplicate event revision in {where}")
+                if partition not in expected_partitions or not day.start <= when < day.end:
+                    raise HandoffError(f"Undeclared partition or approval outside the day in {where}")
+                if disposition not in DISPOSITIONS:
+                    raise HandoffError(f"Unrecognized approval disposition in {where}")
+                if disposition == "eligible":
+                    if order in order_clocks:
+                        raise HandoffError(f"Multiple eligible approvals for the same order in {where}")
+                    order_clocks[order] = when
+                    eligible[partition] += 1
+                events[partition] += 1
+                ledger[key] = Approval(partition, order, when, disposition)
+    except FileNotFoundError:
+        raise PendingData(f"Missing file for {label}") from None
+    except OSError:
+        raise HandoffError(f"Cannot read file for {label}") from None
+    if digest.hexdigest() != expected_digest:
+        raise HandoffError(f"SHA-256 mismatch in {label}")
+    if any(counts[1:] != (events[name], eligible[name]) for name, counts in expected_partitions.items()):
+        raise HandoffError(f"Partition counts differ from the ledger in {label}")
+    return ledger, order_clocks
+
+
+@dataclass(frozen=True)
+class ReconciledDay:
+    day: ApprovalDay
+    order_clocks: dict[str, datetime]
+    summary: dict
+
+
+def reconcile(manifest_path):
+    manifest_path = manifest_path.resolve()
+    manifest = read_object(manifest_path, "manifest")
+    if field(manifest, "schema", "manifest", str) != SCHEMA:
+        raise HandoffError("Unrecognized approval handoff schema")
+    source = field(manifest, "source", "manifest", dict)
+    for name in SOURCE_FIELDS:
+        field(source, name, "source", str)
+    day_record = field(manifest, "day", "manifest", dict)
+    day = ApprovalDay.from_record(day_record)
+    files = field(manifest, "files", "manifest", dict)
+    descriptors = {
+        label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
+        for label, suffix in zip(FILES, (".json", ".json", ".jsonl", ".jsonl"), strict=True)
+    }
+    if len({path for path, _ in descriptors.values()} | {manifest_path}) != len(FILES) + 1:
+        raise HandoffError("Each handoff role must have a separate file")
+    upstream, local = (
+        read_object(descriptors[label][0], label, descriptors[label][1]) for label in FILES[:2]
+    )
+    for label, record in zip(FILES[:2], (upstream, local), strict=True):
+        if (field(record, "day", label, dict) != day_record
+                or field(record, "source", label, dict) != source):
+            raise HandoffError(f"Source, day, batch or revision metadata differs in {label}")
+    status = field(upstream, "status", "upstream_close", str)
+    if status in {"open", "reopened"}:
+        raise PendingData("The upstream batch revision is still open")
+    if status != "closed":
+        raise HandoffError("Unrecognized upstream close status")
+    closed_at = timestamp(upstream, "closed_at", "upstream_close")
+    frozen_at = timestamp(local, "frozen_at", "local_ingestion")
+    received_at, queryable_at = ordered_clock(
+        local, "local_ingestion", ("close_received_at", "close_persisted_at", "close_queryable_at")
+    )
+    if not day.end <= closed_at <= received_at or queryable_at > frozen_at:
+        raise HandoffError("Recorded close, local availability and roster freeze are out of order")
+    declared = partitions(upstream, "upstream_close")
+    if declared != partitions(local, "local_ingestion", frozen_at):
+        raise HandoffError("Upstream and local partition sets, checkpoints or counts differ")
+
+    expected, _ = read_approvals(*descriptors["upstream_approvals"], "upstream_approvals", declared, day)
+    actual, order_clocks = read_approvals(*descriptors["local_approvals"], "local_approvals", declared, day)
+    if expected != actual:
+        missing = len(expected.keys() - actual.keys())
+        added = len(actual.keys() - expected.keys())
+        changed = sum(expected[key] != actual[key] for key in expected.keys() & actual.keys())
+        raise HandoffError(f"Ledger mismatch: {missing} missing, {added} extra and {changed} changed event revisions")
+    dispositions = Counter(row.disposition for row in actual.values())
+    if dispositions["quarantined"]:
+        raise HandoffError(f"Resolve {dispositions['quarantined']} quarantined approval rows before reconciliation")
+    return ReconciledDay(day, order_clocks, {
+        "schema": SCHEMA,
+        "status": "reconciled",
+        "partitions": len(declared),
+        "explicit_empty_partitions": sum(counts[1] == 0 for counts in declared.values()),
+        "event_revisions": len(actual),
+        "approval_dispositions": {name: dispositions[name] for name in DISPOSITIONS},
+        "eligible_orders": len(order_clocks),
+        "daily_capacity_if_accepted": len(order_clocks) // 10,
+        "source_review": "required",
+        "point_in_time_features": "not_checked",
+        "frozen_score_delivery": "not_checked",
+        "model_applicability": "not_checked",
+    })
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    args = parser.parse_args()
+    exit_code = 0
+    try:
+        report = reconcile(args.manifest).summary
+    except PendingData as error:
+        exit_code, report = 2, {"status": "pending_data", "reason": str(error)}
+    except HandoffError as error:
+        exit_code, report = 1, {"status": "mismatch", "reason": str(error)}
+    except (OSError, RuntimeError):
+        exit_code, report = 1, {"status": "mismatch", "reason": "Cannot resolve the handoff manifest"}
+    print(json.dumps(report, indent=2))
+    return exit_code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
