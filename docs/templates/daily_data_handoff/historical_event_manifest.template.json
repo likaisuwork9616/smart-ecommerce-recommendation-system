@@ -1,0 +1,12 @@
+{
+  "schema": "daily_historical_event_usage_v1",
+  "event_source_ref": null,
+  "original_clock_ref": null,
+  "revision_semantics_ref": null,
+  "event_usage_ref": null,
+  "files": {
+    "approval_manifest": {"file": "manifest.json", "sha256": null},
+    "event_revisions": {"file": "event-revisions.jsonl", "sha256": null},
+    "used_events": {"file": "used-events.jsonl", "sha256": null}
+  }
+}

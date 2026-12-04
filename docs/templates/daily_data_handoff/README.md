@@ -97,7 +97,7 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/manifest.json'
 | --- | --- |
 | `dependencies` | 依版本化的特徵字典列出依賴。每個依賴填 `entity_type`、`min_entities`、`max_entities`。無固定上限用 `"many"`，允許零筆時才填下限 0。 |
 | `version-history.jsonl` | 每列含 `entity_type`、`entity_key`、`record_id`、`version_id`，及 `effective_from`／`effective_to` 和 `available_from`／`available_to`。`state` 用 `active` 或 `withdrawn`。來源證實是開放區間端點時填 `"open"`，未知端點保留空值。修訂後才得知的生效資訊，放在該修訂可用的區間。 |
-| `required-joins.jsonl` | 每個核准 `order_id` 一列；`joins` 將依賴名稱對到該單的實體鍵陣列。由已核對的 join 對照產出；源端允許且確認為零筆時用 `[]`。 |
+| `required-joins.jsonl` | 每個核准 `order_id` 一列。`joins` 將依賴名稱對到該單的實體鍵陣列，由已核對的 join 對照產出。源端允許且確認為零筆時用 `[]`。 |
 | `used-versions.jsonl` | 每個核准 `order_id` 一列，含原 `prediction_time`。`joins` 按依賴和實體鍵記 `[record_id, version_id]`，如 `{"seller_location":{"seller-key":["location-row","r2"]}}`。實際對到零筆用空物件。 |
 
 `t` 為每單的原核准時點。工具以 `effective_from ≤ t < effective_to` 找到有效版本，再要求 `available_from < t ≤ available_to`。這表示只採用嚴格早於 `t` 已知的修訂。若新修訂剛好在 `t` 可用，前一修訂仍須按其生效區間核對；若修訂提前公告，須等實際生效後才可用。兩個版本同時有效且可查時停止驗收。
@@ -108,6 +108,24 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/feature-versions.json'
 ```
 
 回傳碼沿用日結入口。`versions_verified` 涵蓋交付的依賴、每單核准時點與版本鍵，仍需覆核依賴白名單和時鐘真實性。歷史事件回溯完整性、凍結分數交付與模型適用性仍各自待驗。15 項合成檢查可用 `python -m unittest tests.test_check_daily_feature_versions -q` 重跑。
+
+<a id="historical-event-reconciliation"></a>
+
+## 核對實際使用的歷史事件與原始時鐘
+
+將[歷史事件清單](historical_event_manifest.template.json)複製為同一私有交接目錄的 `event-usage.json`。四個證據欄分別填原事件匯出、原營運時鐘、修訂語義及實際取用紀錄。命令重驗同一份核准名冊，逐單比對實際取用的事件與原始修訂收據。
+
+| 資產 | 正規化欄位 |
+| --- | --- |
+| `event-revisions.jsonl` | 每個 `event_id`、`revision` 一列。另填 `state`（`active` 或 `withdrawn`）、`occurred_at`、`source_committed_at`、原 `received_at`、`persisted_at`、`queryable_at` 與 `available_to`。來源能證明修訂仍可用時，`available_to` 填 `"open"`；未知端點留空。 |
+| `used-events.jsonl` | 每個核准 `order_id` 一列，填原 `prediction_time` 與 `events`。同一事件在同張訂單只列一次，每筆記 `[event_id, revision]`。該單確認沒有使用歷史事件時填 `[]`。 |
+
+```powershell
+$manifest = '.runtime/data_handoffs/<handoff_id>/event-usage.json'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_historical_events --manifest $manifest
+```
+
+事件須在核准時點前發生且當時已可查，接收、持久化與可查時間依序核對。若替代修訂剛好在核准時點才可查，仍驗原先可見的修訂。`event_uses_verified` 涵蓋交付的取用紀錄。真實捕獲率保留 `null`，等權責來源提供完整回溯清冊後再核對。9 項合成檢查涵蓋晚到、同一時點、撤銷、重複與缺收據。
 
 <a id="score-delivery-reconciliation"></a>
 
@@ -125,7 +143,7 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'
 & .\.venv\Scripts\python.exe -B -m scripts.check_daily_frozen_scores --manifest $manifest
 ```
 
-回傳碼沿用日結入口。`delivery_verified` 摘要列出每組的分數列數、核對的名次與旗標數、預算邊界是否同分。每組都用原名冊，分數降冪、同分依 `order_id` 升冪，取 `floor(N/10)`。答案及路線不影響名額。驗收者仍需覆核來源及模型收據；此流程只讀既有分數，產物為彙總，不執行預測或通知。15 項合成檢查含 0、9、10、19、20 張的預算邊界，並與既有離線交付驗收對照排序結果。
+回傳碼沿用日結入口。`delivery_verified` 摘要列出每組的分數列數、核對的名次與旗標數、預算邊界是否同分。每組都用原名冊，分數降冪、同分依 `order_id` 升冪，取 `floor(N/10)`。答案及路線不影響名額。驗收者仍需覆核來源及模型收據。此流程只讀既有分數及回傳彙總。15 項合成檢查含 0、9、10、19、20 張的預算邊界，並與既有離線交付驗收對照排序結果。
 
 ## 必須保留的界線
 

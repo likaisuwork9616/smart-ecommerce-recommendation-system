@@ -1170,7 +1170,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 從原始瀏覽事件重建 1,180,256 個訓練 session，並逐筆重現 166,897 筆八月成對結果。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。[資料重建與全量重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 核准日結、原核准時點的特徵版本、20 組凍結分數與每日名額都有核對入口，共 51 項合成檢查通過。營運名冊、原始時間、歷史版本及日結證據仍待交付。[核准日結對帳](docs/templates/daily_data_handoff/README.md#approval-reconciliation) · [特徵版本核對](docs/templates/daily_data_handoff/README.md#feature-version-reconciliation) · [凍結分數與名額](docs/templates/daily_data_handoff/README.md#score-delivery-reconciliation) |
+| 每日 10% 延遲提醒 | 核准日結、歷史事件的原可查時間、特徵版本、20 組凍結分數與每日名額都有核對入口，共 60 項合成檢查通過。營運名冊、原始時間、歷史版本及日結證據仍待交付。[日結與交接入口](docs/templates/daily_data_handoff/README.md#approval-reconciliation) · [歷史事件核對](docs/templates/daily_data_handoff/README.md#historical-event-reconciliation) · [凍結分數與名額](docs/templates/daily_data_handoff/README.md#score-delivery-reconciliation) |
 
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 
