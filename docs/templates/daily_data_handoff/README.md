@@ -78,6 +78,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 6 項整合測試包含缺件、混入另一版名冊、異常與缺件同時出現，以及具有上游零筆證據時的正常結果。用 `python -m unittest tests.test_check_daily_handoff -q` 重跑。
 
+舊版每日分數交付與資料契約的測試也可由乾淨複本直接執行。執行 `python -m unittest tests.test_accept_frozen_daily_delivery tests.test_audit_daily_data_contract -q` 時，測試會自行建立 `.runtime` 內的暫存目錄。
+
 <a id="approval-reconciliation"></a>
 
 ## 先核對核准名冊與日結
@@ -119,7 +121,7 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/manifest.json'
 | `required-joins.jsonl` | 每個核准 `order_id` 一列。`joins` 將依賴名稱對到該單的實體鍵陣列，由已核對的 join 對照產出。源端允許且確認為零筆時用 `[]`。 |
 | `used-versions.jsonl` | 每個核准 `order_id` 一列，含原 `prediction_time`。`joins` 按依賴和實體鍵記 `[record_id, version_id]`，如 `{"seller_location":{"seller-key":["location-row","r2"]}}`。實際對到零筆用空物件。 |
 
-`t` 為每單的原核准時點。工具以 `effective_from ≤ t < effective_to` 找到有效版本，再要求 `available_from < t ≤ available_to`。這表示只採用嚴格早於 `t` 已知的修訂。若新修訂剛好在 `t` 可用，前一修訂仍須按其生效區間核對；若修訂提前公告，須等實際生效後才可用。兩個版本同時有效且可查時停止驗收。
+`t` 為每單的原核准時點。工具以 `effective_from ≤ t < effective_to` 找到有效版本，再要求 `available_from < t ≤ available_to`。這表示只採用嚴格早於 `t` 已知的修訂。若新修訂剛好在 `t` 可用，前一修訂仍須按其生效區間核對。提前公告的修訂則須等實際生效後才可用。兩個版本同時有效且可查時停止驗收。
 
 ```powershell
 $manifest = '.runtime/data_handoffs/<handoff_id>/feature-versions.json'
@@ -136,7 +138,7 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/feature-versions.json'
 
 | 資產 | 正規化欄位 |
 | --- | --- |
-| `event-revisions.jsonl` | 每個 `event_id`、`revision` 一列。另填 `state`（`active` 或 `withdrawn`）、`occurred_at`、`source_committed_at`、原 `received_at`、`persisted_at`、`queryable_at` 與 `available_to`。來源能證明修訂仍可用時，`available_to` 填 `"open"`；未知端點留空。 |
+| `event-revisions.jsonl` | 每個 `event_id`、`revision` 一列。另填 `state`（`active` 或 `withdrawn`）、`occurred_at`、`source_committed_at`、原 `received_at`、`persisted_at`、`queryable_at` 與 `available_to`。來源能證明修訂仍可用時，`available_to` 填 `"open"`。未知端點留空。 |
 | `used-events.jsonl` | 每個核准 `order_id` 一列，填原 `prediction_time` 與 `events`。同一事件在同張訂單只列一次，每筆記 `[event_id, revision]`。該單確認沒有使用歷史事件時填 `[]`。 |
 
 ```powershell
@@ -155,7 +157,7 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/event-usage.json'
 | 資產 | 正規化欄位 |
 | --- | --- |
 | `runs` | 四設定及五個種子各一列，共 20 列。每列須有 `version`、整數 `seed`、`candidate`、數值 `colsample_bytree`、`model_version`、`model_sha256`。`candidate` 與 `colsample_bytree` 沿用[凍結定義](../../../scripts/delay_daily_delivery_acceptance.py)。 |
-| `frozen-scores.jsonl` | 全名冊每張訂單在每組各一列。每列含 `version`、`seed`、`model_version`、`model_sha256`、`order_id`、原 `prediction_time`、有限 `[0,1]` 的 `score` 及布林 `alert`。來源有保存名次時，設定 `check_saved_ranks` 為 `true` 並附正整數 `rank`；只有旗標時填 `false`。 |
+| `frozen-scores.jsonl` | 全名冊每張訂單在每組各一列。每列含 `version`、`seed`、`model_version`、`model_sha256`、`order_id`、原 `prediction_time`、有限 `[0,1]` 的 `score` 及布林 `alert`。來源有保存名次時，設定 `check_saved_ranks` 為 `true` 並附正整數 `rank`。只有旗標時填 `false`。 |
 
 ```powershell
 $manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'

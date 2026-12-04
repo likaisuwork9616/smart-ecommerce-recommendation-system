@@ -9,7 +9,9 @@ from scripts import audit_daily_data_contract as audit
 
 class DailyDataContractTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / '.runtime')
+        runtime = Path(__file__).resolve().parents[1] / '.runtime'
+        runtime.mkdir(exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(dir=runtime)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
 

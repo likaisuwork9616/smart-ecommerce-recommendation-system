@@ -69,7 +69,9 @@ def model_fixture():
 
 class DailyDeliveryRunnerTests(unittest.TestCase):
     def temporary_root(self):
-        directory = tempfile.TemporaryDirectory(dir=delivery.ROOT / '.runtime')
+        runtime = delivery.ROOT / '.runtime'
+        runtime.mkdir(exist_ok=True)
+        directory = tempfile.TemporaryDirectory(dir=runtime)
         self.addCleanup(directory.cleanup)
         return Path(directory.name)
 
