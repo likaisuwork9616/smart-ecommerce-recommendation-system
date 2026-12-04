@@ -171,3 +171,9 @@ $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
 ```
 
 收到新來源後，仍應查核名冊完整性、來源交易分組、授權範圍及商品對照。入口保留相同的封存日期檢查，正式名冊尚未送入。瀏覽 K1 比較使用[成對計分入口](#paired-scorer)。
+
+<a id="basket-august-rebuild"></a>
+
+### 用原始事件重跑八月加購與購買
+
+備妥官方 Retailrocket v2 ZIP 及本機訓練索引，直接執行 `python -m scripts.verify_rebuilt_basket_august`。工具從 ZIP 載入 553,237 筆八月去重事件。加購核對 14,725 筆覆蓋查詢及 4,266 筆可評查詢，購買核對 4,613 筆與 1,477 筆。兩個場景的查詢、目標、原榜指紋與彙總都和[已發布的八月報告](../reports/mainline/recommendation_default_paired_august_20261123.json)相同，包括逐名次命中與訪客抽樣區間。八月屬開發驗證，正式計分 0 筆，九月繼續封存。

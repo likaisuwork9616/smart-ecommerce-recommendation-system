@@ -1164,7 +1164,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 從原始資料重建本機服務 | 乾淨副本已實測重建商品推薦與索引還原。本機可操作購物車個人化對照、跨類購買和八月訪客首看回放。[建置入口](#從-retailrocket-原始資料重建本機推薦索引) |
 | 最初規劃與交付 | 首次提交只有規劃書與 Git 忽略設定。十二個原定階段已逐項連到可檢查的成果，另標明離線研究、可操作功能及待資料工作。[從最初規劃看現在](docs/PORTFOLIO_GUIDE.md) |
 | 推薦展示 | 三張熱門榜上的 22 件商品都能點進推薦頁，切換瀏覽、加購與購買。公開展示另有兩個匿名商品案例和兩筆 K1 留一席回放。本機可搜尋 199,125 件訓練商品，也可查看十個瀏覽、四個加購與兩個購買回放案例。[首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) · [K1 回放與圖卡](#k1-recency-replay) · [本機啟動方式](#開啟商品推薦網頁) |
-| 預設推薦驗收 | 加購與購買能從獨立名冊直接重建兩榜並計分，訓練索引的 37,254 份榜單與凍結指紋一致。正式採用仍等獨立名冊，九月保留測試繼續封存。[加購與購買入口](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-roster-scorer) · [瀏覽及成對計分契約](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#paired-scorer) |
+| 預設推薦驗收 | 加購與購買可從獨立名冊直接產榜。已用 553,237 筆原始八月事件重跑兩組開發比較，19,338 筆覆蓋查詢的指紋與彙總和已發布報告一致。正式採用仍等獨立名冊，九月保留測試繼續封存。[加購與購買入口](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-roster-scorer) · [八月重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-august-rebuild) |
 | 其他人也加入購物車 | 八月補位驗證將前十名命中由 110 次增至 130 次。GitHub 首頁可直接看空榜補位與短榜補位的新增命中及每席來源，本機也可切換兩例。[補位對照圖](#cart-fill-replay-cards) · [補位驗證與回放](docs/PROJECT_PROGRESS.md#cart-popular-fill) |
 | 其他人也買了 | 八月補滿十席命中 113 次，比原熱門購買榜多 19 次。GitHub 與本機都可看兩例的三榜名次及逐席來源。[三榜對照圖](#purchase-fill-replay-cards) |
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |

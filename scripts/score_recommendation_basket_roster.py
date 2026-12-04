@@ -70,6 +70,14 @@ def rank_query(model, scenario, row):
     return {"key": key, "candidate": candidate, "baseline": baseline}
 
 
+def score_roster_rows(records, training, scenario, policy, window, expected_counts):
+    locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])
+    roster, to_rank = tee(records)
+    rankings = (rank_query(training.model, scenario, row) for row in to_rank)
+    rows = paired_rows(roster, rankings, training.catalogs[scenario], scenario, window, locked)
+    return score(rows, scenario, policy, expected_counts)
+
+
 def evaluate_roster(manifest_path, policy, *, approval_ref=None, load_training=frozen_training):
     manifest_path = manifest_path.resolve()
     raw = manifest_path.read_bytes()
@@ -81,15 +89,12 @@ def evaluate_roster(manifest_path, policy, *, approval_ref=None, load_training=f
     if manifest["role"] == "retained":
         mapping = manifest.get("item_mapping_ref")
         require(isinstance(mapping, str) and mapping.strip(), "Retained roster requires its item identity mapping reference")
-    locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])
     training = load_training()
     require(tuple(training.evidence["training_window_ms"]) == window_ms(
         policy["frozen_training"]["window_utc_start_inclusive_end_exclusive"]), "Basket training window differs")
     with packet_rows(manifest_path, manifest["roster"]) as records:
-        roster, to_rank = tee(records)
-        rankings = (rank_query(training.model, scenario, row) for row in to_rank)
-        rows = paired_rows(roster, rankings, training.catalogs[scenario], scenario, window, locked)
-        result = score(rows, scenario, policy, (manifest["coverage_queries"], manifest["scorable_queries"]))
+        result = score_roster_rows(records, training, scenario, policy, window,
+                                  (manifest["coverage_queries"], manifest["scorable_queries"]))
     return {
         "schema": SCHEMA, "role": manifest["role"], "scenario": scenario, "window_utc_ms": window,
         "manifest_sha256": sha256(raw).hexdigest(), "frozen_training_commit": policy["frozen_git_commit"],
