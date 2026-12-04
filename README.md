@@ -1352,6 +1352,8 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 .\.venv\Scripts\python.exe -B -m scripts.serve_c1_demo --rebuilt-index --port 8766
 ```
 
+**還原共同加購、加購補位和購買補位回放。** 用同一份官方 ZIP 與本機訓練索引執行 `python -m scripts.rebuild_basket_replays`。三組各兩筆案例已重建，三份檔案的 SHA-256 都與原收據相符。用上面的 `--rebuilt-index` 方式重新啟動，從本機回放就能切換六個案例。已在瀏覽器核對空榜補位第 3 名、短榜補位第 2 名，以及購買命中從第 2 名移到第 3 名的案例。[共同加購](http://127.0.0.1:8766/replay?case=cart_hit) · [加購補位](http://127.0.0.1:8766/replay?case=cart_fill_empty) · [購買補位](http://127.0.0.1:8766/replay?case=purchase_fill_short_gain)
+
 **從既有研究保存包啟動。** 熱門與共現瀏覽回放使用 Stage 10 保存包，K1 與 C1 比較另讀 Stage 12 的 `shop-mysql-runtime/retailrocket_session_knn_paired_v1/queries.jsonl`。已有這兩份八月保存包時，也可用以下入口建立 K1 留一席案例。[回放來源與啟動說明](docs/PROJECT_ARCHIVE.md#開啟商品推薦網頁)
 
 ```powershell

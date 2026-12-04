@@ -11,10 +11,10 @@ from scripts.serve_c1_demo import WEB, handler_for
 
 
 class ReplayRoutesTest(unittest.TestCase):
-    def open_server(self, replay=None, *, k1_recency=None):
+    def open_server(self, replay=None, *, k1_recency=None, basket_replays=None):
         model = MagicMock(spec=C1DemoModel)
         model.search.return_value = [{"item_id": "1"}]
-        server = HTTPServer(("127.0.0.1", 0), handler_for(model, replay, k1_recency=k1_recency))
+        server = HTTPServer(("127.0.0.1", 0), handler_for(model, replay, k1_recency=k1_recency, basket_replays=basket_replays))
         worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
         worker.start()
         self.addCleanup(server.server_close)
@@ -53,6 +53,20 @@ class ReplayRoutesTest(unittest.TestCase):
         self.assertEqual(self.get(self.open_server(k1_recency=k1_recency), "/api/replay"),
                          (200, {"k1_recency": k1_recency}))
         self.assertNotIn("k1_recency", replay.payload.return_value)
+
+    def test_rebuilt_modes_load_without_original_browse_archive(self):
+        baskets = {"cart": {"cases": [{"id": "hit"}]}, "purchase_fill": {"cases": [{"id": "short_gain"}]}}
+        k1_recency = {"cases": [{"id": "gained"}]}
+        port = self.open_server(k1_recency=k1_recency, basket_replays=baskets)
+        self.assertEqual(self.get(port, "/api/replay"), (200, {**baskets, "k1_recency": k1_recency}))
+        connection = HTTPConnection("127.0.0.1", port, timeout=3)
+        try:
+            connection.request("GET", "/replay")
+            response = connection.getresponse()
+            self.assertEqual(response.status, 302)
+            self.assertEqual(response.getheader("Location"), "/replay?case=k1_recency_gained")
+        finally:
+            connection.close()
 
     def test_deep_links_serve_the_replay_page(self):
         port = self.open_server()

@@ -1,7 +1,7 @@
 """Reproduce the August cart and purchase evidence from the official Retailrocket archive."""
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from hashlib import sha256
 from itertools import groupby
 import json
@@ -62,20 +62,30 @@ def purchase_queries(events):
                    "targets": sorted(items - {seed}) or None}
 
 
-def verify_fingerprints(records, scenario, training, expected):
-    """Compare the complete original query/target/related/popular ledger signature."""
-    state = training.model.serving_state()
+def august_rosters(db):
+    purchases = db.execute("SELECT v,x,i,t FROM qualified WHERE e='transaction' ORDER BY v,x,i,t")
+    return {"cart": cart_queries(activity_rows(db, "validation", *WINDOWS["validation"])),
+            "purchase": purchase_queries(purchases)}
+
+
+def original_lists(state, scenario, item):
     if scenario == "cart":
         neighbors, popular = state["cart_neighbors"], state["cart_popular_prefix"]
     else:
         neighbors, popular = state["purchase_neighbors"], state["popular_purchases"][:TOP_K + 1]
+    return neighbors.get(item, ()), [candidate for candidate in popular if candidate != item][:TOP_K]
+
+
+def verify_fingerprints(records, scenario, training, expected):
+    """Compare the complete original query/target/related/popular ledger signature."""
+    state = training.model.serving_state()
     all_rows, scorable = sha256(), sha256()
     for row in records:
         visitor, anchor, seed = row["key"]
         item = str(seed)
+        related, popular = original_lists(state, scenario, item)
         saved = [str(visitor), anchor if scenario == "cart" else str(anchor), item,
-                 list(map(str, row["targets"] or [])), neighbors.get(item, ()),
-                 [candidate for candidate in popular if candidate != item][:TOP_K]]
+                 list(map(str, row["targets"] or [])), related, popular]
         digest_row(all_rows, saved)
         if row["targets"] is not None:
             digest_row(scorable, saved)
@@ -87,31 +97,33 @@ def verify_fingerprints(records, scenario, training, expected):
                 f"August {scenario} scorable signature differs")
 
 
+@contextmanager
+def validated_august(root):
+    archive = root / ARCHIVE
+    source = training_source(root)
+    expected = {name: source[name] for name in ("bytes", "sha256")}
+    require(descriptor(archive) == expected, "Retailrocket ZIP differs from the published source")
+    with closing(sqlite3.connect(":memory:")) as db:
+        yield db, load_august(db, archive)
+    require(descriptor(archive) == expected, "Retailrocket ZIP changed during verification")
+
+
 def verify(root=ROOT):
     policy = read_json(root / FREEZE.relative_to(ROOT))
     reference = read_json(root / PUBLISHED)
     start, end = WINDOWS["validation"]
     require(tuple(reference["window_utc_ms"]) == (start, end) == window_ms(
         policy["development_window_utc_start_inclusive_end_exclusive"]), "Published August validation window differs")
-    archive = root / ARCHIVE
-    source = training_source(root)
-    expected = {name: source[name] for name in ("bytes", "sha256")}
-    require(descriptor(archive) == expected, "Retailrocket ZIP differs from the published source")
     training = frozen_training(root)
-    with closing(sqlite3.connect(":memory:")) as db:
-        count = load_august(db, archive)
-        purchases = db.execute("SELECT v,x,i,t FROM qualified WHERE e='transaction' ORDER BY v,x,i,t")
-        inputs = {"cart": cart_queries(activity_rows(db, "validation", start, end)),
-                  "purchase": purchase_queries(purchases)}
+    with validated_august(root) as (db, count):
         comparisons = {}
-        for scenario, rows in inputs.items():
+        for scenario, rows in august_rosters(db).items():
             roster = policy["scenarios"][scenario]["development_roster"]
             checked = verify_fingerprints(rows, scenario, training, roster)
             result = score_roster_rows(checked, training, scenario, policy, (start, end),
                                        (roster["coverage_queries"], roster["scorable_queries"]))
             require(result == reference["scenarios"][scenario], f"August {scenario} comparison differs from the published report")
             comparisons[scenario] = result
-    require(descriptor(archive) == expected, "Retailrocket ZIP changed during verification")
     return {
         "role": reference["role"], "window_utc_ms": [start, end], "canonical_august_events": count,
         "scenarios": comparisons, "published_results_match": True, "published_query_signatures_match": True,

@@ -36,9 +36,11 @@ ASSETS = {
 
 
 def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets: BasketDemoModel | None = None,
-                *, k1_recency=None, category_factory=None):
+                *, k1_recency=None, basket_replays=None, category_factory=None):
     preview = None
     preview_lock = Lock()
+    basket_replays = basket_replays or {}
+    starter_cases = {"cart": "cart_hit", "cart_fill": "cart_fill_empty", "purchase_fill": "purchase_fill_short_gain"}
 
     def seen_in_browse(item_id):
         return any(item["item_id"] == item_id for item in model.search(item_id, limit=1))
@@ -63,18 +65,26 @@ def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets
 
         def do_GET(self):
             url = urlsplit(self.path)
+            if (url.path in ("/replay", "/replay/") and not parse_qs(url.query).get("case")
+                    and replay is None and basket_replays):
+                first = "k1_recency_gained" if k1_recency is not None else starter_cases[next(iter(basket_replays))]
+                self.send_response(HTTPStatus.FOUND)
+                self.send_header("Location", "/replay?case=" + first)
+                self.end_headers()
+                return
             if url.path in ASSETS:
                 filename, content_type = ASSETS[url.path]
                 self.send_bytes(HTTPStatus.OK, content_type, (WEB / filename).read_bytes())
                 return
 
             if url.path == "/api/replay":
-                if replay is None and k1_recency is None:
+                if replay is None and k1_recency is None and not basket_replays:
                     self.json_response(HTTPStatus.SERVICE_UNAVAILABLE, {
                         "error": "本機缺少可核對的 Stage 10 回放資料。還原保存包後請重新啟動服務。"
                     })
                 else:
                     payload = dict(replay.payload()) if replay is not None else {}
+                    payload.update(basket_replays)
                     if k1_recency is not None:
                         payload["k1_recency"] = k1_recency
                     self.json_response(HTTPStatus.OK, payload)
@@ -169,11 +179,14 @@ def main():
     parser.add_argument("--rebuilt-index", action="store_true", help="Use the local indexes rebuilt from the Retailrocket archive.")
     args = parser.parse_args()
     try:
+        basket_replays = None
         if args.rebuilt_index:
             from api.rebuilt_index import load
+            from scripts.rebuild_basket_replays import load_available
 
             rebuilt = load(ROOT)
             model, baskets = rebuilt.browse, rebuilt.baskets
+            basket_replays = load_available(ROOT)
         else:
             model = C1DemoModel.load(ROOT)
             try:
@@ -197,7 +210,8 @@ def main():
             return CategoryPreview.load(ROOT, model)
 
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(
-            model, replay, baskets, k1_recency=k1_recency, category_factory=load_category_preview))
+            model, replay, baskets, k1_recency=k1_recency, basket_replays=basket_replays,
+            category_factory=load_category_preview))
     except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
         sys.exit(f"無法啟動推薦展示。請確認訓練索引與連接埠。\n{exc}")
     with server:
