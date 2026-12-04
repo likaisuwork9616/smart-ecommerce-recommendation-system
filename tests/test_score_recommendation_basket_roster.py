@@ -1,0 +1,124 @@
+from hashlib import sha256
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from scripts.basket_demo_model import BasketDemoModel
+from scripts.evaluate_cart_recommendations import CartModel
+from scripts.score_recommendation_acceptance import FREEZE
+from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, evaluate_roster, rank_query
+
+
+TRAINING_START = 1430697600000
+TRAINING_END = 1438387200000
+QUERY_START = 1443657600000
+
+
+class TestBasketRosterEvaluation(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "manifest.json"
+        self.policy = json.loads(FREEZE.read_bytes())
+        ordered = [str(item) for item in range(1, 13)]
+        cart = CartModel({"0": ["2"]}, ordered, set(ordered), {})
+        model = BasketDemoModel(cart, {"0": ["4"]}, ordered)
+        self.training = BasketTraining(model, {
+            scenario: {item: TRAINING_START for item in range(1, 13)} for scenario in ("cart", "purchase")
+        }, {"training_window_ms": [TRAINING_START, TRAINING_END]})
+        self.manifest = {
+            "schema": SCHEMA, "role": "synthetic", "scenario": "cart", "frozen_training_commit": self.policy["frozen_git_commit"],
+            "window_utc_ms": [QUERY_START, QUERY_START + 100], "coverage_queries": 3, "scorable_queries": 2,
+        }
+        self.roster = [
+            {"key": [1, QUERY_START, 0], "query_ms": QUERY_START, "through_ms": QUERY_START + 1, "targets": [2]},
+            {"key": [2, QUERY_START, 0], "query_ms": QUERY_START, "through_ms": QUERY_START + 1, "targets": [3]},
+            {"key": [3, QUERY_START, 88], "query_ms": QUERY_START, "through_ms": QUERY_START, "targets": None},
+        ]
+
+    def write(self):
+        data = "".join(json.dumps(line) + "\n" for line in self.roster).encode()
+        (self.path.parent / "roster.jsonl").write_bytes(data)
+        self.manifest["roster"] = {"file": "roster.jsonl", "sha256": sha256(data).hexdigest()}
+        self.path.write_text(json.dumps(self.manifest), encoding="utf-8")
+
+    def check(self, approval_ref=None):
+        self.write()
+        return evaluate_roster(self.path, self.policy, approval_ref=approval_ref, load_training=lambda: self.training)
+
+    def test_cart_candidate_keeps_direct_rank_and_baseline_only_fills_empty(self):
+        report = self.check()
+        new, original = (report["arms"][name] for name in ("candidate", "baseline"))
+        self.assertEqual((new["with_ten"], original["with_ten"]), (3, 1))
+        self.assertEqual((new["hit_queries"], original["hit_queries"]), (2, 1))
+        self.assertEqual(new["slots_by_source"], {"coadd": 2, "popular": 28})
+        self.assertEqual(original["slots_by_source"], {"coadd": 2, "popular": 10})
+        self.assertEqual(report["paired_first_hit_changes"]["gain"], 1)
+        self.assertIsNone(report["adoption_gates_met"])
+
+    def test_purchase_uses_training_purchases_and_keeps_unknown_transactions(self):
+        self.manifest["scenario"] = "purchase"
+        for transaction, row in enumerate(self.roster, start=17):
+            row["key"][1] = transaction
+        self.roster[0]["targets"] = [4]
+        report = self.check()
+        self.assertEqual((report["coverage_queries"], report["scorable_queries"]), (3, 2))
+        self.assertEqual(report["arms"]["candidate"]["slots_by_source"]["cobuy"], 2)
+        self.assertEqual(report["arms"]["candidate"]["hit_queries"], 2)
+        self.assertEqual(report["arms"]["baseline"]["hit_queries"], 1)
+
+    def test_seed_is_removed_from_popularity_even_when_related_list_is_empty(self):
+        record = rank_query(self.training.model, "purchase", {"key": [9, 20, 1]})
+        self.assertEqual(record["candidate"], record["baseline"])
+        self.assertEqual(record["candidate"], [[item, "popular"] for item in range(2, 12)])
+
+    def test_known_target_outside_catalog_remains_a_miss(self):
+        self.roster[1]["targets"] = [777]
+        report = self.check()
+        self.assertEqual(report["scorable_queries"], 2)
+        self.assertEqual(report["arms"]["candidate"]["hit_queries"], 1)
+
+    def test_catalog_disagreement_is_refused(self):
+        del self.training.catalogs["cart"][2]
+        with self.assertRaisesRegex(ValueError, "ineligible"):
+            self.check()
+
+    def test_changing_targets_and_counts_requires_the_matching_frozen_roster(self):
+        self.write()
+        with (self.path.parent / "roster.jsonl").open("ab") as stream:
+            stream.write(json.dumps(self.roster.pop()).encode() + b"\n")
+        with self.assertRaisesRegex(ValueError, "Duplicate query key|SHA-256 differs"):
+            evaluate_roster(self.path, self.policy, load_training=lambda: self.training)
+        with self.assertRaisesRegex(ValueError, "Roster counts differ"):
+            self.check()
+
+    def test_scope_checks_precede_loading_training_or_roster(self):
+        self.manifest["window_utc_ms"] = [1441065600000, QUERY_START]
+        self.path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "locked September"):
+            evaluate_roster(self.path, self.policy, load_training=lambda: self.fail("Loaded training too early"))
+
+    def test_retained_requires_both_matching_approval_and_item_mapping(self):
+        self.manifest.update(role="retained", source_version="example", approval_ref="scope-receipt")
+        with self.assertRaisesRegex(ValueError, "recorded approval reference"):
+            self.check("wrong-ref")
+        with self.assertRaisesRegex(ValueError, "item identity mapping"):
+            self.check("scope-receipt")
+        self.manifest["item_mapping_ref"] = "reviewed-mapping-ref"
+        result = self.check("scope-receipt")
+        self.assertEqual(result["role"], "retained")
+        self.assertIsInstance(result["adoption_gates_met"], bool)
+
+    def test_browse_and_window_leakage_are_refused(self):
+        self.manifest["scenario"] = "browse"
+        with self.assertRaisesRegex(ValueError, "cart or purchase"):
+            self.check()
+        self.manifest["scenario"] = "cart"
+        self.roster[0]["through_ms"] = QUERY_START + 100
+        with self.assertRaisesRegex(ValueError, "outside its window"):
+            self.check()
+
+
+if __name__ == "__main__":
+    unittest.main()

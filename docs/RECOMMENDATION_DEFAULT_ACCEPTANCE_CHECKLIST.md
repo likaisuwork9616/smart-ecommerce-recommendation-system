@@ -154,3 +154,20 @@ New-Item -ItemType Directory -Path $formal -ErrorAction Stop | Out-Null
     Set-Content -Encoding utf8NoBOM "$formal/result.json"
 if ($LASTEXITCODE -ne 0) { throw '正式名冊計分失敗' }
 ```
+
+<a id="basket-roster-scorer"></a>
+
+## 直接從加購或購買名冊產生兩榜並計分
+
+使用[已重建的訓練索引](../README.md#從-retailrocket-原始資料重建本機推薦索引)後，可以只交付一份經核准、已凍結的加購或購買名冊。入口會從固定訓練窗重建商品資格及兩榜，並用上節相同的門檻與訪客成對區間計分。加購 18,303 件、購買 8,957 件的訓練商品資格已重算，37,254 份榜單的指紋與公開凍結證據一致。
+
+在 Git 忽略的私有目錄準備上節同格式的 `roster.jsonl` 及 `manifest.json`。名冊以相同規則記查詢鍵、區間、完整目標和未知答案。清單沿用上節 `role`、`scenario`、`source_version`、`approval_ref`、`window_utc_ms`、`frozen_training_commit`、`coverage_queries`、`scorable_queries` 和 `roster` 描述。`schema` 改為 `recommendation_default_basket_roster_v1`，`scenario` 填 `cart` 或 `purchase`。另填 `item_mapping_ref` 指向來源商品與已凍結 Retailrocket 商品鍵的對照證據。資格目錄與兩榜會由程式重建，交付只需名冊與清單。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --check-training
+$packet = Read-Host '輸入已核准的加購或購買 manifest.json 路徑'
+$approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --manifest $packet --approval-ref $approvalRef
+```
+
+收到新來源後，仍應查核名冊完整性、來源交易分組、授權範圍及商品對照。入口保留相同的封存日期檢查，正式名冊尚未送入。瀏覽 K1 比較使用[成對計分入口](#paired-scorer)。
