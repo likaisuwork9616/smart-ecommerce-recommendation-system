@@ -1273,6 +1273,17 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 已在 Git 換行設定不同的乾淨複本，以兩份備份還原展示。回放 ZIP 為 71,228,948 位元組，12 個檔案的指紋、16 筆案例、三種商品榜及類別預覽均通過核對。備份保留在 Git 忽略的本機路徑。
 
+#### Windows 回歸核對
+
+與本輪推薦建置、回放、獨立名冊與每日提醒相關的 184 項測試全數通過。下列指令可驗證重建的推薦 API，以及回放、類別預覽和每日交接入口。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.verify_rebuilt_recommendation_api
+.\.venv\Scripts\python.exe -B -m unittest tests.test_serve_c1_replay tests.test_category_preview_model tests.test_check_daily_handoff -q
+```
+
+完整研究套件另在乾淨的 Windows 複本執行 4,424 項。保留 Git 的完整環境設定後，仍有 46 個錯誤，均來自舊版 K1 歷史研究用例，涉及原始鎖定收據、研究封存和依賴的來源指紋。[正式推薦驗收清單](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)
+
 #### 重建跨類購買對照
 
 建好推薦索引後，執行下列指令即可重建商品類別歷史。重建模式會在購買頁提供「比較跨類購買補位」，支援八月 UTC 查詢時點、現行購買榜和同類熱門兩種基準。
