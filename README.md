@@ -1259,6 +1259,18 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 已在乾淨副本從 ZIP 重建並通過推薦 API 驗證。另將本機索引封成 62,613,748 位元組的 ZIP，在獨立目錄還原後再次通過三種熱門榜、三種商品榜和共同加購補位檢查。索引與備份保留於 Git 忽略的本機路徑。
 
+#### 備份與還原本機回放
+
+回放備份包含八月瀏覽歷史、查詢名冊、16 筆案例，以及已建置的商品類別資料。要還原完整展示，先還原前節的訓練索引，再使用回放的還原指令。程式會逐檔核對 SHA-256，遇到內容不同的現有檔案就停止。相同版本可以重複還原。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.backup_recommendation_replays --backup .runtime/backups/recommendation-replays-v1.zip
+.\.venv\Scripts\python.exe -B -m scripts.backup_recommendation_replays --restore 'C:\backups\recommendation-replays-v1.zip'
+.\.venv\Scripts\python.exe -B -m scripts.serve_c1_demo --rebuilt-index --port 8766
+```
+
+已在 Git 換行設定不同的乾淨複本，以兩份備份還原展示。回放 ZIP 為 71,228,948 位元組，12 個檔案的指紋、16 筆案例、三種商品榜及類別預覽均通過核對。備份保留在 Git 忽略的本機路徑。
+
 #### 重建跨類購買對照
 
 建好推薦索引後，執行下列指令即可重建商品類別歷史。重建模式會在購買頁提供「比較跨類購買補位」，支援八月 UTC 查詢時點、現行購買榜和同類熱門兩種基準。

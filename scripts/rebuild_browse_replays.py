@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,6 +18,7 @@ from scripts.verify_rebuilt_browse_august import development_queries, load_ranke
 DIRECTORY = Path(".runtime/browse-replay-v1")
 REPLAY = "cases.json"
 RECEIPT = "manifest.json"
+REPORTS = (K1_REPORT, RECENCY_REPORT)
 # Published in the README's August browse replay comparison.
 EXPECTED_BASE = {"c1_only": 29_718, "p0_only": 344, "neither": 136_481, "both": 354}
 K1_CASES = {(False, False): "neither", (False, True): "c1_only", (True, False): "k1_only", (True, True): "both"}
@@ -111,16 +113,31 @@ def checked_payload(root, groups):
     return payload
 
 
+def report_fingerprints(path):
+    raw = path.read_bytes()
+    unix = raw.replace(b"\r\n", b"\n")
+    windows = unix.replace(b"\n", b"\r\n")
+    return tuple({"bytes": len(data), "sha256": sha256(data).hexdigest()} for data in (unix, windows))
+
+
+def input_provenance(inputs):
+    return {"input_db": inputs["database"], "window_utc_ms": list(AUGUST), "reserved_test": "locked"}
+
+
 def provenance(root, inputs):
-    return {"input_db": inputs["database"], "window_utc_ms": list(AUGUST), "reserved_test": "locked",
-            "reports": {path: rebuilt_index.descriptor(root / path) for path in (K1_REPORT, RECENCY_REPORT)}}
+    return {**input_provenance(inputs), "reports": {path: report_fingerprints(root / path)[0] for path in REPORTS}}
 
 
 def load_replays(root=ROOT):
     folder = root / DIRECTORY
     manifest = rebuilt_index.read_json(folder / RECEIPT)
     _, inputs = load(root)
-    require(manifest["version"] == 1 and manifest["provenance"] == provenance(root, inputs)
+    saved = manifest["provenance"].copy()
+    reports = saved.pop("reports")
+    # Earlier manifests recorded the checkout's raw line endings.
+    require(set(reports) == set(REPORTS)
+            and all(reports[path] in report_fingerprints(root / path) for path in REPORTS), "Private browse replay source report differs")
+    require(manifest["version"] == 1 and saved == input_provenance(inputs)
             and manifest["output"] == rebuilt_index.descriptor(folder / REPLAY), "Private browse replay receipt differs")
     return rebuilt_index.read_json(folder / REPLAY)
 
