@@ -24,7 +24,7 @@ PUBLIC = ROOT / 'docs/recommendation-demo'
 DEFAULT = ROOT / '.runtime/benchmarks/local-recommendation-api.json'
 ROUTES = {'browse': 'also-viewed', 'cart': 'also-added', 'purchase': 'also-bought'}
 COLD = ('popular_browse', 'browse_paired', 'cart_paired')
-MODULES = {'public_demo': 'api.public_demo:app', 'training': 'api.main:app'}
+MODULES = {'public_demo': 'api.public_demo:app', 'training': 'api.main:app', 'rebuilt': 'api.main:create_rebuilt_app'}
 SOURCES = ('api/main.py', 'api/routes.py', 'api/public_demo.py', 'scripts/c1_demo_model.py',
            'api/serving_cache.py', 'scripts/basket_demo_model.py', 'scripts/export_home_popularity.py')
 AS_OF = '2015-08-01T00:00:00Z'
@@ -36,7 +36,34 @@ class Request:
     expected: dict | None
 
 
+def rebuilt_requests():
+    from api.main import RebuiltCatalog
+
+    catalog = RebuiltCatalog()
+    cold_candidates = [row['item_id'] for row in catalog.browse_model().search('1', limit=256)]
+    direct = {'browse': 'cooccurrence', 'cart': 'coadd', 'purchase': 'cobuy'}
+    result = {}
+    for scenario, route in ROUTES.items():
+        popular = catalog.popular(scenario, 10)
+        result['popular_' + scenario] = Request('/api/popular-products?scenario=' + scenario, {
+            'as_of': AS_OF, 'strategy': 'popular', 'scenario': scenario, 'item_id': None, 'recommendations': popular})
+        for case, seeds in [('paired', [row['item_id'] for row in popular]), ('popular', cold_candidates)]:
+            for seed in seeds:
+                rows = catalog.for_product(scenario, seed, 10)
+                if any(row['source'] == direct[scenario] for row in rows) == (case == 'paired'):
+                    result[scenario + '_' + case] = Request(f'/api/recommendations/{route}/{seed}', {
+                        'as_of': AS_OF, 'strategy': route.replace('-', '_'), 'scenario': scenario,
+                        'item_id': seed, 'recommendations': rows})
+                    break
+            else:
+                raise ValueError(f'Could not locate a {scenario}/{case} benchmark product')
+    result['lookup_missing_expected_404'] = Request('/api/recommendations/also-viewed/999999999999999', None)
+    return result
+
+
 def requests_for(mode):
+    if mode == 'rebuilt':
+        return rebuilt_requests()
     popular = json.loads((PUBLIC / 'popularity.json').read_bytes())['rankings']
     cases = json.loads((PUBLIC / 'cases.json').read_bytes())
     if mode == 'public_demo':
@@ -92,7 +119,7 @@ def worker(mode, training_indexes):
         if mode == 'training' and training_indexes == 'original':
             from api.main import Catalog, create_app
             app = create_app(Catalog(use_prepared=False))
-        uvicorn.Server(uvicorn.Config(app, log_level='error', access_log=False)).run(sockets=[sock])
+        uvicorn.Server(uvicorn.Config(app, factory=mode == 'rebuilt', log_level='error', access_log=False)).run(sockets=[sock])
 
 
 @contextmanager
@@ -104,13 +131,15 @@ def server(mode, training_indexes='auto'):
                                cwd=ROOT, stdout=subprocess.PIPE, text=True, creationflags=flags)
     try:
         port = int(process.stdout.readline())
+        readiness_path = '/openapi.json' if mode == 'rebuilt' else '/api/catalog-info'
         while process.poll() is None and (time.perf_counter_ns() - started) / 1e9 < 120:
             try:
-                _, status, info = fetch(port, '/api/catalog-info', timeout=5)
+                _, status, info = fetch(port, readiness_path, timeout=5)
             except (OSError, HTTPException):
                 time.sleep(0.025)
                 continue
-            if status != 200 or info['mode'] != mode:
+            matching = '/api/popular-products' in info.get('paths', {}) if mode == 'rebuilt' else info.get('mode') == mode
+            if status != 200 or not matching:
                 raise ValueError('Unexpected catalog readiness response')
             yield port, (time.perf_counter_ns() - started) / 1e6
             return
@@ -243,7 +272,7 @@ def main():
         return
     if args.rounds < 3 or args.warm_cycles < 1:
         parser.error('Use at least 3 fresh processes per mode and 1 warm cycle per process')
-    modes = MODULES if args.mode == 'both' else [args.mode]
+    modes = ('public_demo', 'training') if args.mode == 'both' else [args.mode]
     artifact = None
     if 'training' in modes and args.training_indexes == 'prepared':
         from api.serving_cache import CACHE, MANIFEST, identity
@@ -251,7 +280,8 @@ def main():
         if identity((ROOT / CACHE).read_bytes()) != expected:
             raise ValueError('Prepare the versioned private artifact before running this benchmark')
         artifact = expected
-    hashes = {p: sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES}
+    sources = (*SOURCES, 'api/rebuilt_index.py', 'api/cart_preview.py') if 'rebuilt' in modes else SOURCES
+    hashes = {p: sha256((ROOT / p).read_bytes()).hexdigest() for p in sources}
     report = {'started_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'platform': platform.system(),
               'python': platform.python_version(), 'packages': {p: version(p) for p in ('fastapi', 'uvicorn')},
               'logical_processors': os.cpu_count(), 'rounds_per_mode': args.rounds,
@@ -260,7 +290,8 @@ def main():
               'private_artifact_identity': artifact,
               'concurrent_work_reported': args.concurrent_work or 'unspecified',
               'method': 'Single loopback client, one fresh TCP connection per request, sequential subprocesses, OS caches untouched. '
-                        'Startup includes interpreter, imports and first successful catalog-info response. Cold is first HTTP call per index group '
+                        'Startup includes interpreter, imports and first successful readiness response. Rebuilt readiness uses OpenAPI, so '
+                        'the first ranked request loads the shared index. Other modes use catalog-info. Cold is first HTTP call per index group '
                         'in each fresh process; public snapshots are loaded during startup. A/B are paired/popularity-only products. '
                         'Warm cycles shuffle 3 popularity calls, 6 recommendation calls and 1 expected missing ID. '
                         'Elapsed time stops after the response body is read; content validation is outside the timing. '
