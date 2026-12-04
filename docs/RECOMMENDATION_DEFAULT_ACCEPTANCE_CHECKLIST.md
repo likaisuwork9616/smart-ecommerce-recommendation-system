@@ -189,4 +189,10 @@ $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
 & .\.venv\Scripts\python.exe -B -m scripts.rebuild_browse_acceptance_inputs
 ```
 
-本機已重建 1,180,256 個訓練 session、1,587,436 筆不同 session 與商品的關聯，K1 訓練身分與[原驗算報告](../reports/stage12/k1_august_readback_20261119.json)一致。八月的 166,897 筆查詢依原序核對名冊指紋，對應 62,235 位訪客、166,952 個目標商品出現次數。這個入口只還原訓練與八月查詢資料；正式計分 0 筆。
+本機已重建 1,180,256 個訓練 session、1,587,436 筆不同 session 與商品的關聯，K1 訓練身分與原驗算報告一致。八月的 166,897 筆查詢依原序核對名冊指紋，對應 62,235 位訪客、166,952 個目標商品出現次數。乾淨副本從同一份原始 ZIP 建出的 SQLite 也有相同 SHA-256。[原驗算報告](../reports/stage12/k1_august_readback_20261119.json)
+
+<a id="browse-august-rebuild"></a>
+
+### 重跑八月瀏覽的成對比較
+
+備妥[本機訓練索引](../README.md#從-retailrocket-原始資料重建本機推薦索引)與上節的瀏覽名冊後，執行 `python -m scripts.verify_rebuilt_browse_august`。已實測逐筆重算全部 166,897 組 K1 與 C1 留一席的前十名。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。覆蓋、命中名次、訪客成對抽樣區間及採用門檻的開發判定均與已發布的報告相符。另取 33 個固定位置，用密集矩陣核對 K1 的完整預測、用 SQLite 獨立核對 C1 的前十名。正式計分 0 筆，九月保留窗繼續封存。[八月已發布結果](../reports/mainline/recommendation_default_paired_august_20261123.json)
