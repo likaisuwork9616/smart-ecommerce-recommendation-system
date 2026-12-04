@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from api.main import AS_OF, Catalog, create_app, create_rebuilt_app
+from api.main import AS_OF, Catalog, RebuiltCatalog, create_app, create_rebuilt_app
 from scripts.c1_demo_model import SUPPORT
 from scripts.evaluate_cart_recommendations import ROOT
 from scripts.export_home_popularity import CASES, OUTPUT as POPULAR_SNAPSHOT
@@ -40,8 +40,9 @@ class LocalApiTests(unittest.TestCase):
     def test_rebuilt_mode_serves_the_training_catalog_and_cached_rankings(self):
         index = SimpleNamespace(browse=BrowseFixture(), baskets=BasketFixture(),
                                 popularity={mode: [('123', 70)] for mode in ('browse', 'cart', 'purchase')})
-        with (patch('api.main.load_rebuilt_index', return_value=index) as load,
-              local_server(create_rebuilt_app()) as port):
+        with (TemporaryDirectory() as empty_root,
+              patch('api.main.load_rebuilt_index', return_value=index) as load,
+              local_server(create_rebuilt_app(RebuiltCatalog(Path(empty_root)))) as port):
             status, info = request(port, '/api/catalog-info')
             self.assertEqual((status, info['product_count'], info['historical_lookup']), (200, 1, False))
             for route in ('also-viewed', 'also-added', 'also-bought'):

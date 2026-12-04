@@ -14,8 +14,9 @@ from scripts.c1_demo_model import EDGES
 from scripts.personalization_history import WARMUP_START
 
 
-def example_times(root, model):
-    uri = (root / EDGES).resolve().as_uri() + '?mode=ro&immutable=1'
+def example_times(root, model, *, database=None):
+    path = root / EDGES if database is None else database
+    uri = path.resolve().as_uri() + '?mode=ro&immutable=1'
     with closing(sqlite3.connect(uri, uri=True)) as db:
         # A new visitor's first observed view can have several simultaneous items.
         first_views = db.execute("""
@@ -40,10 +41,11 @@ def example_times(root, model):
     raise ValueError('No August first-view example changed the popularity fallback')
 
 
-def mount_visitor_explorer(service, catalog):
+def mount_visitor_explorer(service, catalog, *, history_database=None):
     @cache
     def example():
-        return example_times(catalog.root, catalog.browse_model())
+        database = history_database() if history_database is not None else None
+        return example_times(catalog.root, catalog.browse_model(), database=database)
 
     @service.get('/visitor/examples.json', include_in_schema=False)
     def examples():

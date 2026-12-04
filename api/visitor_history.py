@@ -46,11 +46,12 @@ def query_clock(value):
     return ms, utc.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
-def viewed_items(root, visitor, when):
+def viewed_items(root, visitor, when, *, database=None):
     if not FIRST_MS <= when < END_MS:
         raise ValueError('Expected an August development timestamp')
     items = set()
-    uri = (root / EDGES).resolve().as_uri() + '?mode=ro&immutable=1'
+    path = root / EDGES if database is None else database
+    uri = path.resolve().as_uri() + '?mode=ro&immutable=1'
     with closing(sqlite3.connect(uri, uri=True)) as db:
         for (basket,) in db.execute("""
             SELECT items FROM history
@@ -60,7 +61,7 @@ def viewed_items(root, visitor, when):
     return items
 
 
-def mount_visitor_history(service, catalog):
+def mount_visitor_history(service, catalog, *, history_database=None):
     @service.get('/api/recommendations/user/{visitor_id}', response_model=VisitorRecommendations,
                  response_model_exclude_unset=True, summary='依指定時間的訪客瀏覽紀錄推薦（八月開發回放）',
                  responses={503: {'model': ErrorDetail, 'description': '本機資料或模型無法使用'}})
@@ -68,7 +69,8 @@ def mount_visitor_history(service, catalog):
         when, clock = query_clock(as_of)
         model = catalog.browse_model()
         try:
-            history = viewed_items(catalog.root, visitor_id, when)
+            database = history_database() if history_database is not None else None
+            history = viewed_items(catalog.root, visitor_id, when, database=database)
             paired, rows = model.recommend_for_history(history, top_k)
         except (OSError, ValueError, sqlite3.Error) as exc:
             raise HTTPException(503, '無法讀取本機已核對的訪客瀏覽歷史。') from exc

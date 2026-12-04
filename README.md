@@ -1161,6 +1161,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 | 工作 | 狀態 |
 | --- | --- |
+| 從原始資料重建本機服務 | 乾淨副本已實測重建商品推薦與索引還原。本機可操作購物車個人化對照、跨類購買和八月訪客首看回放。[建置入口](#從-retailrocket-原始資料重建本機推薦索引) |
 | 最初規劃與交付 | 首次提交只有規劃書與 Git 忽略設定。十二個原定階段已逐項連到可檢查的成果，另標明離線研究、可操作功能及待資料工作。[從最初規劃看現在](docs/PORTFOLIO_GUIDE.md) |
 | 推薦展示 | 三張熱門榜上的 22 件商品都能點進推薦頁，切換瀏覽、加購與購買。公開展示另有兩個匿名商品案例和兩筆 K1 留一席回放。本機可搜尋 199,125 件訓練商品，也可查看十個瀏覽、四個加購與兩個購買回放案例。[首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) · [K1 回放與圖卡](#k1-recency-replay) · [本機啟動方式](#開啟商品推薦網頁) |
 | 預設推薦驗收 | 三組候選與基準版本已固定，成對計分入口已通過合成與八月核對。正式採用等獨立名冊，九月保留測試繼續封存。[計分入口與驗收清單](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#paired-scorer) |
@@ -1233,7 +1234,7 @@ Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 
 .\.venv\Scripts\python.exe -m api.main --rebuilt-index --port 8000
 ```
 
-本機 HTTP 實測通過三種熱門榜、三種商品榜與共同加購補位對照，另核對未知商品的 404 和席數超界的 422。八月訪客回放使用舊研究保存包。[重建模式首頁](http://127.0.0.1:8000/) · [API 文件](http://127.0.0.1:8000/docs)
+本機 HTTP 實測通過三種熱門榜、三種商品榜與共同加購補位對照，另核對未知商品的 404 和席數超界的 422。完整 K1 回放仍依原保存的逐筆查詢檔。[重建模式首頁](http://127.0.0.1:8000/) · [API 文件](http://127.0.0.1:8000/docs)
 
 在乾淨的 Windows 複本，可用 Python 3.12 選取已下載的官方 ZIP，一次建立 `.venv`、安裝鎖定的推薦 API 與建置套件、建置索引並驗證推薦 API。已將 ZIP 放在預設路徑時，直接執行 `python -m scripts.setup_recommendations`。
 
@@ -1261,6 +1262,17 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 ```
 
 本機以 738,925 筆類別版本重建，購買訓練圖的 8,957 件商品與 347 條跨類連結通過原訓練指紋核對。10 件熱門購買商品的 HTTP 實測共顯示 16 席跨類補位，並核對兩種基準、支持訪客數與時間邊界。[重建模式首頁](http://127.0.0.1:8000/?scenario=purchase)
+
+#### 重建八月訪客首看回放
+
+建好推薦索引後，可依 ZIP 重建暖身、訓練與八月的瀏覽時間組，並在重建模式開啟訪客頁。
+
+```powershell
+.\.venv\Scripts\python.exe -m api.rebuilt_visitors --build
+.\.venv\Scripts\python.exe -m api.rebuilt_visitors --check
+```
+
+三個時間窗分別重建 13,300、1,823,018、533,790 個訪客瀏覽時間組，與 Stage 8 公開計數相符。本機首看案例實測在第一件商品加入視窗前一毫秒只顯示熱門補位，同一訪客剛看完後有直接共同瀏覽推薦。[訪客首看頁](http://127.0.0.1:8000/visitor/)
 
 #### 購物車最近瀏覽對照
 

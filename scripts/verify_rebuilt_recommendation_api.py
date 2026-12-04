@@ -10,7 +10,7 @@ DIRECT = {'browse': 'cooccurrence', 'cart': 'coadd', 'purchase': 'cobuy'}
 
 def verify(client):
     info = client.get('/api/catalog-info').raise_for_status().json()
-    if info['product_count'] != 198_946 or info['historical_lookup']:
+    if info['mode'] != 'training' or info['product_count'] != 198_946:
         raise ValueError('Unexpected rebuilt browsing catalog')
     for scenario, route in ROUTES.items():
         popular = client.get('/api/popular-products', params={'scenario': scenario}).raise_for_status().json()
