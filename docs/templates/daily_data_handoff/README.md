@@ -109,6 +109,24 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/feature-versions.json'
 
 回傳碼沿用日結入口。`versions_verified` 涵蓋交付的依賴、每單核准時點與版本鍵，仍需覆核依賴白名單和時鐘真實性。歷史事件回溯完整性、凍結分數交付與模型適用性仍各自待驗。15 項合成檢查可用 `python -m unittest tests.test_check_daily_feature_versions -q` 重跑。
 
+<a id="score-delivery-reconciliation"></a>
+
+## 核對同一名冊的凍結分數與每日名額
+
+取得全量名冊的既有分數後，將[分數交付清單](score_delivery_manifest.template.json)複製為同一私有目錄的 `score-delivery.json`。`score_source_ref` 指向原始分數及產出範圍的收據，`model_receipts_ref` 指向每組凍結模型來源和設定。程式重驗該日名冊與分數檔案的 SHA-256、所有訂單的核准時點、模型身分及分數排序。
+
+| 資產 | 正規化欄位 |
+| --- | --- |
+| `runs` | 四設定及五個種子各一列，共 20 列。每列須有 `version`、整數 `seed`、`candidate`、數值 `colsample_bytree`、`model_version`、`model_sha256`。`candidate` 與 `colsample_bytree` 沿用[凍結定義](../../../scripts/delay_daily_delivery_acceptance.py)。 |
+| `frozen-scores.jsonl` | 全名冊每張訂單在每組各一列。每列含 `version`、`seed`、`model_version`、`model_sha256`、`order_id`、原 `prediction_time`、有限 `[0,1]` 的 `score` 及布林 `alert`。來源有保存名次時，設定 `check_saved_ranks` 為 `true` 並附正整數 `rank`；只有旗標時填 `false`。 |
+
+```powershell
+$manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_frozen_scores --manifest $manifest
+```
+
+回傳碼沿用日結入口。`delivery_verified` 摘要列出每組的分數列數、核對的名次與旗標數、預算邊界是否同分。每組都用原名冊，分數降冪、同分依 `order_id` 升冪，取 `floor(N/10)`。答案及路線不影響名額。驗收者仍需覆核來源及模型收據；此流程只讀既有分數，產物為彙總，不執行預測或通知。15 項合成檢查含 0、9、10、19、20 張的預算邊界，並與既有離線交付驗收對照排序結果。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

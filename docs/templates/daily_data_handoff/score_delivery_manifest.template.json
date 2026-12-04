@@ -1,0 +1,11 @@
+{
+  "schema": "daily_frozen_score_delivery_v1",
+  "score_source_ref": null,
+  "model_receipts_ref": null,
+  "check_saved_ranks": null,
+  "runs": null,
+  "files": {
+    "approval_manifest": {"file": "manifest.json", "sha256": null},
+    "frozen_scores": {"file": "frozen-scores.jsonl", "sha256": null}
+  }
+}
