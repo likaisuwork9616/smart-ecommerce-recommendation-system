@@ -98,6 +98,7 @@ def create_app(catalog=None):
 
 class RebuiltCatalogInfo(CatalogInfo):
     historical_lookup: bool
+    cart_preview: bool = True
 
 
 class RebuiltCatalog(Catalog):

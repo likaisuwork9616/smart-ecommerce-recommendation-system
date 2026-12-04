@@ -12,6 +12,8 @@
 .snapshot-item { font-family: var(--mono); }
 .compare-action { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin: 0 1.3rem .65rem; }
 .compare-action a { color: var(--forest); font-weight: 650; text-underline-offset: .2em; }
+.cart-action { margin: 0 1.3rem .65rem; }
+.cart-action button { min-height: 44px; padding: .4rem .8rem; border: 1px solid var(--line); border-radius: 7px; color: var(--forest); background: var(--shared-bg); font: inherit; font-weight: 700; }
 .cross-clock { margin: .6rem 1.3rem; }
 .cross-clock label { font-weight: 650; }
 .cross-clock div { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .3rem; }
@@ -24,6 +26,7 @@
 .purchase-comparison th, .purchase-comparison td { text-align: left; }
 .purchase-comparison .comparison-source { display: block; color: var(--muted); font-size: .83rem; }
 .purchase-comparison .coadd-source { color: var(--shared-text); font-weight: 750; }
+.purchase-comparison .recent-source { color: var(--forest); font-weight: 750; }
 .purchase-comparison .cross-detail { display: block; font-size: .8rem; color: var(--muted); }
 @media (max-width: 700px) {
   .explorer { grid-template-columns: 1fr; }

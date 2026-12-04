@@ -41,6 +41,9 @@
           <a id="compare-link" href="/">比較共同加購補位</a>
           <a id="cross-link" href="/">比較跨類購買補位</a>
         </nav>
+        <div class="cart-action" id="cart-action" hidden>
+          <button id="cart-preview" type="button">加購並比較推薦</button>
+        </div>
         <form class="cross-clock" id="cross-clock" hidden>
           <fieldset id="cross-basis"><legend>與跨類候選並排的榜單</legend>
             <label><input id="basis-current" type="radio" name="basis" value="current">現行購買榜</label>
@@ -66,7 +69,7 @@
       </section>
     </div>
   </main>
-  <footer class="frame credits"><p>本頁即時讀取本機 FastAPI 的歷史訓練榜單。<a id="json-link" href="/api/popular-products">查看這張榜的 JSON</a> · <a href="/openapi.json">OpenAPI 規格</a></p>
+  <footer class="frame credits"><p>本頁即時讀取本機 FastAPI 的歷史訓練榜單。<a id="json-link" href="/api/popular-products">查看這張榜的 JSON</a><span id="json-divider"> · </span><a href="/openapi.json">OpenAPI 規格</a></p>
     <p><a href="https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset">Roman Zykov／Retailrocket</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC BY-NC-SA 4.0</a></p>
   </footer>
 </body>
