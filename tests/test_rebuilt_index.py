@@ -1,0 +1,57 @@
+import csv
+from io import BytesIO, StringIO
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from api.rebuilt_index import (
+    END, EVENT_HEADER, FILES, RECEIPT, START, browse_baskets, canonical, descriptor, manifest, source_rows,
+)
+from scripts.retailrocket_builder import HORIZON
+
+
+class TrainingIndexTests(unittest.TestCase):
+    def test_reads_only_training_window_and_checks_selected_events(self):
+        rows = [(START - 1, 'bad', 'future', 'bad', ''), (START, '1', 'view', '2', ''),
+                (END - 1, '1', 'transaction', '3', '9'), (END, 'bad', 'future', 'bad', '')]
+        member = StringIO(newline='')
+        csv.writer(member).writerows([EVENT_HEADER, *rows])
+        archive = BytesIO()
+        with ZipFile(archive, 'w') as package:
+            package.writestr('events.csv', member.getvalue())
+        self.assertEqual(list(source_rows(archive)), [
+            ('1', START, 'view', '2', '', 'train'), ('1', END - 1, 'transaction', '3', '9', 'train'),
+        ])
+
+    def test_browse_baskets_respect_visitor_timestamp_and_session_boundaries(self):
+        gap = START + HORIZON
+        later = gap + HORIZON + 1
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE qualified(v,t,e,i)')
+            db.executemany('INSERT INTO qualified VALUES (?,?,?,?)', [
+                ('1', START, 'view', '10'), ('1', START, 'view', '2'), ('1', START, 'view', '2'),
+                ('1', gap, 'view', '3'), ('1', gap + 1, 'addtocart', '4'), ('1', later, 'view', '5'),
+                ('2', START, 'view', '2'),
+            ])
+            baskets = list(browse_baskets(db))
+        self.assertEqual([(b.visitor, b.session, b.time, b.index, b.items) for b in baskets], [
+            ('1', START, START, 1, ('2', '10')), ('1', START, gap, 2, ('3',)),
+            ('1', later, later, 1, ('5',)), ('2', START, START, 1, ('2',)),
+        ])
+
+    def test_manifest_detects_same_size_file_change(self):
+        source = {'path': 'source.zip', 'bytes': 100, 'sha256': 'f' * 64}
+        with TemporaryDirectory() as temporary, patch('api.rebuilt_index.training_source', return_value=source):
+            folder = Path(temporary)
+            for name in FILES:
+                (folder / name).write_bytes(b'old')
+            receipt = {'version': 1, 'training_window_ms': [START, END], 'source': source,
+                       'files': {name: descriptor(folder / name) for name in FILES}}
+            (folder / RECEIPT).write_bytes(canonical(receipt))
+            self.assertEqual(manifest(folder, folder), receipt)
+            (folder / FILES[0]).write_bytes(b'new')
+            with self.assertRaisesRegex(ValueError, 'differs from its manifest'):
+                manifest(folder, folder)

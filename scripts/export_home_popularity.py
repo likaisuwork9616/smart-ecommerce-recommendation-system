@@ -50,9 +50,8 @@ def verified_rankings(root=ROOT):
     return rankings
 
 
-def export():
-    rankings = verified_rankings()
-    aliases = json.loads(CASES.read_bytes())["popular"]["rankings"]
+def public_snapshot(rankings, *, cases=CASES):
+    aliases = json.loads(cases.read_bytes())["popular"]["rankings"]
     public = {}
     binding = hashlib.sha256()
     for mode, rows in rankings.items():
@@ -68,6 +67,10 @@ def export():
     start, end = (datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
                   for ms in WINDOWS["train"])
     return {"training_window_utc": {"start": start, "end_exclusive": end}, "rankings": public}
+
+
+def export():
+    return public_snapshot(verified_rankings())
 
 
 def main():
