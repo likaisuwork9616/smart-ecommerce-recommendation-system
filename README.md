@@ -1343,9 +1343,16 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 ### 準備本機推薦回放
 
-瀏覽回放使用 Stage 10 保存包。K1 案例另需從本機 Stage 12 保存包還原 `shop-mysql-runtime/retailrocket_session_knn_paired_v1/queries.jsonl`。[回放來源與啟動說明](docs/PROJECT_ARCHIVE.md#開啟商品推薦網頁) · [K1 八月驗收報告](reports/stage12/k1_august_readback_20261119.json)
+<a id="rebuilt-k1-replay"></a>
 
-備妥上述八月保存包後，執行以下命令建立 K1 留一席回放檔。程式會核對全量統計與兩例收據，再將商品編號及榜單存到本機。[K1 留一席回放](#k1-recency-replay)
+**用原始資料還原 K1 留一席回放。** 備妥[本機訓練索引](#從-retailrocket-原始資料重建本機推薦索引)及[八月瀏覽名冊](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-acceptance-inputs)，執行下列指令。程式會重算第 149 與 1,640 筆查詢的兩榜及命中名次。本機重建檔案的 SHA-256 與原收據完全相符，兩例均已用瀏覽器切換核對。[新增命中](http://127.0.0.1:8766/replay?case=k1_recency_gained) · [失去命中](http://127.0.0.1:8766/replay?case=k1_recency_lost) · [案例收據](reports/mainline/recommendation_k1_recency_replay_20261123.json)
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.rebuild_k1_replay
+.\.venv\Scripts\python.exe -B -m scripts.serve_c1_demo --rebuilt-index --port 8766
+```
+
+**從既有研究保存包啟動。** 熱門與共現瀏覽回放使用 Stage 10 保存包，K1 與 C1 比較另讀 Stage 12 的 `shop-mysql-runtime/retailrocket_session_knn_paired_v1/queries.jsonl`。已有這兩份八月保存包時，也可用以下入口建立 K1 留一席案例。[回放來源與啟動說明](docs/PROJECT_ARCHIVE.md#開啟商品推薦網頁)
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m scripts.k1_recency_replay

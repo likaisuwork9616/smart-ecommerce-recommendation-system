@@ -166,15 +166,22 @@ def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--rebuilt-index", action="store_true", help="Use the local indexes rebuilt from the Retailrocket archive.")
     args = parser.parse_args()
     try:
-        model = C1DemoModel.load(ROOT)
-        try:
-            print("正在從固定訓練窗準備加購與購買索引…", flush=True)
-            baskets = BasketDemoModel.load(ROOT)
-        except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
-            baskets = None
-            print(f"加購與購買索引無法載入：{exc}", file=sys.stderr)
+        if args.rebuilt_index:
+            from api.rebuilt_index import load
+
+            rebuilt = load(ROOT)
+            model, baskets = rebuilt.browse, rebuilt.baskets
+        else:
+            model = C1DemoModel.load(ROOT)
+            try:
+                print("正在從固定訓練窗準備加購與購買索引…", flush=True)
+                baskets = BasketDemoModel.load(ROOT)
+            except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
+                baskets = None
+                print(f"加購與購買索引無法載入：{exc}", file=sys.stderr)
         try:
             replay = ReplayLibrary.load(ROOT)
         except (OSError, ValueError, KeyError) as exc:
@@ -191,8 +198,8 @@ def main():
 
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(
             model, replay, baskets, k1_recency=k1_recency, category_factory=load_category_preview))
-    except (OSError, ValueError, KeyError) as exc:
-        sys.exit(f"無法啟動推薦展示。請確認 Stage 10 研究檔案與連接埠。\n{exc}")
+    except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
+        sys.exit(f"無法啟動推薦展示。請確認訓練索引與連接埠。\n{exc}")
     with server:
         print(f"C1 · {len(model):,} items · http://127.0.0.1:{server.server_port}/", flush=True)
         try:
