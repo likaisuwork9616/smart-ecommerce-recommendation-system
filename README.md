@@ -1146,6 +1146,17 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 ![UCI 顧客跨年活動。第一年有一、二、三、四至六、七張以上合格購買發票者，次年完整活躍率依序為 38.40%、57.94%、72.94%、80.58%、91.61%。每組分別標示完整活躍、零活動與品質隔離人數。](docs/images/uci-rfm-frequency-next-year-activity.png)
 
+### 從原始工作簿重建 UCI 顧客分群報表
+
+以 UCI Online Retail II 原始工作簿重算兩個年度的顧客狀態與首年固定切點，輸出留在 `.runtime/uci-rfm/next-year-activity.json`。原始工作簿的位置和版本見[UCI 資料盤點](docs/STAGE6_UCI_RETAIL_II_INTAKE.md)。
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.rebuild_uci_rfm_activity
+.\.venv\Scripts\python.exe -m scripts.rebuild_uci_rfm_activity --check
+```
+
+本機重建首年 4,336 名、次年 5,914 名顧客的完整名冊。首年 4,232 名可分群顧客中，2,663 名次年有完整購買活動。R、F、M 各五組的人數、次年狀態與配對指紋均與公開報告相符。[分組報告](reports/stage6/uci_rfm_next_year_activity_20261201.json)
+
 ## 目前進度
 
 | 工作 | 狀態 |
