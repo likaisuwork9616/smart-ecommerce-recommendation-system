@@ -37,14 +37,25 @@ class CategoryPreview:
         self.by_category = by_category
 
     @classmethod
-    def load(cls, root, model):
-        database = root / DB
-        uri = database.resolve().as_uri() + "?mode=ro&immutable=1"
-        with closing(sqlite3.connect(uri, uri=True)) as db:
+    def load(cls, root, model, *, rebuilt=False):
+        events = categories = root / DB
+        if rebuilt:
+            from api import rebuilt_categories, rebuilt_index
+
+            index = root / rebuilt_index.DIRECTORY
+            category_index = root / rebuilt_categories.DIRECTORY
+            rebuilt_index.manifest(root, index)
+            rebuilt_categories.check(root, category_index)
+            events, categories = index / rebuilt_index.FILES[0], category_index / rebuilt_categories.DATABASE
+        event_uri = events.resolve().as_uri() + "?mode=ro&immutable=1"
+        with closing(sqlite3.connect(event_uri, uri=True)) as db:
+            if categories != events:
+                category_uri = categories.resolve().as_uri() + "?mode=ro&immutable=1"
+                db.execute("ATTACH DATABASE ? AS category_history", (category_uri,))
             _, popular, by_category, training = training_catalog(db, (TRAIN_START, AUGUST_START))
         if training != json.loads((root / REPORT).read_bytes())["months"]["2015-08"]["training"]:
             raise ValueError("本機的商品類別或熱門度與八月驗證報告不符。")
-        return cls(model, database, popular, by_category)
+        return cls(model, categories, popular, by_category)
 
     def recommend(self, seed, timestamp):
         if not AUGUST_START <= timestamp < END:

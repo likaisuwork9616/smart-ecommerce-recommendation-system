@@ -216,7 +216,7 @@ def main():
             print(f"K1 留一席回放無法載入：{exc}", file=sys.stderr)
         def load_category_preview():
             from scripts.category_preview_model import CategoryPreview
-            return CategoryPreview.load(ROOT, model)
+            return CategoryPreview.load(ROOT, model, rebuilt=args.rebuilt_index)
 
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(
             model, replay, baskets, k1_recency=k1_recency, basket_replays=basket_replays,

@@ -1270,6 +1270,12 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 本機以 738,925 筆類別版本重建，購買訓練圖的 8,957 件商品與 347 條跨類連結通過原訓練指紋核對。10 件熱門購買商品的 HTTP 實測共顯示 16 席跨類補位，並核對兩種基準、支持訪客數與時間邊界。[重建模式首頁](http://127.0.0.1:8000/?scenario=purchase)
 
+#### 重建瀏覽榜的同類補位預覽
+
+執行上面的類別建置後，以 `python -m scripts.serve_c1_demo --rebuilt-index --port 8766` 啟動。預覽從本機訓練索引讀取 198,946 件瀏覽商品，並使用重建的類別歷程重現八月研究的 1,063 個有商品的類別及完整訓練指紋。
+
+已用瀏覽器核對有類別的冷商品可補滿十席，以及無可用類別時沿用全站熱門榜。API 同時核對了共同瀏覽榜已滿十席的商品，並對八月 UTC 範圍外的日期回傳 HTTP 400。[本機同類補位預覽](http://127.0.0.1:8766/category-preview/) · [八月類別補位報告](reports/mainline/recommendation_single_product_category_fill_20261201.json)
+
 #### 重建八月訪客首看回放
 
 建好推薦索引後，可依 ZIP 重建暖身、訓練與八月的瀏覽時間組，並在重建模式開啟訪客頁。

@@ -1,3 +1,4 @@
+from contextlib import closing
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import json
@@ -6,9 +7,11 @@ import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from scripts.category_preview_model import AUGUST_START, CategoryPreview, parse_preview_timestamp
+from api import rebuilt_categories, rebuilt_index
+from scripts.category_preview_model import AUGUST_START, DB, REPORT, TRAIN_START, CategoryPreview, parse_preview_timestamp
+from scripts.evaluate_cold_product_categories import training_catalog
 from scripts.serve_c1_demo import handler_for
 
 
@@ -66,6 +69,38 @@ class CategoryPreviewTests(unittest.TestCase):
         direct = self.preview.recommend("40", AUGUST_START)
         self.assertEqual(direct["category_state"], "direct_list_full")
         self.assertEqual(direct["baseline"], direct["candidate"])
+
+    def test_rebuilt_and_original_databases_produce_the_same_category_preview(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        original = root / DB
+        training = root / rebuilt_index.DIRECTORY / rebuilt_index.FILES[0]
+        categories = root / rebuilt_categories.DIRECTORY / rebuilt_categories.DATABASE
+        for path in (original, training, categories):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with closing(sqlite3.connect(path)) as db, db:
+                if path != categories:
+                    db.execute("CREATE TABLE qualified(i TEXT,role TEXT,e TEXT,t INTEGER)")
+                    db.executemany("INSERT INTO qualified VALUES(?, 'train', 'view', ?)",
+                                   [(str(item), TRAIN_START) for item in range(1, 12)])
+                if path != training:
+                    db.execute("CREATE TABLE versions(i TEXT,p TEXT,t INTEGER,state TEXT,value TEXT,orphan INTEGER)")
+                    db.executemany("INSERT INTO versions VALUES(?, 'categoryid', ?, 'known', '1', 0)",
+                                   [("8", TRAIN_START), ("30", AUGUST_START)])
+        with rebuilt_index.connect_readonly(original) as db:
+            _, _, _, evidence = training_catalog(db, (TRAIN_START, AUGUST_START))
+        report = root / REPORT
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(json.dumps({"months": {"2015-08": {"training": evidence}}}), encoding="utf-8")
+        with patch.object(rebuilt_index, "manifest") as verify_training, patch.object(rebuilt_categories, "check") as verify_categories:
+            actual = CategoryPreview.load(root, self.model, rebuilt=True).recommend("30", AUGUST_START + 1)
+        verify_training.assert_called_once_with(root, training.parent)
+        verify_categories.assert_called_once_with(root, categories.parent)
+        expected = CategoryPreview.load(root, self.model).recommend("30", AUGUST_START + 1)
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["category_seats"], 1)
+        self.assertEqual(actual["candidate"][0]["item_id"], "8")
 
     def test_http_loads_only_on_valid_preview_and_retries_failed_loading(self):
         factory = Mock(side_effect=[ValueError("mismatch"), self.preview])
