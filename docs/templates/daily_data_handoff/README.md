@@ -59,6 +59,25 @@
 | D2 | 全N凍結分數的版本／身分／排序／名額／輸出交付，獨立於資料交接驗收 | 驗收者 | `pending_data` |
 | D3 | 分開記資料交接、凍結分數交付及模型適用／正式通知的判定與限制 | 驗收者／使用方 | `pending_data` |
 
+<a id="handoff-check"></a>
+
+## 一次核對整套每日交接
+
+將 `manifest.json`、`feature-versions.json`、`event-usage.json` 與 `score-delivery.json` 放在同一交接目錄。後三份清單都引用同一版核准名冊及其 SHA-256。一次執行會列出名冊日結、特徵版本、歷史事件與凍結分數的逐項狀態。
+
+```powershell
+$handoff = '.runtime/data_handoffs/<handoff_id>'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --directory $handoff
+```
+
+| 回傳碼 | 整體狀態 |
+| --- | --- |
+| `0` | `checks_completed`，四組檢查都完成。來源證據、模型適用性及正式通知仍需各自覆核。 |
+| `1` | `mismatch`，至少一項發現差異，例如指向不同名冊修訂或檔案指紋不符。其他項目的檢查結果仍會列出。 |
+| `2` | `pending_data`，有缺件或必填值待補。核准名冊也缺時，依賴名冊的三組標示 `not_run`。 |
+
+6 項整合測試包含缺件、混入另一版名冊、異常與缺件同時出現，以及具有上游零筆證據時的正常結果。用 `python -m unittest tests.test_check_daily_handoff -q` 重跑。
+
 <a id="approval-reconciliation"></a>
 
 ## 先核對核准名冊與日結

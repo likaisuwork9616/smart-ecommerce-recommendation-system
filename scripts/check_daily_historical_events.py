@@ -80,9 +80,9 @@ def check_usage(records, order_clocks, history):
     return checked, len(used)
 
 
-def check_events(manifest_path):
+def check_events(manifest_path, *, expected_digest=None):
     manifest_path = manifest_path.resolve()
-    manifest = read_object(manifest_path, "event usage manifest")
+    manifest = read_object(manifest_path, "event usage manifest", expected_digest)
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized historical event usage schema")
     for name in ("event_source_ref", "original_clock_ref", "revision_semantics_ref", "event_usage_ref"):

@@ -145,9 +145,9 @@ def check_usage(records, order_clocks, joins, histories, dependencies):
     return checked
 
 
-def check_versions(manifest_path):
+def check_versions(manifest_path, *, expected_digest=None):
     manifest_path = manifest_path.resolve()
-    manifest = read_object(manifest_path, "feature manifest")
+    manifest = read_object(manifest_path, "feature manifest", expected_digest)
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized feature version handoff schema")
     for name in ("feature_dictionary_ref", "interval_semantics_ref", "join_mapping_ref", "feature_usage_ref"):

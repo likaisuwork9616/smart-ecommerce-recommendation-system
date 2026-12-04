@@ -98,9 +98,9 @@ def verify_ranking(scores, order_clocks, *, check_saved_ranks):
     return results
 
 
-def check_delivery(manifest_path):
+def check_delivery(manifest_path, *, expected_digest=None):
     manifest_path = manifest_path.resolve()
-    manifest = read_object(manifest_path, "score delivery manifest")
+    manifest = read_object(manifest_path, "score delivery manifest", expected_digest)
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized frozen score delivery schema")
     field(manifest, "score_source_ref", "manifest", str)

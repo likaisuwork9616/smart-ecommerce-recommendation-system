@@ -70,7 +70,7 @@ def parse_object(raw, label):
     return parsed
 
 
-def read_object(path, label, digest=None):
+def read_bytes(path, label, digest=None):
     try:
         raw = path.read_bytes()
     except FileNotFoundError:
@@ -79,7 +79,11 @@ def read_object(path, label, digest=None):
         raise HandoffError(f"Cannot read file for {label}") from None
     if digest is not None and sha256(raw).hexdigest() != digest:
         raise HandoffError(f"SHA-256 mismatch in {label}")
-    return parse_object(raw, label)
+    return raw
+
+
+def read_object(path, label, digest=None):
+    return parse_object(read_bytes(path, label, digest), label)
 
 
 def file_descriptor(root, descriptor, label, suffix):

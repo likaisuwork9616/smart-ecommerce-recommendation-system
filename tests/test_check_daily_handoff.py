@@ -1,0 +1,117 @@
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+from scripts.check_daily_feature_versions import SCHEMA as FEATURE_SCHEMA
+from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
+from scripts.check_daily_handoff import check_handoff
+from scripts.check_daily_historical_events import SCHEMA as EVENT_SCHEMA
+from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
+from tests.test_check_daily_approval_handoff import ApprovalPacket
+
+
+class TestDailyHandoffChecklist(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+        self.approval = ApprovalPacket(self.folder, orders=0)
+
+    def descriptor(self, path):
+        return {"file": path.name, "sha256": sha256(path.read_bytes()).hexdigest()}
+
+    def save(self, manifest, schema, fields, inputs):
+        files = {"approval_manifest": self.descriptor(self.approval.path)}
+        for label in inputs:
+            path = self.folder / f"{label}.jsonl"
+            path.write_bytes(b"")
+            files[label] = self.descriptor(path)
+        result = {"schema": schema, "files": files, **fields}
+        path = self.folder / manifest
+        path.write_text(json.dumps(result), encoding="utf-8")
+        return path, result
+
+    def write_complete_zero_day(self):
+        self.approval.write()
+        self.feature, self.feature_manifest = self.save("feature-versions.json", FEATURE_SCHEMA, {
+            "feature_dictionary_ref": "fixture", "interval_semantics_ref": "fixture",
+            "join_mapping_ref": "fixture", "feature_usage_ref": "fixture",
+            "dependencies": {"seller": {"entity_type": "seller", "min_entities": 1, "max_entities": 1}},
+        }, ("version_history", "required_joins", "used_versions"))
+        self.event, self.event_manifest = self.save("event-usage.json", EVENT_SCHEMA, {
+            "event_source_ref": "fixture", "original_clock_ref": "fixture",
+            "revision_semantics_ref": "fixture", "event_usage_ref": "fixture",
+        }, ("event_revisions", "used_events"))
+        runs = []
+        for model, seed in RUNS:
+            sample, candidate = VERSION_SOURCE[model]
+            runs.append({"version": model, "seed": seed, "candidate": candidate, "colsample_bytree": sample,
+                         "model_version": "fixture", "model_sha256": "a" * 64})
+        self.score, self.score_manifest = self.save("score-delivery.json", SCORE_SCHEMA, {
+            "score_source_ref": "fixture", "model_receipts_ref": "fixture", "check_saved_ranks": True, "runs": runs,
+        }, ("frozen_scores",))
+
+    def test_missing_approval_stays_pending_without_running_dependents(self):
+        result = check_handoff(self.folder)
+        self.assertEqual(result["status"], "pending_data")
+        self.assertEqual(result["checks"]["approval_roster"]["status"], "pending_data")
+        self.assertEqual(result["checks"]["frozen_score_delivery"]["status"], "not_run")
+
+    def test_zero_orders_require_explicit_receipts_and_can_complete_checks(self):
+        self.write_complete_zero_day()
+        result = check_handoff(self.folder)
+        self.assertEqual(result["status"], "checks_completed")
+        self.assertEqual(result["checks"]["feature_versions"]["eligible_orders"], 0)
+        self.assertEqual(result["checks"]["historical_event_usage"]["checked_uses"], 0)
+        self.assertEqual(result["checks"]["frozen_score_delivery"]["daily_capacity_per_run"], 0)
+        self.assertEqual(result["checks"]["frozen_score_delivery"]["run_count"], 20)
+        self.assertEqual(result["model_applicability"], "not_checked")
+        self.assertEqual(result["source_review"], "required")
+
+    def test_independent_checks_are_kept_when_score_delivery_is_missing(self):
+        self.write_complete_zero_day()
+        self.score.unlink()
+        summary = check_handoff(self.folder)
+        self.assertEqual(summary["status"], "pending_data")
+        self.assertEqual(summary["checks"]["feature_versions"]["status"], "versions_verified")
+        self.assertEqual(summary["checks"]["historical_event_usage"]["status"], "event_uses_verified")
+        self.assertEqual(summary["checks"]["frozen_score_delivery"]["status"], "pending_data")
+
+    def test_otherwise_valid_checks_cannot_use_a_different_approval_manifest(self):
+        self.write_complete_zero_day()
+        other = self.folder / "different-receipt.json"
+        other.write_bytes(self.approval.path.read_bytes() + b"\n")
+        self.feature_manifest["files"]["approval_manifest"] = self.descriptor(other)
+        self.feature.write_text(json.dumps(self.feature_manifest), encoding="utf-8")
+        result = check_handoff(self.folder)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertIn("different approval revision", result["checks"]["feature_versions"]["reason"])
+        self.assertEqual(result["checks"]["frozen_score_delivery"]["status"], "delivery_verified")
+
+    def test_missing_and_mismatched_inputs_are_visible_together(self):
+        self.write_complete_zero_day()
+        self.score.unlink()
+        (self.folder / "used_events.jsonl").write_bytes(b"\n")
+        result = check_handoff(self.folder)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertEqual(result["checks"]["historical_event_usage"]["status"], "mismatch")
+        self.assertEqual(result["checks"]["frozen_score_delivery"]["status"], "pending_data")
+
+    def test_cli_exit_code_distinguishes_all_three_outcomes(self):
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder)]
+        for code, status in ((2, "pending_data"), (0, "checks_completed"), (1, "mismatch")):
+            if code == 0:
+                self.write_complete_zero_day()
+            if code == 1:
+                self.approval.path.write_text("[]", encoding="utf-8")
+            result = subprocess.run(args, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, code, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["status"], status)
+
+
+if __name__ == "__main__":
+    unittest.main()
