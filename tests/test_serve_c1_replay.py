@@ -11,10 +11,11 @@ from scripts.serve_c1_demo import WEB, handler_for
 
 
 class ReplayRoutesTest(unittest.TestCase):
-    def open_server(self, replay=None, *, k1_recency=None, basket_replays=None):
+    def open_server(self, replay=None, *, k1_recency=None, basket_replays=None, browse_replays=None):
         model = MagicMock(spec=C1DemoModel)
         model.search.return_value = [{"item_id": "1"}]
-        server = HTTPServer(("127.0.0.1", 0), handler_for(model, replay, k1_recency=k1_recency, basket_replays=basket_replays))
+        server = HTTPServer(("127.0.0.1", 0), handler_for(
+            model, replay, k1_recency=k1_recency, basket_replays=basket_replays, browse_replays=browse_replays))
         worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
         worker.start()
         self.addCleanup(server.server_close)
@@ -65,6 +66,20 @@ class ReplayRoutesTest(unittest.TestCase):
             response = connection.getresponse()
             self.assertEqual(response.status, 302)
             self.assertEqual(response.getheader("Location"), "/replay?case=k1_recency_gained")
+        finally:
+            connection.close()
+
+    def test_rebuilt_browse_payload_preserves_default_replay_page(self):
+        browse = {"cases": [{"id": "c1_only"}], "recency": {"cases": [{"id": "gained"}]}}
+        baskets = {"cart": {"cases": [{"id": "hit"}]}}
+        port = self.open_server(browse_replays=browse, basket_replays=baskets)
+        self.assertEqual(self.get(port, "/api/replay"), (200, {**browse, **baskets}))
+        connection = HTTPConnection("127.0.0.1", port, timeout=3)
+        try:
+            connection.request("GET", "/replay")
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.read(), (WEB / "replay.html").read_bytes())
         finally:
             connection.close()
 

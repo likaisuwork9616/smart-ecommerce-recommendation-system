@@ -1234,7 +1234,7 @@ Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 
 .\.venv\Scripts\python.exe -m api.main --rebuilt-index --port 8000
 ```
 
-本機 HTTP 實測通過三種熱門榜、三種商品榜與共同加購補位對照，另核對未知商品的 404 和席數超界的 422。完整 K1 回放仍依原保存的逐筆查詢檔。[重建模式首頁](http://127.0.0.1:8000/) · [API 文件](http://127.0.0.1:8000/docs)
+本機 HTTP 實測通過三種熱門榜、三種商品榜與共同加購補位對照，另核對未知商品的 404 和席數超界的 422。[重建模式首頁](http://127.0.0.1:8000/) · [API 文件](http://127.0.0.1:8000/docs) · [重建八月瀏覽回放](#rebuilt-browse-replays)
 
 在乾淨的 Windows 複本，可用 Python 3.12 選取已下載的官方 ZIP，一次建立 `.venv`、安裝鎖定的推薦 API 與建置套件、建置索引並驗證推薦 API。已將 ZIP 放在預設路徑時，直接執行 `python -m scripts.setup_recommendations`。
 
@@ -1342,6 +1342,17 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 開啟[本機商品查詢](http://127.0.0.1:8765/)，輸入商品編號或點選範例，再選「其他人也看了」、「其他人也加入購物車」或「其他人也買了」。加購與購買先保留共同榜原名次，再依各自的熱門榜補到十席，並標明每席來源。無共同配對時，全榜由熱門商品補位。這兩種榜單是開發候選，正式採用待獨立名冊驗收，九月保留測試繼續封存。
 
 ### 準備本機推薦回放
+
+<a id="rebuilt-browse-replays"></a>
+
+**還原八月瀏覽回放。** 備妥[本機訓練索引](#從-retailrocket-原始資料重建本機推薦索引)及[八月瀏覽名冊](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-acceptance-inputs)，以下指令會逐筆重算 166,897 筆八月開發查詢，核對原報告，並取每組最先出現的案例。熱門榜對共現榜有四例，共現榜替最近商品留一席與 K1 對共現榜各有兩例。程式只處理八月開發查詢。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.rebuild_browse_replays
+.\.venv\Scripts\python.exe -B -m scripts.serve_c1_demo --rebuilt-index --port 8766
+```
+
+已在瀏覽器切換這八例並核對命中名次。最近商品留一席在兩個案例中分別補進與擠掉第十名的命中，K1 與共現各自命中的案例分別在第 3 名與第 5 名。加入下面的 K1 留席及購物回放後，同頁合計可切換 16 例。[本機推薦回放](http://127.0.0.1:8766/replay)
 
 <a id="rebuilt-k1-replay"></a>
 

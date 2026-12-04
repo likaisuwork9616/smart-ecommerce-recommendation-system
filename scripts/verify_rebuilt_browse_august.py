@@ -22,10 +22,14 @@ class BrowseRankers:
     cooccurrence: Ranker
     first_seen: dict[int, int]
 
-    def rank(self, visitor, session, when, context, recent):
+    def predict(self, visitor, session, when, context):
         history = list(map(str, context))
         k1 = self.neighbors.predict(when, history, (str(visitor), session))
         c1 = self.cooccurrence.rank(when, history)
+        return k1, c1
+
+    def rank(self, visitor, session, when, context, recent):
+        k1, c1 = self.predict(visitor, session, when, context)
         candidate = browse_slots(k1, "knn")
         baseline = browse_slots(c1, "cooccurrence")
         original = c1["ids"]
@@ -63,18 +67,23 @@ def load_rankers(db, k1_fit_id, root=ROOT, *, catalog_extension=None):
     return BrowseRankers(neighbors, cooccurrence, first)
 
 
-def ranked_development(records, rankers, progress=lambda _count: None):
+def development_queries(records, first_seen):
     start, end = AUGUST
-    first = rankers.first_seen
-    for number, (visitor, session, when, through, history, targets, recent) in enumerate(records, start=1):
+    for visitor, session, when, through, history, targets, recent in records:
         require(start <= when < through < end and session <= when and through <= when + HORIZON <= end,
                 "Browse query lies outside the frozen mature August development window")
         context, target_items = json.loads(history), json.loads(targets)
-        require(context and len(context) == len(set(context)) and all(i in first and first[i] <= when for i in context),
-                "Browse history includes an unavailable item")
+        require(context and len(context) == len(set(context))
+                and all(i in first_seen and first_seen[i] <= when for i in context), "Browse history includes an unavailable item")
         require(target_items and len(target_items) == len(set(target_items))
-                and all(i in first and first[i] <= through for i in target_items), "Browse targets differ from the query window")
-        require(recent is None or (recent in context and first[recent] < when), "Browse recency slot is not eligible")
+                and all(i in first_seen and first_seen[i] <= through for i in target_items), "Browse targets differ from the query window")
+        require(recent is None or (recent in context and first_seen[recent] < when), "Browse recency slot is not eligible")
+        yield visitor, session, when, context, target_items, recent
+
+
+def ranked_development(records, rankers, progress=lambda _count: None):
+    first = rankers.first_seen
+    for number, (visitor, session, when, context, target_items, recent) in enumerate(development_queries(records, first), start=1):
         candidate, baseline = rankers.rank(visitor, session, when, context, recent)
         for slots in (candidate, baseline):
             require(len(slots) == len({i for i, _ in slots}) == 10 and all(first[i] < when for i, _ in slots),

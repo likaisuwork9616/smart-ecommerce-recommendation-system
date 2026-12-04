@@ -36,10 +36,11 @@ ASSETS = {
 
 
 def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets: BasketDemoModel | None = None,
-                *, k1_recency=None, basket_replays=None, category_factory=None):
+                *, k1_recency=None, basket_replays=None, browse_replays=None, category_factory=None):
     preview = None
     preview_lock = Lock()
     basket_replays = basket_replays or {}
+    browse_replays = replay.payload() if replay is not None else (browse_replays or {})
     starter_cases = {"cart": "cart_hit", "cart_fill": "cart_fill_empty", "purchase_fill": "purchase_fill_short_gain"}
 
     def seen_in_browse(item_id):
@@ -66,7 +67,7 @@ def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets
         def do_GET(self):
             url = urlsplit(self.path)
             if (url.path in ("/replay", "/replay/") and not parse_qs(url.query).get("case")
-                    and replay is None and basket_replays):
+                    and not browse_replays and basket_replays):
                 first = "k1_recency_gained" if k1_recency is not None else starter_cases[next(iter(basket_replays))]
                 self.send_response(HTTPStatus.FOUND)
                 self.send_header("Location", "/replay?case=" + first)
@@ -78,12 +79,12 @@ def handler_for(model: C1DemoModel, replay: ReplayLibrary | None = None, baskets
                 return
 
             if url.path == "/api/replay":
-                if replay is None and k1_recency is None and not basket_replays:
+                if not browse_replays and k1_recency is None and not basket_replays:
                     self.json_response(HTTPStatus.SERVICE_UNAVAILABLE, {
                         "error": "本機缺少可核對的 Stage 10 回放資料。還原保存包後請重新啟動服務。"
                     })
                 else:
-                    payload = dict(replay.payload()) if replay is not None else {}
+                    payload = dict(browse_replays)
                     payload.update(basket_replays)
                     if k1_recency is not None:
                         payload["k1_recency"] = k1_recency
@@ -180,13 +181,20 @@ def main():
     args = parser.parse_args()
     try:
         basket_replays = None
+        browse_replays = None
         if args.rebuilt_index:
             from api.rebuilt_index import load
             from scripts.rebuild_basket_replays import load_available
+            from scripts.rebuild_browse_replays import DIRECTORY, RECEIPT, load_replays
 
             rebuilt = load(ROOT)
             model, baskets = rebuilt.browse, rebuilt.baskets
             basket_replays = load_available(ROOT)
+            if (ROOT / DIRECTORY / RECEIPT).is_file():
+                try:
+                    browse_replays = load_replays(ROOT)
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    print(f"無法載入重建的瀏覽回放。{exc}", file=sys.stderr)
         else:
             model = C1DemoModel.load(ROOT)
             try:
@@ -195,11 +203,12 @@ def main():
             except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
                 baskets = None
                 print(f"加購與購買索引無法載入：{exc}", file=sys.stderr)
-        try:
-            replay = ReplayLibrary.load(ROOT)
-        except (OSError, ValueError, KeyError) as exc:
-            replay = None
-            print(f"回放資料無法載入。商品查詢仍可使用。\n{exc}", file=sys.stderr)
+        replay = None
+        if browse_replays is None:
+            try:
+                replay = ReplayLibrary.load(ROOT)
+            except (OSError, ValueError, KeyError) as exc:
+                print(f"回放資料無法載入。商品查詢仍可使用。\n{exc}", file=sys.stderr)
         try:
             k1_recency = load_k1_recency_replay(ROOT)
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -211,7 +220,7 @@ def main():
 
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(
             model, replay, baskets, k1_recency=k1_recency, basket_replays=basket_replays,
-            category_factory=load_category_preview))
+            browse_replays=browse_replays, category_factory=load_category_preview))
     except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
         sys.exit(f"無法啟動推薦展示。請確認訓練索引與連接埠。\n{exc}")
     with server:
