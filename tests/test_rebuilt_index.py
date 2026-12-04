@@ -8,7 +8,8 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from api.rebuilt_index import (
-    END, EVENT_HEADER, FILES, RECEIPT, START, browse_baskets, canonical, descriptor, manifest, source_rows,
+    DIRECTORY, END, EVENT_HEADER, FILES, RECEIPT, START, backup, browse_baskets, canonical, descriptor,
+    manifest, restore, source_rows,
 )
 from scripts.retailrocket_builder import HORIZON
 
@@ -55,3 +56,29 @@ class TrainingIndexTests(unittest.TestCase):
             (folder / FILES[0]).write_bytes(b'new')
             with self.assertRaisesRegex(ValueError, 'differs from its manifest'):
                 manifest(folder, folder)
+
+    def test_backup_round_trip_and_no_overwrite(self):
+        source = {'path': 'source.zip', 'bytes': 100, 'sha256': 'f' * 64}
+        with TemporaryDirectory() as temporary, patch('api.rebuilt_index.training_source', return_value=source):
+            root = Path(temporary)
+            origin, recovered = root / 'project', root / 'recovered'
+            folder = origin / DIRECTORY
+            folder.mkdir(parents=True)
+            for name in FILES:
+                (folder / name).write_bytes(name.encode())
+            receipt = {'version': 1, 'training_window_ms': [START, END], 'source': source,
+                       'files': {name: descriptor(folder / name) for name in FILES}}
+            (folder / RECEIPT).write_bytes(canonical(receipt))
+            archive = root / 'backup.zip'
+            self.assertEqual(backup(archive, origin), receipt)
+            self.assertEqual(restore(archive, recovered), receipt)
+            self.assertEqual(manifest(recovered, recovered / DIRECTORY), receipt)
+            with self.assertRaises(FileExistsError):
+                backup(archive, origin)
+            with self.assertRaises(FileExistsError):
+                restore(archive, recovered)
+            with ZipFile(archive, 'a') as package:
+                package.writestr('../unexpected', b'invalid')
+            with self.assertRaises(ValueError):
+                restore(archive, root / 'invalid')
+            self.assertFalse((root / 'invalid' / DIRECTORY).exists())

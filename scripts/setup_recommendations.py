@@ -1,0 +1,57 @@
+"""Set up the Windows recommendation demo from a clean checkout and the Retailrocket ZIP."""
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from api.rebuilt_index import ARCHIVE, ROOT, descriptor, training_source
+
+
+def install_source(archive, root):
+    destination = root / ARCHIVE
+    source = training_source(root)
+    expected = {key: source[key] for key in ('bytes', 'sha256')}
+    if destination.exists():
+        if descriptor(destination) != expected:
+            raise ValueError(f'Existing Retailrocket archive differs from its source receipt: {destination}')
+        return
+    if descriptor(archive) != expected:
+        raise ValueError(f'Retailrocket archive differs from its source receipt: {archive}')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='.source-', dir=destination.parent) as temporary:
+        staged = Path(temporary) / destination.name
+        shutil.copyfile(archive, staged)
+        if descriptor(staged) != expected:
+            raise ValueError('Retailrocket archive changed during the copy')
+        destination.hardlink_to(staged)
+
+
+def run(python, *args):
+    subprocess.run([str(python), *args], cwd=ROOT, check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--archive', type=Path, help='Copy the official Retailrocket v2 ZIP into a clean checkout')
+    args = parser.parse_args()
+    if sys.platform != 'win32' or sys.version_info[:2] != (3, 12):
+        parser.error('Run with Windows Python 3.12 for the pinned project environment.')
+    if args.archive is not None:
+        install_source(args.archive, ROOT)
+    elif not (ROOT / ARCHIVE).is_file():
+        parser.error(f'Add the official Retailrocket v2 ZIP at {ARCHIVE.as_posix()} or pass --archive.')
+
+    python = ROOT / '.venv/Scripts/python.exe'
+    if not python.is_file():
+        run(sys.executable, '-m', 'venv', str(ROOT / '.venv'))
+    run(python, '-m', 'pip', '--disable-pip-version-check', '--no-cache-dir', 'install', '--quiet',
+        '-r', 'api/requirements.txt', '-c', 'requirements-lock.txt', 'numpy', 'httpx')
+    run(python, '-m', 'pip', 'check')
+    run(python, '-m', 'api.rebuilt_index', '--build')
+    run(python, '-m', 'scripts.verify_rebuilt_recommendation_api')
+
+
+if __name__ == '__main__':
+    main()

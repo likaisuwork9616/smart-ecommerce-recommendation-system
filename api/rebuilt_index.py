@@ -3,12 +3,14 @@ import argparse
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
+from hashlib import file_digest
 from itertools import groupby
 import json
 from pathlib import Path
+import shutil
 import sqlite3
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from api.serving_cache import MANIFEST as FROZEN_SERVING_MANIFEST, canonical, verify_rankings
 from scripts import retailrocket_popularity
@@ -56,11 +58,15 @@ def connect_readonly(path):
     return closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro&immutable=1', uri=True))
 
 
-def manifest(root, folder):
-    receipt = read_json(folder / RECEIPT)
+def check_receipt(root, receipt):
     if (receipt['version'] != 1 or receipt['training_window_ms'] != [START, END]
             or receipt['source'] != training_source(root) or set(receipt['files']) != set(FILES)):
         raise ValueError('Unrecognized training index manifest')
+
+
+def manifest(root, folder):
+    receipt = read_json(folder / RECEIPT)
+    check_receipt(root, receipt)
     for name in FILES:
         if descriptor(folder / name) != receipt['files'][name]:
             raise ValueError(f'Training index file differs from its manifest: {name}')
@@ -192,13 +198,74 @@ def build(root=ROOT):
     return receipt
 
 
+def archive_manifest(package, root):
+    if sorted(package.namelist()) != sorted([RECEIPT, *FILES]):
+        raise ValueError('Backup must contain exactly the index and manifest files')
+    if package.getinfo(RECEIPT).file_size > 65_536:
+        raise ValueError('Backup manifest is too large')
+    receipt = json.loads(package.read(RECEIPT))
+    check_receipt(root, receipt)
+    for name in FILES:
+        record = receipt['files'][name]
+        with package.open(name) as stream:
+            if (package.getinfo(name).file_size != record['bytes']
+                    or file_digest(stream, 'sha256').hexdigest() != record['sha256']):
+                raise ValueError(f'Backup member differs from the manifest: {name}')
+    return receipt
+
+
+def backup(archive, root=ROOT):
+    folder = root / DIRECTORY
+    receipt = manifest(root, folder)
+    archive = archive.absolute()
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    if archive.exists():
+        raise FileExistsError(archive)
+    with TemporaryDirectory(prefix='.backup-', dir=archive.parent) as temporary:
+        staged = Path(temporary) / archive.name
+        with ZipFile(staged, 'x', compression=ZIP_DEFLATED, compresslevel=1) as package:
+            for name in (RECEIPT, *FILES):
+                package.write(folder / name, name)
+        with ZipFile(staged) as package:
+            if archive_manifest(package, root) != receipt:
+                raise ValueError('Backup manifest changed while packaging')
+        archive.hardlink_to(staged)
+    return receipt
+
+
+def restore(archive, root=ROOT):
+    destination = root / DIRECTORY
+    if destination.exists():
+        raise FileExistsError(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='.restoring-', dir=destination.parent) as temporary:
+        staged = Path(temporary) / destination.name
+        staged.mkdir()
+        with ZipFile(archive) as package:
+            receipt = archive_manifest(package, root)
+            for name in (RECEIPT, *FILES):
+                with package.open(name) as source, (staged / name).open('xb') as output:
+                    shutil.copyfileobj(source, output)
+        if manifest(root, staged) != receipt:
+            raise ValueError('Backup manifest changed while restoring')
+        staged.rename(destination)
+    return receipt
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--build', action='store_true', help='Build and verify the local training index')
     action.add_argument('--check', action='store_true', help='Verify the files against their manifest')
+    action.add_argument('--backup', type=Path, metavar='ZIP', help='Create a verified local backup')
+    action.add_argument('--restore', type=Path, metavar='ZIP', help='Restore a verified backup into an empty index location')
     args = parser.parse_args()
-    result = build() if args.build else manifest(ROOT, ROOT / DIRECTORY)
+    if args.backup is not None:
+        result = backup(args.backup)
+    elif args.restore is not None:
+        result = restore(args.restore)
+    else:
+        result = build() if args.build else manifest(ROOT, ROOT / DIRECTORY)
     print(json.dumps(result['verification'], indent=2))
 
 
