@@ -10,6 +10,7 @@ from fastapi import HTTPException, Path as ApiPath
 
 from api.purchase_comparison import mount_purchase_comparison
 from api.purchase_cross_category import PurchaseCategoryModel, mount_purchase_category_comparison
+from api import rebuilt_categories
 from api.rebuilt_index import load as load_rebuilt_index
 from api.routes import CatalogInfo, create_service
 from api.serving_cache import load_if_prepared
@@ -99,11 +100,13 @@ def create_app(catalog=None):
 class RebuiltCatalogInfo(CatalogInfo):
     historical_lookup: bool
     cart_preview: bool = True
+    cross_category_lookup: bool
 
 
 class RebuiltCatalog(Catalog):
     def info(self):
         return {**super().info(), 'product_count': len(self.browse_model()), 'historical_lookup': False,
+                'cross_category_lookup': (self.root / rebuilt_categories.DIRECTORY / rebuilt_categories.RECEIPT).is_file(),
                 'description': REBUILT_DESCRIPTION}
 
     def _prepared(self):
@@ -111,6 +114,9 @@ class RebuiltCatalog(Catalog):
 
     def browse_model(self):
         return self._prepared().browse
+
+    def purchase_category_model(self):
+        return self._get('rebuilt_categories', rebuilt_categories.load)
 
 
 def create_rebuilt_app(catalog=None):
@@ -120,6 +126,7 @@ def create_rebuilt_app(catalog=None):
     service = create_service(data, as_of=AS_OF, title='本機商品推薦 API', description=REBUILT_DESCRIPTION,
                              item_id_type=ItemId, catalog_info_model=RebuiltCatalogInfo)
     mount_purchase_comparison(service, data, as_of=AS_OF, item_id_type=ItemId)
+    mount_purchase_category_comparison(service, data, as_of=AS_OF, item_id_type=ItemId)
     mount_cart_preview(service, data, as_of=AS_OF, item_id_type=ItemId)
     return service
 

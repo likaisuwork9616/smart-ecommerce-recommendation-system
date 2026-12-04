@@ -1222,7 +1222,7 @@ Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 
 .\.venv\Scripts\python.exe -m api.main --rebuilt-index --port 8000
 ```
 
-本機 HTTP 實測通過三種熱門榜、三種商品榜與共同加購補位對照，另核對未知商品的 404 和席數超界的 422。八月訪客回放和跨類時點比較需要舊研究保存包。[重建模式首頁](http://127.0.0.1:8000/) · [API 文件](http://127.0.0.1:8000/docs)
+本機 HTTP 實測通過三種熱門榜、三種商品榜與共同加購補位對照，另核對未知商品的 404 和席數超界的 422。八月訪客回放使用舊研究保存包。[重建模式首頁](http://127.0.0.1:8000/) · [API 文件](http://127.0.0.1:8000/docs)
 
 在乾淨的 Windows 複本，可用 Python 3.12 選取已下載的官方 ZIP，一次建立 `.venv`、安裝鎖定的推薦 API 與建置套件、建置索引並驗證推薦 API。已將 ZIP 放在預設路徑時，直接執行 `python -m scripts.setup_recommendations`。
 
@@ -1239,6 +1239,17 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 ```
 
 已在乾淨副本從 ZIP 重建並通過推薦 API 驗證。另將本機索引封成 62,613,748 位元組的 ZIP，在獨立目錄還原後再次通過三種熱門榜、三種商品榜和共同加購補位檢查。索引與備份保留於 Git 忽略的本機路徑。
+
+#### 重建跨類購買對照
+
+建好推薦索引後，執行下列指令即可重建商品類別歷史。重建模式會在購買頁提供「比較跨類購買補位」，支援八月 UTC 查詢時點、現行購買榜和同類熱門兩種基準。
+
+```powershell
+.\.venv\Scripts\python.exe -m api.rebuilt_categories --build
+.\.venv\Scripts\python.exe -m api.rebuilt_categories --check
+```
+
+本機以 738,925 筆類別版本重建，購買訓練圖的 8,957 件商品與 347 條跨類連結通過原訓練指紋核對。10 件熱門購買商品的 HTTP 實測共顯示 16 席跨類補位，並核對兩種基準、支持訪客數與時間邊界。[重建模式首頁](http://127.0.0.1:8000/?scenario=purchase)
 
 #### 購物車最近瀏覽對照
 

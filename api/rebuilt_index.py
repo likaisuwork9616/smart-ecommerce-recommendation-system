@@ -113,6 +113,10 @@ def browse_baskets(db):
             previous = clock
 
 
+def training_purchases(db):
+    return db.execute("SELECT v,x,i,t FROM qualified WHERE e='transaction' ORDER BY v,x,i,t").fetchall()
+
+
 def build_database(db, archive, root):
     from scripts import retailrocket_cooccurrence
 
@@ -147,8 +151,7 @@ def build_database(db, archive, root):
     print(f'Verified {len(views.counts):,} browse items and {len(browse.pairs):,} co-view pairs', flush=True)
 
     cart = build_model(activity_rows(db, 'train', START, END))
-    purchases = db.execute("SELECT v,x,i,t FROM qualified WHERE e='transaction' ORDER BY v,x,i,t").fetchall()
-    purchase_baskets, purchase_counts = build_baskets(purchases)
+    purchase_baskets, purchase_counts = build_baskets(training_purchases(db))
     neighbors, purchase_order, support = build_lists(purchase_baskets)
     if (cart.training != read_json(root / CART_REPORT)['training']
             or {**purchase_counts, **support} != read_json(root / PURCHASE_REPORT)['training']):

@@ -59,8 +59,8 @@ function loadCatalog() {
         el("item").setAttribute("list", "public-items");
         el("public-items").replaceChildren(...info.product_ids.map(id => new Option(id, id)));
       }
-      return {publicItems: publicDemo ? new Set(info.product_ids) : null, historicalLookup,
-        cartPreview: info.cart_preview === true};
+      return {publicItems: publicDemo ? new Set(info.product_ids) : null,
+        crossCategory: info.cross_category_lookup ?? historicalLookup, cartPreview: info.cart_preview === true};
     }).catch(error => { catalogRequest = null; throw error; });
   }
   return catalogRequest;
@@ -164,19 +164,19 @@ async function render(restoreFocus) {
   el("json-divider").hidden = false;
   el("message").textContent = "正在讀取本機榜單…";
   try {
-    const {publicItems, historicalLookup, cartPreview} = await loadCatalog();
+    const {publicItems, crossCategory, cartPreview} = await loadCatalog();
     if (activeRequest !== controller) return;
     if (!popular && !publicItems && !/^[0-9]{1,20}$/.test(item)) throw new Error("商品編號須為 1 至 20 碼數字。");
     if (!popular && publicItems && !publicItems.has(item)) throw new Error("此代號未收錄在公開商品卡中，請從熱門榜選取或輸入完整 pub- 代號。");
     const canCompare = !publicItems && !popular && mode === "purchase";
-    const comparing = canCompare && (compare === "coadd" || (compare === "cross-category" && historicalLookup)
+    const comparing = canCompare && (compare === "coadd" || (compare === "cross-category" && crossCategory)
       || (compare === "recent-views" && cartPreview)) && compare;
     const cross = comparing === "cross-category";
     const personal = comparing === "recent-views";
     if (canCompare) {
       el("compare-link").href = address(mode, item, comparing === "coadd" ? null : "coadd");
       el("compare-link").textContent = comparing === "coadd" ? "回到這件商品的原購買榜" : "比較共同加購補位";
-      el("cross-link").hidden = !historicalLookup;
+      el("cross-link").hidden = !crossCategory;
       el("cross-link").href = address(mode, item, cross ? null : "cross-category");
       el("cross-link").textContent = cross ? "回到這件商品的原購買榜" : "比較跨類購買補位";
       el("cross-clock").hidden = !cross;

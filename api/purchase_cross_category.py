@@ -46,21 +46,27 @@ class PurchaseCategoryModel:
 
     @classmethod
     def load(cls, root):
-        # Load the research dependencies only when a reader requests this optional comparison.
         from scripts import evaluate_purchase_baskets as purchase
+
+        uri = (root / DB).resolve().as_uri() + '?mode=ro&immutable=1'
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            baskets, _ = purchase.build_baskets(purchase.purchase_rows(db, 'train', window=WINDOWS['train']))
+        return cls.fit(root, uri, baskets)
+
+    @classmethod
+    def fit(cls, root, uri, baskets):
+        # Verify both the fitted category links and the complete published training snapshot.
         from scripts.evaluate_cold_product_categories import category_as_of
         from scripts.evaluate_purchase_category_to_item import OUTPUT, ROOT, fit_directions
         frozen = json.loads((root / OUTPUT.relative_to(ROOT)).read_bytes())['months']['2015-08']
         if frozen['training_utc_ms_start_inclusive_end_exclusive'] != list(WINDOWS['train']):
             raise ValueError('Expected the frozen pre-August training window')
-        uri = (root / DB).resolve().as_uri() + '?mode=ro&immutable=1'
         grouped = defaultdict(list)
         support = {}
         snapshot = sha256()
+        counts = Counter(item for _, _, items in baskets for item in items)
+        popular = sorted(counts, key=lambda item: (-counts[item], int(item)))
         with closing(sqlite3.connect(uri, uri=True)) as db:
-            baskets, _ = purchase.build_baskets(purchase.purchase_rows(db, 'train', window=WINDOWS['train']))
-            counts = Counter(item for _, _, items in baskets for item in items)
-            popular = sorted(counts, key=lambda item: (-counts[item], int(item)))
             categories = {item: category_as_of(db, item, FIRST_MS)[0] for item in popular}
         for item in popular:
             category = categories[item]
