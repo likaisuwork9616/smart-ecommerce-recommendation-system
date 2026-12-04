@@ -87,6 +87,28 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/manifest.json'
 
 摘要只列統計與對帳狀態。名冊與日結對上後，再驗每張訂單在核准時點取得的特徵版本、凍結分數與模型適用性。合成測試可用 `python -m unittest tests.test_check_daily_approval_handoff -q` 重跑，包含同筆數異 ID、未申報的零筆分區、跨日界、夏令時間與未入庫完成等情境。
 
+<a id="feature-version-reconciliation"></a>
+
+## 核對核准當時可用的特徵版本
+
+將[特徵版本檔案清單](feature_versions_manifest.template.json)複製為同一私有交接目錄的 `feature-versions.json`。它會重驗每日名冊，並把需連到的實體、特徵處理實際使用的版本及原歷史逐筆核對。四個 `*_ref` 欄填字典、區間語義、核准名冊到實體的對照及特徵取數紀錄的證據識別。原始值或值來源也隨交接留存，程式逐筆比對使用的版本鍵。
+
+| 資產 | 正規化欄位 |
+| --- | --- |
+| `dependencies` | 依版本化的特徵字典列出依賴。每個依賴填 `entity_type`、`min_entities`、`max_entities`。無固定上限用 `"many"`，允許零筆時才填下限 0。 |
+| `version-history.jsonl` | 每列含 `entity_type`、`entity_key`、`record_id`、`version_id`，及 `effective_from`／`effective_to` 和 `available_from`／`available_to`。`state` 用 `active` 或 `withdrawn`。來源證實是開放區間端點時填 `"open"`，未知端點保留空值。修訂後才得知的生效資訊，放在該修訂可用的區間。 |
+| `required-joins.jsonl` | 每個核准 `order_id` 一列；`joins` 將依賴名稱對到該單的實體鍵陣列。由已核對的 join 對照產出；源端允許且確認為零筆時用 `[]`。 |
+| `used-versions.jsonl` | 每個核准 `order_id` 一列，含原 `prediction_time`。`joins` 按依賴和實體鍵記 `[record_id, version_id]`，如 `{"seller_location":{"seller-key":["location-row","r2"]}}`。實際對到零筆用空物件。 |
+
+`t` 為每單的原核准時點。工具以 `effective_from ≤ t < effective_to` 找到有效版本，再要求 `available_from < t ≤ available_to`。這表示只採用嚴格早於 `t` 已知的修訂。若新修訂剛好在 `t` 可用，前一修訂仍須按其生效區間核對；若修訂提前公告，須等實際生效後才可用。兩個版本同時有效且可查時停止驗收。
+
+```powershell
+$manifest = '.runtime/data_handoffs/<handoff_id>/feature-versions.json'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_feature_versions --manifest $manifest
+```
+
+回傳碼沿用日結入口。`versions_verified` 涵蓋交付的依賴、每單核准時點與版本鍵，仍需覆核依賴白名單和時鐘真實性。歷史事件回溯完整性、凍結分數交付與模型適用性仍各自待驗。15 項合成檢查可用 `python -m unittest tests.test_check_daily_feature_versions -q` 重跑。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

@@ -1,0 +1,14 @@
+{
+  "schema": "daily_feature_versions_v1",
+  "feature_dictionary_ref": null,
+  "interval_semantics_ref": null,
+  "join_mapping_ref": null,
+  "feature_usage_ref": null,
+  "dependencies": null,
+  "files": {
+    "approval_manifest": {"file": "manifest.json", "sha256": null},
+    "version_history": {"file": "version-history.jsonl", "sha256": null},
+    "required_joins": {"file": "required-joins.jsonl", "sha256": null},
+    "used_versions": {"file": "used-versions.jsonl", "sha256": null}
+  }
+}

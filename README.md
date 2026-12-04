@@ -1170,7 +1170,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 八月 166,897 筆開發查詢完成獨立驗算，K1 比 C1 淨多命中 47,620 次。可在首頁直接查看兩者成效與限制。[八月驗算紀錄](docs/STAGE12_K1_AUGUST_READBACK_20261119.md) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 已備妥核准流水與上下游日結對帳入口，21 項合成檢查通過。待完整名冊、資料首次可查時間、歷史版本及上游日結證據交付，再驗證提醒的適用性。[欄位與執行方式](docs/templates/daily_data_handoff/README.md#approval-reconciliation) · [來源缺口](docs/PROJECT_PROGRESS.md#daily10-source-check) |
+| 每日 10% 延遲提醒 | 已備妥核准日結對帳與核准當時的特徵版本核對，兩個入口共 36 項合成檢查通過。仍待完整名冊、原始時間、歷史版本及日結證據交付。[核准日結對帳](docs/templates/daily_data_handoff/README.md#approval-reconciliation) · [特徵版本核對](docs/templates/daily_data_handoff/README.md#feature-version-reconciliation) · [來源缺口](docs/PROJECT_PROGRESS.md#daily10-source-check) |
 
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 

@@ -98,6 +98,22 @@ def file_descriptor(root, descriptor, label, suffix):
     return path, digest
 
 
+def packet_records(path, expected_digest, label):
+    digest = sha256()
+    try:
+        with path.open("rb") as stream:
+            for line_number, raw in enumerate(stream, 1):
+                digest.update(raw)
+                where = f"{label} row {line_number}"
+                yield where, parse_object(raw, where)
+    except FileNotFoundError:
+        raise PendingData(f"Missing file for {label}") from None
+    except OSError:
+        raise HandoffError(f"Cannot read file for {label}") from None
+    if digest.hexdigest() != expected_digest:
+        raise HandoffError(f"SHA-256 mismatch in {label}")
+
+
 @dataclass(frozen=True)
 class ApprovalDay:
     date: date
@@ -165,38 +181,26 @@ def read_approvals(path, expected_digest, label, expected_partitions, day):
     order_clocks = {}
     events = Counter()
     eligible = Counter()
-    digest = sha256()
-    try:
-        with path.open("rb") as stream:
-            for line_number, raw in enumerate(stream, 1):
-                digest.update(raw)
-                where = f"{label} row {line_number}"
-                row = parse_object(raw, where)
-                partition, order, event, revision, disposition = (
-                    field(row, name, where, str) for name in
-                    ("partition", "order_id", "approval_event_id", "approval_revision", "disposition")
-                )
-                when = timestamp(row, "occurred_at", where)
-                key = event, revision
-                if key in ledger:
-                    raise HandoffError(f"Duplicate event revision in {where}")
-                if partition not in expected_partitions or not day.start <= when < day.end:
-                    raise HandoffError(f"Undeclared partition or approval outside the day in {where}")
-                if disposition not in DISPOSITIONS:
-                    raise HandoffError(f"Unrecognized approval disposition in {where}")
-                if disposition == "eligible":
-                    if order in order_clocks:
-                        raise HandoffError(f"Multiple eligible approvals for the same order in {where}")
-                    order_clocks[order] = when
-                    eligible[partition] += 1
-                events[partition] += 1
-                ledger[key] = Approval(partition, order, when, disposition)
-    except FileNotFoundError:
-        raise PendingData(f"Missing file for {label}") from None
-    except OSError:
-        raise HandoffError(f"Cannot read file for {label}") from None
-    if digest.hexdigest() != expected_digest:
-        raise HandoffError(f"SHA-256 mismatch in {label}")
+    for where, row in packet_records(path, expected_digest, label):
+        partition, order, event, revision, disposition = (
+            field(row, name, where, str) for name in
+            ("partition", "order_id", "approval_event_id", "approval_revision", "disposition")
+        )
+        when = timestamp(row, "occurred_at", where)
+        key = event, revision
+        if key in ledger:
+            raise HandoffError(f"Duplicate event revision in {where}")
+        if partition not in expected_partitions or not day.start <= when < day.end:
+            raise HandoffError(f"Undeclared partition or approval outside the day in {where}")
+        if disposition not in DISPOSITIONS:
+            raise HandoffError(f"Unrecognized approval disposition in {where}")
+        if disposition == "eligible":
+            if order in order_clocks:
+                raise HandoffError(f"Multiple eligible approvals for the same order in {where}")
+            order_clocks[order] = when
+            eligible[partition] += 1
+        events[partition] += 1
+        ledger[key] = Approval(partition, order, when, disposition)
     if any(counts[1:] != (events[name], eligible[name]) for name, counts in expected_partitions.items()):
         raise HandoffError(f"Partition counts differ from the ledger in {label}")
     return ledger, order_clocks
@@ -209,9 +213,9 @@ class ReconciledDay:
     summary: dict
 
 
-def reconcile(manifest_path):
+def reconcile(manifest_path, *, expected_digest=None):
     manifest_path = manifest_path.resolve()
-    manifest = read_object(manifest_path, "manifest")
+    manifest = read_object(manifest_path, "manifest", expected_digest)
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized approval handoff schema")
     source = field(manifest, "source", "manifest", dict)
@@ -275,13 +279,10 @@ def reconcile(manifest_path):
     })
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
-    args = parser.parse_args()
+def report_cli(check, manifest):
     exit_code = 0
     try:
-        report = reconcile(args.manifest).summary
+        report = check(manifest)
     except PendingData as error:
         exit_code, report = 2, {"status": "pending_data", "reason": str(error)}
     except HandoffError as error:
@@ -290,6 +291,13 @@ def main():
         exit_code, report = 1, {"status": "mismatch", "reason": "Cannot resolve the handoff manifest"}
     print(json.dumps(report, indent=2))
     return exit_code
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    args = parser.parse_args()
+    return report_cli(lambda path: reconcile(path).summary, args.manifest)
 
 
 if __name__ == "__main__":
