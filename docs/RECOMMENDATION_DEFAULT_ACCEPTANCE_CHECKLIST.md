@@ -170,7 +170,7 @@ $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
 & .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --manifest $packet --approval-ref $approvalRef
 ```
 
-收到新來源後，仍應查核名冊完整性、來源交易分組、授權範圍及商品對照。入口保留相同的封存日期檢查，正式名冊尚未送入。瀏覽 K1 比較使用[成對計分入口](#paired-scorer)。
+收到新來源後，仍應查核名冊完整性、來源交易分組、授權範圍及商品對照。入口保留相同的封存日期檢查，正式名冊尚未送入。瀏覽可走[瀏覽名冊產榜入口](#browse-roster-scorer)。
 
 <a id="basket-august-rebuild"></a>
 
@@ -196,3 +196,24 @@ $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
 ### 重跑八月瀏覽的成對比較
 
 備妥[本機訓練索引](../README.md#從-retailrocket-原始資料重建本機推薦索引)與上節的瀏覽名冊後，執行 `python -m scripts.verify_rebuilt_browse_august`。已實測逐筆重算全部 166,897 組 K1 與 C1 留一席的前十名。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。覆蓋、命中名次、訪客成對抽樣區間及採用門檻的開發判定均與已發布的報告相符。另取 33 個固定位置，用密集矩陣核對 K1 的完整預測、用 SQLite 獨立核對 C1 的前十名。正式計分 0 筆，九月保留窗繼續封存。[八月已發布結果](../reports/mainline/recommendation_default_paired_august_20261123.json)
+
+<a id="browse-roster-scorer"></a>
+
+## 直接從獨立瀏覽名冊產榜並計分
+
+備妥上述兩份本機索引後，在 Git 忽略的私有目錄準備下列檔案。工具從凍結訓練資料重建 K1 與 C1，依每筆完整的瀏覽前綴算出最近合格商品，套用原本 C1 留一席的基準後計分。
+
+| 檔案 | 必備內容 |
+| --- | --- |
+| `manifest.json` | 沿用[成對計分清單](#paired-scorer)的角色、來源、授權、UTC 時窗、訓練 commit 及兩個分母。`schema` 填 `recommendation_default_browse_roster_v1`，`scenario` 填 `browse`。`roster`、`history` 和 `catalog_extension` 各填 `file` 與 `sha256`。正式名冊另填商品對照 `item_mapping_ref`、原瀏覽 `history_export_ref` 與首次瀏覽 `first_view_export_ref` 的證據識別。 |
+| `roster.jsonl` | 同[成對名冊](#paired-scorer)的 `key`、`query_ms`、`through_ms`、`targets`。每筆需有同 session 的下一個瀏覽目標，查詢也須符合 30 分鐘成熟邊界。 |
+| `history.jsonl` | 和名冊同序，每列含相同 `key` 和 `baskets`。每個 basket 為 `[UTC 毫秒, [商品 ID, ...]]`，依時間升序列完整 session 開始到查詢當下的紀錄。 |
+| `catalog-extension.jsonl` | 每列為 `[商品 ID, 首次瀏覽 UTC 毫秒]`，補入保留期結束後的新商品證據。既有商品沿用凍結目錄的首次瀏覽時間。沒有新商品時提供空檔及其 SHA-256。 |
+
+```powershell
+$packet = Read-Host '輸入已核准的瀏覽 manifest.json 路徑'
+$approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --manifest $packet --approval-ref $approvalRef
+```
+
+兩筆合成查詢已用本機重建訓練資料跑完兩榜。10 項合成檢查涵蓋時窗、完整前綴、原首次瀏覽證據與成熟邊界。工具會擋下保留期的事件、查詢後的瀏覽和覆寫既有首次瀏覽時間的目錄。正式資料仍需由來源負責者覆核名冊、對照及授權。

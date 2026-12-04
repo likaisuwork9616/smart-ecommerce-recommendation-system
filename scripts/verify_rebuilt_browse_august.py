@@ -37,7 +37,7 @@ class BrowseRankers:
                 [[int(item), origin] for item, origin in baseline])
 
 
-def load_rankers(db, k1_fit_id, root=ROOT):
+def load_rankers(db, k1_fit_id, root=ROOT, *, catalog_extension=None):
     local = root / rebuilt_index.DIRECTORY
     receipt = rebuilt_index.manifest(root, local)
     with rebuilt_index.connect_readonly(local / "index.sqlite") as index:
@@ -50,6 +50,9 @@ def load_rankers(db, k1_fit_id, root=ROOT):
     require(c1_fit_id == receipt["verification"]["browse_fit_id"] == published["fit_id"], "Rebuilt C1 identity differs")
     first = dict(db.execute("SELECT item,first_view_ms FROM catalog"))
     require(first and max(first.values()) < AUGUST[1], "Browse catalog crosses the validation boundary")
+    if catalog_extension:
+        require(not first.keys() & catalog_extension.keys(), "Catalog extension tries to replace an established first view")
+        first.update(catalog_extension)
     catalog = Catalog((str(item), when) for item, when in first.items())
     cooccurrence = Ranker(Cooccurrence(support, pairs, c1_fit_id, published), popularity, catalog)
     sessions = [(v, start, tuple(json.loads(items))) for v, start, items in db.execute(
