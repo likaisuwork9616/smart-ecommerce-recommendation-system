@@ -2,10 +2,11 @@ import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from api.main import AS_OF, Catalog, create_app
+from api.main import AS_OF, Catalog, create_app, create_rebuilt_app
 from scripts.c1_demo_model import SUPPORT
 from scripts.evaluate_cart_recommendations import ROOT
 from scripts.export_home_popularity import CASES, OUTPUT as POPULAR_SNAPSHOT
@@ -14,6 +15,9 @@ from tests.http_fixture import local_server, request
 
 
 class BrowseFixture:
+    def __len__(self):
+        return 1
+
     def search(self, item, limit):
         return [{'item_id': '123'}] if '123'.startswith(item) else []
 
@@ -33,6 +37,20 @@ class BasketFixture:
 
 
 class LocalApiTests(unittest.TestCase):
+    def test_rebuilt_mode_serves_the_training_catalog_and_cached_rankings(self):
+        index = SimpleNamespace(browse=BrowseFixture(), baskets=BasketFixture(),
+                                popularity={mode: [('123', 70)] for mode in ('browse', 'cart', 'purchase')})
+        with (patch('api.main.load_rebuilt_index', return_value=index) as load,
+              local_server(create_rebuilt_app()) as port):
+            status, info = request(port, '/api/catalog-info')
+            self.assertEqual((status, info['product_count'], info['historical_lookup']), (200, 1, False))
+            for route in ('also-viewed', 'also-added', 'also-bought'):
+                status, data = request(port, f'/api/recommendations/{route}/123?top_k=2')
+                self.assertEqual((status, len(data['recommendations'])), (200, 2))
+            self.assertEqual(request(port, '/api/popular-products?scenario=purchase')[0], 200)
+            self.assertEqual(request(port, '/api/recommendations/also-viewed/999')[0], 404)
+            load.assert_called_once()
+
     def test_rankings_validation_openapi_and_catalog_boundaries_over_http(self):
         fake_popular = {s: [('123', 70), ('456', 29)] for s in ('browse', 'cart', 'purchase')}
         with (TemporaryDirectory() as empty_root,

@@ -38,12 +38,12 @@ class CatalogInfo(BaseModel):
     description: str
 
 
-def create_service(data, *, as_of, title, description, item_id_type):
+def create_service(data, *, as_of, title, description, item_id_type, catalog_info_model=CatalogInfo):
     service = FastAPI(title=title, version='1.0.0', description=description)
     unavailable = {503: {'model': ErrorDetail, 'description': '推薦資料無法載入'}}
     product_errors = {404: {'model': ErrorDetail, 'description': '目前目錄中找不到該商品'}, **unavailable}
 
-    @service.get('/api/catalog-info', response_model=CatalogInfo, summary='商品代號種類與查詢範圍')
+    @service.get('/api/catalog-info', response_model=catalog_info_model, summary='商品代號種類與查詢範圍')
     def catalog_info():
         return data.info()
 

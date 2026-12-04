@@ -10,7 +10,8 @@ from fastapi import HTTPException, Path as ApiPath
 
 from api.purchase_comparison import mount_purchase_comparison
 from api.purchase_cross_category import PurchaseCategoryModel, mount_purchase_category_comparison
-from api.routes import create_service
+from api.rebuilt_index import load as load_rebuilt_index
+from api.routes import CatalogInfo, create_service
 from api.serving_cache import load_if_prepared
 from api.visitor_explorer import mount_visitor_explorer
 from api.visitor_history import mount_visitor_history
@@ -23,6 +24,7 @@ from scripts.export_home_popularity import verified_rankings
 AS_OF = datetime.fromtimestamp(WINDOWS['train'][1] / 1000, UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
 ItemId = Annotated[str, ApiPath(pattern=r'^[0-9]+$', description='訓練資料中的匿名數字商品 ID')]
 DESCRIPTION = '本機訓練模式。使用 2015 年 8 月 1 日 UTC 前的訓練資料。請輸入資料集的匿名數字商品 ID。'
+REBUILT_DESCRIPTION = '本機重建模式。使用 2015 年 8 月 1 日 UTC 前的訓練資料，可查瀏覽、加購和購買推薦。'
 
 
 class Catalog:
@@ -94,6 +96,30 @@ def create_app(catalog=None):
     return service
 
 
+class RebuiltCatalogInfo(CatalogInfo):
+    historical_lookup: bool
+
+
+class RebuiltCatalog(Catalog):
+    def info(self):
+        return {**super().info(), 'product_count': len(self.browse_model()), 'historical_lookup': False,
+                'description': REBUILT_DESCRIPTION}
+
+    def _prepared(self):
+        return self._get('rebuilt', load_rebuilt_index)
+
+    def browse_model(self):
+        return self._prepared().browse
+
+
+def create_rebuilt_app(catalog=None):
+    data = catalog if catalog is not None else RebuiltCatalog()
+    service = create_service(data, as_of=AS_OF, title='本機商品推薦 API', description=REBUILT_DESCRIPTION,
+                             item_id_type=ItemId, catalog_info_model=RebuiltCatalogInfo)
+    mount_purchase_comparison(service, data, as_of=AS_OF, item_id_type=ItemId)
+    return service
+
+
 app = create_app()
 
 
@@ -102,7 +128,12 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8000)
-    parser.add_argument('--no-prepared-index', action='store_true', help='Use the original loaders even if the private artifact is installed.')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--no-prepared-index', action='store_true', help='Use the original loaders even if the private artifact is installed.')
+    mode.add_argument('--rebuilt-index', action='store_true', help='Serve the index built directly from the Retailrocket training archive.')
     args = parser.parse_args()
-    service = create_app(Catalog(use_prepared=False)) if args.no_prepared_index else app
+    if args.rebuilt_index:
+        service = create_rebuilt_app()
+    else:
+        service = create_app(Catalog(use_prepared=False)) if args.no_prepared_index else app
     uvicorn.run(service, host='127.0.0.1', port=args.port)

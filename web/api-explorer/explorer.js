@@ -18,7 +18,8 @@ function loadCatalog() {
       if (!response.ok) throw new Error("無法讀取目前資料模式，請重新整理。");
       const info = await response.json();
       const publicDemo = info.mode === "public_demo";
-      el("visitor-link").hidden = publicDemo;
+      const historicalLookup = !publicDemo && info.historical_lookup !== false;
+      el("visitor-link").hidden = !historicalLookup;
       el("catalog-description").textContent = publicDemo
         ? `公開作品集模式 · ${info.product_count} 張商品卡。使用 pub- 展示代號，有連結的商品可繼續點入。`
         : info.description;
@@ -30,7 +31,7 @@ function loadCatalog() {
         el("item").setAttribute("list", "public-items");
         el("public-items").replaceChildren(...info.product_ids.map(id => new Option(id, id)));
       }
-      return publicDemo ? new Set(info.product_ids) : null;
+      return {publicItems: publicDemo ? new Set(info.product_ids) : null, historicalLookup};
     }).catch(error => { catalogRequest = null; throw error; });
   }
   return catalogRequest;
@@ -129,16 +130,17 @@ async function render(restoreFocus) {
   el("json-link").href = endpoint;
   el("message").textContent = "正在讀取本機榜單…";
   try {
-    const publicItems = await loadCatalog();
+    const {publicItems, historicalLookup} = await loadCatalog();
     if (activeRequest !== controller) return;
     if (!popular && !publicItems && !/^[0-9]{1,20}$/.test(item)) throw new Error("商品編號須為 1 至 20 碼數字。");
     if (!popular && publicItems && !publicItems.has(item)) throw new Error("此代號未收錄在公開商品卡中，請從熱門榜選取或輸入完整 pub- 代號。");
     const canCompare = !publicItems && !popular && mode === "purchase";
-    const comparing = canCompare && compare;
+    const comparing = canCompare && (compare === "coadd" || historicalLookup) && compare;
     const cross = comparing === "cross-category";
     if (canCompare) {
       el("compare-link").href = address(mode, item, comparing === "coadd" ? null : "coadd");
       el("compare-link").textContent = comparing === "coadd" ? "回到這件商品的原購買榜" : "比較共同加購補位";
+      el("cross-link").hidden = !historicalLookup;
       el("cross-link").href = address(mode, item, cross ? null : "cross-category");
       el("cross-link").textContent = cross ? "回到這件商品的原購買榜" : "比較跨類購買補位";
       el("cross-clock").hidden = !cross;
