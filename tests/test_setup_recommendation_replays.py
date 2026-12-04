@@ -1,0 +1,49 @@
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from scripts import setup_recommendations as setup
+
+
+class TestRecommendationSetup(unittest.TestCase):
+    def setup_calls(self, *args):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / setup.ARCHIVE
+            source.parent.mkdir(parents=True)
+            source.touch()
+            python = root / ".venv/Scripts/python.exe"
+            python.parent.mkdir(parents=True)
+            python.touch()
+            with (patch.object(setup, "ROOT", root), patch.object(setup, "run") as run,
+                  patch.object(sys, "argv", ["setup_recommendations", *args]),
+                  patch.object(sys, "platform", "win32"), patch.object(sys, "version_info", (3, 12))):
+                setup.main()
+            return [record.args[1:] for record in run.call_args_list]
+
+    def test_default_still_builds_product_rankings_directly(self):
+        calls = self.setup_calls()
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(calls[-2:], [('-m', 'api.rebuilt_index', '--build'), ('-m', 'scripts.verify_rebuilt_recommendation_api')])
+
+    def test_replay_option_builds_history_before_renderable_cases(self):
+        self.assertEqual(self.setup_calls("--with-replays")[-5:], [
+            ('-B', '-m', 'api.rebuilt_visitors', '--build'),
+            ('-B', '-m', 'scripts.rebuild_browse_acceptance_inputs'),
+            ('-B', '-m', 'scripts.rebuild_browse_replays'),
+            ('-B', '-m', 'scripts.rebuild_basket_replays'),
+            ('-B', '-m', 'scripts.rebuild_k1_replay'),
+        ])
+
+    def test_bootstrap_is_available_before_site_packages_are_installed(self):
+        help_result = subprocess.run([sys.executable, '-S', '-B', '-m', 'scripts.setup_recommendations', '--help'],
+                                     capture_output=True, text=True, check=False)
+        self.assertEqual(help_result.returncode, 0, help_result.stderr)
+        self.assertIn('--with-replays', help_result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

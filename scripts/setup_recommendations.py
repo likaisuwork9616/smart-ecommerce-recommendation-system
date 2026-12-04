@@ -35,6 +35,7 @@ def run(python, *args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--archive', type=Path, help='Copy the official Retailrocket v2 ZIP into a clean checkout')
+    parser.add_argument('--with-replays', action='store_true', help='Also rebuild the local August development replay files.')
     args = parser.parse_args()
     if sys.platform != 'win32' or sys.version_info[:2] != (3, 12):
         parser.error('Run with Windows Python 3.12 for the pinned project environment.')
@@ -51,6 +52,10 @@ def main():
     run(python, '-m', 'pip', 'check')
     run(python, '-m', 'api.rebuilt_index', '--build')
     run(python, '-m', 'scripts.verify_rebuilt_recommendation_api')
+    if args.with_replays:
+        run(python, '-B', '-m', 'api.rebuilt_visitors', '--build')
+        for module in ('rebuild_browse_acceptance_inputs', 'rebuild_browse_replays', 'rebuild_basket_replays', 'rebuild_k1_replay'):
+            run(python, '-B', '-m', f'scripts.{module}')
 
 
 if __name__ == '__main__':

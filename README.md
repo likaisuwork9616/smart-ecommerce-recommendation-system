@@ -1242,6 +1242,13 @@ Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 
 python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip'
 ```
 
+想連同八月的 16 筆展示案例一起重建，可加上 `--with-replays`。這個選項會先確認 `.venv`、訓練索引和商品 API，再建立訪客瀏覽歷史、八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。已在 Windows 以 Python 3.12 執行完整入口，套件相依性、商品 API 與回放建置皆通過。
+
+```powershell
+python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip' --with-replays
+.\.venv\Scripts\python.exe -B -m scripts.serve_c1_demo --rebuilt-index --port 8766
+```
+
 以下指令可在原本機環境建立索引備份，並在另一份有 `.venv` 的專案副本還原。還原入口會核對 ZIP 成員和 SHA-256，目標索引目錄須為空位。
 
 ```powershell
