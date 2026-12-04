@@ -177,3 +177,16 @@ $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
 ### 用原始事件重跑八月加購與購買
 
 備妥官方 Retailrocket v2 ZIP 及本機訓練索引，直接執行 `python -m scripts.verify_rebuilt_basket_august`。工具從 ZIP 載入 553,237 筆八月去重事件。加購核對 14,725 筆覆蓋查詢及 4,266 筆可評查詢，購買核對 4,613 筆與 1,477 筆。兩個場景的查詢、目標、原榜指紋與彙總都和[已發布的八月報告](../reports/mainline/recommendation_default_paired_august_20261123.json)相同，包括逐名次命中與訪客抽樣區間。八月屬開發驗證，正式計分 0 筆，九月繼續封存。
+
+<a id="browse-acceptance-inputs"></a>
+
+## 從已驗證的原始事件重建瀏覽名冊與 K1 訓練段落
+
+從專案根目錄執行以下命令。第一步從 Retailrocket v2 ZIP 重建瀏覽歷史，第二步沿用暖身期到八月的原 session 邊界重建 K1 訓練段落與開發名冊。產物保存在 Git 忽略的 `.runtime/browse-acceptance-v1/`，再執行會核對該產物及其 SHA-256。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m api.rebuilt_visitors --build
+& .\.venv\Scripts\python.exe -B -m scripts.rebuild_browse_acceptance_inputs
+```
+
+本機已重建 1,180,256 個訓練 session、1,587,436 筆不同 session 與商品的關聯，K1 訓練身分與[原驗算報告](../reports/stage12/k1_august_readback_20261119.json)一致。八月的 166,897 筆查詢依原序核對名冊指紋，對應 62,235 位訪客、166,952 個目標商品出現次數。這個入口只還原訓練與八月查詢資料；正式計分 0 筆。
