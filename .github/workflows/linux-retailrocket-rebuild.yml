@@ -33,17 +33,41 @@ jobs:
             --output .runtime/retailrocket-v2.zip
       - name: 核對原始指紋並重建完整展示
         run: python -B -m scripts.setup_recommendations --archive .runtime/retailrocket-v2.zip --with-replays
-      - name: 啟動並驗證本機雙服務
+      - name: 在無原始資料的複本還原備份
         run: |
-          ./.venv/bin/python -B -m api.main --rebuilt-index --port 8000 > .runtime/rebuilt-api.log 2>&1 &
-          api_pid=$!
-          ./.venv/bin/python -B -m scripts.serve_c1_demo --rebuilt-index --port 8766 > .runtime/rebuilt-replay.log 2>&1 &
-          replay_pid=$!
-          trap 'kill "$api_pid" "$replay_pid" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
-            --max-time 15 http://127.0.0.1:8000/openapi.json > /dev/null
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
-            --max-time 15 http://127.0.0.1:8766/api/replay > /dev/null
-          ./.venv/bin/python -B -m scripts.verify_rebuilt_recommendation_api \
-            --api-url http://127.0.0.1:8000 --replay-url http://127.0.0.1:8766 \
-            --with-categories --with-visitor --json
+          archives="$GITHUB_WORKSPACE/.runtime/backups"
+          restored="$RUNNER_TEMP/retailrocket-restored"
+          ./.venv/bin/python -B -m api.rebuilt_index --backup "$archives/index.zip"
+          ./.venv/bin/python -B -m scripts.backup_recommendation_replays --backup "$archives/replays.zip"
+          ./.venv/bin/python -B -m scripts.backup_recommendation_replays --check-pair "$archives/index.zip" "$archives/replays.zip"
+          git clone --local --quiet "$GITHUB_WORKSPACE" "$restored"
+          cd "$restored"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e .runtime
+          python -B -m scripts.setup_recommendations --restore-backups "$archives/index.zip" "$archives/replays.zip"
+          test ! -e data/raw/retailrocket/ecommerce-dataset-v2.zip
+      - name: 比對重建與還原後雙服務的 HTTP 結果
+        run: |
+          verify_http() (
+            cd "$1"
+            ./.venv/bin/python -B -m api.main --rebuilt-index --port 8000 > .runtime/rebuilt-api.log 2>&1 &
+            api_pid=$!
+            ./.venv/bin/python -B -m scripts.serve_c1_demo --rebuilt-index --port 8766 > .runtime/rebuilt-replay.log 2>&1 &
+            replay_pid=$!
+            cleanup() {
+              kill "$api_pid" "$replay_pid" 2>/dev/null || true
+              wait "$api_pid" "$replay_pid" 2>/dev/null || true
+            }
+            trap cleanup EXIT
+            curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
+              --max-time 15 http://127.0.0.1:8000/openapi.json > /dev/null
+            curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
+              --max-time 15 http://127.0.0.1:8766/api/replay > /dev/null
+            ./.venv/bin/python -B -m scripts.verify_rebuilt_recommendation_api \
+              --api-url http://127.0.0.1:8000 --replay-url http://127.0.0.1:8766 \
+              --with-categories --with-visitor --json
+          )
+          verify_http "$GITHUB_WORKSPACE" > .runtime/rebuilt-http.json
+          verify_http "$RUNNER_TEMP/retailrocket-restored" > .runtime/restored-http.json
+          cmp .runtime/rebuilt-http.json .runtime/restored-http.json
+          cat .runtime/restored-http.json
