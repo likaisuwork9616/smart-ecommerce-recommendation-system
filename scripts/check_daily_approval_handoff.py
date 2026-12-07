@@ -13,7 +13,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 SCHEMA = "daily_approval_handoff_v1"
-FILES = ("upstream_close", "local_ingestion", "upstream_approvals", "local_approvals")
+RECEIPTS = ("upstream_close", "local_ingestion")
+FILES = {"upstream_close": ".json", "local_ingestion": ".json",
+         "upstream_approvals": ".jsonl", "local_approvals": ".jsonl"}
 SOURCE_FIELDS = ("system", "scope", "schema_version", "snapshot", "eligibility_rule", "identity_mapping")
 DISPOSITIONS = ("eligible", "ineligible", "superseded", "quarantined")
 STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:[0-5]\d)", re.ASCII)
@@ -233,14 +235,14 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
     files = field(manifest, "files", "manifest", dict)
     descriptors = {
         label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
-        for label, suffix in zip(FILES, (".json", ".json", ".jsonl", ".jsonl"), strict=True)
+        for label, suffix in FILES.items()
     }
     if len({path for path, _ in descriptors.values()} | {manifest_path}) != len(FILES) + 1:
         raise HandoffError("Each handoff role must have a separate file")
     upstream, local = (
-        read_object(descriptors[label][0], label, descriptors[label][1]) for label in FILES[:2]
+        read_object(descriptors[label][0], label, descriptors[label][1]) for label in RECEIPTS
     )
-    for label, record in zip(FILES[:2], (upstream, local), strict=True):
+    for label, record in zip(RECEIPTS, (upstream, local), strict=True):
         if (field(record, "day", label, dict) != day_record
                 or field(record, "source", label, dict) != source):
             raise HandoffError(f"Source, day, batch or revision metadata differs in {label}")

@@ -14,6 +14,7 @@ from scripts.delay_daily_delivery_acceptance import SEEDS, VERSIONS, VERSION_SOU
 
 
 SCHEMA = "daily_frozen_score_delivery_v1"
+FILES = {"approval_manifest": ".json", "frozen_scores": ".jsonl"}
 RUNS = tuple((version, seed) for version in VERSIONS for seed in SEEDS)
 
 
@@ -108,12 +109,14 @@ def check_delivery(manifest_path, *, expected_digest=None):
     check_saved_ranks = field(manifest, "check_saved_ranks", "manifest", bool)
     models = expected_models(field(manifest, "runs", "manifest", list))
     files = field(manifest, "files", "manifest", dict)
-    roster_file, roster_digest = file_descriptor(manifest_path.parent, field(files, "approval_manifest", "files", dict),
-                                               "approval_manifest", ".json")
-    score_file = file_descriptor(manifest_path.parent, field(files, "frozen_scores", "files", dict),
-                                 "frozen_scores", ".jsonl")
+    descriptors = {
+        label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
+        for label, suffix in FILES.items()
+    }
+    roster_file, roster_digest = descriptors["approval_manifest"]
     approved = reconcile(roster_file, expected_digest=roster_digest)
-    scores = read_scores(packet_records(*score_file, "frozen_scores"), approved.order_clocks, models, check_saved_ranks)
+    scores = read_scores(packet_records(*descriptors["frozen_scores"], "frozen_scores"),
+                         approved.order_clocks, models, check_saved_ranks)
     runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks)
     count = len(approved.order_clocks)
     return {

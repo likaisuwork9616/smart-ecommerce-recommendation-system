@@ -1174,6 +1174,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 每日交接可用 `--date YYYY-MM-DD` 指定預期的業務日。日期不同便停止名冊檢查，成功對帳的摘要會附上業務日、時區、UTC 日界與名冊清單的 SHA-256。本輪 92 項每日提醒相關測試全數通過，含交接完整但日期錯誤的案例。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-check)
 
+收件時可先用 `python -m scripts.check_daily_handoff --directory <交接目錄> --inventory`。盤點會同時列出四份清單與各自缺少的佐證，即使核准名冊還沒到，也能追其他缺件。加入盤點後，95 項每日提醒相關測試全數通過。[缺件盤點方式](docs/templates/daily_data_handoff/README.md#handoff-inventory)
+
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 
 ## 開啟商品推薦網頁

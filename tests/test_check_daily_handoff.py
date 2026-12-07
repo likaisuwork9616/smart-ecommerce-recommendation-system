@@ -9,7 +9,7 @@ import unittest
 
 from scripts.check_daily_feature_versions import SCHEMA as FEATURE_SCHEMA
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
-from scripts.check_daily_handoff import check_handoff
+from scripts.check_daily_handoff import check_handoff, inventory_handoff
 from scripts.check_daily_historical_events import SCHEMA as EVENT_SCHEMA
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from tests.test_check_daily_approval_handoff import ApprovalPacket
@@ -61,6 +61,42 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(result["status"], "pending_data")
         self.assertEqual(result["checks"]["approval_roster"]["status"], "pending_data")
         self.assertEqual(result["checks"]["frozen_score_delivery"]["status"], "not_run")
+
+    def test_inventory_lists_missing_evidence_even_when_the_roster_is_absent(self):
+        self.write_complete_zero_day()
+        for path in (self.approval.path, self.score, self.folder / "required_joins.jsonl"):
+            path.unlink()
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder), "--inventory"]
+        process = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(process.returncode, 2, process.stderr)
+        result = json.loads(process.stdout)
+        self.assertEqual(result["status"], "pending_data")
+        manifests = result["manifests"]
+        self.assertEqual(manifests["manifest.json"]["status"], "pending_data")
+        self.assertEqual(manifests["score-delivery.json"]["status"], "pending_data")
+        feature = manifests["feature-versions.json"]["files"]
+        self.assertEqual(feature["approval_manifest"]["status"], "pending_data")
+        self.assertEqual(feature["required_joins"]["status"], "pending_data")
+        self.assertEqual(feature["used_versions"]["status"], "present")
+        self.assertEqual(manifests["event-usage.json"]["files"]["used_events"]["status"], "present")
+
+    def test_inventory_retains_invalid_file_types_alongside_missing_evidence(self):
+        self.write_complete_zero_day()
+        path = self.folder / "required_joins.jsonl"
+        path.unlink()
+        path.mkdir()
+        self.event.unlink()
+        result = inventory_handoff(self.folder)
+        self.assertEqual(result["status"], "mismatch")
+        manifests = result["manifests"]
+        self.assertEqual(manifests["event-usage.json"]["status"], "pending_data")
+        self.assertEqual(manifests["feature-versions.json"]["files"]["required_joins"]["status"], "mismatch")
+
+    def test_inventory_success_still_requires_the_digest_checks(self):
+        self.write_complete_zero_day()
+        (self.folder / "used_events.jsonl").write_bytes(b"\n")
+        self.assertEqual(inventory_handoff(self.folder)["status"], "inventory_complete")
+        self.assertEqual(check_handoff(self.folder)["checks"]["historical_event_usage"]["status"], "mismatch")
 
     def test_zero_orders_require_explicit_receipts_and_can_complete_checks(self):
         self.write_complete_zero_day()
