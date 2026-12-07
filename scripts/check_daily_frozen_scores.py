@@ -8,7 +8,7 @@ import re
 
 from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, field, file_descriptor, packet_records, read_object,
-    reconcile, report_cli, timestamp,
+    reconcile_reference, report_cli, timestamp,
 )
 from scripts.delay_daily_delivery_acceptance import SEEDS, VERSIONS, VERSION_SOURCE
 
@@ -99,7 +99,7 @@ def verify_ranking(scores, order_clocks, *, check_saved_ranks):
     return results
 
 
-def check_delivery(manifest_path, *, expected_digest=None):
+def check_delivery(manifest_path, *, expected_digest=None, approved_day=None):
     manifest_path = manifest_path.resolve()
     manifest = read_object(manifest_path, "score delivery manifest", expected_digest)
     if field(manifest, "schema", "manifest", str) != SCHEMA:
@@ -114,7 +114,7 @@ def check_delivery(manifest_path, *, expected_digest=None):
         for label, suffix in FILES.items()
     }
     roster_file, roster_digest = descriptors["approval_manifest"]
-    approved = reconcile(roster_file, expected_digest=roster_digest)
+    approved = reconcile_reference(roster_file, roster_digest, approved_day)
     scores = read_scores(packet_records(*descriptors["frozen_scores"], "frozen_scores"),
                          approved.order_clocks, models, check_saved_ranks)
     runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks)

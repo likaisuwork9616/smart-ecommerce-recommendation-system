@@ -6,7 +6,9 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
+from scripts import check_daily_approval_handoff
 from scripts.check_daily_feature_versions import SCHEMA as FEATURE_SCHEMA
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
 from scripts.check_daily_handoff import check_handoff, inventory_handoff
@@ -27,34 +29,53 @@ class TestDailyHandoffChecklist(unittest.TestCase):
 
     def save(self, manifest, schema, fields, inputs):
         files = {"approval_manifest": self.descriptor(self.approval.path)}
-        for label in inputs:
+        for label, rows in inputs.items():
             path = self.folder / f"{label}.jsonl"
-            path.write_bytes(b"")
+            path.write_bytes("".join(json.dumps(row) + "\n" for row in rows).encode("utf-8"))
             files[label] = self.descriptor(path)
         result = {"schema": schema, "files": files, **fields}
         path = self.folder / manifest
         path.write_text(json.dumps(result), encoding="utf-8")
         return path, result
 
-    def write_complete_zero_day(self):
+    def write_complete_day(self, count=0):
+        self.approval = ApprovalPacket(self.folder, orders=count)
         self.approval.write()
+        orders = sorted(self.approval.rows, key=lambda row: row["order_id"])
+        use = [{"order_id": row["order_id"], "prediction_time": row["occurred_at"]} for row in orders]
+        histories = [{"entity_type": "seller", "entity_key": "fixture-seller", "record_id": "s", "version_id": "old",
+                      "effective_from": "2026-03-07T00:00:00Z", "effective_to": "open",
+                      "available_from": "2026-03-07T00:00:01Z", "available_to": "open", "state": "active"}] if count else []
         self.feature, self.feature_manifest = self.save("feature-versions.json", FEATURE_SCHEMA, {
             "feature_dictionary_ref": "fixture", "interval_semantics_ref": "fixture",
             "join_mapping_ref": "fixture", "feature_usage_ref": "fixture",
             "dependencies": {"seller": {"entity_type": "seller", "min_entities": 1, "max_entities": 1}},
-        }, ("version_history", "required_joins", "used_versions"))
+        }, {
+            "version_history": histories,
+            "required_joins": [{"order_id": row["order_id"], "joins": {"seller": ["fixture-seller"]}} for row in use],
+            "used_versions": [dict(row, joins={"seller": {"fixture-seller": ["s", "old"]}}) for row in use],
+        })
+        events = [{"event_id": "fixture-event", "revision": "r1", "state": "active",
+                   "occurred_at": "2026-03-06T06:00:00Z", "source_committed_at": "2026-03-06T06:00:01Z",
+                   "received_at": "2026-03-06T06:00:02Z", "persisted_at": "2026-03-06T06:00:03Z",
+                   "queryable_at": "2026-03-06T06:00:04Z", "available_to": "open"}] if count else []
         self.event, self.event_manifest = self.save("event-usage.json", EVENT_SCHEMA, {
             "event_source_ref": "fixture", "original_clock_ref": "fixture",
             "revision_semantics_ref": "fixture", "event_usage_ref": "fixture",
-        }, ("event_revisions", "used_events"))
+        }, {"event_revisions": events, "used_events": [
+            dict(row, events=[["fixture-event", "r1"]] if index == 0 else []) for index, row in enumerate(use)
+        ]})
         runs = []
+        scores = []
         for model, seed in RUNS:
             sample, candidate = VERSION_SOURCE[model]
-            runs.append({"version": model, "seed": seed, "candidate": candidate, "colsample_bytree": sample,
-                         "model_version": "fixture", "model_sha256": "a" * 64})
+            identity = {"version": model, "seed": seed, "model_version": "fixture", "model_sha256": "a" * 64}
+            runs.append(dict(identity, colsample_bytree=sample, candidate=candidate))
+            scores.extend(dict(identity, **row, score=0.75, rank=rank, alert=rank <= count // 10)
+                          for rank, row in enumerate(use, start=1))
         self.score, self.score_manifest = self.save("score-delivery.json", SCORE_SCHEMA, {
             "score_source_ref": "fixture", "model_receipts_ref": "fixture", "check_saved_ranks": True, "runs": runs,
-        }, ("frozen_scores",))
+        }, {"frozen_scores": reversed(scores)})
 
     def test_missing_approval_stays_pending_without_running_dependents(self):
         result = check_handoff(self.folder)
@@ -63,7 +84,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(result["checks"]["frozen_score_delivery"]["status"], "not_run")
 
     def test_inventory_lists_missing_evidence_even_when_the_roster_is_absent(self):
-        self.write_complete_zero_day()
+        self.write_complete_day()
         for path in (self.approval.path, self.score, self.folder / "required_joins.jsonl"):
             path.unlink()
         args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder), "--inventory"]
@@ -81,7 +102,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(manifests["event-usage.json"]["files"]["used_events"]["status"], "present")
 
     def test_inventory_retains_invalid_file_types_alongside_missing_evidence(self):
-        self.write_complete_zero_day()
+        self.write_complete_day()
         path = self.folder / "required_joins.jsonl"
         path.unlink()
         path.mkdir()
@@ -93,13 +114,13 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(manifests["feature-versions.json"]["files"]["required_joins"]["status"], "mismatch")
 
     def test_inventory_success_still_requires_the_digest_checks(self):
-        self.write_complete_zero_day()
+        self.write_complete_day()
         (self.folder / "used_events.jsonl").write_bytes(b"\n")
         self.assertEqual(inventory_handoff(self.folder)["status"], "inventory_complete")
         self.assertEqual(check_handoff(self.folder)["checks"]["historical_event_usage"]["status"], "mismatch")
 
     def test_zero_orders_require_explicit_receipts_and_can_complete_checks(self):
-        self.write_complete_zero_day()
+        self.write_complete_day()
         result = check_handoff(self.folder, expected_date=date(2026, 3, 8))
         self.assertEqual(result["status"], "checks_completed")
         roster = result["checks"]["approval_roster"]
@@ -114,8 +135,26 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(result["model_applicability"], "not_checked")
         self.assertEqual(result["source_review"], "required")
 
+    def test_nonempty_day_checks_all_evidence_with_one_roster_reconciliation(self):
+        self.write_complete_day(count=19)
+        with patch.object(check_daily_approval_handoff, "read_approvals",
+                          wraps=check_daily_approval_handoff.read_approvals) as read_approvals:
+            result = check_handoff(self.folder, expected_date=date(2026, 3, 8))
+
+        self.assertEqual(result["status"], "checks_completed")
+        self.assertEqual(read_approvals.call_count, 2)  # One upstream and one local ledger read.
+        checks = result["checks"]
+        self.assertEqual(checks["approval_roster"]["eligible_orders"], 19)
+        self.assertEqual(checks["feature_versions"]["verified_version_uses"], 19)
+        self.assertEqual(checks["historical_event_usage"]["checked_uses"], 1)
+        delivery = checks["frozen_score_delivery"]
+        self.assertEqual((delivery["run_count"], delivery["score_rows"], delivery["daily_capacity_per_run"]), (20, 380, 1))
+        self.assertTrue(all(run["research_selections"] == 1 and run["tie_at_budget_boundary"]
+                            for run in delivery["runs"]))
+        self.assertNotIn("private-order-", json.dumps(result))
+
     def test_cli_rejects_a_complete_packet_from_the_wrong_business_day(self):
-        self.write_complete_zero_day()
+        self.write_complete_day()
         args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder),
                 "--date", "2026-03-09"]
         process = subprocess.run(args, capture_output=True, text=True, check=False)
@@ -128,7 +167,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
             self.assertEqual(result["checks"][label]["status"], "not_run")
 
     def test_independent_checks_are_kept_when_score_delivery_is_missing(self):
-        self.write_complete_zero_day()
+        self.write_complete_day()
         self.score.unlink()
         summary = check_handoff(self.folder)
         self.assertEqual(summary["status"], "pending_data")
@@ -137,7 +176,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(summary["checks"]["frozen_score_delivery"]["status"], "pending_data")
 
     def test_otherwise_valid_checks_cannot_use_a_different_approval_manifest(self):
-        self.write_complete_zero_day()
+        self.write_complete_day()
         other = self.folder / "different-receipt.json"
         other.write_bytes(self.approval.path.read_bytes() + b"\n")
         self.feature_manifest["files"]["approval_manifest"] = self.descriptor(other)
@@ -148,7 +187,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(result["checks"]["frozen_score_delivery"]["status"], "delivery_verified")
 
     def test_missing_and_mismatched_inputs_are_visible_together(self):
-        self.write_complete_zero_day()
+        self.write_complete_day()
         self.score.unlink()
         (self.folder / "used_events.jsonl").write_bytes(b"\n")
         result = check_handoff(self.folder)
@@ -160,7 +199,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder)]
         for code, status in ((2, "pending_data"), (0, "checks_completed"), (1, "mismatch")):
             if code == 0:
-                self.write_complete_zero_day()
+                self.write_complete_day()
             if code == 1:
                 self.approval.path.write_text("[]", encoding="utf-8")
             result = subprocess.run(args, capture_output=True, text=True, check=False)

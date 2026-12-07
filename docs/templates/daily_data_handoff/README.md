@@ -78,7 +78,7 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 | `1` | `mismatch`，至少一項發現差異，例如指向不同名冊修訂或檔案指紋不符。其他項目的檢查結果仍會列出。 |
 | `2` | `pending_data`，有缺件或必填值待補。核准名冊也缺時，依賴名冊的三組標示 `not_run`。 |
 
-10 項整合測試包含資產盤點、缺件、日期不符、混入另一版名冊、異常與缺件同時出現，以及具有上游零筆證據時的正常結果。用 `python -m unittest tests.test_check_daily_handoff -q` 重跑。
+11 項整合測試涵蓋資產盤點、日期不符、名冊修訂不同，以及零筆與 19 筆訂單的完整交接。19 筆合成訂單共核對 19 次特徵版本、1 次歷史事件和 20 組各 19 筆的分數，同分時每組取排序第一名。整套流程各讀一次上游和本地流水，三組證據都指向同一份已核對的名冊清單。用 `python -m unittest tests.test_check_daily_handoff -q` 重跑。
 
 舊版每日分數交付與資料契約的測試也可由乾淨複本直接執行。執行 `python -m unittest tests.test_accept_frozen_daily_delivery tests.test_audit_daily_data_contract -q` 時，測試會自行建立 `.runtime` 內的暫存目錄。
 

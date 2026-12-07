@@ -9,7 +9,7 @@ from pathlib import Path
 
 from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, field, file_descriptor, packet_records, read_object,
-    reconcile, report_cli, timestamp,
+    reconcile_reference, report_cli, timestamp,
 )
 
 
@@ -145,7 +145,7 @@ def check_usage(records, order_clocks, joins, histories, dependencies):
     return checked
 
 
-def check_versions(manifest_path, *, expected_digest=None):
+def check_versions(manifest_path, *, expected_digest=None, approved_day=None):
     manifest_path = manifest_path.resolve()
     manifest = read_object(manifest_path, "feature manifest", expected_digest)
     if field(manifest, "schema", "manifest", str) != SCHEMA:
@@ -161,7 +161,7 @@ def check_versions(manifest_path, *, expected_digest=None):
     if len({path for path, _ in descriptors.values()} | {manifest_path}) != len(FILES) + 1:
         raise HandoffError("Each feature evidence role must have a separate file")
     approval_path, approval_digest = descriptors["approval_manifest"]
-    approved = reconcile(approval_path, expected_digest=approval_digest)
+    approved = reconcile_reference(approval_path, approval_digest, approved_day)
     histories = read_histories(packet_records(*descriptors["version_history"], "version_history"),
                                {spec.entity_type for spec in dependencies.values()})
     joins = read_joins(packet_records(*descriptors["required_joins"], "required_joins"),

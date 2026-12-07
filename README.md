@@ -1176,6 +1176,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 收件時可先用 `python -m scripts.check_daily_handoff --directory <交接目錄> --inventory`。盤點會同時列出四份清單與各自缺少的佐證，即使核准名冊還沒到，也能追其他缺件。加入盤點後，95 項每日提醒相關測試全數通過。[缺件盤點方式](docs/templates/daily_data_handoff/README.md#handoff-inventory)
 
+整套交接只需各讀一次上下游核准流水。特徵、事件和分數三組共用已對帳的訂單與核准時點，並各自核對所引用的清單指紋。19 張合成訂單已走完四組檢查，驗過 380 筆凍結分數與每組一個名額。這輪每日提醒相關測試共 96 項通過。[每日交接](docs/templates/daily_data_handoff/README.md#handoff-check)
+
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 
 ## 開啟商品推薦網頁

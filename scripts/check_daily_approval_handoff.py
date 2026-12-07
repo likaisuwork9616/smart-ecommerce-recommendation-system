@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
+from types import MappingProxyType
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -215,7 +217,9 @@ def read_approvals(path, expected_digest, label, expected_partitions, day):
 @dataclass(frozen=True)
 class ReconciledDay:
     day: ApprovalDay
-    order_clocks: dict[str, datetime]
+    directory: Path
+    manifest_sha256: str
+    order_clocks: Mapping[str, datetime]
     summary: dict
 
 
@@ -272,12 +276,13 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
     dispositions = Counter(row.disposition for row in actual.values())
     if dispositions["quarantined"]:
         raise HandoffError(f"Resolve {dispositions['quarantined']} quarantined approval rows before reconciliation")
-    return ReconciledDay(day, order_clocks, {
+    manifest_digest = sha256(raw_manifest).hexdigest()
+    return ReconciledDay(day, manifest_path.parent, manifest_digest, MappingProxyType(order_clocks), {
         "schema": SCHEMA,
         "status": "reconciled",
         "day": {"date": day.date.isoformat(), "timezone": day_record["timezone"],
                 "start_utc": day.start.isoformat(), "end_utc": day.end.isoformat()},
-        "approval_manifest_sha256": sha256(raw_manifest).hexdigest(),
+        "approval_manifest_sha256": manifest_digest,
         "partitions": len(declared),
         "explicit_empty_partitions": sum(counts[1] == 0 for counts in declared.values()),
         "event_revisions": len(actual),
@@ -289,6 +294,15 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
         "frozen_score_delivery": "not_checked",
         "model_applicability": "not_checked",
     })
+
+
+def reconcile_reference(path, digest, approved_day):
+    if approved_day is None:
+        return reconcile(path, expected_digest=digest)
+    if digest != approved_day.manifest_sha256 or path.parent != approved_day.directory:
+        raise HandoffError("Evidence refers to a different approval revision")
+    read_bytes(path, "approval_manifest", digest)
+    return approved_day
 
 
 def report_cli(check, manifest):

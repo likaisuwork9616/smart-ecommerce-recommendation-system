@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 from datetime import date
-from hashlib import sha256
 import json
 from pathlib import Path
 from stat import S_ISREG
@@ -35,18 +34,6 @@ def resolve_manifest(folder, name):
     if path.parent != folder:
         raise HandoffError(f"{name} must stay in the handoff directory")
     return path
-
-
-def child_check(folder, name, check, approval_digest):
-    path = resolve_manifest(folder, name)
-    raw = read_bytes(path, name)
-    manifest = parse_object(raw, name)
-    files = field(manifest, "files", name, dict)
-    descriptor = field(files, "approval_manifest", name, dict)
-    _, digest = file_descriptor(folder, descriptor, "approval_manifest", ".json")
-    if digest != approval_digest:
-        raise HandoffError(f"{name} refers to a different approval revision")
-    return check(path, expected_digest=sha256(raw).hexdigest())
 
 
 def outcome(check):
@@ -111,12 +98,17 @@ def inventory_handoff(folder):
 
 def check_handoff(folder, *, expected_date=None):
     folder = folder.resolve()
-    approval = outcome(lambda: reconcile(resolve_manifest(folder, APPROVAL_MANIFEST),
-                                         expected_date=expected_date).summary)
-    result = {"approval_roster": approval}
+    approved_day = None
+
+    def check_approval():
+        nonlocal approved_day
+        approved_day = reconcile(resolve_manifest(folder, APPROVAL_MANIFEST), expected_date=expected_date)
+        return approved_day.summary
+
+    result = {"approval_roster": outcome(check_approval)}
     for label, (name, _, check) in CHECKS.items():
-        if approval["status"] == "reconciled":
-            result[label] = outcome(lambda: child_check(folder, name, check, approval["approval_manifest_sha256"]))
+        if approved_day is not None:
+            result[label] = outcome(lambda: check(resolve_manifest(folder, name), approved_day=approved_day))
         else:
             result[label] = {"status": "not_run", "reason": "Wait for approval roster reconciliation"}
     return {"status": combined_status(result, "checks_completed"), "checks": result, "source_review": "required",
