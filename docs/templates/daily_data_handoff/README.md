@@ -115,6 +115,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 可加總時，`order_overlap` 也會列出整份日曆的唯一訂單數，以及曾在兩個以上業務日符合資格的訂單數。重複計數只供核對重核准與通知去重規則。每日分母與名額依各自名冊計算，摘要只輸出計數。若來源範圍不同或日資料未齊，`order_overlap` 保留空值。
 
+收件時可在同一個日曆指令加上 `--inventory`。它會列出每個業務日的四份清單、缺少的清單或佐證檔，以及 `days_with_all_files`。任一天有缺件時回傳 2，格式錯誤的清單會回傳 1。收齊後執行 `--calendar` 可驗正式名冊、時序與檔案指紋。
+
 <a id="approval-reconciliation"></a>
 
 ## 先核對核准名冊與日結

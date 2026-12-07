@@ -88,7 +88,10 @@ def inventory_manifest(folder, name, schema, file_types):
 
 
 def inventory_handoff(folder):
-    folder = folder.resolve()
+    try:
+        folder = folder.resolve()
+    except (OSError, RuntimeError):
+        return {"status": "mismatch", "reason": "Cannot resolve handoff directory"}
     manifests = {
         APPROVAL_MANIFEST: outcome(lambda: inventory_manifest(folder, APPROVAL_MANIFEST,
                                                                APPROVAL_SCHEMA, APPROVAL_FILES)),
@@ -135,7 +138,7 @@ def business_date(value):
     return parsed
 
 
-def check_calendar(path):
+def check_calendar(path, *, inventory=False):
     plan = parse_object(read_bytes(path, "calendar"), "calendar")
     entries = field(plan, "days", "calendar", list)
     if not entries:
@@ -151,6 +154,11 @@ def check_calendar(path):
         if day in folders:
             raise HandoffError(f"Duplicate business date {value} in the calendar")
         folders[day] = path.parent / field(entry, "directory", label, str)
+
+    if inventory:
+        days = {day.isoformat(): inventory_handoff(folder) for day, folder in sorted(folders.items())}
+        return {"status": combined_status(days, "inventory_complete"), "days": days,
+                "days_with_all_files": sum(report["status"] == "inventory_complete" for report in days.values())}
 
     days = {}
     order_days = Counter()
@@ -193,11 +201,11 @@ def main():
     mode.add_argument("--date", type=business_date, help="Require the declared business date (YYYY-MM-DD)")
     mode.add_argument("--inventory", action="store_true", help="List every missing manifest and referenced file")
     args = parser.parse_args()
-    if args.calendar and (args.inventory or args.date is not None):
-        parser.error('--calendar supplies its own dates and runs the full daily checks')
+    if args.calendar and args.date is not None:
+        parser.error('--calendar supplies its own dates')
     try:
         if args.calendar:
-            report = outcome(lambda: check_calendar(args.calendar))
+            report = outcome(lambda: check_calendar(args.calendar, inventory=args.inventory))
         elif args.inventory:
             report = inventory_handoff(args.directory)
         else:

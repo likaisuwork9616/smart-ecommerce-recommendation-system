@@ -203,6 +203,28 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertIsNone(result["totals"])
         self.assertIsNone(result["order_overlap"])
 
+    def test_calendar_inventory_lists_missing_manifests_and_files_per_day(self):
+        self.write_complete_day()
+        (self.folder / "used_events.jsonl").write_bytes(b"changed after the manifest\n")
+        plan = self.write_calendar([("2026-03-09", "following"), ("2026-03-08", ".")])
+        self.folder = self.folder / "following"
+        self.folder.mkdir()
+        self.write_complete_day(following_day=True)
+        self.approval.path.unlink()
+        (self.folder / "required_joins.jsonl").unlink()
+
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--calendar", str(plan), "--inventory"]
+        process = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(process.returncode, 2, process.stderr)
+        result = json.loads(process.stdout)
+        self.assertEqual((result["status"], result["days_with_all_files"]), ("pending_data", 1))
+        self.assertEqual(list(result["days"]), ["2026-03-08", "2026-03-09"])
+        self.assertEqual(result["days"]["2026-03-08"]["status"], "inventory_complete")
+        manifests = result["days"]["2026-03-09"]["manifests"]
+        self.assertEqual(manifests["manifest.json"]["status"], "pending_data")
+        self.assertEqual(manifests["feature-versions.json"]["files"]["required_joins"]["status"], "pending_data")
+        self.assertEqual(manifests["event-usage.json"]["files"]["used_events"]["status"], "present")
+
     def test_calendar_keeps_verified_days_when_approval_scopes_differ(self):
         self.write_complete_day(count=19)
         plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "different")])
