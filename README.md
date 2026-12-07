@@ -1257,11 +1257,13 @@ python3.12 -m venv .venv
 
 本機 HTTP 實測通過三種熱門榜、三種商品榜與共同加購補位對照，另核對未知商品的 404 和席數超界的 422。[重建模式首頁](http://127.0.0.1:8000/) · [API 文件](http://127.0.0.1:8000/docs) · [重建八月瀏覽回放](#rebuilt-browse-replays)
 
-在乾淨的 Windows 複本，可用 Python 3.12 選取已下載的官方 ZIP，一次建立 `.venv`、安裝鎖定的推薦 API 與建置套件、建置索引並驗證推薦 API。已將 ZIP 放在預設路徑時，直接執行 `python -m scripts.setup_recommendations`。
+在乾淨的專案複本，可用 Python 3.12 選取已下載的官方 ZIP，一次建立 `.venv`、安裝鎖定的推薦 API 與建置套件、建置索引並驗證推薦 API。已將 ZIP 放在預設路徑時，直接執行 `python -m scripts.setup_recommendations`。
 
 ```powershell
 python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip'
 ```
+
+Linux 可在自己的專案複本執行 `python3.12 -m scripts.setup_recommendations --archive '/path/to/ecommerce-dataset-v2.zip'`。同一入口也接受 `--restore-backups`。安裝程式會使用 `.venv/bin/python`；Windows 使用 `.venv/Scripts/python.exe`。17 項相關測試涵蓋兩種路徑、索引、回放及備份。完整原始資料重建的實測紀錄來自 Windows。
 
 想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會建置類別索引，核對商品 API 的現行與同類熱門兩種跨類購買對照，再建立訪客瀏覽歷史、八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
 

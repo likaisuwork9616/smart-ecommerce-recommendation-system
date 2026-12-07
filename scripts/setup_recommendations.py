@@ -1,4 +1,4 @@
-"""Set up the Windows recommendation demo from the Retailrocket ZIP or two verified backups."""
+"""Set up the recommendation demo from the Retailrocket ZIP or two verified backups."""
 import argparse
 from pathlib import Path
 import shutil
@@ -41,8 +41,8 @@ def main():
     parser.add_argument('--with-replays', action='store_true',
                         help='Also rebuild August development replays and product category previews.')
     args = parser.parse_args()
-    if sys.platform != 'win32' or sys.version_info[:2] != (3, 12):
-        parser.error('Run with Windows Python 3.12 for the pinned project environment.')
+    if sys.version_info[:2] != (3, 12):
+        parser.error('Run with Python 3.12 for the pinned project environment.')
     if args.restore_backups:
         index_backup, replay_backup = (path.resolve() for path in args.restore_backups)
         if not index_backup.is_file() or not replay_backup.is_file():
@@ -52,9 +52,10 @@ def main():
     elif not (ROOT / ARCHIVE).is_file():
         parser.error(f'Add the official Retailrocket v2 ZIP at {ARCHIVE.as_posix()} or pass --archive.')
 
-    python = ROOT / '.venv/Scripts/python.exe'
+    environment = ROOT / '.venv'
+    python = environment / ('Scripts/python.exe' if sys.platform == 'win32' else 'bin/python')
     if not python.is_file():
-        run(sys.executable, '-m', 'venv', str(ROOT / '.venv'))
+        run(sys.executable, '-m', 'venv', str(environment))
     run(python, '-m', 'pip', '--disable-pip-version-check', '--no-cache-dir', 'install', '--quiet',
         '-r', 'api/requirements.txt', '-c', 'requirements-lock.txt', 'numpy', 'httpx')
     run(python, '-m', 'pip', 'check')

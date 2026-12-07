@@ -9,26 +9,33 @@ from scripts import setup_recommendations as setup
 
 
 class TestRecommendationSetup(unittest.TestCase):
-    def setup_calls(self, *args, source_exists=True):
+    def setup_calls(self, *args, source_exists=True, platform="win32"):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             if source_exists:
                 source = root / setup.ARCHIVE
                 source.parent.mkdir(parents=True)
                 source.touch()
-            python = root / ".venv/Scripts/python.exe"
+            python = root / (".venv/Scripts/python.exe" if platform == "win32" else ".venv/bin/python")
             python.parent.mkdir(parents=True)
             python.touch()
             with (patch.object(setup, "ROOT", root), patch.object(setup, "run") as run,
                   patch.object(sys, "argv", ["setup_recommendations", *args]),
-                  patch.object(sys, "platform", "win32"), patch.object(sys, "version_info", (3, 12))):
+                  patch.object(sys, "platform", platform), patch.object(sys, "version_info", (3, 12))):
                 setup.main()
+            self.assertTrue(all(record.args[0] == python for record in run.call_args_list))
             return [record.args[1:] for record in run.call_args_list]
 
     def test_default_still_builds_product_rankings_directly(self):
         calls = self.setup_calls()
         self.assertEqual(len(calls), 4)
         self.assertEqual(calls[-2:], [('-m', 'api.rebuilt_index', '--build'), ('-m', 'scripts.verify_rebuilt_recommendation_api')])
+
+    def test_linux_uses_the_venv_bin_interpreter(self):
+        calls = self.setup_calls("--with-replays", platform="linux")
+        self.assertEqual(calls[0][:3], ('-m', 'pip', '--disable-pip-version-check'))
+        self.assertIn(('-m', 'api.rebuilt_categories', '--build'), calls)
+        self.assertEqual(calls[-1], ('-B', '-m', 'scripts.rebuild_k1_replay'))
 
     def test_replay_option_builds_history_before_renderable_cases(self):
         self.assertEqual(self.setup_calls("--with-replays")[-8:], [
