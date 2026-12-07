@@ -1,0 +1,49 @@
+name: Linux Retailrocket 完整重建
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linux-retailrocket-rebuild.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - name: 取得程式與來源收據
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 準備 Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: 下載 Retailrocket 第 2 版
+        run: |
+          mkdir -p .runtime
+          curl --fail --location --silent --show-error --retry 2 --connect-timeout 20 --max-time 600 \
+            'https://www.kaggle.com/api/v1/datasets/download/retailrocket/ecommerce-dataset?datasetVersionNumber=2' \
+            --output .runtime/retailrocket-v2.zip
+      - name: 核對原始指紋並重建完整展示
+        run: python -B -m scripts.setup_recommendations --archive .runtime/retailrocket-v2.zip --with-replays
+      - name: 啟動並驗證本機雙服務
+        run: |
+          ./.venv/bin/python -B -m api.main --rebuilt-index --port 8000 > .runtime/rebuilt-api.log 2>&1 &
+          api_pid=$!
+          ./.venv/bin/python -B -m scripts.serve_c1_demo --rebuilt-index --port 8766 > .runtime/rebuilt-replay.log 2>&1 &
+          replay_pid=$!
+          trap 'kill "$api_pid" "$replay_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
+            --max-time 15 http://127.0.0.1:8000/openapi.json > /dev/null
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
+            --max-time 15 http://127.0.0.1:8766/api/replay > /dev/null
+          ./.venv/bin/python -B -m scripts.verify_rebuilt_recommendation_api \
+            --api-url http://127.0.0.1:8000 --replay-url http://127.0.0.1:8766 \
+            --with-categories --with-visitor --json

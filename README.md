@@ -1265,6 +1265,8 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 Linux 可在自己的專案複本執行 `python3.12 -m scripts.setup_recommendations --archive '/path/to/ecommerce-dataset-v2.zip'`。同一入口也接受 `--restore-backups`。安裝程式會使用 `.venv/bin/python`；Windows 使用 `.venv/Scripts/python.exe`。17 項相關測試涵蓋兩種路徑、索引、回放及備份。完整原始資料重建的實測紀錄來自 Windows。[更新後的 Windows 與 Linux 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47733330072)
 
+另有可手動執行的 Linux 完整重建工作流。工作流從 Kaggle 取已核對 SHA-256 的第 2 版 ZIP，產生索引與回放後，用實際 HTTP 核對商品、類別和訪客榜。工作流在自己的設定檔推送後也會執行。[Linux 完整重建紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/linux-retailrocket-rebuild.yml)
+
 想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會先建置類別索引與訪客瀏覽歷史，核對兩種跨類購買對照及首看前後的訪客榜，再建立八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
 
 ```powershell
