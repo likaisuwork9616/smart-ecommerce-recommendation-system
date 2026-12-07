@@ -1,7 +1,9 @@
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -50,6 +52,36 @@ class LocalApiTests(unittest.TestCase):
                 self.assertEqual((status, len(data['recommendations'])), (200, 2))
             self.assertEqual(request(port, '/api/popular-products?scenario=purchase')[0], 200)
             self.assertEqual(request(port, '/api/recommendations/also-viewed/999')[0], 404)
+            load.assert_called_once()
+
+    def test_cold_category_requests_share_one_load_without_blocking_popularity(self):
+        index = SimpleNamespace(browse=BrowseFixture(), baskets=BasketFixture(),
+                                popularity={mode: [('123', 70)] for mode in ('browse', 'cart', 'purchase')})
+        entered = Event()
+        release = Event()
+
+        def load_category(_root):
+            entered.set()
+            if not release.wait(20):
+                raise RuntimeError('Category loader was never released')
+            return SimpleNamespace(rank=lambda *_args, **_kwargs: (None, [], []))
+
+        category = '/api/recommendations/also-bought/123/compare-cross-category'
+        popularity = '/api/popular-products'
+        with (TemporaryDirectory() as empty_root,
+              patch('api.main.load_rebuilt_index', return_value=index),
+              patch('api.main.rebuilt_categories.load', side_effect=load_category) as load,
+              local_server(create_rebuilt_app(RebuiltCatalog(Path(empty_root)))) as port,
+              ThreadPoolExecutor(max_workers=3) as workers):
+            original = request(port, popularity)
+            first = workers.submit(request, port, category)
+            second = workers.submit(request, port, category + '?basis=current')
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(workers.submit(request, port, popularity).result(timeout=5), original)
+            finally:
+                release.set()
+            self.assertEqual([first.result(timeout=5)[0], second.result(timeout=5)[0]], [200, 200])
             load.assert_called_once()
 
     def test_rankings_validation_openapi_and_catalog_boundaries_over_http(self):

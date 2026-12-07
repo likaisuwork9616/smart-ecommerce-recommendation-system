@@ -52,6 +52,7 @@ jobs:
           tests.test_audit_daily_data_contract
           tests.test_setup_recommendation_replays
           tests.test_rebuilt_index
+          tests.test_local_recommendation_api.LocalApiTests
           tests.test_rebuilt_categories
           tests.test_category_preview_model
           tests.test_serve_c1_replay

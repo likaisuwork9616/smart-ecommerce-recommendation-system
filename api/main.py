@@ -1,5 +1,6 @@
 """Serve the frozen pre-August product rankings locally with FastAPI."""
 import argparse
+from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 import sqlite3
@@ -34,6 +35,7 @@ class Catalog:
         self.root = root
         self.use_prepared = use_prepared
         self._loaded = {}
+        self._load_locks = defaultdict(Lock)
         self._lock = Lock()
 
     def info(self):
@@ -50,12 +52,20 @@ class Catalog:
 
     def _get(self, key, loader):
         with self._lock:
-            if key not in self._loaded:
-                try:
-                    self._loaded[key] = loader(self.root)
-                except (OSError, ValueError, KeyError, TypeError, StopIteration, sqlite3.Error) as exc:
-                    raise HTTPException(503, '無法載入已核對的訓練資料或模型。') from exc
-            return self._loaded[key]
+            if key in self._loaded:
+                return self._loaded[key]
+            load_lock = self._load_locks[key]
+        with load_lock:
+            with self._lock:
+                if key in self._loaded:
+                    return self._loaded[key]
+            try:
+                model = loader(self.root)
+            except (OSError, ValueError, KeyError, TypeError, StopIteration, sqlite3.Error) as exc:
+                raise HTTPException(503, '無法載入已核對的訓練資料或模型。') from exc
+            with self._lock:
+                self._loaded[key] = model
+            return model
 
     def popular(self, scenario, top_k):
         prepared = self._prepared()
