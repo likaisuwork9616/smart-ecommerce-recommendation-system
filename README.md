@@ -1310,6 +1310,8 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 一鍵還原會先核對兩個 ZIP 的來源與內容，再寫入索引和回放。搬移備份前也可單獨在已有虛擬環境的複本執行以下指令。實測兩包的 2 個索引檔與 12 個回放檔通過校驗，修改其中一個案例位元組的副本被拒絕。16 項備份與建置相關測試通過。
 
+12 月 7 日用同兩個備份驗證重跑。已存在的回放檔若有衝突，一鍵還原會先回報衝突，再由操作者處理。清除測試衝突後，預先放好的正確檔案維持原檔案身分與修改時間，其餘檔案可由同一指令補齊。實測 2 個索引檔、12 個回放檔均與備份相符，16 筆回放及訪客、跨類比較也通過 HTTP 核對。20 項相關測試通過。
+
 ```powershell
 .\.venv\Scripts\python.exe -B -m scripts.backup_recommendation_replays --check-pair 'C:\backups\retailrocket-serving-v1.zip' 'C:\backups\recommendation-replays-v1.zip'
 ```

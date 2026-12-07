@@ -102,7 +102,7 @@ def backup(destination, root=ROOT):
     return receipt
 
 
-def restore(source, root=ROOT):
+def restore(source, root=ROOT, *, index_archive=None):
     root = root.resolve()
     runtime = (root / RUNTIME).resolve()
     require(runtime.is_relative_to(root), "Replay restore staging must stay in the project")
@@ -130,6 +130,8 @@ def restore(source, root=ROOT):
                 require(rebuilt_index.descriptor(target) == expected, f"Existing file differs at {path.as_posix()}")
             else:
                 pending.append((path, target))
+        if index_archive is not None:
+            rebuilt_index.restore(index_archive, root, reuse_verified=True)
         for path, target in pending:
             target.parent.mkdir(parents=True, exist_ok=True)
             try:
@@ -147,11 +149,17 @@ def main():
     action.add_argument("--restore", type=Path)
     action.add_argument("--check-pair", type=Path, nargs=2, metavar=("INDEX_ZIP", "REPLAY_ZIP"),
                         help="Verify both backup ZIPs against the published source and their file digests.")
+    action.add_argument("--restore-pair", type=Path, nargs=2, metavar=("INDEX_ZIP", "REPLAY_ZIP"),
+                        help="Verify replay files and local conflicts before restoring both backups.")
     args = parser.parse_args()
     if args.check_pair:
         print(json.dumps(verify_pair(*args.check_pair), indent=2))
         return
-    receipt = backup(args.backup) if args.backup is not None else restore(args.restore)
+    if args.restore_pair:
+        index_archive, replay_archive = args.restore_pair
+        receipt = restore(replay_archive, index_archive=index_archive)
+    else:
+        receipt = backup(args.backup) if args.backup is not None else restore(args.restore)
     print(json.dumps({"verified_files": len(receipt["files"]), "category_preview_included": receipt["category_preview_included"]}, indent=2))
 
 

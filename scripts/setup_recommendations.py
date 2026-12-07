@@ -60,10 +60,8 @@ def main():
         '-r', 'api/requirements.txt', '-c', 'requirements-lock.txt', 'numpy', 'httpx')
     run(python, '-m', 'pip', 'check')
     if args.restore_backups:
-        run(python, '-B', '-m', 'scripts.backup_recommendation_replays', '--check-pair',
+        run(python, '-B', '-m', 'scripts.backup_recommendation_replays', '--restore-pair',
             str(index_backup), str(replay_backup))
-        run(python, '-m', 'api.rebuilt_index', '--restore', str(index_backup), '--reuse-verified')
-        run(python, '-B', '-m', 'scripts.backup_recommendation_replays', '--restore', str(replay_backup))
         run(python, '-m', 'scripts.verify_rebuilt_recommendation_api', '--with-visitor')
         return
 
