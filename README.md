@@ -1219,7 +1219,7 @@ python3.12 -m venv .venv
 
 這輪已在 Windows 通過 51 個相關測試；GitHub Pages 上抽查的 9 個圖檔、資料檔與網頁資源，內容均與倉庫版本一致。公開商品與兩筆交易回放亦在桌面和手機寬度驗過可切換、可回到原席。[原規劃與可操作成果](docs/PORTFOLIO_GUIDE.md)
 
-Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 3.12 x86-64 的套件可取得性與 Bash 語法，尚待實機啟動驗證。要重新從訓練資料計算訪客支持人數，請使用[完整研究模式](docs/LOCAL_SETUP.md#combined-research-api)。
+公開模式已在 GitHub 的 Windows 與 Linux 乾淨環境完成安裝及 HTTP 驗證。兩個環境也各通過 122 項每日交接、建置及備份相關測試。要重新從訓練資料計算訪客支持人數，請使用[完整研究模式](docs/LOCAL_SETUP.md#combined-research-api)。[雙平台執行結果](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47730336147)
 
 ### 從 Retailrocket 原始資料重建本機推薦索引
 
@@ -1254,6 +1254,8 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip' --with-replays
 .\.venv\Scripts\python.exe -B -m scripts.serve_c1_demo --rebuilt-index --port 8766
 ```
+
+在本機回放的商品推薦頁，點榜內商品或切換推薦類型後，可用瀏覽器返回上一張榜。已實測從第 1 席點入再返回時，原 10 個名次全數恢復，焦點回到原席。購買榜切換、前進及搜尋返回也已在瀏覽器核對。
 
 已在全新的 Windows 複本，以 Python 3.12.10、鎖定套件及官方 ZIP 完成安裝及回放建置，這次約用 44 分鐘。重新驗證 37,254 張購物榜、166,897 筆瀏覽查詢和 16 筆案例。從同一份 ZIP 另建了 738,925 筆商品類別版本，與原本機建置互相比對後，回放內容及商品 API 均一致。
 

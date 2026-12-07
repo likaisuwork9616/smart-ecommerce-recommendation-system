@@ -88,6 +88,7 @@ function renderResults(data, scenario) {
     row.insertCell().append(make("span", "rank", String(item.rank).padStart(2, "0")));
     const itemButton = make("button", "item-link", String(item.item_id));
     itemButton.type = "button";
+    itemButton.id = "result-seat-" + item.rank;
     itemButton.dataset.itemId = String(item.item_id);
     itemButton.setAttribute("aria-label", "查看商品 " + item.item_id + " 的推薦");
     row.insertCell().append(itemButton);
@@ -119,7 +120,7 @@ function renderResults(data, scenario) {
   announcement.textContent = "商品 " + itemId + " 的「" + label + "」已載入 " + rows.length + " 件。";
 }
 
-function syncAddress(itemId, scenario) {
+function syncAddress(itemId, scenario, replaceAddress, returnFocus) {
   const preview = new URL("/category-preview", window.location.origin);
   preview.searchParams.set("item_id", itemId);
   element("open-category-preview").href = preview.href;
@@ -127,7 +128,20 @@ function syncAddress(itemId, scenario) {
   url.searchParams.set("item_id", itemId);
   if (scenario === "browse") url.searchParams.delete("scenario");
   else url.searchParams.set("scenario", scenario);
-  window.history.replaceState(null, "", url);
+  if (url.href === window.location.href) return;
+  if (replaceAddress) {
+    window.history.replaceState(window.history.state, "", url);
+  } else {
+    window.history.replaceState({...window.history.state, returnFocus}, "", window.location.href);
+    window.history.pushState(null, "", url);
+  }
+}
+
+function restoreControl(id) {
+  const control = id && element(id);
+  if (!control) return;
+  control.focus({preventScroll: true});
+  control.scrollIntoView({block: "nearest"});
 }
 
 function clearSearch() {
@@ -174,7 +188,7 @@ function scheduleSearch() {
   searchTimer = setTimeout(() => findItems(prefix, signal), 180);
 }
 
-async function loadItem(rawId, preserveInput = false) {
+async function loadItem(rawId, {preserveInput = false, replaceAddress = false, returnFocus, restoreFocus} = {}) {
   const itemId = String(rawId).trim();
   if (!/^[0-9]{1,20}$/.test(itemId)) {
     input.setCustomValidity("請輸入由數字組成的商品編號。");
@@ -186,7 +200,7 @@ async function loadItem(rawId, preserveInput = false) {
   if (!preserveInput) input.value = itemId;
   lastQuery = itemId;
   const scenario = selectedScenario;
-  syncAddress(itemId, scenario);
+  syncAddress(itemId, scenario, replaceAddress, returnFocus);
   activeRequest?.abort();
   const controller = new AbortController();
   activeRequest = controller;
@@ -204,6 +218,7 @@ async function loadItem(rawId, preserveInput = false) {
       return;
     }
     renderResults(data, scenario);
+    restoreControl(restoreFocus);
   } catch (error) {
     if (error.name !== "AbortError" && activeRequest === controller) {
       setState("無法讀取推薦資料，請確認服務已啟動後重試。", true);
@@ -218,6 +233,7 @@ function renderExamples(items) {
     const id = String(item.item_id);
     const button = make("button", "example", "#" + id);
     button.type = "button";
+    button.id = "example-" + id;
     button.dataset.itemId = id;
     button.setAttribute("aria-label", "查詢範例商品 " + id);
     exampleList.append(button);
@@ -228,16 +244,25 @@ function renderExamples(items) {
 
 function onItemClick(event) {
   const button = event.target.closest("button[data-item-id]");
-  if (button) loadItem(button.dataset.itemId);
+  if (button) loadItem(button.dataset.itemId, {returnFocus: button.id});
+}
+
+function loadAddress(restoreFocus) {
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get("item_id");
+  const mode = scenarioButtons.find((button) => button.dataset.scenario === params.get("scenario"));
+  const scenario = mode?.dataset.scenario ?? "browse";
+  const unchanged = requested === lastQuery && scenario === selectedScenario;
+  selectScenario(scenario);
+  if (!requested || !/^[0-9]{1,20}$/.test(requested)) return false;
+  if (unchanged) restoreControl(restoreFocus);
+  else loadItem(requested, {replaceAddress: true, restoreFocus});
+  return true;
 }
 
 async function initialize() {
   setState("正在載入商品資料…");
-  const params = new URLSearchParams(window.location.search);
-  const requested = params.get("item_id");
-  const mode = scenarioButtons.find((button) => button.dataset.scenario === params.get("scenario"));
-  if (mode) selectScenario(mode.dataset.scenario);
-  if (requested && /^[0-9]{1,20}$/.test(requested)) loadItem(requested);
+  loadAddress();
   try {
     const response = await fetch("/api/catalog?scope=product");
     if (!response.ok) throw new Error("catalog");
@@ -248,7 +273,7 @@ async function initialize() {
       body.setAttribute("aria-busy", "false");
       setState("選擇商品或輸入完整編號以查看推薦。");
     } else if (!lastQuery && catalog.items.length) {
-      loadItem(catalog.items[0].item_id);
+      loadItem(catalog.items[0].item_id, {replaceAddress: true});
     } else if (!lastQuery) {
       body.setAttribute("aria-busy", "false");
       setState("目前沒有可供查詢的範例商品。");
@@ -273,20 +298,35 @@ input.addEventListener("keydown", (event) => {
 });
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  loadItem(input.value);
+  loadItem(input.value, {returnFocus: input.id});
 });
 scenarioOptions.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-scenario]");
   if (!button || button.dataset.scenario === selectedScenario) return;
   selectScenario(button.dataset.scenario);
-  if (lastQuery) loadItem(lastQuery, true);
+  if (lastQuery) loadItem(lastQuery, {preserveInput: true, returnFocus: button.id});
 });
 exampleList.addEventListener("click", onItemClick);
 matches.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-item-id]");
   if (!button) return;
   input.focus();
-  loadItem(button.dataset.itemId);
+  loadItem(button.dataset.itemId, {returnFocus: input.id});
 });
 body.addEventListener("click", onItemClick);
+window.addEventListener("popstate", (event) => {
+  const focus = event.state?.returnFocus;
+  if (loadAddress(focus)) return;
+  activeRequest?.abort();
+  activeRequest = null;
+  lastQuery = null;
+  input.value = "";
+  clearSearch();
+  updateExamples(null);
+  element("results-caption").textContent = "等待商品查詢";
+  element("open-category-preview").href = "/category-preview";
+  body.setAttribute("aria-busy", "false");
+  setState("選擇商品或輸入完整編號以查看推薦。");
+  restoreControl(focus);
+});
 initialize();
