@@ -56,6 +56,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
                     part[label] = part[label].replace("2026-03-09", "2026-03-10")
             for row in self.approval.rows + self.approval.local_rows:
                 row["occurred_at"] = "2026-03-09T01:30:00.123456-04:00"
+                row["approval_event_id"] += "-following-day"
         self.approval.write()
         orders = sorted(self.approval.rows, key=lambda row: row["order_id"])
         use = [{"order_id": row["order_id"], "prediction_time": row["occurred_at"]} for row in orders]
@@ -188,6 +189,8 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(list(result["days"]), ["2026-03-08", "2026-03-09"])
         self.assertEqual((result["completed_days"], result["totals_status"]), (2, "complete"))
         self.assertEqual(result["totals"], {"eligible_orders": 38, "capacity_per_run": 2})
+        self.assertEqual(result["order_overlap"], {"unique_eligible_orders": 19, "orders_eligible_on_multiple_days": 19})
+        self.assertNotIn("private-order-", process.stdout)
 
     def test_calendar_leaves_totals_blank_while_a_day_is_missing(self):
         self.write_complete_day(count=19)
@@ -198,6 +201,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         known = result["days"]["2026-03-08"]["checks"]["frozen_score_delivery"]
         self.assertEqual(known["daily_capacity_per_run"], 1)
         self.assertIsNone(result["totals"])
+        self.assertIsNone(result["order_overlap"])
 
     def test_calendar_keeps_verified_days_when_approval_scopes_differ(self):
         self.write_complete_day(count=19)
@@ -209,10 +213,11 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual((result["status"], result["completed_days"]), ("checks_completed", 2))
         self.assertEqual(result["totals_status"], "different_approval_scopes")
         self.assertIsNone(result["totals"])
+        self.assertIsNone(result["order_overlap"])
 
     def test_calendar_rejects_duplicate_dates_before_opening_either_handoff(self):
         plan = self.write_calendar([("2026-03-08", "older"), ("2026-03-08", "updated")])
-        with patch("scripts.check_daily_handoff.check_handoff") as check:
+        with patch("scripts.check_daily_handoff.inspect_handoff") as check:
             with self.assertRaisesRegex(ValueError, "Duplicate business date 2026-03-08"):
                 check_calendar(plan)
         check.assert_not_called()
