@@ -1,5 +1,24 @@
 # 測試與驗證
 
+<a id="windows-clean-checkout"></a>
+
+## 在乾淨的 Windows 複本驗證
+
+舊研究的暫存目錄有多層子目錄。2026-12-07 在深層複本重現 RFM 寫入模擬資料與 Retailrocket 三臂封存的路徑錯誤。兩個用例在短路徑都通過，相關測試與程式的 SHA-256 在兩份複本一致。[Windows 路徑長度說明](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation)
+
+在既有專案根目錄建立一份短路徑複本。範例使用尚未建立的 `E:\qa`，可依磁碟位置調整。`-c core.autocrlf=false` 在取出檔案前設定於該複本，供比對既有研究的原始位元組。[Git clone 設定](https://git-scm.com/docs/git-clone)
+
+```powershell
+$qa = 'E:\qa'
+git clone --no-local -c core.autocrlf=false -c core.longpaths=true . $qa
+Set-Location -LiteralPath $qa
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt -r api/requirements.txt
+.\.venv\Scripts\python.exe -B -m unittest tests.test_build_rfm_dataset tests.test_archive_retailrocket_three_arm_v1 tests.test_archive_retailrocket_c1_p0_v1 tests.test_retailrocket_directed_protocol tests.test_prepare_rfm_rule_candidate tests.test_prepare_rfm_description -q
+```
+
+這六組在短路徑複本以 Python 3.12.10 通過 248 項。若要另外跑完整研究套件，使用 `python -m unittest discover -s tests -q`；舊版 K1 封存用例仍依賴原始研究收據。[現有回歸紀錄](../README.md#windows-回歸核對)
+
 V77保留全部34方法／196子案例，先封存後唯一窗口94.047秒failed；147通過／1失敗／48未執行。A09精確拒收通過，A12真程序prefix未過；窗口已用完，不做單例或完整補跑。見[本輪工具與進度](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md)。
 
 Stage 12 V39：核心40項（850向量含322內容差分）與完整整合165項全通。整合含core21／worker56／publisher18／未改snapshot18／V34 15／原oracle19＋ownership12＋時點6；98.602秒，129要求映射到成功ID。人工14帳本672次科學bytes核對、新程序pub、原late時點、失敗poison、兩root發佈、weaklease即時釋放及停態log全驗。Eligibility邊界不冒稱oracle拒絕；無真實查詢或加速比例。[核心收據](../reports/stage12/retailrocket_session_knn_v39_typed_core_acceptance_20261110.json) · [完整驗收](../reports/stage12/retailrocket_session_knn_v39_typed_acceptance_20261110.json) · [方法](../docs/STAGE12_KNN_LATE_TYPED_V39_20261110.md)

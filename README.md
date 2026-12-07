@@ -1290,6 +1290,8 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 完整研究套件另在乾淨的 Windows 複本執行 4,424 項。保留 Git 的完整環境設定後，仍有 46 個錯誤，均來自舊版 K1 歷史研究用例，涉及原始鎖定收據、研究封存和依賴的來源指紋。[正式推薦驗收清單](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)
 
+本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
+
 #### 重建跨類購買對照
 
 建好推薦索引後，執行下列指令即可重建商品類別歷史。重建模式會在購買頁提供「比較跨類購買補位」，支援八月 UTC 查詢時點、現行購買榜和同類熱門兩種基準。
