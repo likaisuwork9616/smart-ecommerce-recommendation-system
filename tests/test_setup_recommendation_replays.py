@@ -41,8 +41,8 @@ class TestRecommendationSetup(unittest.TestCase):
         self.assertEqual(self.setup_calls("--with-replays")[-8:], [
             ('-m', 'api.rebuilt_index', '--build'),
             ('-m', 'api.rebuilt_categories', '--build'),
-            ('-m', 'scripts.verify_rebuilt_recommendation_api', '--with-categories'),
             ('-B', '-m', 'api.rebuilt_visitors', '--build'),
+            ('-m', 'scripts.verify_rebuilt_recommendation_api', '--with-categories', '--with-visitor'),
             ('-B', '-m', 'scripts.rebuild_browse_acceptance_inputs'),
             ('-B', '-m', 'scripts.rebuild_browse_replays'),
             ('-B', '-m', 'scripts.rebuild_basket_replays', '--reuse-verified'),
@@ -60,7 +60,7 @@ class TestRecommendationSetup(unittest.TestCase):
             ('-B', '-m', 'scripts.backup_recommendation_replays', '--check-pair', str(index), str(replay)),
             ('-m', 'api.rebuilt_index', '--restore', str(index), '--reuse-verified'),
             ('-B', '-m', 'scripts.backup_recommendation_replays', '--restore', str(replay)),
-            ('-m', 'scripts.verify_rebuilt_recommendation_api'),
+            ('-m', 'scripts.verify_rebuilt_recommendation_api', '--with-visitor'),
         ])
 
     def test_bootstrap_is_available_before_site_packages_are_installed(self):

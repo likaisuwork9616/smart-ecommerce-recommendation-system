@@ -64,17 +64,17 @@ def main():
             str(index_backup), str(replay_backup))
         run(python, '-m', 'api.rebuilt_index', '--restore', str(index_backup), '--reuse-verified')
         run(python, '-B', '-m', 'scripts.backup_recommendation_replays', '--restore', str(replay_backup))
-        run(python, '-m', 'scripts.verify_rebuilt_recommendation_api')
+        run(python, '-m', 'scripts.verify_rebuilt_recommendation_api', '--with-visitor')
         return
 
     run(python, '-m', 'api.rebuilt_index', '--build')
     verify_options = []
     if args.with_replays:
         run(python, '-m', 'api.rebuilt_categories', '--build')
-        verify_options.append('--with-categories')
+        run(python, '-B', '-m', 'api.rebuilt_visitors', '--build')
+        verify_options.extend(('--with-categories', '--with-visitor'))
     run(python, '-m', 'scripts.verify_rebuilt_recommendation_api', *verify_options)
     if args.with_replays:
-        run(python, '-B', '-m', 'api.rebuilt_visitors', '--build')
         run(python, '-B', '-m', 'scripts.rebuild_browse_acceptance_inputs')
         run(python, '-B', '-m', 'scripts.rebuild_browse_replays')
         run(python, '-B', '-m', 'scripts.rebuild_basket_replays', '--reuse-verified')

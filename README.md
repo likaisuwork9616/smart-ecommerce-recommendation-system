@@ -1265,7 +1265,7 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 Linux 可在自己的專案複本執行 `python3.12 -m scripts.setup_recommendations --archive '/path/to/ecommerce-dataset-v2.zip'`。同一入口也接受 `--restore-backups`。安裝程式會使用 `.venv/bin/python`；Windows 使用 `.venv/Scripts/python.exe`。17 項相關測試涵蓋兩種路徑、索引、回放及備份。完整原始資料重建的實測紀錄來自 Windows。[更新後的 Windows 與 Linux 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47733330072)
 
-想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會建置類別索引，核對商品 API 的現行與同類熱門兩種跨類購買對照，再建立訪客瀏覽歷史、八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
+想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會先建置類別索引與訪客瀏覽歷史，核對兩種跨類購買對照及首看前後的訪客榜，再建立八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
 
 ```powershell
 python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip' --with-replays
@@ -1327,10 +1327,10 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 .\.venv\Scripts\python.exe -B -m unittest tests.test_serve_c1_replay tests.test_category_preview_model tests.test_check_daily_handoff -q
 ```
 
-兩個本機服務都已啟動時，可以直接驗證實際的網址。下列指令會核對三種商品推薦、兩種跨類購買對照、回放頁與類別預覽，並輸出 JSON。實測確認 16 個跨類補位、16 筆回放和 199,125 件可查商品，將商品 API 的網址填到回放參數時也會報錯。
+兩個本機服務都已啟動時，可以直接驗證實際的網址。下列指令會核對三種商品推薦、兩種跨類購買對照、訪客歷史、回放頁與類別預覽，並輸出 JSON。實測確認 16 個跨類補位、16 筆回放和 199,125 件可查商品。訪客首看前一毫秒讀到 0 件，首看當下讀到 1 件，共核對兩榜 20 席。12 項訪客、建置與 API 相關測試通過。
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m scripts.verify_rebuilt_recommendation_api --api-url http://127.0.0.1:8000 --replay-url http://127.0.0.1:8766 --with-categories --json
+.\.venv\Scripts\python.exe -B -m scripts.verify_rebuilt_recommendation_api --api-url http://127.0.0.1:8000 --replay-url http://127.0.0.1:8766 --with-categories --with-visitor --json
 ```
 
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)

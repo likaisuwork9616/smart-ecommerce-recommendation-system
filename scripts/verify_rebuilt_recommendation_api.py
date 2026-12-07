@@ -1,5 +1,6 @@
 """Check the rebuilt recommendation API and optionally a running replay service."""
 import argparse
+from datetime import datetime, timedelta
 import json
 
 import httpx
@@ -87,6 +88,37 @@ def verify_replay(client, *, with_categories=False):
     return {'groups': groups, 'catalog_items': catalog['total']}
 
 
+def verify_first_view(client):
+    page = client.get('/visitor/').raise_for_status()
+    if 'text/html' not in page.headers.get('content-type', ''):
+        raise ValueError('Expected the historical visitor page')
+    example = client.get('/visitor/examples.json').raise_for_status().json()
+    before_clock, first_clock = (datetime.fromisoformat(example[key]) for key in ('before', 'after'))
+    visitor = str(example['visitor_id'])
+    if not visitor.isascii() or not visitor.isdigit() or first_clock - before_clock != timedelta(milliseconds=1):
+        raise ValueError('Unexpected first-view example')
+
+    endpoint = f'/api/recommendations/user/{visitor}'
+    before, after = (client.get(endpoint, params={'as_of': example[key]}) for key in ('before', 'after'))
+    if (before.status_code, after.status_code) != (200, 200):
+        raise ValueError(f'First-view query returned HTTP {before.status_code} and {after.status_code}')
+    first, second = before.json(), after.json()
+    if ((first['distinct_viewed_items'], first['history_items_with_pairs'], second['distinct_viewed_items'],
+         second['history_items_with_pairs']) != (0, 0, 1, 1)
+            or (first['as_of'], second['as_of']) != (example['before'], example['after'])):
+        raise ValueError('First-view history did not change at the expected observation time')
+    baseline, candidate = first['recommendations'], second['recommendations']
+    for ranking in (baseline, candidate):
+        if [row['rank'] for row in ranking] != list(range(1, 11)):
+            raise ValueError('Expected ten ordered seats for each visitor recommendation')
+    if ({row['source'] for row in baseline} != {'popularity'}
+            or not any(row['source'] == 'cooccurrence' for row in candidate)
+            or [row['item_id'] for row in baseline] == [row['item_id'] for row in candidate]):
+        raise ValueError('First-view recommendation did not change from the popularity fallback')
+    return {'checked_instants': 2, 'seats_checked': len(baseline) + len(candidate),
+            'distinct_views_before': first['distinct_viewed_items'], 'distinct_views_at_first_view': second['distinct_viewed_items']}
+
+
 def api_client(url):
     if url is not None:
         return httpx.Client(base_url=url, timeout=60, follow_redirects=True, trust_env=False)
@@ -101,23 +133,27 @@ def main():
     parser.add_argument('--api-url', help='Base URL of a running rebuilt product API')
     parser.add_argument('--replay-url', help='Base URL of a running rebuilt replay service')
     parser.add_argument('--with-categories', action='store_true', help='Verify both category comparisons and any replay preview')
+    parser.add_argument('--with-visitor', action='store_true', help='Verify the same visitor before and at their first view')
     parser.add_argument('--json', action='store_true', help='Write the verified counts as JSON')
     args = parser.parse_args()
     with api_client(args.api_url) as client:
         cross_slots = verify(client, with_categories=args.with_categories)
+        visitor = verify_first_view(client) if args.with_visitor else None
     replay = None
     if args.replay_url is not None:
         with api_client(args.replay_url) as client:
             replay = verify_replay(client, with_categories=args.with_categories)
     if args.json:
         print(json.dumps({'status': 'verified', 'product_routes': len(ROUTES),
-                          'cross_category_seats': cross_slots, 'replay': replay}, indent=2))
+                          'cross_category_seats': cross_slots, 'replay': replay, 'visitor': visitor}, indent=2))
         return
     print('Verified three popularity lists, three product lists, the purchase comparison, 404 and 422.')
     if args.with_categories:
         print(f'Verified both category comparisons for the ten popular purchase products and {cross_slots} cross-category seats.')
     if replay is not None:
         print(f"Verified {sum(replay['groups'].values())} replay cases and the {replay['catalog_items']:,}-item catalog.")
+    if visitor is not None:
+        print(f"Verified {visitor['seats_checked']} visitor seats before and at the first view.")
 
 
 if __name__ == '__main__':
