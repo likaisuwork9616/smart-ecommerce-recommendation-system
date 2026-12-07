@@ -1,0 +1,227 @@
+{
+  "started_utc": "2026-12-07T02:31:57+00:00",
+  "platform": "Windows",
+  "python": "3.12.10",
+  "packages": {
+    "fastapi": "0.165.0",
+    "uvicorn": "0.55.0"
+  },
+  "logical_processors": 8,
+  "rounds_per_mode": 6,
+  "warm_cycles_per_round": 10,
+  "source_sha256": {
+    "api/main.py": "9f101afac6a136e0f9f46afa789f438a3e8e8880c7c918a97401ec0148681e82",
+    "api/routes.py": "bd1cee9178a2963b654d257d758f0cf005a1a0a9932a8441adf62ea74edb27f3",
+    "api/public_demo.py": "645cd031f2ccdb2eb7ebd91a17962b543b50c532436649853ec7b42358dd612b",
+    "scripts/c1_demo_model.py": "c3476debbbd0d9c129f96cd7453839d89a851fa65f796b3792c5b579a9fcbb21",
+    "api/serving_cache.py": "c4e27330cb1deffdd56afc5ff36f01315e8defe9514afc4d9896ada964f90aea",
+    "scripts/basket_demo_model.py": "895c76742145b48836cfbadd5da646c858891c95675b105300ab06c2ba875cd9",
+    "scripts/export_home_popularity.py": "f46ccaf774bfec3a79c633cbfab5cb799cc86e4b01d14748f120dd516c155b63",
+    "api/rebuilt_index.py": "54b82a595d6b574203112182c2fef5825f54b7dbf1cc1e2b5573c831a57b21c0",
+    "api/cart_preview.py": "33ad45ceb64983dab5de1f3284a6692c11b38e115b0f91c20f6b6ac4528e65da"
+  },
+  "training_indexes": null,
+  "private_artifact_identity": null,
+  "concurrent_work_reported": "Local replay server and periodic loopback health checks",
+  "method": "Single loopback client, one fresh TCP connection per request, sequential subprocesses, OS caches untouched. Startup includes interpreter, imports and first successful readiness response. Rebuilt readiness uses OpenAPI, so the first ranked request loads the shared index. Other modes use catalog-info. Cold is first HTTP call per index group in each fresh process; public snapshots are loaded during startup. A/B are paired/popularity-only products. Warm cycles shuffle 3 popularity calls, 6 recommendation calls and 1 expected missing ID. Elapsed time stops after the response body is read; content validation is outside the timing. Nearest-rank percentiles of successful requests. Cold p95 is the observed maximum for 3 rounds. This is neither a concurrency/load test nor a production latency guarantee.",
+  "windows_worker_priority": "below_normal",
+  "modes": {
+    "rebuilt": {
+      "readiness": {
+        "n": 6,
+        "p50_ms": 1831.526,
+        "p95_ms": 1930.061,
+        "min_ms": 1355.82,
+        "max_ms": 1930.061
+      },
+      "cold_rounds": [
+        {
+          "ready_ms": 1373.883,
+          "cold_order": [
+            "popular_browse",
+            "browse_paired",
+            "cart_paired"
+          ],
+          "cold_ms": {
+            "popular_browse": 956.672,
+            "browse_paired": 15.533,
+            "cart_paired": 14.174
+          }
+        },
+        {
+          "ready_ms": 1831.526,
+          "cold_order": [
+            "browse_paired",
+            "cart_paired",
+            "popular_browse"
+          ],
+          "cold_ms": {
+            "browse_paired": 1033.78,
+            "cart_paired": 20.8,
+            "popular_browse": 2.447
+          }
+        },
+        {
+          "ready_ms": 1853.817,
+          "cold_order": [
+            "cart_paired",
+            "popular_browse",
+            "browse_paired"
+          ],
+          "cold_ms": {
+            "cart_paired": 1058.638,
+            "popular_browse": 2.409,
+            "browse_paired": 28.527
+          }
+        },
+        {
+          "ready_ms": 1857.466,
+          "cold_order": [
+            "popular_browse",
+            "browse_paired",
+            "cart_paired"
+          ],
+          "cold_ms": {
+            "popular_browse": 951.403,
+            "browse_paired": 24.067,
+            "cart_paired": 15.403
+          }
+        },
+        {
+          "ready_ms": 1355.82,
+          "cold_order": [
+            "browse_paired",
+            "cart_paired",
+            "popular_browse"
+          ],
+          "cold_ms": {
+            "browse_paired": 894.929,
+            "cart_paired": 14.682,
+            "popular_browse": 15.524
+          }
+        },
+        {
+          "ready_ms": 1930.061,
+          "cold_order": [
+            "cart_paired",
+            "popular_browse",
+            "browse_paired"
+          ],
+          "cold_ms": {
+            "cart_paired": 1358.699,
+            "popular_browse": 3.459,
+            "browse_paired": 5.434
+          }
+        }
+      ],
+      "cold": {
+        "popular_browse": {
+          "n": 6,
+          "p50_ms": 3.459,
+          "p95_ms": 956.672,
+          "min_ms": 2.409,
+          "max_ms": 956.672,
+          "unexpected_failures": 0
+        },
+        "browse_paired": {
+          "n": 6,
+          "p50_ms": 24.067,
+          "p95_ms": 1033.78,
+          "min_ms": 5.434,
+          "max_ms": 1033.78,
+          "unexpected_failures": 0
+        },
+        "cart_paired": {
+          "n": 6,
+          "p50_ms": 15.403,
+          "p95_ms": 1358.699,
+          "min_ms": 14.174,
+          "max_ms": 1358.699,
+          "unexpected_failures": 0
+        }
+      },
+      "warm": {
+        "purchase_popular": {
+          "n": 60,
+          "p50_ms": 3.175,
+          "p95_ms": 25.574,
+          "min_ms": 1.351,
+          "max_ms": 26.818,
+          "unexpected_failures": 0
+        },
+        "browse_paired": {
+          "n": 60,
+          "p50_ms": 5.828,
+          "p95_ms": 20.096,
+          "min_ms": 2.431,
+          "max_ms": 31.217,
+          "unexpected_failures": 0
+        },
+        "cart_popular": {
+          "n": 60,
+          "p50_ms": 13.332,
+          "p95_ms": 26.503,
+          "min_ms": 1.2,
+          "max_ms": 28.891,
+          "unexpected_failures": 0
+        },
+        "popular_browse": {
+          "n": 60,
+          "p50_ms": 13.229,
+          "p95_ms": 26.3,
+          "min_ms": 1.189,
+          "max_ms": 48.631,
+          "unexpected_failures": 0
+        },
+        "browse_popular": {
+          "n": 60,
+          "p50_ms": 12.264,
+          "p95_ms": 20.002,
+          "min_ms": 1.432,
+          "max_ms": 27.589,
+          "unexpected_failures": 0
+        },
+        "purchase_paired": {
+          "n": 60,
+          "p50_ms": 3.035,
+          "p95_ms": 26.672,
+          "min_ms": 1.141,
+          "max_ms": 30.18,
+          "unexpected_failures": 0
+        },
+        "popular_cart": {
+          "n": 60,
+          "p50_ms": 2.974,
+          "p95_ms": 27.655,
+          "min_ms": 1.289,
+          "max_ms": 28.753,
+          "unexpected_failures": 0
+        },
+        "cart_paired": {
+          "n": 60,
+          "p50_ms": 3.221,
+          "p95_ms": 26.71,
+          "min_ms": 1.158,
+          "max_ms": 30.524,
+          "unexpected_failures": 0
+        },
+        "lookup_missing_expected_404": {
+          "n": 60,
+          "p50_ms": 3.092,
+          "p95_ms": 24.113,
+          "min_ms": 0.987,
+          "max_ms": 27.51,
+          "unexpected_failures": 0
+        },
+        "popular_purchase": {
+          "n": 60,
+          "p50_ms": 2.667,
+          "p95_ms": 24.907,
+          "min_ms": 1.235,
+          "max_ms": 26.108,
+          "unexpected_failures": 0
+        }
+      }
+    }
+  }
+}
