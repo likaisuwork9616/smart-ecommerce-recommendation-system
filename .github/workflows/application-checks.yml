@@ -43,6 +43,7 @@ jobs:
       - name: 驗證每日交接、建置與備份
         run: >-
           python -B -m unittest -q
+          tests.test_public_portfolio_links
           tests.test_check_daily_handoff
           tests.test_check_daily_approval_handoff
           tests.test_check_daily_feature_versions

@@ -1,10 +1,12 @@
-"""Verify the public recommendation release on loopback using only the API dependencies."""
+"""Verify the public recommendation release and optionally compare a deployed Pages site."""
+import argparse
 from collections import Counter
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
 import re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
+from urllib.request import urlopen
 
 from scripts.benchmark_local_recommendation_api import ROOT, ROUTES, fetch, server
 from scripts.export_public_api_reference import capture_at
@@ -93,7 +95,26 @@ class Links(HTMLParser):
             self.urls.append(values[key])
 
 
-def static_files(root):
+def verify_deployed_files(docs, targets, pages_url):
+    base = urlsplit(pages_url)
+    require(base.scheme in ('http', 'https') and base.hostname and not (base.query or base.fragment),
+            'Pages URL must be an HTTP base URL without a query or fragment')
+    for target in sorted(targets):
+        path = target.relative_to(docs).as_posix()
+        route = path.removesuffix('index.html') if target.name == 'index.html' else path
+        url = pages_url.rstrip('/') + '/' + quote(route)
+        expected = target.read_bytes()
+        with urlopen(url, timeout=20) as response:
+            require(response.status == 200, f'Unexpected HTTP {response.status} for Pages file {path}')
+            actual = response.read()
+        if target.suffix in ('.html', '.js', '.css', '.json', '.svg'):
+            expected = expected.replace(b'\r\n', b'\n')
+            actual = actual.replace(b'\r\n', b'\n')
+        require(actual == expected, f'Deployed Pages content differs for {path}')
+    return len(targets)
+
+
+def static_files(root, pages_url=None):
     """Check the local href/src graph, JSON data literals and the evidence page's report destinations."""
     docs = root / 'docs'
     pending = [docs / 'index.html']
@@ -156,9 +177,12 @@ def static_files(root):
             with target.open('rb') as stream:
                 require(stream.read(8) == b'\x89PNG\r\n\x1a\n', f'Invalid image: {target.name}')
     counts = Counter(p.suffix for p in assets)
-    return {'reachable_html_pages': len(visited), 'javascript_files': counts['.js'], 'stylesheets': counts['.css'],
-            'images': counts['.png'], 'public_json_files': counts['.json'], 'linked_report_json_files': len(reports),
-            'repository_readme_fragments': len(readme_fragments)}
+    result = {'reachable_html_pages': len(visited), 'javascript_files': counts['.js'], 'stylesheets': counts['.css'],
+              'images': counts['.png'], 'public_json_files': counts['.json'], 'linked_report_json_files': len(reports),
+              'repository_readme_fragments': len(readme_fragments)}
+    if pages_url is not None:
+        result['deployed_files'] = verify_deployed_files(docs, visited | assets, pages_url)
+    return result
 
 
 def check_fill_order(before, after, source):
@@ -282,14 +306,14 @@ def verify_purchase_replays(root):
     return {'cases': len(cases), 'ranked_lists': seats // 10, 'ranked_seats': seats}
 
 
-def verify():
+def verify(pages_url=None):
     with server('public_demo') as (port, _):
         result = verify_cards(port, ROOT / 'docs/recommendation-demo')
         reference = capture_at(port)
         for name, actual in reference.items():
             require(actual == read(ROOT / 'docs/api' / name), f'Published API reference differs from HTTP: {name}')
         result.update(http_examples=len(reference['examples.json']), openapi_paths=len(reference['openapi.json']['paths']))
-    result['local_published_links'] = static_files(ROOT)
+    result['local_published_links'] = static_files(ROOT, pages_url)
     cards = verify_public_cards()
     result['purchase_card_comparison'] = {key: cards[key] for key in ('public_cards', 'paired_lists', 'checked_seats_with_rank_and_source', 'card_outcomes')}
     primary = cross_cards.load_snapshots(cross_cards.SNAPSHOTS)[1]
@@ -319,4 +343,6 @@ def verify():
 
 
 if __name__ == '__main__':
-    print(json.dumps(verify(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--pages-url', help='Also compare the published paths to this Pages base URL')
+    print(json.dumps(verify(parser.parse_args().pages_url), indent=2))

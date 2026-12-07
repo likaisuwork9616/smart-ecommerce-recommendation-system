@@ -1223,6 +1223,8 @@ python3.12 -m venv .venv
 
 另開終端機，在專案根目錄核對作品集。Windows 執行 `.\.venv\Scripts\python.exe -m scripts.verify_public_portfolio`，Linux 執行 `./.venv/bin/python -m scripts.verify_public_portfolio`。指令會啟動臨時公開服務，逐項核對下列內容。只需要 Git 內的公開檔案與 14 個 API 套件。[核對程式與範圍](scripts/verify_public_portfolio.py)
 
+在指令末尾加上 `--pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/`，可用 HTTPS 比對實際部署。這次核對的 71 個檔案全數相符，包含 11 張頁面、27 份 JSON、18 份 JavaScript 與樣式表及 15 張圖。文字會先統一 Windows 與 Linux 的換行，圖片則逐位元組比對。[GitHub Pages 公開展示](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
+
 | 可重現的公開內容 | 核對項目 |
 | --- | --- |
 | 原商品與熱門榜 | 63 張商品卡的 189 張榜、1,890 席推薦，另含熱門三榜 30 席、12 個 HTTP 範例、5 條 OpenAPI 路由及首頁連結 |
