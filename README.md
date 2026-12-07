@@ -1248,7 +1248,7 @@ Windows 已從乾淨副本完成安裝及 HTTP 測試。Linux 已核過 CPython 
 python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip'
 ```
 
-想連同八月的 16 筆展示案例一起重建，可加上 `--with-replays`。這個選項會先確認 `.venv`、訓練索引和商品 API，再建立訪客瀏覽歷史、八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
+想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會建置類別索引，核對商品 API 的現行與同類熱門兩種跨類購買對照，再建立訪客瀏覽歷史、八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
 
 ```powershell
 python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip' --with-replays
@@ -1256,6 +1256,8 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 ```
 
 已在全新的 Windows 複本，以 Python 3.12.10、鎖定套件及官方 ZIP 完成安裝及回放建置，這次約用 44 分鐘。重新驗證 37,254 張購物榜、166,897 筆瀏覽查詢和 16 筆案例。從同一份 ZIP 另建了 738,925 筆商品類別版本，與原本機建置互相比對後，回放內容及商品 API 均一致。
+
+類別索引接入一鍵建置後，已在既有 Windows 環境重跑整套指令。10 件熱門購買商品在兩種基準下的對照均通過，共核對到 16 個跨類補位。22 項建置、類別、回放及備份相關測試通過。可用 `python -m scripts.verify_rebuilt_recommendation_api --with-categories` 單獨核對商品 API。
 
 以下指令可在原本機環境建立索引備份，並在另一份有 `.venv` 的專案副本還原。還原入口會核對 ZIP 成員和 SHA-256，目標索引目錄須為空位。
 

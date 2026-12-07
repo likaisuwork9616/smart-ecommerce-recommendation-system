@@ -30,7 +30,10 @@ class TestRecommendationSetup(unittest.TestCase):
         self.assertEqual(calls[-2:], [('-m', 'api.rebuilt_index', '--build'), ('-m', 'scripts.verify_rebuilt_recommendation_api')])
 
     def test_replay_option_builds_history_before_renderable_cases(self):
-        self.assertEqual(self.setup_calls("--with-replays")[-5:], [
+        self.assertEqual(self.setup_calls("--with-replays")[-8:], [
+            ('-m', 'api.rebuilt_index', '--build'),
+            ('-m', 'api.rebuilt_categories', '--build'),
+            ('-m', 'scripts.verify_rebuilt_recommendation_api', '--with-categories'),
             ('-B', '-m', 'api.rebuilt_visitors', '--build'),
             ('-B', '-m', 'scripts.rebuild_browse_acceptance_inputs'),
             ('-B', '-m', 'scripts.rebuild_browse_replays'),
