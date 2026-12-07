@@ -1269,9 +1269,11 @@ python3.12 -m venv .venv
 python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip'
 ```
 
-Linux 可在自己的專案複本執行 `python3.12 -m scripts.setup_recommendations --archive '/path/to/ecommerce-dataset-v2.zip'`。同一入口也接受 `--restore-backups`。安裝程式會使用 `.venv/bin/python`；Windows 使用 `.venv/Scripts/python.exe`。17 項相關測試涵蓋兩種路徑、索引、回放及備份。完整原始資料重建的實測紀錄來自 Windows。[更新後的 Windows 與 Linux 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47733330072)
+Linux 可在自己的專案複本執行 `python3.12 -m scripts.setup_recommendations --archive '/path/to/ecommerce-dataset-v2.zip'`。同一入口也接受 `--restore-backups`。Linux 安裝程式使用 `.venv/bin/python`，Windows 使用 `.venv/Scripts/python.exe`。17 項相關測試涵蓋兩種路徑、索引、回放及備份。[Windows 與 Linux 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47733330072)
 
 另有可手動執行的 Linux 完整重建工作流。工作流從 Kaggle 取已核對 SHA-256 的第 2 版 ZIP，產生索引與回放後，用實際 HTTP 核對商品、類別和訪客榜。工作流在自己的設定檔推送後也會執行。[Linux 完整重建紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/linux-retailrocket-rebuild.yml)
+
+GitHub 的 Linux 新環境已從官方 ZIP 完成重建。從建置入口開始到 HTTP 驗證通過約 18 分 44 秒。日誌記錄 1,885,064 筆訓練事件、37,254 張購物榜、738,925 筆類別版本及 166,897 筆八月瀏覽查詢。雙服務另核對 16 筆回放、199,125 件可查商品、16 席跨類推薦及 20 席訪客推薦。[首次 Linux 完整驗證](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47735290323/job/146353797755)
 
 想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會先建置類別索引與訪客瀏覽歷史，核對兩種跨類購買對照及首看前後的訪客榜，再建立八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
 
