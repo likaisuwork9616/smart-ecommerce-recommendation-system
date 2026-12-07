@@ -277,12 +277,16 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
     if dispositions["quarantined"]:
         raise HandoffError(f"Resolve {dispositions['quarantined']} quarantined approval rows before reconciliation")
     manifest_digest = sha256(raw_manifest).hexdigest()
+    scope = {name: source[name] for name in SOURCE_FIELDS if name != "snapshot"}
+    scope["timezone"] = day_record["timezone"]
+    scope_digest = sha256(json.dumps(scope, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     return ReconciledDay(day, manifest_path.parent, manifest_digest, MappingProxyType(order_clocks), {
         "schema": SCHEMA,
         "status": "reconciled",
         "day": {"date": day.date.isoformat(), "timezone": day_record["timezone"],
                 "start_utc": day.start.isoformat(), "end_utc": day.end.isoformat()},
         "approval_manifest_sha256": manifest_digest,
+        "approval_scope_sha256": scope_digest,
         "partitions": len(declared),
         "explicit_empty_partitions": sum(counts[1] == 0 for counts in declared.values()),
         "event_revisions": len(actual),

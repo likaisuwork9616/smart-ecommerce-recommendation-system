@@ -78,7 +78,7 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 | `1` | `mismatch`，至少一項發現差異，例如指向不同名冊修訂或檔案指紋不符。其他項目的檢查結果仍會列出。 |
 | `2` | `pending_data`，有缺件或必填值待補。核准名冊也缺時，依賴名冊的三組標示 `not_run`。 |
 
-11 項整合測試涵蓋資產盤點、日期不符、名冊修訂不同，以及零筆與 19 筆訂單的完整交接。19 筆合成訂單共核對 19 次特徵版本、1 次歷史事件和 20 組各 19 筆的分數，同分時每組取排序第一名。整套流程各讀一次上游和本地流水，三組證據都指向同一份已核對的名冊清單。用 `python -m unittest tests.test_check_daily_handoff -q` 重跑。
+15 項整合測試涵蓋資產盤點、日期不符、名冊修訂不同、零筆與有訂單的完整交接，以及多日名額與缺件。19 筆合成訂單共核對 19 次特徵版本、1 次歷史事件和 20 組各 19 筆的分數，同分時每組取排序第一名。整套流程各讀一次上游和本地流水，三組證據都指向同一份已核對的名冊清單。用 `python -m unittest tests.test_check_daily_handoff -q` 重跑。
 
 舊版每日分數交付與資料契約的測試也可由乾淨複本直接執行。執行 `python -m unittest tests.test_accept_frozen_daily_delivery tests.test_audit_daily_data_contract -q` 時，測試會自行建立 `.runtime` 內的暫存目錄。
 
@@ -91,6 +91,27 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 ```
 
 `manifests` 會列出四份清單，以及各自已填寫並找到的檔案。`pending_data` 表示缺少檔案或必要描述，`mismatch` 表示清單格式、指紋格式或路徑不符。同一批裡兩種情況都會逐項列出。回傳 `0` 和 `inventory_complete` 表示盤點齊備，接下來執行上面的 `--date` 指令，核對檔案內容、日結與排名。回傳 `1` 或 `2` 時可依各項 `reason` 請提供方補正。
+
+<a id="handoff-calendar"></a>
+
+### 一次核對多個業務日
+
+在交接目錄內儲存 `calendar.json`，填入每個要核對的業務日及其交接資料夾。`directory` 若使用相對路徑，以 `calendar.json` 所在目錄為準。同一日期只填要核對的那一版名冊。
+
+```json
+{
+  "days": [
+    {"date": "2026-03-08", "directory": "day-1"},
+    {"date": "2026-03-09", "directory": "day-2"}
+  ]
+}
+```
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --calendar .runtime/data_handoffs/calendar.json
+```
+
+摘要中的 `days` 按日期列出各日狀態與對帳結果。各天完成核對、來源範圍一致且時間區間互不重疊時，`totals` 會提供逐日訂單數之和，並將每天各自算出的 10% 名額相加。其他情況下，`totals_status` 會標示原因，`totals` 保留空值。來源查核、模型適用性和正式通知仍依原交接流程處理。
 
 <a id="approval-reconciliation"></a>
 

@@ -1,8 +1,9 @@
-"""Run all daily handoff checks for a single approval revision."""
+"""Check one daily approval revision or a calendar of daily handoffs."""
 from __future__ import annotations
 
 import argparse
-from datetime import date
+from datetime import date, datetime
+from itertools import pairwise
 import json
 from pathlib import Path
 from stat import S_ISREG
@@ -125,18 +126,71 @@ def business_date(value):
     return parsed
 
 
+def check_directory(folder, expected_date=None):
+    try:
+        return check_handoff(folder, expected_date=expected_date)
+    except (OSError, RuntimeError):
+        return {"status": "mismatch", "reason": "Cannot resolve handoff directory"}
+
+
+def check_calendar(path):
+    plan = parse_object(read_bytes(path, "calendar"), "calendar")
+    entries = field(plan, "days", "calendar", list)
+    if not entries:
+        raise HandoffError("The calendar must include at least one business date")
+    folders = {}
+    for index, entry in enumerate(entries, start=1):
+        label = f"calendar entry {index}"
+        value = field(entry, "date", label, str)
+        try:
+            day = business_date(value)
+        except argparse.ArgumentTypeError as error:
+            raise HandoffError(f"{label}: {error}") from None
+        if day in folders:
+            raise HandoffError(f"Duplicate business date {value} in the calendar")
+        folders[day] = path.parent / field(entry, "directory", label, str)
+
+    days = {day.isoformat(): check_directory(folders[day], day) for day in sorted(folders)}
+    status = combined_status(days, "checks_completed")
+    complete = [report["checks"] for report in days.values() if report["status"] == "checks_completed"]
+    totals = None
+    totals_status = "incomplete_day_checks"
+    if status == "checks_completed":
+        approvals = [checks["approval_roster"] for checks in complete]
+        windows = [(datetime.fromisoformat(row["day"]["start_utc"]), datetime.fromisoformat(row["day"]["end_utc"]))
+                   for row in approvals]
+        if len({row["approval_scope_sha256"] for row in approvals}) != 1:
+            totals_status = "different_approval_scopes"
+        elif any(previous[1] > current[0] for previous, current in pairwise(windows)):
+            totals_status = "overlapping_business_days"
+        else:
+            totals_status = "complete"
+            totals = {"eligible_orders": sum(row["eligible_orders"] for row in approvals),
+                      "capacity_per_run": sum(checks["frozen_score_delivery"]["daily_capacity_per_run"]
+                                              for checks in complete)}
+    return {"status": status, "days": days, "completed_days": len(complete), "totals_status": totals_status,
+            "totals": totals, "source_review": "required", "model_applicability": "not_checked",
+            "notification_delivery": "not_checked"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--directory", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--directory", type=Path, help="Folder for one daily handoff")
+    source.add_argument("--calendar", type=Path, help="JSON list of expected days and their handoff folders")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--date", type=business_date, help="Require the declared business date (YYYY-MM-DD)")
     mode.add_argument("--inventory", action="store_true", help="List every missing manifest and referenced file")
     args = parser.parse_args()
+    if args.calendar and (args.inventory or args.date is not None):
+        parser.error('--calendar supplies its own dates and runs the full daily checks')
     try:
-        if args.inventory:
+        if args.calendar:
+            report = outcome(lambda: check_calendar(args.calendar))
+        elif args.inventory:
             report = inventory_handoff(args.directory)
         else:
-            report = check_handoff(args.directory, expected_date=args.date)
+            report = check_directory(args.directory, args.date)
     except (OSError, RuntimeError):
         report = {"status": "mismatch", "reason": "Cannot resolve handoff directory"}
     print(json.dumps(report, indent=2))

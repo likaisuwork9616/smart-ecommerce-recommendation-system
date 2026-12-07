@@ -1178,6 +1178,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 整套交接只需各讀一次上下游核准流水。特徵、事件和分數三組共用已對帳的訂單與核准時點，並各自核對所引用的清單指紋。19 張合成訂單已走完四組檢查，驗過 380 筆凍結分數與每組一個名額。這輪每日提醒相關測試共 96 項通過。[每日交接](docs/templates/daily_data_handoff/README.md#handoff-check)
 
+一次收到多天資料時，可用 `--calendar` 指向列出日期及資料夾的 JSON。每一天先依自己的訂單數計算 10% 名額。合成演練的兩天各有 19 張，每組每天 1 席，合計 2 席。缺件日會保留待補狀態與已完成日的明細。100 項相關測試通過。[多日交接與加總條件](docs/templates/daily_data_handoff/README.md#handoff-calendar)
+
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 
 ## 開啟商品推薦網頁

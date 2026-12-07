@@ -11,7 +11,7 @@ from unittest.mock import patch
 from scripts import check_daily_approval_handoff
 from scripts.check_daily_feature_versions import SCHEMA as FEATURE_SCHEMA
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
-from scripts.check_daily_handoff import check_handoff, inventory_handoff
+from scripts.check_daily_handoff import check_calendar, check_handoff, inventory_handoff
 from scripts.check_daily_historical_events import SCHEMA as EVENT_SCHEMA
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from tests.test_check_daily_approval_handoff import ApprovalPacket
@@ -38,8 +38,24 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         path.write_text(json.dumps(result), encoding="utf-8")
         return path, result
 
-    def write_complete_day(self, count=0):
+    def write_complete_day(self, count=0, *, following_day=False, scope="fixture-approvals"):
         self.approval = ApprovalPacket(self.folder, orders=count)
+        self.approval.source["scope"] = scope
+        for receipt in (self.approval.upstream, self.approval.local):
+            receipt["source"]["scope"] = scope
+        if following_day:
+            self.approval.day.update(date="2026-03-09", start="2026-03-09T00:00:00-04:00",
+                                     end="2026-03-10T00:00:00-04:00")
+            for receipt in (self.approval.upstream, self.approval.local):
+                receipt["day"].update(self.approval.day)
+            self.approval.upstream["closed_at"] = "2026-03-10T04:02:00Z"
+            for label in ("close_received_at", "close_persisted_at", "close_queryable_at", "frozen_at"):
+                self.approval.local[label] = self.approval.local[label].replace("2026-03-09", "2026-03-10")
+            for part in self.approval.local["partitions"]:
+                for label in ("received_at", "persisted_at", "queryable_at"):
+                    part[label] = part[label].replace("2026-03-09", "2026-03-10")
+            for row in self.approval.rows + self.approval.local_rows:
+                row["occurred_at"] = "2026-03-09T01:30:00.123456-04:00"
         self.approval.write()
         orders = sorted(self.approval.rows, key=lambda row: row["order_id"])
         use = [{"order_id": row["order_id"], "prediction_time": row["occurred_at"]} for row in orders]
@@ -76,6 +92,12 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.score, self.score_manifest = self.save("score-delivery.json", SCORE_SCHEMA, {
             "score_source_ref": "fixture", "model_receipts_ref": "fixture", "check_saved_ranks": True, "runs": runs,
         }, {"frozen_scores": reversed(scores)})
+
+    def write_calendar(self, days):
+        path = self.folder / "calendar.json"
+        path.write_text(json.dumps({"days": [{"date": day, "directory": directory} for day, directory in days]}),
+                        encoding="utf-8")
+        return path
 
     def test_missing_approval_stays_pending_without_running_dependents(self):
         result = check_handoff(self.folder)
@@ -152,6 +174,48 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertTrue(all(run["research_selections"] == 1 and run["tie_at_budget_boundary"]
                             for run in delivery["runs"]))
         self.assertNotIn("private-order-", json.dumps(result))
+
+    def test_calendar_sums_daily_capacity_after_each_day_is_rounded_down(self):
+        self.write_complete_day(count=19)
+        plan = self.write_calendar([("2026-03-09", "following"), ("2026-03-08", ".")])
+        self.folder = self.folder / "following"
+        self.folder.mkdir()
+        self.write_complete_day(count=19, following_day=True)
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--calendar", str(plan)]
+        process = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        result = json.loads(process.stdout)
+        self.assertEqual(list(result["days"]), ["2026-03-08", "2026-03-09"])
+        self.assertEqual((result["completed_days"], result["totals_status"]), (2, "complete"))
+        self.assertEqual(result["totals"], {"eligible_orders": 38, "capacity_per_run": 2})
+
+    def test_calendar_leaves_totals_blank_while_a_day_is_missing(self):
+        self.write_complete_day(count=19)
+        plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "missing")])
+        result = check_calendar(plan)
+        self.assertEqual((result["status"], result["completed_days"]), ("pending_data", 1))
+        self.assertEqual(result["days"]["2026-03-09"]["status"], "pending_data")
+        known = result["days"]["2026-03-08"]["checks"]["frozen_score_delivery"]
+        self.assertEqual(known["daily_capacity_per_run"], 1)
+        self.assertIsNone(result["totals"])
+
+    def test_calendar_keeps_verified_days_when_approval_scopes_differ(self):
+        self.write_complete_day(count=19)
+        plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "different")])
+        self.folder = self.folder / "different"
+        self.folder.mkdir()
+        self.write_complete_day(count=19, following_day=True, scope="other-approvals")
+        result = check_calendar(plan)
+        self.assertEqual((result["status"], result["completed_days"]), ("checks_completed", 2))
+        self.assertEqual(result["totals_status"], "different_approval_scopes")
+        self.assertIsNone(result["totals"])
+
+    def test_calendar_rejects_duplicate_dates_before_opening_either_handoff(self):
+        plan = self.write_calendar([("2026-03-08", "older"), ("2026-03-08", "updated")])
+        with patch("scripts.check_daily_handoff.check_handoff") as check:
+            with self.assertRaisesRegex(ValueError, "Duplicate business date 2026-03-08"):
+                check_calendar(plan)
+        check.assert_not_called()
 
     def test_cli_rejects_a_complete_packet_from_the_wrong_business_day(self):
         self.write_complete_day()
