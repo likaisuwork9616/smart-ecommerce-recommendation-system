@@ -1343,6 +1343,8 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 12 月 7 日用同兩個備份驗證重跑。已存在的回放檔若有衝突，一鍵還原會先回報衝突，再由操作者處理。清除測試衝突後，預先放好的正確檔案維持原檔案身分與修改時間，其餘檔案可由同一指令補齊。實測 2 個索引檔、12 個回放檔均與備份相符，16 筆回放及訪客、跨類比較也通過 HTTP 核對。20 項相關測試通過。
 
+同一份 Windows 空白目錄也實測並行還原同一組備份。兩次都在 7.7 秒的測試窗口內完成，還原後 2 個索引檔和 12 個回放檔的 SHA-256 均與原備份相符。
+
 ```powershell
 .\.venv\Scripts\python.exe -B -m scripts.backup_recommendation_replays --check-pair 'C:\backups\retailrocket-serving-v1.zip' 'C:\backups\recommendation-replays-v1.zip'
 ```
