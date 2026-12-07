@@ -1263,7 +1263,7 @@ python3.12 -m venv .venv
 python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset-v2.zip'
 ```
 
-Linux 可在自己的專案複本執行 `python3.12 -m scripts.setup_recommendations --archive '/path/to/ecommerce-dataset-v2.zip'`。同一入口也接受 `--restore-backups`。安裝程式會使用 `.venv/bin/python`；Windows 使用 `.venv/Scripts/python.exe`。17 項相關測試涵蓋兩種路徑、索引、回放及備份。完整原始資料重建的實測紀錄來自 Windows。
+Linux 可在自己的專案複本執行 `python3.12 -m scripts.setup_recommendations --archive '/path/to/ecommerce-dataset-v2.zip'`。同一入口也接受 `--restore-backups`。安裝程式會使用 `.venv/bin/python`；Windows 使用 `.venv/Scripts/python.exe`。17 項相關測試涵蓋兩種路徑、索引、回放及備份。完整原始資料重建的實測紀錄來自 Windows。[更新後的 Windows 與 Linux 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47733330072)
 
 想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會建置類別索引，核對商品 API 的現行與同類熱門兩種跨類購買對照，再建立訪客瀏覽歷史、八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
 
@@ -1336,6 +1336,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
 短路徑複本的完整研究套件回報 4,429 項，含 81 個錯誤、1 個失敗與 1 個略過。其中低星研究的四組在同一複本另開程序重跑，86 項通過。另有 46 個錯誤集中在舊 K1 的鎖定收據、封存錨點或來源指紋。[完整回歸與個別重跑](tests/README.md#research-suite-dec07)
+
+已重現低星回歸中的 Git 錯誤。Windows 的測試程序清空再還原環境後，Git 子程序可能少收到值為空字串的設定。使用 `python -m scripts.run_research_regression discover -s tests -q` 可在執行原有測試時完整傳遞 Git 設定。實測相同的 `git check-ignore` 從回傳 128 恢復為 0。主動重現環境切換後，86 項低星測試也全數通過。[重跑與歷史測試範圍](tests/README.md#research-suite-dec07)
 
 #### 重建跨類購買對照
 

@@ -28,11 +28,17 @@ python -m venv .venv
 | 範圍 | 實際結果 |
 | --- | --- |
 | 完整研究套件 | 回報 4,429 項，81 個錯誤、1 個失敗、1 個略過。略過的原版推薦 API 測試需要舊的匿名代號對照與購買訓練資料。 |
-| 低星研究 | 完整執行中的 35 個錯誤與 1 個失敗出現在私有輸出路徑的 Git 忽略檢查。四組在同一複本另開程序執行時 86 項全通過，完整執行的差異仍待定位。 |
+| 低星研究 | 完整執行中的 35 個錯誤與 1 個失敗出現在私有輸出路徑的 Git 忽略檢查。四組在同一複本另開程序執行時 86 項全通過。後續重現 Git 在程序環境清空再還原後，讀不到原值為空字串的設定。 |
 | 舊 K1 | 46 個錯誤涉及鎖定收據、封存錨點或來源指紋等歷史依賴。保留原失敗紀錄，等原始封存資料到位再重驗。 |
 
 ```powershell
 python -m unittest tests.test_run_review_month_ablation tests.test_review_month_ablation_artifacts tests.test_review_baseline_training tests.test_review_dataset_contract -q
+```
+
+在具備空字串 Git 設定的 Windows 環境，以下入口會完整傳遞設定給 Git 子程序，再執行原有測試。透過這個入口重做環境清空與還原的對照時，`git check-ignore` 回傳 0。
+
+```powershell
+python -m scripts.run_research_regression discover -s tests -q
 ```
 
 V77保留全部34方法／196子案例，先封存後唯一窗口94.047秒failed；147通過／1失敗／48未執行。A09精確拒收通過，A12真程序prefix未過；窗口已用完，不做單例或完整補跑。見[本輪工具與進度](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md)。
