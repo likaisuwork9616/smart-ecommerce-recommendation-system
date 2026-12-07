@@ -1,13 +1,13 @@
-"""Check the rebuilt recommendation API through the application's real route handlers."""
+"""Check the rebuilt recommendation API and optionally a running replay service."""
 import argparse
+import json
 
-from fastapi.testclient import TestClient
-
-from api.main import create_rebuilt_app
+import httpx
 
 
 ROUTES = {'browse': 'also-viewed', 'cart': 'also-added', 'purchase': 'also-bought'}
 DIRECT = {'browse': 'cooccurrence', 'cart': 'coadd', 'purchase': 'cobuy'}
+REPLAY_COUNTS = {'recency': 2, 'k1': 2, 'k1_recency': 2, 'cart': 2, 'cart_fill': 2, 'purchase_fill': 2}
 
 
 def verify_purchase_categories(client, popular):
@@ -43,11 +43,13 @@ def verify(client, *, with_categories=False):
         raise ValueError('Rebuilt product categories are missing')
     cross_slots = None
     for scenario, route in ROUTES.items():
-        popular = client.get('/api/popular-products', params={'scenario': scenario}).raise_for_status().json()
-        item = popular['recommendations'][0]['item_id']
+        popular = client.get('/api/popular-products', params={'scenario': scenario}).raise_for_status().json()['recommendations']
+        if len(popular) != 10:
+            raise ValueError(f'Unexpected rebuilt {scenario} popularity list')
+        item = popular[0]['item_id']
         response = client.get(f'/api/recommendations/{route}/{item}').raise_for_status().json()
         rows = response['recommendations']
-        if (len(popular['recommendations']) != 10 or len({row['item_id'] for row in rows}) != 10
+        if (len({row['item_id'] for row in rows}) != 10
                 or [row['rank'] for row in rows] != list(range(1, 11))
                 or {row['source'] for row in rows} - {DIRECT[scenario], 'popularity', 'popular'}):
             raise ValueError(f'Unexpected rebuilt {scenario} recommendations')
@@ -56,7 +58,7 @@ def verify(client, *, with_categories=False):
             if comparison['baseline'] != rows or len(comparison['candidate']) != 10:
                 raise ValueError('Unexpected purchase comparison')
             if with_categories:
-                cross_slots = verify_purchase_categories(client, popular['recommendations'])
+                cross_slots = verify_purchase_categories(client, popular)
     missing = client.get('/api/recommendations/also-viewed/999999999999999')
     invalid = client.get('/api/popular-products', params={'top_k': 11})
     if (missing.status_code, invalid.status_code) != (404, 422):
@@ -64,15 +66,58 @@ def verify(client, *, with_categories=False):
     return cross_slots
 
 
+def verify_replay(client, *, with_categories=False):
+    page = client.get('/replay').raise_for_status()
+    if 'text/html' not in page.headers.get('content-type', ''):
+        raise ValueError('Expected the recommendation replay page')
+    data = client.get('/api/replay').raise_for_status().json()
+    groups = {name: len(data.get(name, {}).get('cases', ())) for name in REPLAY_COUNTS}
+    groups['p0_vs_c1'] = len(data.get('cases', ()))
+    if groups != {**REPLAY_COUNTS, 'p0_vs_c1': 4}:
+        raise ValueError(f'Expected all sixteen rebuilt replay cases, received {groups}')
+    catalog = client.get('/api/catalog', params={'scope': 'product'}).raise_for_status().json()
+    if catalog['total'] != 199_125 or not catalog['items']:
+        raise ValueError('Unexpected rebuilt replay product catalog')
+    if with_categories:
+        item = catalog['items'][0]['item_id']
+        preview = client.get('/api/category-preview', params={'item_id': item, 'at': '2015-08-01T00:00:00Z'})
+        result = preview.raise_for_status().json()
+        if result['item_id'] != item or any(len(result[name]) != 10 for name in ('baseline', 'candidate')):
+            raise ValueError('Unexpected category preview on the replay service')
+    return {'groups': groups, 'catalog_items': catalog['total']}
+
+
+def api_client(url):
+    if url is not None:
+        return httpx.Client(base_url=url, timeout=60, follow_redirects=True, trust_env=False)
+    from fastapi.testclient import TestClient
+    from api.main import create_rebuilt_app
+
+    return TestClient(create_rebuilt_app())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--with-categories', action='store_true', help='Verify current and same-category purchase comparisons.')
+    parser.add_argument('--api-url', help='Base URL of a running rebuilt product API')
+    parser.add_argument('--replay-url', help='Base URL of a running rebuilt replay service')
+    parser.add_argument('--with-categories', action='store_true', help='Verify both category comparisons and any replay preview')
+    parser.add_argument('--json', action='store_true', help='Write the verified counts as JSON')
     args = parser.parse_args()
-    with TestClient(create_rebuilt_app()) as client:
+    with api_client(args.api_url) as client:
         cross_slots = verify(client, with_categories=args.with_categories)
+    replay = None
+    if args.replay_url is not None:
+        with api_client(args.replay_url) as client:
+            replay = verify_replay(client, with_categories=args.with_categories)
+    if args.json:
+        print(json.dumps({'status': 'verified', 'product_routes': len(ROUTES),
+                          'cross_category_seats': cross_slots, 'replay': replay}, indent=2))
+        return
     print('Verified three popularity lists, three product lists, the purchase comparison, 404 and 422.')
     if args.with_categories:
         print(f'Verified both category comparisons for the ten popular purchase products and {cross_slots} cross-category seats.')
+    if replay is not None:
+        print(f"Verified {sum(replay['groups'].values())} replay cases and the {replay['catalog_items']:,}-item catalog.")
 
 
 if __name__ == '__main__':
