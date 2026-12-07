@@ -1,0 +1,99 @@
+{
+  "analysis": "olist_development_approval_daily_budget_capacity",
+  "development_months": [
+    "2017-12",
+    "2018-02",
+    "2018-04"
+  ],
+  "event_source_audit": {
+    "bytes": 34886,
+    "path": "reports/stage4/event_source_availability.json",
+    "sha256": "fc5fdf4018a8b3d3202d8b7efb325904f215de78e4fe4871e48fe3e79ca29ee8"
+  },
+  "method": {
+    "approval_clock": "Original naive Olist timestamp",
+    "daily_slots": "Floor approval count / 10 for each calendar day and then sum the daily counts",
+    "labelled_subset": "Stage 4 completed-delivery calendar date rule, shown as a comparison",
+    "pooled_slots": "Floor approval count / 10 once for the entire selected period",
+    "scope": "Retrospective snapshot counts. Operational eligibility, close and data availability remain unknown.",
+    "snapshot_scope": "Approvals on or after the purchase clock in the three development months"
+  },
+  "months": {
+    "2017-12": {
+      "calendar_days": 31,
+      "daily_slots_using_only_labelled_deliveries": 554,
+      "days_below_ten_approvals": 0,
+      "labelled_deliveries": 5675,
+      "maximum_daily_approvals": 426,
+      "minimum_daily_approvals": 52,
+      "slots_if_period_pooled": 583,
+      "slots_summed_by_day": 567,
+      "snapshot_approvals": 5832
+    },
+    "2018-02": {
+      "calendar_days": 28,
+      "daily_slots_using_only_labelled_deliveries": 641,
+      "days_below_ten_approvals": 0,
+      "labelled_deliveries": 6534,
+      "maximum_daily_approvals": 360,
+      "minimum_daily_approvals": 151,
+      "slots_if_period_pooled": 670,
+      "slots_summed_by_day": 658,
+      "snapshot_approvals": 6706
+    },
+    "2018-04": {
+      "calendar_days": 30,
+      "daily_slots_using_only_labelled_deliveries": 650,
+      "days_below_ten_approvals": 3,
+      "labelled_deliveries": 6624,
+      "maximum_daily_approvals": 990,
+      "minimum_daily_approvals": 0,
+      "slots_if_period_pooled": 677,
+      "slots_summed_by_day": 665,
+      "snapshot_approvals": 6778
+    }
+  },
+  "source_files": [
+    {
+      "bytes": 9033957,
+      "path": "data/raw/olist/olist_customers_dataset.csv",
+      "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2"
+    },
+    {
+      "bytes": 15438671,
+      "path": "data/raw/olist/olist_order_items_dataset.csv",
+      "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279"
+    },
+    {
+      "bytes": 5777138,
+      "path": "data/raw/olist/olist_order_payments_dataset.csv",
+      "sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0"
+    },
+    {
+      "bytes": 17654914,
+      "path": "data/raw/olist/olist_orders_dataset.csv",
+      "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf"
+    },
+    {
+      "bytes": 2379446,
+      "path": "data/raw/olist/olist_products_dataset.csv",
+      "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc"
+    },
+    {
+      "bytes": 174703,
+      "path": "data/raw/olist/olist_sellers_dataset.csv",
+      "sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e"
+    }
+  ],
+  "totals": {
+    "calendar_days": 89,
+    "daily_slots_using_only_labelled_deliveries": 1845,
+    "days_below_ten_approvals": 3,
+    "labelled_deliveries": 18833,
+    "maximum_daily_approvals": 990,
+    "minimum_daily_approvals": 0,
+    "slots_if_period_pooled": 1931,
+    "slots_summed_by_day": 1890,
+    "snapshot_approvals": 19316
+  }
+}
