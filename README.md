@@ -1172,6 +1172,16 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
 | 每日 10% 延遲提醒 | 一次可查核准日結、歷史事件與特徵版本、20 組凍結分數及每日名額。已在沒有既有執行資料的乾淨 Windows 複本通過 116 項每日提醒測試。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。[整套交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check) |
 
+### 下一步與驗收證據
+
+| 順序 | 開始前所需資料 | 完成時可核對的成果 |
+| --- | --- | --- |
+| 1. 驗收第一批真實業務日 | 完整核准名冊、來源日結和分區、原始可查時間、特徵與事件版本。 | 先盤點缺件，再核對每個業務日的名冊與指紋。重核准、重開以及通知去重由來源方確認。[每日交接清單](docs/templates/daily_data_handoff/README.md#handoff-calendar) |
+| 2. 重驗固定 10% 提醒 | 步驟 1 的已對帳名冊、固定版本模型的分數與成熟結果。 | 以同一份每日分母與名額比較基準及候選，檢查召回、誤報和核准至實際可通知的等待。沿模型卡既有門檻判定適用範圍。[模型卡與交付條件](docs/STAGE4_MODEL_APPLICABILITY.md) |
+| 3. 製作營運 Dashboard | 提醒流程與操作用途通過驗收，來源方確認每日更新與重開方式。 | 看得到核准分母、每日名額、日結時間及追蹤結果，資料缺件時可直接查到原因。[日結與重開契約](docs/STAGE4_OFFLINE_DAILY_ACCEPTANCE.md#日結完成與重開契約) |
+| 並行驗收預設推薦 | 取得獨立且獲授權的瀏覽、加購或購買名冊，附 UTC 時間窗與來源指紋。 | 用同一批查詢比對基準和候選，依原門檻、成對區間與新增及失去的命中決定是否採用。九月保留測試維持封存。[推薦驗收清單](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#正式驗收的執行順序) |
+| 整理舊研究封存 | 取得原 K1 鎖定檔、封存指紋及原私有 API 資料。 | 在短路徑複本重驗可核對的舊紀錄，依各原窗口的封存條件處理。[剩餘 Windows 回歸項目](tests/README.md#research-suite-dec07) |
+
 每日交接可用 `--date YYYY-MM-DD` 指定預期的業務日。日期不同便停止名冊檢查，成功對帳的摘要會附上業務日、時區、UTC 日界與名冊清單的 SHA-256。本輪 92 項每日提醒相關測試全數通過，含交接完整但日期錯誤的案例。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-check)
 
 收件時可先用 `python -m scripts.check_daily_handoff --directory <交接目錄> --inventory`。盤點會同時列出四份清單與各自缺少的佐證，即使核准名冊還沒到，也能追其他缺件。加入盤點後，95 項每日提醒相關測試全數通過。[缺件盤點方式](docs/templates/daily_data_handoff/README.md#handoff-inventory)
