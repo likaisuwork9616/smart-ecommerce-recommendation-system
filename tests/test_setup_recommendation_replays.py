@@ -37,7 +37,7 @@ class TestRecommendationSetup(unittest.TestCase):
             ('-B', '-m', 'api.rebuilt_visitors', '--build'),
             ('-B', '-m', 'scripts.rebuild_browse_acceptance_inputs'),
             ('-B', '-m', 'scripts.rebuild_browse_replays'),
-            ('-B', '-m', 'scripts.rebuild_basket_replays'),
+            ('-B', '-m', 'scripts.rebuild_basket_replays', '--reuse-verified'),
             ('-B', '-m', 'scripts.rebuild_k1_replay'),
         ])
 

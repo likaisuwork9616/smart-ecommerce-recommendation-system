@@ -1259,6 +1259,8 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 類別索引接入一鍵建置後，已在既有 Windows 環境重跑整套指令。10 件熱門購買商品在兩種基準下的對照均通過，共核對到 16 個跨類補位。22 項建置、類別、回放及備份相關測試通過。可用 `python -m scripts.verify_rebuilt_recommendation_api --with-categories` 單獨核對商品 API。
 
+重跑完整建置時，若三份加購和購買回放都符合公開收據與案例指紋，安裝程式會直接採用已核對的六筆案例。缺案例時會照原流程重建，指紋不符時會停止。這段在同一台 Windows 各跑一次，從完整重算的 **31.206 秒**降為驗證既有案例的 **2.148 秒**。25 項相關測試通過。要獨立重算，可執行 `python -m scripts.rebuild_basket_replays`。
+
 以下指令可在原本機環境建立索引備份，並在另一份有 `.venv` 的專案副本還原。還原入口會核對 ZIP 成員和 SHA-256，目標索引目錄須為空位。
 
 ```powershell

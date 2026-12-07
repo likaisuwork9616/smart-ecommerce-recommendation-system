@@ -59,8 +59,10 @@ def main():
     run(python, '-m', 'scripts.verify_rebuilt_recommendation_api', *verify_options)
     if args.with_replays:
         run(python, '-B', '-m', 'api.rebuilt_visitors', '--build')
-        for module in ('rebuild_browse_acceptance_inputs', 'rebuild_browse_replays', 'rebuild_basket_replays', 'rebuild_k1_replay'):
-            run(python, '-B', '-m', f'scripts.{module}')
+        run(python, '-B', '-m', 'scripts.rebuild_browse_acceptance_inputs')
+        run(python, '-B', '-m', 'scripts.rebuild_browse_replays')
+        run(python, '-B', '-m', 'scripts.rebuild_basket_replays', '--reuse-verified')
+        run(python, '-B', '-m', 'scripts.rebuild_k1_replay')
 
 
 if __name__ == '__main__':
