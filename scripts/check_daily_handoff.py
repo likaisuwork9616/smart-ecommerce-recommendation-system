@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -53,21 +54,14 @@ def outcome(check):
         return {"status": "mismatch", "reason": str(error)}
 
 
-def check_handoff(folder):
+def check_handoff(folder, *, expected_date=None):
     folder = folder.resolve()
-    approval_digest = None
-
-    def approval():
-        nonlocal approval_digest
-        path = resolve_manifest(folder, "manifest.json")
-        approval_digest = sha256(read_bytes(path, "manifest.json")).hexdigest()
-        return reconcile(path, expected_digest=approval_digest).summary
-
-    result = {"approval_roster": outcome(approval)}
-    ready = result["approval_roster"]["status"] == "reconciled"
+    approval = outcome(lambda: reconcile(resolve_manifest(folder, "manifest.json"),
+                                          expected_date=expected_date).summary)
+    result = {"approval_roster": approval}
     for label, (name, check) in CHECKS.items():
-        if ready:
-            result[label] = outcome(lambda: child_check(folder, name, check, approval_digest))
+        if approval["status"] == "reconciled":
+            result[label] = outcome(lambda: child_check(folder, name, check, approval["approval_manifest_sha256"]))
         else:
             result[label] = {"status": "not_run", "reason": "Wait for approval roster reconciliation"}
     statuses = {value["status"] for value in result.values()}
@@ -81,12 +75,23 @@ def check_handoff(folder):
             "model_applicability": "not_checked", "notification_delivery": "not_checked"}
 
 
+def business_date(value):
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        parsed = None
+    if parsed is None or value != parsed.isoformat():
+        raise argparse.ArgumentTypeError("Use YYYY-MM-DD for the expected business date")
+    return parsed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--date", type=business_date, help="Require the declared business date (YYYY-MM-DD)")
     args = parser.parse_args()
     try:
-        report = check_handoff(args.directory)
+        report = check_handoff(args.directory, expected_date=args.date)
     except (OSError, RuntimeError):
         report = {"status": "mismatch", "reason": "Cannot resolve handoff directory"}
     print(json.dumps(report, indent=2))

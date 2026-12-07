@@ -217,9 +217,10 @@ class ReconciledDay:
     summary: dict
 
 
-def reconcile(manifest_path, *, expected_digest=None):
+def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
     manifest_path = manifest_path.resolve()
-    manifest = read_object(manifest_path, "manifest", expected_digest)
+    raw_manifest = read_bytes(manifest_path, "manifest", expected_digest)
+    manifest = parse_object(raw_manifest, "manifest")
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized approval handoff schema")
     source = field(manifest, "source", "manifest", dict)
@@ -227,6 +228,8 @@ def reconcile(manifest_path, *, expected_digest=None):
         field(source, name, "source", str)
     day_record = field(manifest, "day", "manifest", dict)
     day = ApprovalDay.from_record(day_record)
+    if expected_date is not None and day.date != expected_date:
+        raise HandoffError(f"Expected business date {expected_date.isoformat()}, received {day.date.isoformat()}")
     files = field(manifest, "files", "manifest", dict)
     descriptors = {
         label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
@@ -270,6 +273,9 @@ def reconcile(manifest_path, *, expected_digest=None):
     return ReconciledDay(day, order_clocks, {
         "schema": SCHEMA,
         "status": "reconciled",
+        "day": {"date": day.date.isoformat(), "timezone": day_record["timezone"],
+                "start_utc": day.start.isoformat(), "end_utc": day.end.isoformat()},
+        "approval_manifest_sha256": sha256(raw_manifest).hexdigest(),
         "partitions": len(declared),
         "explicit_empty_partitions": sum(counts[1] == 0 for counts in declared.values()),
         "event_revisions": len(actual),

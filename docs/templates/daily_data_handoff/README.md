@@ -67,8 +67,10 @@
 
 ```powershell
 $handoff = '.runtime/data_handoffs/<handoff_id>'
-& .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --directory $handoff
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --directory $handoff --date 2026-03-08
 ```
+
+將範例日期換成預定查核的業務日。使用 `--date` 時，資料夾內的名冊必須宣告同一天。對帳完成後可用摘要中的 `day` 和 `approval_manifest_sha256` 查回當次使用的業務日、時區、UTC 起訖與清單版本。
 
 | 回傳碼 | 整體狀態 |
 | --- | --- |
@@ -76,7 +78,7 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 | `1` | `mismatch`，至少一項發現差異，例如指向不同名冊修訂或檔案指紋不符。其他項目的檢查結果仍會列出。 |
 | `2` | `pending_data`，有缺件或必填值待補。核准名冊也缺時，依賴名冊的三組標示 `not_run`。 |
 
-6 項整合測試包含缺件、混入另一版名冊、異常與缺件同時出現，以及具有上游零筆證據時的正常結果。用 `python -m unittest tests.test_check_daily_handoff -q` 重跑。
+7 項整合測試包含缺件、日期不符、混入另一版名冊、異常與缺件同時出現，以及具有上游零筆證據時的正常結果。用 `python -m unittest tests.test_check_daily_handoff -q` 重跑。
 
 舊版每日分數交付與資料契約的測試也可由乾淨複本直接執行。執行 `python -m unittest tests.test_accept_frozen_daily_delivery tests.test_audit_daily_data_contract -q` 時，測試會自行建立 `.runtime` 內的暫存目錄。
 

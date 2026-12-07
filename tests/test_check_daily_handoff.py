@@ -1,3 +1,4 @@
+from datetime import date
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -63,14 +64,32 @@ class TestDailyHandoffChecklist(unittest.TestCase):
 
     def test_zero_orders_require_explicit_receipts_and_can_complete_checks(self):
         self.write_complete_zero_day()
-        result = check_handoff(self.folder)
+        result = check_handoff(self.folder, expected_date=date(2026, 3, 8))
         self.assertEqual(result["status"], "checks_completed")
+        roster = result["checks"]["approval_roster"]
+        self.assertEqual(roster["day"], {"date": "2026-03-08", "timezone": "America/New_York",
+                                         "start_utc": "2026-03-08T05:00:00+00:00",
+                                         "end_utc": "2026-03-09T04:00:00+00:00"})
+        self.assertEqual(roster["approval_manifest_sha256"], self.descriptor(self.approval.path)["sha256"])
         self.assertEqual(result["checks"]["feature_versions"]["eligible_orders"], 0)
         self.assertEqual(result["checks"]["historical_event_usage"]["checked_uses"], 0)
         self.assertEqual(result["checks"]["frozen_score_delivery"]["daily_capacity_per_run"], 0)
         self.assertEqual(result["checks"]["frozen_score_delivery"]["run_count"], 20)
         self.assertEqual(result["model_applicability"], "not_checked")
         self.assertEqual(result["source_review"], "required")
+
+    def test_cli_rejects_a_complete_packet_from_the_wrong_business_day(self):
+        self.write_complete_zero_day()
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder),
+                "--date", "2026-03-09"]
+        process = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(process.returncode, 1, process.stderr)
+        result = json.loads(process.stdout)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertIn("Expected business date 2026-03-09, received 2026-03-08",
+                      result["checks"]["approval_roster"]["reason"])
+        for label in ("feature_versions", "historical_event_usage", "frozen_score_delivery"):
+            self.assertEqual(result["checks"][label]["status"], "not_run")
 
     def test_independent_checks_are_kept_when_score_delivery_is_missing(self):
         self.write_complete_zero_day()
