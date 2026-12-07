@@ -88,6 +88,39 @@ def verify_replay(client, *, with_categories=False):
     return {'groups': groups, 'catalog_items': catalog['total']}
 
 
+def verify_cart_preview(client):
+    purchase = client.get('/api/popular-products', params={'scenario': 'purchase'}).raise_for_status().json()
+    browse = client.get('/api/popular-products', params={'scenario': 'browse'}).raise_for_status().json()
+    item = purchase['recommendations'][0]['item_id']
+    path = f'/api/recommendations/also-bought/{item}'
+    original = client.get(path).raise_for_status().json()
+    baseline = original['recommendations']
+    excluded = {item, *(row['item_id'] for row in baseline)}
+    recent = next((row['item_id'] for row in browse['recommendations'] if row['item_id'] not in excluded), None)
+    if recent is None or len(baseline) != 10 or baseline[-1]['source'] != 'popular':
+        raise ValueError('Expected an available recent product and a replaceable purchase seat')
+
+    direct = sum(row['source'] == 'cobuy' for row in baseline)
+    seats = [(row['item_id'], row['source']) for row in baseline]
+    candidate = seats[:direct] + [(recent, 'recent_view')] + seats[direct:-1]
+    added = 2_000_000
+    lookback_ms = 30 * 60 * 1000
+    cases = ((added - lookback_ms, True), (added - lookback_ms - 1, False), (added, False))
+    for viewed, eligible in cases:
+        result = client.post(f'{path}/compare-recent-views', json={
+            'added_at_ms': added, 'views': [{'item_id': recent, 'viewed_at_ms': viewed}],
+        }).raise_for_status().json()
+        expected_ranking = [{'rank': rank, 'item_id': product, 'source': source}
+                            for rank, (product, source) in enumerate(candidate if eligible else seats, 1)]
+        expected_selection = ('replaced', viewed, direct + 1, baseline[-1]['item_id']) if eligible else (
+            'no_qualifying_view', None, None, None)
+        selection = tuple(result[key] for key in ('reason', 'recent_viewed_at_ms', 'inserted_rank', 'replaced_item_id'))
+        if (result['item_id'] != item or result['as_of'] != original['as_of'] or result['baseline'] != baseline
+                or result['candidate'] != expected_ranking or selection != expected_selection):
+            raise ValueError(f'Unexpected purchase preview at {added - viewed} ms before cart addition')
+    return {'checked_instants': len(cases), 'seats_checked': len(cases) * 2 * len(baseline), 'inserted_rank': direct + 1}
+
+
 def verify_first_view(client):
     page = client.get('/visitor/').raise_for_status()
     if 'text/html' not in page.headers.get('content-type', ''):
@@ -138,6 +171,7 @@ def main():
     args = parser.parse_args()
     with api_client(args.api_url) as client:
         cross_slots = verify(client, with_categories=args.with_categories)
+        cart_preview = verify_cart_preview(client)
         visitor = verify_first_view(client) if args.with_visitor else None
     replay = None
     if args.replay_url is not None:
@@ -145,9 +179,11 @@ def main():
             replay = verify_replay(client, with_categories=args.with_categories)
     if args.json:
         print(json.dumps({'status': 'verified', 'product_routes': len(ROUTES),
-                          'cross_category_seats': cross_slots, 'replay': replay, 'visitor': visitor}, indent=2))
+                          'cross_category_seats': cross_slots, 'cart_preview': cart_preview,
+                          'replay': replay, 'visitor': visitor}, indent=2))
         return
     print('Verified three popularity lists, three product lists, the purchase comparison, 404 and 422.')
+    print(f"Verified {cart_preview['seats_checked']} seats across three cart preview times.")
     if args.with_categories:
         print(f'Verified both category comparisons for the ten popular purchase products and {cross_slots} cross-category seats.')
     if replay is not None:

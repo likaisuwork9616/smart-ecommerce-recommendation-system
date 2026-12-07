@@ -54,6 +54,7 @@ jobs:
           tests.test_setup_recommendation_replays
           tests.test_rebuilt_index
           tests.test_local_recommendation_api.LocalApiTests
+          tests.test_cart_preview
           tests.test_visitor_explorer
           tests.test_visitor_history_api
           tests.test_rebuilt_categories
