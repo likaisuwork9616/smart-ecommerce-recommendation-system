@@ -1,0 +1,59 @@
+name: 推薦與每日提醒回歸
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    name: ${{ matrix.os }} · Python 3.12
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - name: 取得程式與公開資料
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+      - name: 準備 Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: 安裝鎖定的驗證套件
+        run: python -m pip install -r api/requirements.txt -c requirements-lock.txt numpy pandas httpx tzdata
+      - name: 核對套件相依
+        run: python -m pip check
+      - name: 驗證公開推薦端點
+        run: python -B -m scripts.verify_public_portfolio
+      - name: 驗證每日交接、建置與備份
+        run: >-
+          python -B -m unittest -q
+          tests.test_check_daily_handoff
+          tests.test_check_daily_approval_handoff
+          tests.test_check_daily_feature_versions
+          tests.test_check_daily_historical_events
+          tests.test_check_daily_frozen_scores
+          tests.test_accept_frozen_daily_delivery
+          tests.test_audit_daily_data_contract
+          tests.test_setup_recommendation_replays
+          tests.test_rebuilt_index
+          tests.test_rebuilt_categories
+          tests.test_category_preview_model
+          tests.test_serve_c1_replay
+          tests.test_backup_recommendation_replays
+          tests.test_rebuild_basket_replays
