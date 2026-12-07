@@ -1283,6 +1283,12 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 已在全新的 Windows 複本用兩份備份和鎖定的安裝檔成功還原。首次約 44 秒，再跑同一指令約 15 秒。HTTP 實測可讀 16 筆回放、查詢 199,125 件商品、開啟類別預覽和切換兩種跨類購買對照。15 項相關測試通過，含遇到內容不同的既有索引時拒絕覆寫。
 
+一鍵還原會先核對兩個 ZIP 的來源與內容，再寫入索引和回放。搬移備份前也可單獨在已有虛擬環境的複本執行以下指令。實測兩包的 2 個索引檔與 12 個回放檔通過校驗，修改其中一個案例位元組的副本被拒絕。16 項備份與建置相關測試通過。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m scripts.backup_recommendation_replays --check-pair 'C:\backups\retailrocket-serving-v1.zip' 'C:\backups\recommendation-replays-v1.zip'
+```
+
 回放備份包含八月瀏覽歷史、查詢名冊、16 筆案例，以及已建置的商品類別資料。若要逐步還原，可先還原前節的訓練索引，再執行下方的回放指令。程式會逐檔核對 SHA-256，遇到內容不同的現有檔案就停止。相同版本可以重複還原。
 
 ```powershell

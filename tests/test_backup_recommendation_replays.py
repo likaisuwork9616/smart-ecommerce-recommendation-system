@@ -23,7 +23,8 @@ class TestReplayBackup(unittest.TestCase):
         self.enterContext(patch.object(archive, "CATEGORY_FILES", (Path("extra"), Path("optional.json"))))
         self.enterContext(patch.object(archive, "PUBLIC_EVIDENCE", ()))
         self.enterContext(patch.object(archive, "check_runtime"))
-        self.enterContext(patch.object(archive.rebuilt_index, "training_source", return_value={"source": "fixture"}))
+        self.training_source = {"path": "fixture.zip", "bytes": 100, "sha256": "f" * 64}
+        self.enterContext(patch.object(archive.rebuilt_index, "training_source", return_value=self.training_source))
 
     def test_round_trip_and_reuse_preserve_exact_bytes(self):
         receipt = archive.backup(self.package, self.source)
@@ -43,6 +44,30 @@ class TestReplayBackup(unittest.TestCase):
             archive.restore(self.package, self.target)
         self.assertEqual(original.read_bytes(), b"existing content")
         self.assertFalse((self.target / self.files[0]).exists())
+
+    def test_check_pair_verifies_both_packages_without_creating_runtime_files(self):
+        training = archive.rebuilt_index
+        folder = self.source / training.DIRECTORY
+        folder.mkdir(parents=True)
+        for name in training.FILES:
+            (folder / name).write_bytes(name.encode("utf-8"))
+        receipt = {"version": 1, "training_window_ms": [training.START, training.END], "source": self.training_source,
+                   "files": {name: training.descriptor(folder / name) for name in training.FILES}}
+        (folder / training.RECEIPT).write_bytes(training.canonical(receipt))
+        index_package = self.package.with_name("index.zip")
+        training.backup(index_package, self.source)
+        archive.backup(self.package, self.source)
+
+        summary = archive.verify_pair(index_package, self.package, self.target)
+        self.assertEqual(summary, {"index_files": len(training.FILES), "replay_files": 2,
+                                   "category_preview_included": False, "source_sha256": self.training_source["sha256"]})
+        self.assertFalse(self.target.exists())
+
+        with ZipFile(self.package, "a") as replay:
+            replay.writestr("unlisted.txt", b"unexpected")
+        with self.assertRaisesRegex(ValueError, "Unexpected file in the replay backup"):
+            archive.verify_pair(index_package, self.package, self.target)
+        self.assertFalse(self.target.exists())
 
     def test_unlisted_file_or_corrupted_member_is_not_restored(self):
         archive.backup(self.package, self.source)

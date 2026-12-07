@@ -1,4 +1,4 @@
-"""Archive or restore the verified local recommendation replay files."""
+"""Archive local recommendation replays, check backup pairs, or restore verified files."""
 from __future__ import annotations
 
 import argparse
@@ -68,6 +68,17 @@ def archive_manifest(archive, root):
     return receipt
 
 
+def verify_pair(index_path, replay_path, root=ROOT):
+    with ZipFile(index_path) as index_archive, ZipFile(replay_path) as replay_archive:
+        index = rebuilt_index.archive_manifest(index_archive, root)
+        replay = archive_manifest(replay_archive, root)
+    require(index["source"] == replay["source"], "Recommendation backups refer to different source releases")
+    return {
+        "index_files": len(index["files"]), "replay_files": len(replay["files"]),
+        "category_preview_included": replay["category_preview_included"], "source_sha256": index["source"]["sha256"],
+    }
+
+
 def backup(destination, root=ROOT):
     include_categories = (root / CATEGORY_FILES[1]).is_file()
     check_runtime(root, include_categories)
@@ -134,7 +145,12 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--backup", type=Path)
     action.add_argument("--restore", type=Path)
+    action.add_argument("--check-pair", type=Path, nargs=2, metavar=("INDEX_ZIP", "REPLAY_ZIP"),
+                        help="Verify both backup ZIPs against the published source and their file digests.")
     args = parser.parse_args()
+    if args.check_pair:
+        print(json.dumps(verify_pair(*args.check_pair), indent=2))
+        return
     receipt = backup(args.backup) if args.backup is not None else restore(args.restore)
     print(json.dumps({"verified_files": len(receipt["files"]), "category_preview_included": receipt["category_preview_included"]}, indent=2))
 

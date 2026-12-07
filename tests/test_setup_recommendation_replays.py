@@ -49,7 +49,8 @@ class TestRecommendationSetup(unittest.TestCase):
             index.touch()
             replay.touch()
             calls = self.setup_calls('--restore-backups', str(index), str(replay), source_exists=False)
-        self.assertEqual(calls[-3:], [
+        self.assertEqual(calls[-4:], [
+            ('-B', '-m', 'scripts.backup_recommendation_replays', '--check-pair', str(index), str(replay)),
             ('-m', 'api.rebuilt_index', '--restore', str(index), '--reuse-verified'),
             ('-B', '-m', 'scripts.backup_recommendation_replays', '--restore', str(replay)),
             ('-m', 'scripts.verify_rebuilt_recommendation_api'),
