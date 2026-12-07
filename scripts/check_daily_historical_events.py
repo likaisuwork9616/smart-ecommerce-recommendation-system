@@ -5,11 +5,12 @@ import argparse
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 
 from scripts.check_daily_approval_handoff import (
-    HandoffError, PendingData, field, file_descriptor, ordered_clock, packet_records,
-    read_object, reconcile_reference, report_cli, timestamp,
+    HandoffError, PendingData, field, file_descriptor, ordered_clock, packet_records, parse_object,
+    read_bytes, reconcile_reference, report_cli, timestamp,
 )
 from scripts.check_daily_feature_versions import end_time, identity_text
 
@@ -82,7 +83,8 @@ def check_usage(records, order_clocks, history):
 
 def check_events(manifest_path, *, expected_digest=None, approved_day=None):
     manifest_path = manifest_path.resolve()
-    manifest = read_object(manifest_path, "event usage manifest", expected_digest)
+    raw = read_bytes(manifest_path, "event usage manifest", expected_digest)
+    manifest = parse_object(raw, "event usage manifest")
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized historical event usage schema")
     for name in ("event_source_ref", "original_clock_ref", "revision_semantics_ref", "event_usage_ref"):
@@ -99,7 +101,8 @@ def check_events(manifest_path, *, expected_digest=None, approved_day=None):
     history = read_revisions(packet_records(*descriptors["event_revisions"], "event_revisions"))
     checked, distinct = check_usage(packet_records(*descriptors["used_events"], "used_events"), approved.order_clocks, history)
     return {
-        "schema": SCHEMA, "status": "event_uses_verified", "approval_roster": approved.summary["status"],
+        "schema": SCHEMA, "status": "event_uses_verified", "manifest_sha256": sha256(raw).hexdigest(),
+        "approval_roster": approved.summary["status"],
         "eligible_orders": len(approved.order_clocks), "checked_uses": checked, "distinct_revisions_used": distinct,
         "source_review": "required", "actual_event_capture_rate": None,
         "history_window_completeness": "not_checked", "model_applicability": "not_checked",

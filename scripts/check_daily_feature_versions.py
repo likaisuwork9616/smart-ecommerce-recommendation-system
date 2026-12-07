@@ -5,10 +5,11 @@ import argparse
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 
 from scripts.check_daily_approval_handoff import (
-    HandoffError, PendingData, field, file_descriptor, packet_records, read_object,
+    HandoffError, PendingData, field, file_descriptor, packet_records, parse_object, read_bytes,
     reconcile_reference, report_cli, timestamp,
 )
 
@@ -147,7 +148,8 @@ def check_usage(records, order_clocks, joins, histories, dependencies):
 
 def check_versions(manifest_path, *, expected_digest=None, approved_day=None):
     manifest_path = manifest_path.resolve()
-    manifest = read_object(manifest_path, "feature manifest", expected_digest)
+    raw = read_bytes(manifest_path, "feature manifest", expected_digest)
+    manifest = parse_object(raw, "feature manifest")
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized feature version handoff schema")
     for name in ("feature_dictionary_ref", "interval_semantics_ref", "join_mapping_ref", "feature_usage_ref"):
@@ -171,6 +173,7 @@ def check_versions(manifest_path, *, expected_digest=None, approved_day=None):
     return {
         "schema": SCHEMA,
         "status": "versions_verified",
+        "manifest_sha256": sha256(raw).hexdigest(),
         "approval_roster": approved.summary["status"],
         "eligible_orders": len(approved.order_clocks),
         "declared_versioned_dependencies": len(dependencies),

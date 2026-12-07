@@ -15,6 +15,7 @@ from scripts.delay_daily_delivery_acceptance import SEEDS, VERSIONS, VERSION_SOU
 
 SCHEMA = "daily_frozen_score_delivery_v1"
 FILES = {"approval_manifest": ".json", "frozen_scores": ".jsonl"}
+INPUT_MANIFESTS = ("feature_versions", "historical_event_usage")
 RUNS = tuple((version, seed) for version in VERSIONS for seed in SEEDS)
 
 
@@ -99,13 +100,33 @@ def verify_ranking(scores, order_clocks, *, check_saved_ranks):
     return results
 
 
-def check_delivery(manifest_path, *, expected_digest=None, approved_day=None):
+def input_binding(manifest, verified_inputs):
+    label = "input_manifest_sha256"
+    if label not in manifest:
+        return "not_declared"
+    declared = field(manifest, label, "manifest", dict)
+    if declared.keys() != set(INPUT_MANIFESTS):
+        raise HandoffError("Declare SHA-256 for both feature versions and historical event usage")
+    for name in INPUT_MANIFESTS:
+        digest = field(declared, name, label, str)
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise HandoffError(f"Expected lowercase input SHA-256 for {name}")
+    if verified_inputs is None:
+        return "declared"
+    for name, digest in verified_inputs.items():
+        if declared[name] != digest:
+            raise HandoffError(f"Score delivery refers to a different {name} manifest")
+    return "verified" if declared.keys() == verified_inputs.keys() else "pending_checks"
+
+
+def check_delivery(manifest_path, *, expected_digest=None, approved_day=None, verified_inputs=None):
     manifest_path = manifest_path.resolve()
     manifest = read_object(manifest_path, "score delivery manifest", expected_digest)
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized frozen score delivery schema")
     field(manifest, "score_source_ref", "manifest", str)
     field(manifest, "model_receipts_ref", "manifest", str)
+    binding = input_binding(manifest, verified_inputs)
     check_saved_ranks = field(manifest, "check_saved_ranks", "manifest", bool)
     models = expected_models(field(manifest, "runs", "manifest", list))
     files = field(manifest, "files", "manifest", dict)
@@ -123,7 +144,8 @@ def check_delivery(manifest_path, *, expected_digest=None, approved_day=None):
         "schema": SCHEMA, "status": "delivery_verified", "approval_roster": approved.summary["status"],
         "eligible_orders": count, "daily_capacity_per_run": count // 10,
         "run_count": len(runs), "score_rows": sum(run["score_rows"] for run in runs),
-        "runs": runs, "source_review": "required", "model_applicability": "not_checked",
+        "runs": runs, "input_manifest_binding": binding, "source_review": "required",
+        "model_applicability": "not_checked",
     }
 
 

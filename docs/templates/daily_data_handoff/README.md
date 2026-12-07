@@ -196,6 +196,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/event-usage.json'
 | `runs` | 四設定及五個種子各一列，共 20 列。每列須有 `version`、整數 `seed`、`candidate`、數值 `colsample_bytree`、`model_version`、`model_sha256`。`candidate` 與 `colsample_bytree` 沿用[凍結定義](../../../scripts/delay_daily_delivery_acceptance.py)。 |
 | `frozen-scores.jsonl` | 全名冊每張訂單在每組各一列。每列含 `version`、`seed`、`model_version`、`model_sha256`、`order_id`、原 `prediction_time`、有限 `[0,1]` 的 `score` 及布林 `alert`。來源有保存名次時，設定 `check_saved_ranks` 為 `true` 並附正整數 `rank`。只有旗標時填 `false`。 |
 
+來源若有保存產生分數時所用的輸入清單，可在 `score-delivery.json` 加上 `input_manifest_sha256`，填 `feature_versions` 與 `historical_event_usage` 兩個欄位，其值為對應 JSON 的 SHA-256。執行整套交接時會與已核對的兩份清單比對。結果可為 `verified` 或尚待佐證的 `pending_checks`，指紋相異則回報 `mismatch`。個別分數指令會回報 `declared`，原有清單則依實際內容顯示 `not_declared`。
+
 ```powershell
 $manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'
 & .\.venv\Scripts\python.exe -B -m scripts.check_daily_frozen_scores --manifest $manifest

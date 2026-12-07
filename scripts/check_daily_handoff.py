@@ -116,7 +116,12 @@ def inspect_handoff(folder, expected_date):
     result = {"approval_roster": outcome(check_approval)}
     for label, (name, _, check) in CHECKS.items():
         if approved_day is not None:
-            result[label] = outcome(lambda: check(resolve_manifest(folder, name), approved_day=approved_day))
+            kwargs = {"approved_day": approved_day}
+            if label == "frozen_score_delivery":
+                kwargs["verified_inputs"] = {key: result[key]["manifest_sha256"]
+                                             for key in check_daily_frozen_scores.INPUT_MANIFESTS
+                                             if "manifest_sha256" in result[key]}
+            result[label] = outcome(lambda: check(resolve_manifest(folder, name), **kwargs))
         else:
             result[label] = {"status": "not_run", "reason": "Wait for approval roster reconciliation"}
     report = {"status": combined_status(result, "checks_completed"), "checks": result, "source_review": "required",

@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from scripts import check_daily_approval_handoff
 from scripts.check_daily_feature_versions import SCHEMA as FEATURE_SCHEMA
-from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
+from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA, check_delivery
 from scripts.check_daily_handoff import check_calendar, check_handoff, inventory_handoff
 from scripts.check_daily_historical_events import SCHEMA as EVENT_SCHEMA
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
@@ -172,9 +172,34 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(checks["historical_event_usage"]["checked_uses"], 1)
         delivery = checks["frozen_score_delivery"]
         self.assertEqual((delivery["run_count"], delivery["score_rows"], delivery["daily_capacity_per_run"]), (20, 380, 1))
+        self.assertEqual(delivery["input_manifest_binding"], "not_declared")
         self.assertTrue(all(run["research_selections"] == 1 and run["tie_at_budget_boundary"]
                             for run in delivery["runs"]))
         self.assertNotIn("private-order-", json.dumps(result))
+
+    def test_score_delivery_can_bind_to_both_verified_input_manifest_revisions(self):
+        self.write_complete_day(count=19)
+        self.score_manifest["input_manifest_sha256"] = {
+            "feature_versions": self.descriptor(self.feature)["sha256"],
+            "historical_event_usage": self.descriptor(self.event)["sha256"],
+        }
+        self.score.write_text(json.dumps(self.score_manifest), encoding="utf-8")
+        self.assertEqual(check_delivery(self.score)["input_manifest_binding"], "declared")
+
+        linked = check_handoff(self.folder)
+        self.assertEqual(linked["status"], "checks_completed")
+        self.assertEqual(linked["checks"]["frozen_score_delivery"]["input_manifest_binding"], "verified")
+
+        self.event.unlink()
+        pending = check_handoff(self.folder)
+        self.assertEqual(pending["status"], "pending_data")
+        self.assertEqual(pending["checks"]["frozen_score_delivery"]["input_manifest_binding"], "pending_checks")
+
+        self.feature.write_bytes(self.feature.read_bytes() + b"\n")
+        mismatched = check_handoff(self.folder)
+        self.assertEqual(mismatched["status"], "mismatch")
+        self.assertEqual(mismatched["checks"]["feature_versions"]["status"], "versions_verified")
+        self.assertIn("different feature_versions manifest", mismatched["checks"]["frozen_score_delivery"]["reason"])
 
     def test_calendar_sums_daily_capacity_after_each_day_is_rounded_down(self):
         self.write_complete_day(count=19)
