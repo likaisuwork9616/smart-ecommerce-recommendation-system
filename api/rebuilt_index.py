@@ -236,22 +236,32 @@ def backup(archive, root=ROOT):
     return receipt
 
 
-def restore(archive, root=ROOT):
+def restore(archive, root=ROOT, *, reuse_verified=False):
     destination = root / DIRECTORY
-    if destination.exists():
+    if destination.exists() and not reuse_verified:
         raise FileExistsError(destination)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix='.restoring-', dir=destination.parent) as temporary:
-        staged = Path(temporary) / destination.name
-        staged.mkdir()
-        with ZipFile(archive) as package:
-            receipt = archive_manifest(package, root)
+    with ZipFile(archive) as package:
+        receipt = archive_manifest(package, root)
+        if destination.exists():
+            if not reuse_verified:
+                raise FileExistsError(destination)
+            if manifest(root, destination) != receipt:
+                raise ValueError('Existing index differs from the backup')
+            return receipt
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix='.restoring-', dir=destination.parent) as temporary:
+            staged = Path(temporary) / destination.name
+            staged.mkdir()
             for name in (RECEIPT, *FILES):
                 with package.open(name) as source, (staged / name).open('xb') as output:
                     shutil.copyfileobj(source, output)
-        if manifest(root, staged) != receipt:
-            raise ValueError('Backup manifest changed while restoring')
-        staged.rename(destination)
+            if manifest(root, staged) != receipt:
+                raise ValueError('Backup manifest changed while restoring')
+            try:
+                staged.rename(destination)
+            except OSError:
+                if not reuse_verified or not destination.is_dir() or manifest(root, destination) != receipt:
+                    raise
     return receipt
 
 
@@ -262,11 +272,14 @@ def main():
     action.add_argument('--check', action='store_true', help='Verify the files against their manifest')
     action.add_argument('--backup', type=Path, metavar='ZIP', help='Create a verified local backup')
     action.add_argument('--restore', type=Path, metavar='ZIP', help='Restore a verified backup into an empty index location')
+    parser.add_argument('--reuse-verified', action='store_true', help='During restore, accept an index identical to the backup')
     args = parser.parse_args()
+    if args.reuse_verified and args.restore is None:
+        parser.error('--reuse-verified requires --restore')
     if args.backup is not None:
         result = backup(args.backup)
     elif args.restore is not None:
-        result = restore(args.restore)
+        result = restore(args.restore, reuse_verified=args.reuse_verified)
     else:
         result = build() if args.build else manifest(ROOT, ROOT / DIRECTORY)
     print(json.dumps(result['verification'], indent=2))

@@ -9,12 +9,13 @@ from scripts import setup_recommendations as setup
 
 
 class TestRecommendationSetup(unittest.TestCase):
-    def setup_calls(self, *args):
+    def setup_calls(self, *args, source_exists=True):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
-            source = root / setup.ARCHIVE
-            source.parent.mkdir(parents=True)
-            source.touch()
+            if source_exists:
+                source = root / setup.ARCHIVE
+                source.parent.mkdir(parents=True)
+                source.touch()
             python = root / ".venv/Scripts/python.exe"
             python.parent.mkdir(parents=True)
             python.touch()
@@ -39,6 +40,19 @@ class TestRecommendationSetup(unittest.TestCase):
             ('-B', '-m', 'scripts.rebuild_browse_replays'),
             ('-B', '-m', 'scripts.rebuild_basket_replays', '--reuse-verified'),
             ('-B', '-m', 'scripts.rebuild_k1_replay'),
+        ])
+
+    def test_two_backups_restore_without_the_retailrocket_source(self):
+        with TemporaryDirectory() as temporary:
+            index = Path(temporary).resolve() / 'index.zip'
+            replay = index.with_name('replays.zip')
+            index.touch()
+            replay.touch()
+            calls = self.setup_calls('--restore-backups', str(index), str(replay), source_exists=False)
+        self.assertEqual(calls[-3:], [
+            ('-m', 'api.rebuilt_index', '--restore', str(index), '--reuse-verified'),
+            ('-B', '-m', 'scripts.backup_recommendation_replays', '--restore', str(replay)),
+            ('-m', 'scripts.verify_rebuilt_recommendation_api'),
         ])
 
     def test_bootstrap_is_available_before_site_packages_are_installed(self):

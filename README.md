@@ -1273,7 +1273,15 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 #### 備份與還原本機回放
 
-回放備份包含八月瀏覽歷史、查詢名冊、16 筆案例，以及已建置的商品類別資料。要還原完整展示，先還原前節的訓練索引，再使用回放的還原指令。程式會逐檔核對 SHA-256，遇到內容不同的現有檔案就停止。相同版本可以重複還原。
+將兩個備份 ZIP 帶到另一份 Windows 專案複本，可用 Python 3.12 一次安裝環境、還原索引與回放，再驗證商品 API。
+
+```powershell
+python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrocket-serving-v1.zip' 'C:\backups\recommendation-replays-v1.zip'
+```
+
+已在全新的 Windows 複本用兩份備份和鎖定的安裝檔成功還原。首次約 44 秒，再跑同一指令約 15 秒。HTTP 實測可讀 16 筆回放、查詢 199,125 件商品、開啟類別預覽和切換兩種跨類購買對照。15 項相關測試通過，含遇到內容不同的既有索引時拒絕覆寫。
+
+回放備份包含八月瀏覽歷史、查詢名冊、16 筆案例，以及已建置的商品類別資料。若要逐步還原，可先還原前節的訓練索引，再執行下方的回放指令。程式會逐檔核對 SHA-256，遇到內容不同的現有檔案就停止。相同版本可以重複還原。
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m scripts.backup_recommendation_replays --backup .runtime/backups/recommendation-replays-v1.zip

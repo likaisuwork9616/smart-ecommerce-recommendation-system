@@ -77,6 +77,16 @@ class TrainingIndexTests(unittest.TestCase):
                 backup(archive, origin)
             with self.assertRaises(FileExistsError):
                 restore(archive, recovered)
+            self.assertEqual(restore(archive, recovered, reuse_verified=True), receipt)
+
+            recovered_file = recovered / DIRECTORY / FILES[0]
+            recovered_file.write_bytes(b'different verified contents')
+            different = {**receipt, 'files': {**receipt['files'], FILES[0]: descriptor(recovered_file)}}
+            (recovered / DIRECTORY / RECEIPT).write_bytes(canonical(different))
+            with self.assertRaisesRegex(ValueError, 'Existing index differs from the backup'):
+                restore(archive, recovered, reuse_verified=True)
+            self.assertEqual(manifest(recovered, recovered / DIRECTORY), different)
+
             with ZipFile(archive, 'a') as package:
                 package.writestr('../unexpected', b'invalid')
             with self.assertRaises(ValueError):
