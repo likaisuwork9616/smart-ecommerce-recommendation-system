@@ -1347,6 +1347,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 已重現低星回歸中的 Git 錯誤。Windows 的測試程序清空再還原環境後，Git 子程序可能少收到值為空字串的設定。使用 `python -m scripts.run_research_regression discover -s tests -q` 可在執行原有測試時完整傳遞 Git 設定。實測相同的 `git check-ignore` 從回傳 128 恢復為 0。主動重現環境切換後，86 項低星測試也全數通過。[重跑與歷史測試範圍](tests/README.md#research-suite-dec07)
 
+用修正後入口在乾淨短路徑 Windows 複本重跑完整研究套件，回報 4,439 項。低星相關測試在整套執行中通過。剩下 46 個錯誤均為舊 K1 封存測試，另有 1 組原版 API 因缺少私有訓練資料略過。[本輪尚待驗的檔案與指紋](tests/README.md#research-suite-dec07)
+
 #### 重建跨類購買對照
 
 建好推薦索引後，執行下列指令即可重建商品類別歷史。重建模式會在購買頁提供「比較跨類購買補位」，支援八月 UTC 查詢時點、現行購買榜和同類熱門兩種基準。
