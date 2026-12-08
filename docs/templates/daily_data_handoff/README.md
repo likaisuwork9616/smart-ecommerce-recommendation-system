@@ -94,6 +94,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 若分數清單有填 `input_manifest_sha256`，`input_manifest_binding` 也會比對盤點收到的特徵及事件清單指紋。兩份一致時顯示 `matched`，缺件時列出 `missing_manifests`，已收到的清單若版本不符會直接回報 `mismatch`。正式對帳仍會逐筆驗證這兩份清單的內容。
 
+同一份清單若把同一個檔案填到多個證據欄位，`file_roles.conflicting_roles` 會列出重複指定的欄位。其他清單仍會繼續盤點，摘要只顯示欄位名稱。
+
 `pending_data` 表示缺少檔案或必要描述，`mismatch` 表示清單格式、日期、指紋或路徑不符。同一批裡兩種情況都會逐項列出。回傳 `0` 和 `inventory_complete` 表示盤點齊備，回傳 `1` 或 `2` 時可依各項 `reason` 請提供方補正。
 
 <a id="handoff-calendar"></a>

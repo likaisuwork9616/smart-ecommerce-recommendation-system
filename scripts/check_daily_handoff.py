@@ -71,10 +71,14 @@ def require_regular_file(path, label):
 
 def inventory_file(folder, files, label, suffix, approval_digest):
     path, digest = file_descriptor(folder, field(files, label, "files", dict), label, suffix)
-    require_regular_file(path, label)
-    if label == "approval_manifest" and approval_digest is not None and digest != approval_digest:
-        raise HandoffError("Evidence refers to a different approval revision")
-    return {"status": "present"}
+
+    def check():
+        require_regular_file(path, label)
+        if label == "approval_manifest" and approval_digest is not None and digest != approval_digest:
+            raise HandoffError("Evidence refers to a different approval revision")
+        return {"status": "present"}
+
+    return {"path": path, **outcome(check)}
 
 
 def inventory_business_date(manifest, expected_date):
@@ -110,6 +114,15 @@ def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, 
         for label, suffix in file_types.items()
     }
     checks = {}
+    roles_by_path = {path: ["manifest"]}
+    for label, result in results.items():
+        resolved_path = result.pop("path", None)
+        if resolved_path is not None:
+            roles_by_path.setdefault(resolved_path, []).append(label)
+    conflicts = [roles for roles in roles_by_path.values() if len(roles) > 1]
+    if conflicts:
+        checks["file_roles"] = {"status": "mismatch", "conflicting_roles": conflicts,
+                                "reason": "Each evidence role must have a separate file"}
     if expected_date is not None:
         checks["business_date"] = outcome(lambda: inventory_business_date(manifest, expected_date))
     if score_inputs is not None:

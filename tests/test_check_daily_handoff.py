@@ -147,6 +147,26 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(inventory_handoff(self.folder)["status"], "inventory_complete")
         self.assertEqual(check_handoff(self.folder)["checks"]["historical_event_usage"]["status"], "mismatch")
 
+    def test_inventory_reports_shared_evidence_files_alongside_missing_inputs(self):
+        self.write_complete_day()
+        manifest = json.loads(self.approval.path.read_bytes())
+        manifest["files"]["local_ingestion"] = manifest["files"]["upstream_close"]
+        self.approval.path.write_text(json.dumps(manifest), encoding="utf-8")
+        self.feature.unlink()
+        for output, evidence in ((self.score, self.score_manifest), (self.event, self.event_manifest)):
+            evidence["files"]["approval_manifest"] = self.descriptor(self.approval.path)
+            output.write_text(json.dumps(evidence), encoding="utf-8")
+
+        full = check_handoff(self.folder)
+        self.assertIn("separate file", full["checks"]["approval_roster"]["reason"])
+        inventory = inventory_handoff(self.folder)
+        self.assertEqual(inventory["status"], "mismatch")
+        manifests = inventory["manifests"]
+        self.assertEqual(manifests[self.feature.name]["status"], "pending_data")
+        roles = manifests[self.approval.path.name]["file_roles"]
+        self.assertEqual(roles["status"], "mismatch")
+        self.assertEqual(roles["conflicting_roles"], [["upstream_close", "local_ingestion"]])
+
     def test_zero_orders_require_explicit_receipts_and_can_complete_checks(self):
         self.write_complete_day()
         result = check_handoff(self.folder, expected_date=date(2026, 3, 8))
