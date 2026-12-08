@@ -259,7 +259,34 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual((result["completed_days"], result["totals_status"]), (2, "complete"))
         self.assertEqual(result["totals"], {"eligible_orders": 38, "capacity_per_run": 2})
         self.assertEqual(result["order_overlap"], {"unique_eligible_orders": 19, "orders_eligible_on_multiple_days": 19})
+        self.assertEqual(result["model_consistency"], {"status": "same_models", "checked_days": 2, "changed_runs": []})
         self.assertNotIn("private-order-", process.stdout)
+
+    def test_calendar_detects_changed_model_versions_and_bytes_in_complete_deliveries(self):
+        self.write_complete_day(count=19)
+        plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "following")])
+        self.folder = self.folder / "following"
+        self.folder.mkdir()
+        self.write_complete_day(count=19, following_day=True)
+        changes = {RUNS[0]: {"model_version": "private-updated-fit"}, RUNS[1]: {"model_sha256": "b" * 64}}
+        for run in self.score_manifest["runs"]:
+            run.update(changes.get((run["version"], run["seed"]), {}))
+        scores = self.folder / "frozen_scores.jsonl"
+        rows = [json.loads(line) for line in scores.read_bytes().splitlines()]
+        for row in rows:
+            row.update(changes.get((row["version"], row["seed"]), {}))
+        scores.write_bytes("".join(json.dumps(row) + "\n" for row in rows).encode("utf-8"))
+        self.score_manifest["files"]["frozen_scores"] = self.descriptor(scores)
+        self.score.write_text(json.dumps(self.score_manifest), encoding="utf-8")
+
+        report = check_calendar(plan)
+        self.assertEqual(report["status"], "checks_completed")
+        self.assertEqual(report["totals"]["capacity_per_run"], 2)
+        self.assertEqual(report["model_consistency"], {
+            "status": "models_changed", "checked_days": 2,
+            "changed_runs": [{"version": version, "seed": seed, "distinct_models": 2} for version, seed in changes],
+        })
+        self.assertNotIn("private-updated-fit", json.dumps(report))
 
     def test_calendar_leaves_totals_blank_while_a_day_is_missing(self):
         self.write_complete_day(count=19)
@@ -272,6 +299,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertIsNone(result["totals"])
         self.assertIsNone(result["order_overlap"])
         self.assertEqual(result["approval_timing"]["checked_days"], 1)
+        self.assertEqual(result["model_consistency"], {"status": "insufficient_days", "checked_days": 1})
 
     def test_calendar_times_include_reconciled_approvals_while_scores_are_missing(self):
         self.write_complete_day(count=19)
@@ -343,6 +371,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertIsNone(result["totals"])
         self.assertIsNone(result["order_overlap"])
         self.assertEqual(result["approval_timing"], {"status": "different_approval_scopes", "checked_days": 2})
+        self.assertEqual(result["model_consistency"], {"status": "different_approval_scopes", "checked_days": 2})
 
     def test_calendar_rejects_duplicate_dates_before_opening_either_handoff(self):
         plan = self.write_calendar([("2026-03-08", "older"), ("2026-03-08", "updated")])

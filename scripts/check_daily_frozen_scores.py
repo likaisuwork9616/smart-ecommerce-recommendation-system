@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 from hashlib import sha256
+import json
 from pathlib import Path
 import re
 
@@ -151,6 +152,10 @@ def verify_delivery(manifest_path, *, expected_digest=None, approved_day=None, v
     scores = read_scores(packet_records(*descriptors["frozen_scores"], "frozen_scores"),
                          approved.order_clocks, models, check_saved_ranks)
     runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks)
+    for run in runs:
+        identity = models[run["version"], run["seed"]]
+        fingerprint = json.dumps(identity, separators=(",", ":")).encode("ascii")
+        run["model_identity_sha256"] = sha256(fingerprint).hexdigest()
     count = len(approved.order_clocks)
     summary = {
         "schema": SCHEMA, "status": "delivery_verified", "approval_roster": approved.summary["status"],

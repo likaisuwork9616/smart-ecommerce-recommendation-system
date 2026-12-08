@@ -218,6 +218,24 @@ def summarize_approval_timing(days):
                                                   "maximum": max(freeze_seconds)}}
 
 
+def summarize_model_consistency(complete):
+    checked_days = len(complete)
+    if checked_days < 2:
+        return {"status": "insufficient_days", "checked_days": checked_days}
+    scopes = {checks["approval_roster"]["approval_scope_sha256"] for checks in complete}
+    if len(scopes) != 1:
+        return {"status": "different_approval_scopes", "checked_days": checked_days}
+
+    by_run = {key: set() for key in check_daily_frozen_scores.RUNS}
+    for checks in complete:
+        for run in checks["frozen_score_delivery"]["runs"]:
+            by_run[run["version"], run["seed"]].add(run["model_identity_sha256"])
+    changes = [{"version": version, "seed": seed, "distinct_models": len(models)}
+               for (version, seed), models in by_run.items() if len(models) > 1]
+    return {"status": "models_changed" if changes else "same_models", "checked_days": checked_days,
+            "changed_runs": changes}
+
+
 def check_calendar(path, *, inventory=False):
     plan = parse_object(read_bytes(path, "calendar"), "calendar")
     entries = field(plan, "days", "calendar", list)
@@ -269,6 +287,7 @@ def check_calendar(path, *, inventory=False):
                              "orders_eligible_on_multiple_days": sum(count > 1 for count in order_days.values())}
     return {"status": status, "days": days, "completed_days": len(complete), "totals_status": totals_status,
             "totals": totals, "order_overlap": order_overlap, "approval_timing": summarize_approval_timing(days),
+            "model_consistency": summarize_model_consistency(complete),
             "source_review": "required",
             "model_applicability": "not_checked", "notification_delivery": "not_checked"}
 
