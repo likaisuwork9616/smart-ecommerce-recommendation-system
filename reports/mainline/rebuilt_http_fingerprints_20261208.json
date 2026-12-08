@@ -1,0 +1,47 @@
+{
+  "archive_sha256": "5dc06173eaa4a4d3b0a5f6afc4daffb0218d95e409aaacba5fdaa0214eacf2a2",
+  "platform": "Windows",
+  "verified_sources": [
+    "existing_index",
+    "official_zip_rebuild",
+    "restored_backup_pair"
+  ],
+  "verification": {
+    "status": "verified",
+    "product_routes": 3,
+    "cross_category_seats": 16,
+    "cart_preview": {
+      "checked_instants": 3,
+      "seats_checked": 60,
+      "inserted_rank": 9
+    },
+    "replay": {
+      "groups": {
+        "recency": 2,
+        "k1": 2,
+        "k1_recency": 2,
+        "cart": 2,
+        "cart_fill": 2,
+        "purchase_fill": 2,
+        "p0_vs_c1": 4
+      },
+      "catalog_items": 199125
+    },
+    "visitor": {
+      "checked_instants": 2,
+      "seats_checked": 20,
+      "distinct_views_before": 0,
+      "distinct_views_at_first_view": 1
+    },
+    "response_fingerprints": {
+      "product": {
+        "json_responses": 49,
+        "sha256": "ba92a33990832b55d577b265e614f7abf7825d7a60da5a52c32d59a85ba4b9b8"
+      },
+      "replay": {
+        "json_responses": 3,
+        "sha256": "e892ba36f600edec94569c199513781dbdf5954faaf3c5130f365f74d5cd5237"
+      }
+    }
+  }
+}

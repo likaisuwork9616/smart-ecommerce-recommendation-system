@@ -1,6 +1,7 @@
 """Check the rebuilt recommendation API and optionally a running replay service."""
 import argparse
 from datetime import datetime, timedelta
+from hashlib import sha256
 import json
 
 import httpx
@@ -9,6 +10,26 @@ import httpx
 ROUTES = {'browse': 'also-viewed', 'cart': 'also-added', 'purchase': 'also-bought'}
 DIRECT = {'browse': 'cooccurrence', 'cart': 'coadd', 'purchase': 'cobuy'}
 REPLAY_COUNTS = {'recency': 2, 'k1': 2, 'k1_recency': 2, 'cart': 2, 'cart_fill': 2, 'purchase_fill': 2}
+
+
+class ResponseFingerprint:
+    def __init__(self):
+        self.digest = sha256()
+        self.count = 0
+
+    def observe(self, response):
+        content_type = response.headers.get('content-type', '').partition(';')[0].strip().lower()
+        if content_type != 'application/json':
+            return
+        response.read()
+        request = response.request
+        entry = [request.method, request.url.raw_path.decode('ascii'), response.status_code, response.json()]
+        self.digest.update(json.dumps(entry, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('ascii'))
+        self.digest.update(b'\n')
+        self.count += 1
+
+    def summary(self):
+        return {'json_responses': self.count, 'sha256': self.digest.hexdigest()}
 
 
 def verify_purchase_categories(client, popular):
@@ -152,13 +173,17 @@ def verify_first_view(client):
             'distinct_views_before': first['distinct_viewed_items'], 'distinct_views_at_first_view': second['distinct_viewed_items']}
 
 
-def api_client(url):
+def api_client(url, *, fingerprint=None):
     if url is not None:
-        return httpx.Client(base_url=url, timeout=60, follow_redirects=True, trust_env=False)
-    from fastapi.testclient import TestClient
-    from api.main import create_rebuilt_app
+        client = httpx.Client(base_url=url, timeout=60, follow_redirects=True, trust_env=False)
+    else:
+        from fastapi.testclient import TestClient
+        from api.main import create_rebuilt_app
 
-    return TestClient(create_rebuilt_app())
+        client = TestClient(create_rebuilt_app())
+    if fingerprint is not None:
+        client.event_hooks['response'].append(fingerprint.observe)
+    return client
 
 
 def main():
@@ -167,20 +192,26 @@ def main():
     parser.add_argument('--replay-url', help='Base URL of a running rebuilt replay service')
     parser.add_argument('--with-categories', action='store_true', help='Verify both category comparisons and any replay preview')
     parser.add_argument('--with-visitor', action='store_true', help='Verify the same visitor before and at their first view')
-    parser.add_argument('--json', action='store_true', help='Write the verified counts as JSON')
+    parser.add_argument('--json', action='store_true', help='Write verified counts and JSON response fingerprints')
     args = parser.parse_args()
-    with api_client(args.api_url) as client:
+    product_fingerprint = ResponseFingerprint() if args.json else None
+    with api_client(args.api_url, fingerprint=product_fingerprint) as client:
         cross_slots = verify(client, with_categories=args.with_categories)
         cart_preview = verify_cart_preview(client)
         visitor = verify_first_view(client) if args.with_visitor else None
     replay = None
+    replay_fingerprint = None
     if args.replay_url is not None:
-        with api_client(args.replay_url) as client:
+        replay_fingerprint = ResponseFingerprint() if args.json else None
+        with api_client(args.replay_url, fingerprint=replay_fingerprint) as client:
             replay = verify_replay(client, with_categories=args.with_categories)
     if args.json:
         print(json.dumps({'status': 'verified', 'product_routes': len(ROUTES),
                           'cross_category_seats': cross_slots, 'cart_preview': cart_preview,
-                          'replay': replay, 'visitor': visitor}, indent=2))
+                          'replay': replay, 'visitor': visitor,
+                          'response_fingerprints': {'product': product_fingerprint.summary(),
+                                                    'replay': replay_fingerprint.summary() if replay_fingerprint else None}},
+                         indent=2))
         return
     print('Verified three popularity lists, three product lists, the purchase comparison, 404 and 422.')
     print(f"Verified {cart_preview['seats_checked']} seats across three cart preview times.")
