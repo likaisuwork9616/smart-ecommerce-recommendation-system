@@ -88,7 +88,16 @@ def inventory_business_date(manifest, expected_date):
     return {"status": "matched", "date": declared_date.isoformat()}
 
 
-def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, approval_digest=None):
+def inventory_score_binding(manifest, observed_inputs):
+    binding = check_daily_frozen_scores.input_binding(manifest, observed_inputs)
+    if binding == "pending_checks":
+        missing = [name for name in check_daily_frozen_scores.INPUT_MANIFESTS if name not in observed_inputs]
+        return {"status": "pending_data", "missing_manifests": missing}
+    return {"status": "matched" if binding == "verified" else binding}
+
+
+def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, approval_digest=None,
+                       score_inputs=None):
     path = resolve_manifest(folder, name)
     require_regular_file(path, name)
     raw = read_bytes(path, name)
@@ -100,13 +109,13 @@ def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, 
         label: outcome(lambda: inventory_file(folder, files, label, suffix, approval_digest))
         for label, suffix in file_types.items()
     }
-    report = {"files": results, "manifest_sha256": sha256(raw).hexdigest()}
-    statuses = results
+    checks = {}
     if expected_date is not None:
-        checked_date = outcome(lambda: inventory_business_date(manifest, expected_date))
-        report["business_date"] = checked_date
-        statuses = {**results, "business_date": checked_date}
-    return {"status": combined_status(statuses, "present"), **report}
+        checks["business_date"] = outcome(lambda: inventory_business_date(manifest, expected_date))
+    if score_inputs is not None:
+        checks["input_manifest_binding"] = outcome(lambda: inventory_score_binding(manifest, score_inputs))
+    return {"status": combined_status({**results, **checks}, "present"), "files": results,
+            "manifest_sha256": sha256(raw).hexdigest(), **checks}
 
 
 def inventory_handoff(folder, *, expected_date=None):
@@ -120,9 +129,14 @@ def inventory_handoff(folder, *, expected_date=None):
                                                                expected_date=expected_date)),
     }
     approval_digest = manifests[APPROVAL_MANIFEST].get("manifest_sha256")
-    for name, module, _ in CHECKS.values():
+    for label, (name, module, _) in CHECKS.items():
+        score_inputs = None
+        if label == "frozen_score_delivery":
+            inputs = {key: manifests[CHECKS[key][0]] for key in check_daily_frozen_scores.INPUT_MANIFESTS}
+            score_inputs = {key: report["manifest_sha256"] for key, report in inputs.items()
+                            if "manifest_sha256" in report}
         manifests[name] = outcome(lambda: inventory_manifest(folder, name, module.SCHEMA, module.FILES,
-                                                             approval_digest=approval_digest))
+                                                             approval_digest=approval_digest, score_inputs=score_inputs))
     return {"status": combined_status(manifests, "inventory_complete"), "manifests": manifests}
 
 

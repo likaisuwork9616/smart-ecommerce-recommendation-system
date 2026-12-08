@@ -92,6 +92,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 `manifests` 會列出四份清單，以及各自已填寫並找到的檔案。`manifest_sha256` 是盤點當下讀到的清單指紋。收到核准清單時，盤點也會比較特徵、事件及分數清單引用的 `approval_manifest` 指紋。其他證據檔的內容指紋、日結與排名由上面的 `--date` 指令完整查驗。
 
+若分數清單有填 `input_manifest_sha256`，`input_manifest_binding` 也會比對盤點收到的特徵及事件清單指紋。兩份一致時顯示 `matched`，缺件時列出 `missing_manifests`，已收到的清單若版本不符會直接回報 `mismatch`。正式對帳仍會逐筆驗證這兩份清單的內容。
+
 `pending_data` 表示缺少檔案或必要描述，`mismatch` 表示清單格式、日期、指紋或路徑不符。同一批裡兩種情況都會逐項列出。回傳 `0` 和 `inventory_complete` 表示盤點齊備，回傳 `1` 或 `2` 時可依各項 `reason` 請提供方補正。
 
 <a id="handoff-calendar"></a>

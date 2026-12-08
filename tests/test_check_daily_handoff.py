@@ -206,6 +206,25 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(mismatched["checks"]["feature_versions"]["status"], "versions_verified")
         self.assertIn("different feature_versions manifest", mismatched["checks"]["frozen_score_delivery"]["reason"])
 
+        inventory = inventory_handoff(self.folder)
+        self.assertEqual(inventory["status"], "mismatch")
+        self.assertEqual(inventory["manifests"][self.event.name]["status"], "pending_data")
+        score = inventory["manifests"][self.score.name]
+        self.assertEqual(score["files"]["frozen_scores"]["status"], "present")
+        self.assertEqual(score["input_manifest_binding"]["status"], "mismatch")
+        self.assertIn("different feature_versions manifest", score["input_manifest_binding"]["reason"])
+
+        self.feature.write_text(json.dumps(self.feature_manifest), encoding="utf-8")
+        inventory = inventory_handoff(self.folder)
+        self.assertEqual(inventory["status"], "pending_data")
+        self.assertEqual(inventory["manifests"][self.score.name]["input_manifest_binding"]["status"], "pending_data")
+
+        self.event.write_text(json.dumps(self.event_manifest), encoding="utf-8")
+        (self.folder / "frozen_scores.jsonl").write_bytes(b"bytes checked by the full handoff only")
+        inventory = inventory_handoff(self.folder)
+        self.assertEqual(inventory["status"], "inventory_complete")
+        self.assertEqual(inventory["manifests"][self.score.name]["input_manifest_binding"]["status"], "matched")
+
     def test_calendar_sums_daily_capacity_after_each_day_is_rounded_down(self):
         self.write_complete_day(count=19)
         plan = self.write_calendar([("2026-03-09", "following"), ("2026-03-08", ".")])
