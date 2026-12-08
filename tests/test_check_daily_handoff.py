@@ -38,7 +38,8 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         path.write_text(json.dumps(result), encoding="utf-8")
         return path, result
 
-    def write_complete_day(self, count=0, *, following_day=False, scope="fixture-approvals"):
+    def write_complete_day(self, count=0, *, following_day=False, scope="fixture-approvals",
+                           partition_queryable=None, frozen_at=None):
         self.approval = ApprovalPacket(self.folder, orders=count)
         self.approval.source["scope"] = scope
         for receipt in (self.approval.upstream, self.approval.local):
@@ -57,6 +58,10 @@ class TestDailyHandoffChecklist(unittest.TestCase):
             for row in self.approval.rows + self.approval.local_rows:
                 row["occurred_at"] = "2026-03-09T01:30:00.123456-04:00"
                 row["approval_event_id"] += "-following-day"
+        if partition_queryable:
+            self.approval.local["partitions"][-1]["queryable_at"] = partition_queryable
+        if frozen_at:
+            self.approval.local["frozen_at"] = frozen_at
         self.approval.write()
         orders = sorted(self.approval.rows, key=lambda row: row["order_id"])
         use = [{"order_id": row["order_id"], "prediction_time": row["occurred_at"]} for row in orders]
@@ -227,6 +232,23 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(known["daily_capacity_per_run"], 1)
         self.assertIsNone(result["totals"])
         self.assertIsNone(result["order_overlap"])
+        self.assertEqual(result["approval_timing"]["checked_days"], 1)
+
+    def test_calendar_times_include_reconciled_approvals_while_scores_are_missing(self):
+        self.write_complete_day(count=19)
+        plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "following")])
+        self.folder = self.folder / "following"
+        self.folder.mkdir()
+        self.write_complete_day(count=19, following_day=True, partition_queryable="2026-03-10T04:08:00.500000Z",
+                                frozen_at="2026-03-10T04:12:00Z")
+        self.score.unlink()
+        result = check_calendar(plan)
+        self.assertEqual((result["status"], result["completed_days"]), ("pending_data", 1))
+        self.assertEqual(result["approval_timing"], {
+            "status": "summarized", "checked_days": 2,
+            "last_approval_evidence": {"close_signal": 1, "last_partition": 1, "simultaneous": 0},
+            "day_end_to_roster_freeze_seconds": {"minimum": 600, "median": 660, "maximum": 720},
+        })
 
     def test_calendar_inventory_lists_missing_manifests_and_files_per_day(self):
         self.write_complete_day()
@@ -261,6 +283,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(result["totals_status"], "different_approval_scopes")
         self.assertIsNone(result["totals"])
         self.assertIsNone(result["order_overlap"])
+        self.assertEqual(result["approval_timing"], {"status": "different_approval_scopes", "checked_days": 2})
 
     def test_calendar_rejects_duplicate_dates_before_opening_either_handoff(self):
         plan = self.write_calendar([("2026-03-08", "older"), ("2026-03-08", "updated")])

@@ -8,6 +8,7 @@ from itertools import pairwise
 import json
 from pathlib import Path
 from stat import S_ISREG
+from statistics import median
 
 from scripts import check_daily_feature_versions, check_daily_frozen_scores, check_daily_historical_events
 from scripts.check_daily_approval_handoff import (
@@ -143,6 +144,29 @@ def business_date(value):
     return parsed
 
 
+def summarize_approval_timing(days):
+    approvals = [day.get("checks", {}).get("approval_roster", {}) for day in days.values()]
+    checked = [approval for approval in approvals if approval.get("status") == "reconciled"]
+    if not checked:
+        return {"status": "no_reconciled_rosters", "checked_days": 0}
+    if len({approval["approval_scope_sha256"] for approval in checked}) != 1:
+        return {"status": "different_approval_scopes", "checked_days": len(checked)}
+
+    timings = [approval["roster_timing"] for approval in checked]
+    freeze_seconds = [timing["day_end_to_roster_freeze_seconds"] for timing in timings]
+    limits = {"close_signal": 0, "last_partition": 0, "simultaneous": 0}
+    for timing in timings:
+        close = datetime.fromisoformat(timing["close_queryable_at_utc"])
+        partition = datetime.fromisoformat(timing["last_partition_queryable_at_utc"])
+        if close == partition:
+            limits["simultaneous"] += 1
+        else:
+            limits["close_signal" if close > partition else "last_partition"] += 1
+    return {"status": "summarized", "checked_days": len(checked), "last_approval_evidence": limits,
+            "day_end_to_roster_freeze_seconds": {"minimum": min(freeze_seconds), "median": median(freeze_seconds),
+                                                  "maximum": max(freeze_seconds)}}
+
+
 def check_calendar(path, *, inventory=False):
     plan = parse_object(read_bytes(path, "calendar"), "calendar")
     entries = field(plan, "days", "calendar", list)
@@ -193,7 +217,8 @@ def check_calendar(path, *, inventory=False):
             order_overlap = {"unique_eligible_orders": len(order_days),
                              "orders_eligible_on_multiple_days": sum(count > 1 for count in order_days.values())}
     return {"status": status, "days": days, "completed_days": len(complete), "totals_status": totals_status,
-            "totals": totals, "order_overlap": order_overlap, "source_review": "required",
+            "totals": totals, "order_overlap": order_overlap, "approval_timing": summarize_approval_timing(days),
+            "source_review": "required",
             "model_applicability": "not_checked", "notification_delivery": "not_checked"}
 
 

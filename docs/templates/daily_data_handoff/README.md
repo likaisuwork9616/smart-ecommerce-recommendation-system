@@ -117,6 +117,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 收件時可在同一個日曆指令加上 `--inventory`。它會列出每個業務日的四份清單、缺少的清單或佐證檔，以及 `days_with_all_files`。任一天有缺件時回傳 2，格式錯誤的清單會回傳 1。收齊後執行 `--calendar` 可驗正式名冊、時序與檔案指紋。
 
+`approval_timing` 只統計已對帳的核准名冊，列實際納入日數、日界到凍結的最短、中位數和最長秒數，以及日結訊號或最後分區何者較晚可查。分數未到時，已對帳的名冊仍可納入這份等待摘要。來源範圍不同時，各日時鐘可在 `days` 查閱。
+
 <a id="approval-reconciliation"></a>
 
 ## 先核對核准名冊與日結
