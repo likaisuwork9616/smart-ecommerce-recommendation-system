@@ -46,7 +46,18 @@ jobs:
           test ! -e .runtime
           python -B -m scripts.setup_recommendations --restore-backups "$archives/index.zip" "$archives/replays.zip"
           test ! -e data/raw/retailrocket/ecommerce-dataset-v2.zip
-      - name: 比對重建與還原後雙服務的 HTTP 結果
+      - name: 核對 Windows 比對紀錄使用的來源版本
+        run: |
+          ./.venv/bin/python -B - <<'PY'
+          import json
+          from pathlib import Path
+          from api.rebuilt_index import training_source
+
+          windows = json.loads(Path('reports/mainline/rebuilt_http_fingerprints_20261208.json').read_bytes())
+          if windows['archive_sha256'] != training_source(Path.cwd())['sha256']:
+              raise SystemExit('Expected the same Retailrocket source revision on Windows and Linux')
+          PY
+      - name: 比對重建與還原後雙服務的 HTTP 結果和 Windows 紀錄
         run: |
           verify_http() (
             cd "$1"
@@ -65,26 +76,10 @@ jobs:
               --max-time 15 http://127.0.0.1:8766/api/replay > /dev/null
             ./.venv/bin/python -B -m scripts.verify_rebuilt_recommendation_api \
               --api-url http://127.0.0.1:8000 --replay-url http://127.0.0.1:8766 \
+              --expect-report "$GITHUB_WORKSPACE/reports/mainline/rebuilt_http_fingerprints_20261208.json" \
               --with-categories --with-visitor --json
           )
           verify_http "$GITHUB_WORKSPACE" > .runtime/rebuilt-http.json
           verify_http "$RUNNER_TEMP/retailrocket-restored" > .runtime/restored-http.json
           cmp .runtime/rebuilt-http.json .runtime/restored-http.json
           cat .runtime/restored-http.json
-      - name: 和 Windows 實測的 JSON 回應指紋比對
-        run: |
-          ./.venv/bin/python -B - <<'PY'
-          import json
-          from pathlib import Path
-          from api.rebuilt_index import training_source
-
-          windows = json.loads(Path('reports/mainline/rebuilt_http_fingerprints_20261208.json').read_bytes())
-          linux = json.loads(Path('.runtime/restored-http.json').read_bytes())
-          if windows['archive_sha256'] != training_source(Path.cwd())['sha256']:
-              raise SystemExit('Expected the same Retailrocket source revision on Windows and Linux')
-          if linux != windows['verification']:
-              print('Windows response fingerprints:', windows['verification']['response_fingerprints'])
-              print('Linux response fingerprints:', linux['response_fingerprints'])
-              raise SystemExit('Windows and Linux HTTP verification receipts differ')
-          print('Windows and Linux matched all product and replay response fingerprints.')
-          PY
