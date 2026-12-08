@@ -1329,6 +1329,8 @@ Linux 往返驗證已通過。兩份備份內的 2 個索引檔和 12 個回放�
 
 Linux 工作流會用同一版原始 ZIP，比對 Linux 重建與還原的回應指紋，再核對 Windows 實測報告。這一項同時核對 JSON 內容、榜單順序和回傳狀態。[Windows 基準](reports/mainline/rebuilt_http_fingerprints_20261208.json) · [跨平台工作流](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/linux-retailrocket-rebuild.yml)
 
+12 月 8 日的 GitHub Linux 驗收已通過。重建、還原及跨平台比對約 24 分 40 秒，49 筆商品 API 與 3 筆回放 API 回應在 Linux 和 Windows 的內容指紋完全一致。[跨平台實際日誌](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47959520365/job/147117956958)
+
 想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會先建置類別索引與訪客瀏覽歷史，核對兩種跨類購買對照及首看前後的訪客榜，再建立八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
 
 ```powershell
@@ -1338,7 +1340,7 @@ python -m scripts.setup_recommendations --archive 'C:\datasets\ecommerce-dataset
 
 在本機回放的商品推薦頁，點榜內商品或切換推薦類型後，可用瀏覽器返回上一張榜。已實測從第 1 席點入再返回時，原 10 個名次全數恢復，焦點回到原席。購買榜切換、前進及搜尋返回也已在瀏覽器核對。
 
-同一份專案複本已有一鍵建置或還原在執行時，第二次啟動會在安裝套件或複製資料前回報。第一個程序結束後可直接重跑。Windows 實測競爭與重試均符合預期，18 項相關測試通過。主複本使用已核對索引重跑完整建置約 21.8 秒，仍可讀到 166,897 筆八月查詢與各組回放。[Windows 檔案鎖](https://docs.python.org/3.12/library/msvcrt.html#msvcrt.locking) · [Linux 檔案鎖](https://docs.python.org/3.12/library/fcntl.html#fcntl.flock)
+同一份專案複本已有一鍵建置或還原在執行時，第二次啟動會在安裝套件或複製資料前回報。第一個程序結束後可直接重跑。Windows 實測競爭與重試均符合預期，18 項相關測試通過，新測試也通過 Windows 和 Linux CI。主複本使用已核對索引重跑完整建置約 21.8 秒，仍可讀到 166,897 筆八月查詢與各組回放。[跨程序測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47962729943) · [Windows 檔案鎖](https://docs.python.org/3.12/library/msvcrt.html#msvcrt.locking) · [Linux 檔案鎖](https://docs.python.org/3.12/library/fcntl.html#fcntl.flock)
 
 已在全新的 Windows 複本，以 Python 3.12.10、鎖定套件及官方 ZIP 完成新版整套建置，耗時 **43 分 32 秒**。這次一併建成 738,925 筆商品類別版本，並重新驗證 37,254 張購物榜、166,897 筆瀏覽查詢和 16 筆回放。從這份複本啟動兩個服務後，訪客首看兩榜共 20 席也通過實際 HTTP 核對。
 
