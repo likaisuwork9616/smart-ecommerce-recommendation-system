@@ -71,3 +71,20 @@ jobs:
           verify_http "$RUNNER_TEMP/retailrocket-restored" > .runtime/restored-http.json
           cmp .runtime/rebuilt-http.json .runtime/restored-http.json
           cat .runtime/restored-http.json
+      - name: 和 Windows 實測的 JSON 回應指紋比對
+        run: |
+          ./.venv/bin/python -B - <<'PY'
+          import json
+          from pathlib import Path
+          from api.rebuilt_index import training_source
+
+          windows = json.loads(Path('reports/mainline/rebuilt_http_fingerprints_20261208.json').read_bytes())
+          linux = json.loads(Path('.runtime/restored-http.json').read_bytes())
+          if windows['archive_sha256'] != training_source(Path.cwd())['sha256']:
+              raise SystemExit('Expected the same Retailrocket source revision on Windows and Linux')
+          if linux != windows['verification']:
+              print('Windows response fingerprints:', windows['verification']['response_fingerprints'])
+              print('Linux response fingerprints:', linux['response_fingerprints'])
+              raise SystemExit('Windows and Linux HTTP verification receipts differ')
+          print('Windows and Linux matched all product and replay response fingerprints.')
+          PY

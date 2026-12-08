@@ -1321,6 +1321,8 @@ Linux 工作流也會把本次產生的兩份備份還原到無原始 ZIP 的新
 
 Linux 往返驗證已通過。兩份備份內的 2 個索引檔和 12 個回放檔均通過校驗，從重建開始到兩份 HTTP 摘要完全相符約 21 分 47 秒。摘要包含 16 筆回放、16 席跨類推薦、20 席訪客推薦和 60 席購物車時點對照。[Linux 往返驗證日誌](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47737952289/job/146362308617)
 
+Linux 工作流會用同一版原始 ZIP，比對 Linux 重建與還原的回應指紋，再核對 Windows 實測報告。這一項同時核對 JSON 內容、榜單順序和回傳狀態。[Windows 基準](reports/mainline/rebuilt_http_fingerprints_20261208.json) · [跨平台工作流](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/linux-retailrocket-rebuild.yml)
+
 想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會先建置類別索引與訪客瀏覽歷史，核對兩種跨類購買對照及首看前後的訪客榜，再建立八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
 
 ```powershell
