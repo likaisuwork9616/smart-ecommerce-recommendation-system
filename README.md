@@ -1182,6 +1182,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 並行驗收預設推薦 | 取得獨立且獲授權的瀏覽、加購或購買名冊，附 UTC 時間窗與來源指紋。 | 用同一批查詢比對基準和候選，依原門檻、成對區間與新增及失去的命中決定是否採用。九月保留測試維持封存。[推薦驗收清單](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#正式驗收的執行順序) |
 | 整理舊研究封存 | 取得原 K1 鎖定檔、封存指紋及原私有 API 資料。 | 在短路徑複本重驗可核對的舊紀錄，依各原窗口的封存條件處理。[剩餘 Windows 回歸項目](tests/README.md#research-suite-dec07) |
 
+加購與購買可在載入訓練索引前用 `--check-roster` 驗名冊。兩份合成名冊各有 3 筆查詢，其中 2 筆可評分。預檢已驗過指紋不符、重複查詢和筆數有誤。34 項推薦計分相關測試通過。[加購與購買名冊預檢](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-roster-scorer)
+
 每日交接可用 `--date YYYY-MM-DD` 指定預期的業務日。日期不同便停止名冊檢查，成功對帳的摘要會附上業務日、時區、UTC 日界與名冊清單的 SHA-256。本輪 92 項每日提醒相關測試全數通過，含交接完整但日期錯誤的案例。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-check)
 
 核准名冊摘要會列出上游日結、日結訊號和最後分區都可查、以及本地凍結的時間。合成的 23 小時夏令時間業務日中，訊號在日界後 5 分鐘可查，零筆分區在 7 分 0.5 秒後才可查，名冊於第 10 分鐘凍結。包含這組時序在內的 128 項提醒與交付測試通過。[日結與等待時間欄位](docs/templates/daily_data_handoff/README.md#approval-reconciliation)

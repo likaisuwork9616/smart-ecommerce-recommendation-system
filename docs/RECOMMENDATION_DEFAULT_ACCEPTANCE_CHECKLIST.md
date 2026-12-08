@@ -164,11 +164,15 @@ if ($LASTEXITCODE -ne 0) { throw '正式名冊計分失敗' }
 在 Git 忽略的私有目錄準備上節同格式的 `roster.jsonl` 及 `manifest.json`。名冊以相同規則記查詢鍵、區間、完整目標和未知答案。清單沿用上節 `role`、`scenario`、`source_version`、`approval_ref`、`window_utc_ms`、`frozen_training_commit`、`coverage_queries`、`scorable_queries` 和 `roster` 描述。`schema` 改為 `recommendation_default_basket_roster_v1`，`scenario` 填 `cart` 或 `purchase`。另填 `item_mapping_ref` 指向來源商品與已凍結 Retailrocket 商品鍵的對照證據。資格目錄與兩榜會由程式重建，交付只需名冊與清單。
 
 ```powershell
-& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --check-training
 $packet = Read-Host '輸入已核准的加購或購買 manifest.json 路徑'
 $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --check-roster $packet --approval-ref $approvalRef
+if ($LASTEXITCODE -ne 0) { throw '名冊預檢失敗' }
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --check-training
 & .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --manifest $packet --approval-ref $approvalRef
 ```
+
+`--check-roster` 先查授權參照、UTC 窗、查詢鍵、目標、筆數與名冊 SHA-256。回傳 `roster_checked` 時可核對覆蓋與可評分筆數。訓練索引、商品資格及成對榜單由後續計分核對。
 
 收到新來源後，仍應查核名冊完整性、來源交易分組、授權範圍及商品對照。入口保留相同的封存日期檢查，正式名冊尚未送入。瀏覽可走[瀏覽名冊產榜入口](#browse-roster-scorer)。
 

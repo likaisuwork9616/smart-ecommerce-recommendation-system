@@ -1,13 +1,16 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.evaluate_cart_recommendations import CartModel
 from scripts.score_recommendation_acceptance import FREEZE
-from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, evaluate_roster, rank_query
+from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, check_roster, evaluate_roster, rank_query
 
 
 TRAINING_START = 1430697600000
@@ -67,6 +70,43 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertEqual(report["arms"]["candidate"]["slots_by_source"]["cobuy"], 2)
         self.assertEqual(report["arms"]["candidate"]["hit_queries"], 2)
         self.assertEqual(report["arms"]["baseline"]["hit_queries"], 1)
+
+    def test_cli_preflights_cart_and_purchase_without_producing_rankings(self):
+        for scenario in ("cart", "purchase"):
+            with self.subTest(scenario=scenario):
+                self.manifest["scenario"] = scenario
+                self.write()
+                process = subprocess.run(
+                    [sys.executable, "-B", "-m", "scripts.score_recommendation_basket_roster",
+                     "--check-roster", str(self.path)], capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(process.returncode, 0, process.stderr)
+                result = json.loads(process.stdout)
+                self.assertEqual(result["status"], "roster_checked")
+                self.assertEqual(result["scenario"], scenario)
+                self.assertEqual((result["coverage_queries"], result["scorable_queries"]), (3, 2))
+                self.assertNotIn("arms", result)
+                self.assertNotIn("training_evidence", result)
+
+    def test_preflight_checks_digest_duplicates_and_frozen_counts_before_training(self):
+        self.write()
+        roster_path = self.path.parent / "roster.jsonl"
+        with patch("scripts.score_recommendation_basket_roster.rebuilt_index.load",
+                   side_effect=AssertionError("Preflight loaded training")):
+            self.assertEqual(check_roster(self.path, self.policy)["scorable_queries"], 2)
+            roster_path.write_bytes(roster_path.read_bytes()[:-1] + b" \n")
+            with self.assertRaisesRegex(ValueError, "SHA-256 differs"):
+                check_roster(self.path, self.policy)
+
+            self.manifest["scorable_queries"] = 3
+            self.write()
+            with self.assertRaisesRegex(ValueError, "Roster counts differ"):
+                check_roster(self.path, self.policy)
+
+            self.roster[-1] = self.roster[-2]
+            self.write()
+            with self.assertRaisesRegex(ValueError, "Duplicate query key"):
+                check_roster(self.path, self.policy)
 
     def test_seed_is_removed_from_popularity_even_when_related_list_is_empty(self):
         record = rank_query(self.training.model, "purchase", {"key": [9, 20, 1]})

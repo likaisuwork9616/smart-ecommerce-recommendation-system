@@ -208,28 +208,46 @@ def read_catalog(records, scenario, policy, end):
     return catalog
 
 
-def paired_rows(roster, rankings, catalog, scenario, window, locked):
+def roster_query(row, scenario, window, locked):
+    require(isinstance(row, dict), "Roster rows must be objects")
     start, end = window
+    key, when, through, targets = (row[field] for field in ("key", "query_ms", "through_ms", "targets"))
+    require(isinstance(key, list) and len(key) == 3 and all(map(natural, key)), "Invalid query key")
+    require(natural(when) and natural(through) and start <= when <= through < end,
+            "Query or target time is outside its window")
+    if scenario == "browse":
+        require(key[1] <= when == key[2] and not locked[0] <= key[1] < locked[1],
+                "Browse clocks disagree with query key")
+        require(targets is not None and when < through <= when + SESSION_GAP_MS <= end,
+                "Browse query has no mature next-view target")
+    elif scenario == "cart":
+        require(when == key[1] and (targets is None or through > when), "Invalid next-add clock")
+    if targets is not None:
+        require(isinstance(targets, list) and targets and all(map(natural, targets)) and
+                len(set(targets)) == len(targets), "Targets must be null or distinct item IDs")
+        require(scenario == "browse" or key[2] not in targets, "The seed cannot be a target")
+        targets = set(targets)
+    return tuple(key), when, targets
+
+
+def roster_counts(queries, expected_counts):
+    seen = set()
+    scorable = 0
+    for key, _, targets in queries:
+        require(key not in seen, "Duplicate query key")
+        seen.add(key)
+        scorable += targets is not None
+    coverage = len(seen)
+    require((coverage, scorable) == expected_counts, "Roster counts differ from the frozen counts")
+    return {"coverage_queries": coverage, "scorable_queries": scorable}
+
+
+def paired_rows(roster, rankings, catalog, scenario, window, locked):
     for expected, ranked in zip_longest(roster, rankings):
         require(isinstance(expected, dict) and isinstance(ranked, dict), "Roster and ranking lengths differ")
         require(set(ranked) == {"key", *ARMS}, "Rankings must use the targets from the shared roster")
-        key, when, through, targets = (expected[field] for field in ("key", "query_ms", "through_ms", "targets"))
-        require(isinstance(key, list) and len(key) == 3 and all(map(natural, key)), "Invalid query key")
-        require(key == ranked["key"] and all(map(natural, ranked["key"])), "Ranking query keys differ")
-        require(natural(when) and natural(through) and start <= when <= through < end,
-                "Query or target time is outside its window")
-        if scenario == "browse":
-            require(key[1] <= when == key[2] and not locked[0] <= key[1] < locked[1],
-                    "Browse clocks disagree with query key")
-            require(targets is not None and when < through <= when + SESSION_GAP_MS <= end,
-                    "Browse query has no mature next-view target")
-        elif scenario == "cart":
-            require(when == key[1] and (targets is None or through > when), "Invalid next-add clock")
-        if targets is not None:
-            require(isinstance(targets, list) and targets and all(map(natural, targets)) and
-                    len(set(targets)) == len(targets), "Targets must be null or distinct item IDs")
-            require(scenario == "browse" or key[2] not in targets, "The seed cannot be a target")
-            targets = set(targets)
+        key, when, targets = roster_query(expected, scenario, window, locked)
+        require(list(key) == ranked["key"] and all(map(natural, ranked["key"])), "Ranking query keys differ")
         arms = []
         for name, sources in zip(ARMS, SOURCES[scenario], strict=True):
             slots = ranked[name]
@@ -241,7 +259,7 @@ def paired_rows(roster, rankings, catalog, scenario, window, locked):
                 require(scenario == "browse" or item != key[2], "The seed cannot be recommended")
                 seen.add(item)
             arms.append(slots)
-        yield tuple(key), targets, *arms
+        yield key, targets, *arms
 
 
 def evaluate_packet(manifest_path, policy, *, approval_ref=None):
