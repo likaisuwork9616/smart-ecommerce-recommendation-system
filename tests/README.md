@@ -50,6 +50,16 @@ python -m scripts.run_research_regression discover -s tests -q
 | 歷史執行狀態與來源 | 5 個錯誤涉及歷史執行狀態、固定候選或來源指紋。 |
 | 原版私有 API | 略過 1 組，待原匿名代號對照及購買訓練資料。 |
 
+### 2026-12-08 舊 K1 封存溯源
+
+| 昨日完整回歸的現象 | 本次查核 |
+| --- | --- |
+| V22 固定規格指紋 | 原 Git 紀錄以 CRLF 還原後與封存指紋相符。在獨立短路徑複本，依原指紋核對並還原公開規格與盤點 JSON 的換行，保留候選程式的 LF。原「候選、排程及範圍」用例由錯誤恢復通過。 |
+| V24、V25 來源指紋 | V23 決策與 V22 比較結果的原版位元組均可從 Git 的 CRLF 版本對回。昨日回歸複本中的 V24 清單有 8 份指紋原樣相符、5 份可由 CRLF 對回、4 份缺件。V25 分別為 13、5、5 份。原 `locked_scope.json` 仍待交付。 |
+| V40、V41 重跑保護 | 兩個正式結果都已存在於 Git。量測入口在讀取新要求之前就會拒絕再開窗口，和完整回歸的兩個錯誤一致。 |
+
+逐檔以原封存 SHA-256 判定內容。V22 只執行規格用例，兩個重建的公開檔案保留於獨立測試複本。V24、V25 只核對公開收據及存在性。
+
 V77保留全部34方法／196子案例，先封存後唯一窗口94.047秒failed；147通過／1失敗／48未執行。A09精確拒收通過，A12真程序prefix未過；窗口已用完，不做單例或完整補跑。見[本輪工具與進度](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md)。
 
 Stage 12 V39：核心40項（850向量含322內容差分）與完整整合165項全通。整合含core21／worker56／publisher18／未改snapshot18／V34 15／原oracle19＋ownership12＋時點6；98.602秒，129要求映射到成功ID。人工14帳本672次科學bytes核對、新程序pub、原late時點、失敗poison、兩root發佈、weaklease即時釋放及停態log全驗。Eligibility邊界不冒稱oracle拒絕；無真實查詢或加速比例。[核心收據](../reports/stage12/retailrocket_session_knn_v39_typed_core_acceptance_20261110.json) · [完整驗收](../reports/stage12/retailrocket_session_knn_v39_typed_acceptance_20261110.json) · [方法](../docs/STAGE12_KNN_LATE_TYPED_V39_20261110.md)
