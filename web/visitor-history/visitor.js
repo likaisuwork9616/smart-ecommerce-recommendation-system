@@ -47,6 +47,11 @@ function restoreSeat() {
   if (id) el(id)?.focus({preventScroll: false});
 }
 
+function showLookupPrompt() {
+  el("status").textContent = "選取首看案例，或輸入訪客編號和時間以查詢。";
+  el("list").setAttribute("aria-busy", "false");
+}
+
 async function render() {
   active?.abort();
   const {visitor, when} = state();
@@ -64,7 +69,7 @@ async function render() {
   }
   try {
     if (!visitor || !when) {
-      el("status").textContent = "選取首看案例，或輸入訪客編號和時間以查詢。";
+      showLookupPrompt();
       return;
     }
     el("status").textContent = "正在讀取這個時點的瀏覽歷史…";
@@ -103,9 +108,13 @@ async function start() {
       button.addEventListener("click", () => choose(examples.visitor_id, examples[button.dataset.case]));
     }
     const current = state();
-    if (!current.visitor && !current.when) {
-      history.replaceState(null, "", link(examples.visitor_id, examples.after));
-      render();
+    if (!active && !current.visitor && !current.when) {
+      if (el("visitor").value.trim() || el("clock").value) {
+        showLookupPrompt();
+      } else {
+        history.replaceState(null, "", link(examples.visitor_id, examples.after));
+        render();
+      }
     } else {
       for (const button of buttons) {
         button.setAttribute("aria-pressed", String(examples.visitor_id === current.visitor && examples[button.dataset.case] === current.when));
@@ -113,7 +122,7 @@ async function start() {
     }
   } catch {
     el("example-status").textContent = "暫時讀不到首看案例，可改用下方欄位查詢。";
-    if (!initial.visitor && !initial.when && !active) render();
+    if (!active) showLookupPrompt();
   }
 }
 
