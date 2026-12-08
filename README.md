@@ -1425,6 +1425,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 12 月 8 日加入 JSON 回應內容的 SHA-256。互換兩個名次即使席數相同，也會產生不同指紋。Windows 的原本索引、從官方 ZIP 重建及從兩份備份還原，三組實際服務的 49 筆商品 API 與 3 筆回放 API 回應指紋均相符。14 項相關測試通過。[Windows 回應指紋](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
+上方的雙服務指令可加上 `--expect-report reports/mainline/rebuilt_http_fingerprints_20261208.json`，直接比對已公布紀錄，也可指定前一次 `--json` 的輸出。實測兩種報告皆核對 49 筆商品與 3 筆回放回應。只改回放指紋的報告會回傳 1，並指出差異在回放服務。14 項 API 及回放測試通過。[HTTP 比對指令](scripts/verify_rebuilt_recommendation_api.py)
+
 同日在全新 Windows 複本 `1173c8e` 執行 `setup_recommendations --archive <官方 ZIP> --with-replays`。安裝環境後，建置約 37 分 30 秒，驗過 1,885,064 筆訓練事件、1,954,889 組共同瀏覽配對，並重算 166,897 筆八月開發查詢。用這份產物啟動雙服務後，52 筆 HTTP JSON 回應的指紋及整份驗證摘要均與已公布紀錄一致。[Windows 回應指紋](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 12 月 8 日台灣時間 09:12:30 至 12:29:00，本機雙服務抽查 41 輪，累計 2,132 筆 HTTP JSON 回應。每輪的商品與回放回應指紋都相符，失敗 0 次。截止前另重跑 217 項應用與交付測試，並核對 GitHub Pages 的 71 份公開檔案及 1,890 席商品推薦。Windows 和 Linux 的 GitHub 回歸均通過。[雙服務驗證入口](scripts/verify_rebuilt_recommendation_api.py) · [Windows 與 Linux CI](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47966159765)

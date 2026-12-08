@@ -1,8 +1,15 @@
+from contextlib import redirect_stderr, redirect_stdout
+from copy import deepcopy
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import httpx
 
-from scripts.verify_rebuilt_recommendation_api import ResponseFingerprint
+from scripts.verify_rebuilt_recommendation_api import ResponseFingerprint, main, read_expected_report
 
 
 class TestResponseFingerprint(unittest.TestCase):
@@ -31,3 +38,42 @@ class TestResponseFingerprint(unittest.TestCase):
         self.assertNotEqual(self.fingerprint(b'{"seats":[2,7]}'), original)
         self.assertNotEqual(self.fingerprint(b'{"seats":[7,2]}', path='/ranking?basis=same'), original)
         self.assertNotEqual(self.fingerprint(b'{"seats":[7,2]}', status=422), original)
+
+
+class TestExpectedReport(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / 'report.json'
+        self.expected = {
+            'status': 'verified',
+            'response_fingerprints': {
+                'product': {'json_responses': 49, 'sha256': 'a' * 64},
+                'replay': {'json_responses': 3, 'sha256': 'b' * 64},
+            },
+        }
+
+    def test_expected_report_accepts_saved_json_and_published_receipt(self):
+        for document in (self.expected, {'verification': self.expected}):
+            self.path.write_text(json.dumps(document), encoding='utf-8')
+            self.assertEqual(read_expected_report(self.path), self.expected)
+        self.expected['response_fingerprints']['product']['json_responses'] = True
+        self.path.write_text(json.dumps(self.expected), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'Invalid expected product'):
+            read_expected_report(self.path)
+
+    def test_cli_reports_which_service_fingerprint_differs(self):
+        self.path.write_text(json.dumps(self.expected), encoding='utf-8')
+        actual = deepcopy(self.expected)
+        actual['response_fingerprints']['replay']['sha256'] = 'c' * 64
+        args = ['verify_rebuilt', '--expect-report', str(self.path)]
+        with (patch('sys.argv', args),
+              patch('scripts.verify_rebuilt_recommendation_api.verify_services', return_value=actual) as verify,
+              redirect_stdout(StringIO()) as output, redirect_stderr(StringIO()) as errors):
+            with self.assertRaises(SystemExit) as raised:
+                main()
+        self.assertEqual(raised.exception.code, 1)
+        self.assertEqual(output.getvalue(), '')
+        self.assertIn('response_fingerprints.replay', errors.getvalue())
+        self.assertNotIn('response_fingerprints.product', errors.getvalue())
+        self.assertTrue(verify.call_args.kwargs['collect_fingerprints'])

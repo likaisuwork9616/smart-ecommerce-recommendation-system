@@ -3,6 +3,8 @@ import argparse
 from datetime import datetime, timedelta
 from hashlib import sha256
 import json
+from pathlib import Path
+import re
 
 import httpx
 
@@ -186,41 +188,91 @@ def api_client(url, *, fingerprint=None):
     return client
 
 
+def verify_services(api_url, replay_url, *, with_categories, with_visitor, collect_fingerprints):
+    product_fingerprint = ResponseFingerprint() if collect_fingerprints else None
+    with api_client(api_url, fingerprint=product_fingerprint) as client:
+        cross_slots = verify(client, with_categories=with_categories)
+        cart_preview = verify_cart_preview(client)
+        visitor = verify_first_view(client) if with_visitor else None
+    replay = None
+    replay_fingerprint = None
+    if replay_url is not None:
+        replay_fingerprint = ResponseFingerprint() if collect_fingerprints else None
+        with api_client(replay_url, fingerprint=replay_fingerprint) as client:
+            replay = verify_replay(client, with_categories=with_categories)
+    return {'status': 'verified', 'product_routes': len(ROUTES), 'cross_category_seats': cross_slots,
+            'cart_preview': cart_preview, 'replay': replay, 'visitor': visitor,
+            'response_fingerprints': {'product': product_fingerprint.summary() if product_fingerprint else None,
+                                      'replay': replay_fingerprint.summary() if replay_fingerprint else None}}
+
+
+def read_expected_report(path):
+    report = json.loads(path.read_bytes())
+    if isinstance(report, dict) and 'verification' in report:
+        report = report['verification']
+    if not isinstance(report, dict) or report.get('status') != 'verified':
+        raise ValueError('Expected a verified HTTP report')
+    fingerprints = report.get('response_fingerprints')
+    if not isinstance(fingerprints, dict) or fingerprints.keys() != {'product', 'replay'}:
+        raise ValueError('Expected product and replay fingerprint fields')
+    for service, receipt in fingerprints.items():
+        if service == 'replay' and receipt is None:
+            continue
+        if (not isinstance(receipt, dict) or type(receipt.get('json_responses')) is not int
+                or receipt['json_responses'] < 0 or not isinstance(receipt.get('sha256'), str)
+                or not re.fullmatch(r'[0-9a-f]{64}', receipt['sha256'])):
+            raise ValueError(f'Invalid expected {service} response fingerprint')
+    return report
+
+
+def verification_differences(expected, actual):
+    differences = []
+    for key in sorted(expected.keys() | actual.keys()):
+        if key == 'response_fingerprints':
+            for service in ('product', 'replay'):
+                if expected[key][service] != actual[key][service]:
+                    differences.append(f'{key}.{service}')
+        elif key not in expected or key not in actual or (
+                json.dumps(expected[key], sort_keys=True) != json.dumps(actual[key], sort_keys=True)):
+            differences.append(key)
+    return differences
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--api-url', help='Base URL of a running rebuilt product API')
     parser.add_argument('--replay-url', help='Base URL of a running rebuilt replay service')
     parser.add_argument('--with-categories', action='store_true', help='Verify both category comparisons and any replay preview')
     parser.add_argument('--with-visitor', action='store_true', help='Verify the same visitor before and at their first view')
+    parser.add_argument('--expect-report', type=Path, help='Compare with a previous JSON report or a published verification receipt')
     parser.add_argument('--json', action='store_true', help='Write verified counts and JSON response fingerprints')
     args = parser.parse_args()
-    product_fingerprint = ResponseFingerprint() if args.json else None
-    with api_client(args.api_url, fingerprint=product_fingerprint) as client:
-        cross_slots = verify(client, with_categories=args.with_categories)
-        cart_preview = verify_cart_preview(client)
-        visitor = verify_first_view(client) if args.with_visitor else None
-    replay = None
-    replay_fingerprint = None
-    if args.replay_url is not None:
-        replay_fingerprint = ResponseFingerprint() if args.json else None
-        with api_client(args.replay_url, fingerprint=replay_fingerprint) as client:
-            replay = verify_replay(client, with_categories=args.with_categories)
+    expected = None
+    if args.expect_report is not None:
+        try:
+            expected = read_expected_report(args.expect_report)
+        except (OSError, ValueError) as error:
+            parser.error(f'Cannot read expected HTTP report: {error}')
+    report = verify_services(args.api_url, args.replay_url, with_categories=args.with_categories,
+                             with_visitor=args.with_visitor, collect_fingerprints=args.json or expected is not None)
+    if expected is not None:
+        differences = verification_differences(expected, report)
+        if differences:
+            parser.exit(1, f"HTTP verification differs in {', '.join(differences)}\n")
     if args.json:
-        print(json.dumps({'status': 'verified', 'product_routes': len(ROUTES),
-                          'cross_category_seats': cross_slots, 'cart_preview': cart_preview,
-                          'replay': replay, 'visitor': visitor,
-                          'response_fingerprints': {'product': product_fingerprint.summary(),
-                                                    'replay': replay_fingerprint.summary() if replay_fingerprint else None}},
-                         indent=2))
+        print(json.dumps(report, indent=2))
         return
     print('Verified three popularity lists, three product lists, the purchase comparison, 404 and 422.')
-    print(f"Verified {cart_preview['seats_checked']} seats across three cart preview times.")
+    print(f"Verified {report['cart_preview']['seats_checked']} seats across three cart preview times.")
     if args.with_categories:
-        print(f'Verified both category comparisons for the ten popular purchase products and {cross_slots} cross-category seats.')
+        print(f"Verified both category comparisons for the ten popular purchase products and {report['cross_category_seats']} cross-category seats.")
+    replay, visitor = report['replay'], report['visitor']
     if replay is not None:
         print(f"Verified {sum(replay['groups'].values())} replay cases and the {replay['catalog_items']:,}-item catalog.")
     if visitor is not None:
         print(f"Verified {visitor['seats_checked']} visitor seats before and at the first view.")
+    if expected is not None:
+        print('Matched the expected HTTP verification report.')
 
 
 if __name__ == '__main__':
