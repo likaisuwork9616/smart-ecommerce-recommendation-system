@@ -90,7 +90,9 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 & .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --directory $handoff --inventory
 ```
 
-`manifests` 會列出四份清單，以及各自已填寫並找到的檔案。`pending_data` 表示缺少檔案或必要描述，`mismatch` 表示清單格式、指紋格式或路徑不符。同一批裡兩種情況都會逐項列出。回傳 `0` 和 `inventory_complete` 表示盤點齊備，接下來執行上面的 `--date` 指令，核對檔案內容、日結與排名。回傳 `1` 或 `2` 時可依各項 `reason` 請提供方補正。
+`manifests` 會列出四份清單，以及各自已填寫並找到的檔案。`manifest_sha256` 是盤點當下讀到的清單指紋。收到核准清單時，盤點也會比較特徵、事件及分數清單引用的 `approval_manifest` 指紋。其他證據檔的內容指紋、日結與排名由上面的 `--date` 指令完整查驗。
+
+`pending_data` 表示缺少檔案或必要描述，`mismatch` 表示清單格式、日期、指紋或路徑不符。同一批裡兩種情況都會逐項列出。回傳 `0` 和 `inventory_complete` 表示盤點齊備，回傳 `1` 或 `2` 時可依各項 `reason` 請提供方補正。
 
 <a id="handoff-calendar"></a>
 

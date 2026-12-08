@@ -345,6 +345,25 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertIn("different approval revision", result["checks"]["feature_versions"]["reason"])
         self.assertEqual(result["checks"]["frozen_score_delivery"]["status"], "delivery_verified")
 
+        (self.folder / "required_joins.jsonl").unlink()
+        inventory = inventory_handoff(self.folder)
+        self.assertEqual(inventory["status"], "mismatch")
+        features = inventory["manifests"][self.feature.name]
+        self.assertEqual(features["status"], "mismatch")
+        reference = features["files"]["approval_manifest"]
+        self.assertEqual(reference["status"], "mismatch")
+        self.assertIn("different approval revision", reference["reason"])
+        self.assertEqual(features["files"]["required_joins"]["status"], "pending_data")
+        self.assertEqual(inventory["manifests"][self.score.name]["status"], "present")
+
+        other.write_bytes(self.approval.path.read_bytes())
+        self.feature_manifest["files"]["approval_manifest"] = self.descriptor(other)
+        self.feature.write_text(json.dumps(self.feature_manifest), encoding="utf-8")
+        inventory = inventory_handoff(self.folder)
+        self.assertEqual(inventory["status"], "pending_data")
+        features = inventory["manifests"][self.feature.name]
+        self.assertEqual(features["files"]["approval_manifest"]["status"], "present")
+
     def test_missing_and_mismatched_inputs_are_visible_together(self):
         self.write_complete_day()
         self.score.unlink()

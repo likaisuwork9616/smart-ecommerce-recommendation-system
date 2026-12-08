@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from datetime import date, datetime
+from hashlib import sha256
 from itertools import pairwise
 import json
 from pathlib import Path
@@ -68,9 +69,11 @@ def require_regular_file(path, label):
         raise HandoffError(f"Expected a regular file for {label}")
 
 
-def inventory_file(folder, files, label, suffix):
-    path, _ = file_descriptor(folder, field(files, label, "files", dict), label, suffix)
+def inventory_file(folder, files, label, suffix, approval_digest):
+    path, digest = file_descriptor(folder, field(files, label, "files", dict), label, suffix)
     require_regular_file(path, label)
+    if label == "approval_manifest" and approval_digest is not None and digest != approval_digest:
+        raise HandoffError("Evidence refers to a different approval revision")
     return {"status": "present"}
 
 
@@ -85,18 +88,19 @@ def inventory_business_date(manifest, expected_date):
     return {"status": "matched", "date": declared_date.isoformat()}
 
 
-def inventory_manifest(folder, name, schema, file_types, *, expected_date=None):
+def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, approval_digest=None):
     path = resolve_manifest(folder, name)
     require_regular_file(path, name)
-    manifest = parse_object(read_bytes(path, name), name)
+    raw = read_bytes(path, name)
+    manifest = parse_object(raw, name)
     if field(manifest, "schema", name, str) != schema:
         raise HandoffError(f"Unrecognized schema in {name}")
     files = field(manifest, "files", name, dict)
     results = {
-        label: outcome(lambda: inventory_file(folder, files, label, suffix))
+        label: outcome(lambda: inventory_file(folder, files, label, suffix, approval_digest))
         for label, suffix in file_types.items()
     }
-    report = {"files": results}
+    report = {"files": results, "manifest_sha256": sha256(raw).hexdigest()}
     statuses = results
     if expected_date is not None:
         checked_date = outcome(lambda: inventory_business_date(manifest, expected_date))
@@ -115,8 +119,10 @@ def inventory_handoff(folder, *, expected_date=None):
                                                                APPROVAL_SCHEMA, APPROVAL_FILES,
                                                                expected_date=expected_date)),
     }
+    approval_digest = manifests[APPROVAL_MANIFEST].get("manifest_sha256")
     for name, module, _ in CHECKS.values():
-        manifests[name] = outcome(lambda: inventory_manifest(folder, name, module.SCHEMA, module.FILES))
+        manifests[name] = outcome(lambda: inventory_manifest(folder, name, module.SCHEMA, module.FILES,
+                                                             approval_digest=approval_digest))
     return {"status": combined_status(manifests, "inventory_complete"), "manifests": manifests}
 
 
