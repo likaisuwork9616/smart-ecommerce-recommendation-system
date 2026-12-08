@@ -272,6 +272,26 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(manifests["feature-versions.json"]["files"]["required_joins"]["status"], "pending_data")
         self.assertEqual(manifests["event-usage.json"]["files"]["used_events"]["status"], "present")
 
+    def test_inventory_rejects_approval_documents_for_a_different_day(self):
+        self.write_complete_day()
+        plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", ".")])
+        result = check_calendar(plan, inventory=True)
+        self.assertEqual((result["status"], result["days_with_all_files"]), ("mismatch", 1))
+        wrong_day = result["days"]["2026-03-09"]["manifests"]["manifest.json"]
+        self.assertEqual(wrong_day["business_date"], {
+            "status": "mismatch", "reason": "Expected business date 2026-03-09, received 2026-03-08",
+        })
+        self.assertEqual(wrong_day["files"]["upstream_close"]["status"], "present")
+
+        (self.folder / "required_joins.jsonl").unlink()
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder), "--inventory",
+                "--date", "2026-03-09"]
+        process = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(process.returncode, 1, process.stderr)
+        manifests = json.loads(process.stdout)["manifests"]
+        self.assertEqual(manifests["manifest.json"]["business_date"], wrong_day["business_date"])
+        self.assertEqual(manifests["feature-versions.json"]["files"]["required_joins"]["status"], "pending_data")
+
     def test_calendar_keeps_verified_days_when_approval_scopes_differ(self):
         self.write_complete_day(count=19)
         plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "different")])

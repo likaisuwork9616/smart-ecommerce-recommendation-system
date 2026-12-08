@@ -1198,6 +1198,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 加上 `--calendar <日曆檔> --inventory` 可以在收件時先一次盤點多天。兩天合成演練成功顯示一日資料齊全，另一日缺核准清單與必要的關聯檔，並保留已收到的事件證據。126 項提醒與交付測試全數通過。[多日收件與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-calendar)
 
+收件盤點現在會提早發現錯放日期的核准清單。把同一日的四份文件誤放到隔天時，摘要只計入正確的那一天，也會列出其他欠缺的檔案。單日盤點可用 `--inventory --date YYYY-MM-DD` 達成同一核對。133 項提醒與交付測試通過。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-calendar)
+
 多日摘要可彙總已對帳名冊的等待時間。兩天合成演練的中位凍結等待為 11 分鐘，一天等日結訊號、另一天等最後分區。第二天缺分數時，兩天仍可統計核准等待，完整交付則顯示一日完成。132 項提醒與交付測試通過。[多日時序摘要](docs/templates/daily_data_handoff/README.md#handoff-calendar)
 
 凍結分數可附上產生時所用的特徵與歷史事件清單指紋。整套交接會核對兩份清單是否同版。19 張合成訂單的 380 筆分數已驗過雙指紋相符、佐證缺件和清單指紋不符三種情形。原格式仍可核對分數與名額。127 項提醒與交付測試通過。[分數交付欄位](docs/templates/daily_data_handoff/README.md#核對同一名冊的凍結分數與每日名額)

@@ -74,7 +74,18 @@ def inventory_file(folder, files, label, suffix):
     return {"status": "present"}
 
 
-def inventory_manifest(folder, name, schema, file_types):
+def inventory_business_date(manifest, expected_date):
+    value = field(field(manifest, "day", "manifest", dict), "date", "day", str)
+    try:
+        declared_date = business_date(value)
+    except argparse.ArgumentTypeError as error:
+        raise HandoffError(f"Approval manifest: {error}") from None
+    if declared_date != expected_date:
+        raise HandoffError(f"Expected business date {expected_date.isoformat()}, received {declared_date.isoformat()}")
+    return {"status": "matched", "date": declared_date.isoformat()}
+
+
+def inventory_manifest(folder, name, schema, file_types, *, expected_date=None):
     path = resolve_manifest(folder, name)
     require_regular_file(path, name)
     manifest = parse_object(read_bytes(path, name), name)
@@ -85,17 +96,24 @@ def inventory_manifest(folder, name, schema, file_types):
         label: outcome(lambda: inventory_file(folder, files, label, suffix))
         for label, suffix in file_types.items()
     }
-    return {"status": combined_status(results, "present"), "files": results}
+    report = {"files": results}
+    statuses = results
+    if expected_date is not None:
+        checked_date = outcome(lambda: inventory_business_date(manifest, expected_date))
+        report["business_date"] = checked_date
+        statuses = {**results, "business_date": checked_date}
+    return {"status": combined_status(statuses, "present"), **report}
 
 
-def inventory_handoff(folder):
+def inventory_handoff(folder, *, expected_date=None):
     try:
         folder = folder.resolve()
     except (OSError, RuntimeError):
         return {"status": "mismatch", "reason": "Cannot resolve handoff directory"}
     manifests = {
         APPROVAL_MANIFEST: outcome(lambda: inventory_manifest(folder, APPROVAL_MANIFEST,
-                                                               APPROVAL_SCHEMA, APPROVAL_FILES)),
+                                                               APPROVAL_SCHEMA, APPROVAL_FILES,
+                                                               expected_date=expected_date)),
     }
     for name, module, _ in CHECKS.values():
         manifests[name] = outcome(lambda: inventory_manifest(folder, name, module.SCHEMA, module.FILES))
@@ -185,7 +203,7 @@ def check_calendar(path, *, inventory=False):
         folders[day] = path.parent / field(entry, "directory", label, str)
 
     if inventory:
-        days = {day.isoformat(): inventory_handoff(folder) for day, folder in sorted(folders.items())}
+        days = {day.isoformat(): inventory_handoff(folder, expected_date=day) for day, folder in sorted(folders.items())}
         return {"status": combined_status(days, "inventory_complete"), "days": days,
                 "days_with_all_files": sum(report["status"] == "inventory_complete" for report in days.values())}
 
@@ -227,9 +245,8 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--directory", type=Path, help="Folder for one daily handoff")
     source.add_argument("--calendar", type=Path, help="JSON list of expected days and their handoff folders")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--date", type=business_date, help="Require the declared business date (YYYY-MM-DD)")
-    mode.add_argument("--inventory", action="store_true", help="List every missing manifest and referenced file")
+    parser.add_argument("--date", type=business_date, help="Require the declared business date (YYYY-MM-DD)")
+    parser.add_argument("--inventory", action="store_true", help="List every missing manifest and referenced file")
     args = parser.parse_args()
     if args.calendar and args.date is not None:
         parser.error('--calendar supplies its own dates')
@@ -237,7 +254,7 @@ def main():
         if args.calendar:
             report = outcome(lambda: check_calendar(args.calendar, inventory=args.inventory))
         elif args.inventory:
-            report = inventory_handoff(args.directory)
+            report = inventory_handoff(args.directory, expected_date=args.date)
         else:
             report = check_handoff(args.directory, expected_date=args.date)
     except (OSError, RuntimeError):
