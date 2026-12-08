@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 
 from scripts.check_daily_approval_handoff import (
-    HandoffError, PendingData, ReconciledDay, compare_reconciled_revisions, field, file_descriptor,
+    HandoffError, PendingData, ReconciledDay, compare_reconciled_revisions, duration_summary, field, file_descriptor,
     ordered_clock, packet_records, parse_object, read_bytes, reconcile_reference, report_cli, timestamp,
 )
 from scripts.delay_daily_delivery_acceptance import SEEDS, VERSIONS, VERSION_SOURCE
@@ -83,7 +83,7 @@ def read_scores(records, order_clocks, models, check_saved_ranks):
     return scores
 
 
-def verify_ranking(scores, order_clocks, *, check_saved_ranks):
+def verify_ranking(scores, order_clocks, *, check_saved_ranks, ready_at=None):
     count = len(order_clocks)
     capacity = count // 10
     results = []
@@ -94,12 +94,16 @@ def verify_ranking(scores, order_clocks, *, check_saved_ranks):
         for index, (_, observed) in enumerate(ranked, start=1):
             if observed.alert != (index <= capacity) or (check_saved_ranks and observed.rank != index):
                 raise HandoffError(f"Saved rank or alert differs from the complete day in {version}/{seed}")
-        results.append({
+        result = {
             "version": version, "seed": seed, "score_rows": len(group),
             "saved_alert_flags_checked": len(group), "saved_ranks_checked": len(group) if check_saved_ranks else 0,
             "research_selections": capacity,
             "tie_at_budget_boundary": 0 < capacity < count and ranked[capacity - 1][1].score == ranked[capacity][1].score,
-        })
+        }
+        if ready_at is not None:
+            waits = [(ready_at - order_clocks[order]).total_seconds() for order, _ in ranked[:capacity]]
+            result["selected_approval_to_ready_seconds"] = {"selected_orders": len(waits), **duration_summary(waits)}
+        results.append(result)
     return results
 
 
@@ -170,9 +174,11 @@ def verify_delivery(manifest_path, *, expected_digest=None, approved_day=None, v
     roster_file, roster_digest = descriptors["approval_manifest"]
     approved = reconcile_reference(roster_file, roster_digest, approved_day)
     timing = score_timing(manifest, approved)
+    ready_clock = timing.get("roster_and_scores_ready_at_utc")
+    ready_at = datetime.fromisoformat(ready_clock) if ready_clock is not None else None
     scores = read_scores(packet_records(*descriptors["frozen_scores"], "frozen_scores"),
                          approved.order_clocks, models, check_saved_ranks)
-    runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks)
+    runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks, ready_at=ready_at)
     for run in runs:
         identity = models[run["version"], run["seed"]]
         fingerprint = json.dumps(identity, separators=(",", ":")).encode("ascii")

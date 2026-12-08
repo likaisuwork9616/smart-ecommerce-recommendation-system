@@ -10,6 +10,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+from statistics import median
 from types import MappingProxyType
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -53,6 +54,11 @@ def timestamp(record, name, where):
         return datetime.fromisoformat(value).astimezone(timezone.utc)
     except (ValueError, OverflowError):
         raise HandoffError(f"Invalid timestamp for {where}.{name}") from None
+
+
+def duration_summary(seconds):
+    return {"minimum": min(seconds, default=None), "median": median(seconds) if seconds else None,
+            "maximum": max(seconds, default=None)}
 
 
 def unique_object(pairs):

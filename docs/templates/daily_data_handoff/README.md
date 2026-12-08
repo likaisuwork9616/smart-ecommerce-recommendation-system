@@ -226,6 +226,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/event-usage.json'
 
 若有同一批分數檔的本地入庫收據，可加填 `score_ingestion`，提供 `receipt_ref` 和含已知 UTC offset 的 `received_at`、`persisted_at`、`queryable_at`。`score_timing` 會取分數可查和名冊凍結中較晚的一刻，並列出距日界和距名冊凍結的秒數。欄位缺漏回報待補，時序顛倒回報不符。原格式會顯示 `not_declared`。實際通知時間另依營運通知紀錄確認。
 
+有齊備時點時，各組的 `selected_approval_to_ready_seconds` 會從入選訂單原核准時間算到名冊與分數均齊備，列最短、中位數與最長秒數。當日名額為零時，入選數為零，三個時間統計均留空。摘要只列時間統計和計數。
+
 ```powershell
 $manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'
 & .\.venv\Scripts\python.exe -B -m scripts.check_daily_frozen_scores --manifest $manifest

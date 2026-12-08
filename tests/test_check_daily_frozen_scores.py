@@ -104,6 +104,31 @@ class TestFrozenDailyScoreEvidence(unittest.TestCase):
         with self.assertRaisesRegex(HandoffError, "out of order for score_ingestion"):
             check_delivery(self.manifest)
 
+    def test_only_selected_orders_contribute_to_approval_to_ready_wait(self):
+        for count in (20, 9):
+            with self.subTest(count=count):
+                self.make_delivery(count)
+                clocks = {self.rows[0]["order_id"]: "2026-03-08T06:30:00Z",
+                          self.rows[1]["order_id"]: "2026-03-08T07:30:00Z"}
+                for row in self.approval.rows + self.approval.local_rows:
+                    if row["order_id"] in clocks:
+                        row["occurred_at"] = clocks[row["order_id"]]
+                self.approval.write()
+                for row in self.rows:
+                    if row["order_id"] in clocks:
+                        row["prediction_time"] = clocks[row["order_id"]]
+                self.write()
+                manifest = json.loads(self.manifest.read_bytes())
+                manifest["score_ingestion"] = {"receipt_ref": "fixture", "received_at": "2026-03-09T04:11:00Z",
+                                                "persisted_at": "2026-03-09T04:12:00Z",
+                                                "queryable_at": "2026-03-09T04:12:30.500000Z"}
+                self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+                report = check_delivery(self.manifest)
+                expected = ({"selected_orders": 2, "minimum": 74550.5, "median": 76350.5, "maximum": 78150.5}
+                            if count == 20 else {"selected_orders": 0, "minimum": None, "median": None, "maximum": None})
+                self.assertTrue(all(run["selected_approval_to_ready_seconds"] == expected for run in report["runs"]))
+                self.assertNotIn("private-order", json.dumps(report))
+
     def test_cap_reuses_one_full_day_for_zero_nine_ten_nineteen_twenty(self):
         for count, capacity in ((0, 0), (9, 0), (10, 1), (19, 1), (20, 2)):
             with self.subTest(count=count):

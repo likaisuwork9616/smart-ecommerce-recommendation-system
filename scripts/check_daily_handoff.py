@@ -9,11 +9,10 @@ from itertools import pairwise
 import json
 from pathlib import Path
 from stat import S_ISREG
-from statistics import median
 
 from scripts import check_daily_feature_versions, check_daily_frozen_scores, check_daily_historical_events
 from scripts.check_daily_approval_handoff import (
-    FILES as APPROVAL_FILES, SCHEMA as APPROVAL_SCHEMA, HandoffError, PendingData, field, file_descriptor,
+    FILES as APPROVAL_FILES, SCHEMA as APPROVAL_SCHEMA, HandoffError, PendingData, duration_summary, field, file_descriptor,
     parse_object, read_bytes, reconcile,
 )
 
@@ -193,10 +192,6 @@ def business_date(value):
     if parsed is None or value != parsed.isoformat():
         raise argparse.ArgumentTypeError("Use YYYY-MM-DD for the expected business date")
     return parsed
-
-
-def duration_summary(seconds):
-    return {"minimum": min(seconds), "median": median(seconds), "maximum": max(seconds)}
 
 
 def summarize_approval_timing(days):
