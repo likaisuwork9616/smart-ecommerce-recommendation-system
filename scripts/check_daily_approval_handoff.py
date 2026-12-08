@@ -127,13 +127,15 @@ class ApprovalDay:
     date: date
     start: datetime
     end: datetime
+    batch: str
+    revision: str
 
     @classmethod
     def from_record(cls, record):
         value = field(record, "date", "day", str)
         zone_name = field(record, "timezone", "day", str)
-        field(record, "batch", "day", str)
-        field(record, "revision", "day", str)
+        batch = field(record, "batch", "day", str)
+        revision = field(record, "revision", "day", str)
         start, end = (timestamp(record, name, "day") for name in ("start", "end"))
         try:
             day = date.fromisoformat(value)
@@ -146,7 +148,7 @@ class ApprovalDay:
             raise HandoffError("Invalid business date or timezone") from None
         if value != day.isoformat() or local_days != expected_days or start >= end:
             raise HandoffError("Day boundaries must span the declared local dates in a half-open interval")
-        return cls(day, start, end)
+        return cls(day, start, end, batch, revision)
 
 
 def ordered_clock(record, label, names):
@@ -325,6 +327,40 @@ def reconcile_reference(path, digest, approved_day):
     return approved_day
 
 
+def compare_revisions(manifests):
+    checked = []
+    for role, manifest in zip(("Previous", "Updated"), manifests, strict=True):
+        try:
+            checked.append(reconcile(manifest))
+        except HandoffError as error:
+            raise type(error)(f"{role} revision: {error}") from None
+    previous, updated = checked
+    if previous.summary["day"] != updated.summary["day"]:
+        raise HandoffError("Revisions must describe the same business day and time boundaries")
+    if previous.summary["approval_scope_sha256"] != updated.summary["approval_scope_sha256"]:
+        raise HandoffError("Revisions must use the same approval scope and identity mapping")
+
+    identical = previous.manifest_sha256 == updated.manifest_sha256
+    if not identical and (previous.day.batch, previous.day.revision) == (updated.day.batch, updated.day.revision):
+        raise HandoffError("Different receipts claim the same batch revision")
+
+    before, after = previous.order_clocks, updated.order_clocks
+    shared = before.keys() & after.keys()
+    changed_clocks = sum(before[order] != after[order] for order in shared)
+    before_capacity = previous.summary["daily_capacity_if_accepted"]
+    after_capacity = updated.summary["daily_capacity_if_accepted"]
+    return {
+        "status": "revisions_compared", "day": updated.summary["day"], "identical_receipts": identical,
+        "previous_manifest_sha256": previous.manifest_sha256, "updated_manifest_sha256": updated.manifest_sha256,
+        "eligible_orders": {"previous": len(before), "updated": len(after), "added": len(after) - len(shared),
+                            "removed": len(before) - len(shared), "approval_time_changed": changed_clocks,
+                            "unchanged": len(shared) - changed_clocks},
+        "daily_capacity_if_accepted": {"previous": before_capacity, "updated": after_capacity,
+                                       "change": after_capacity - before_capacity},
+        "source_review": "required", "notification_delivery": "not_checked",
+    }
+
+
 def report_cli(check, manifest):
     exit_code = 0
     try:
@@ -341,8 +377,13 @@ def report_cli(check, manifest):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--manifest", type=Path)
+    source.add_argument("--compare-revisions", type=Path, nargs=2, metavar=("PREVIOUS_MANIFEST", "UPDATED_MANIFEST"),
+                        help="Compare two reconciled approval rosters for the same business day")
     args = parser.parse_args()
+    if args.compare_revisions:
+        return report_cli(compare_revisions, args.compare_revisions)
     return report_cli(lambda path: reconcile(path).summary, args.manifest)
 
 

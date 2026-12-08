@@ -147,6 +147,18 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/manifest.json'
 
 摘要只列統計與對帳狀態。名冊與日結對上後，再驗每張訂單在核准時點取得的特徵版本、凍結分數與模型適用性。合成測試可用 `python -m unittest tests.test_check_daily_approval_handoff -q` 重跑，包含同筆數異 ID、未申報的零筆分區、跨日界、夏令時間與未入庫完成等情境。
 
+<a id="compare-approval-revisions"></a>
+
+### 比較重開前後的兩版核准名冊
+
+兩個版本都已日結時，依舊版、新版的順序傳入各自的清單。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_approval_handoff --compare-revisions old/manifest.json updated/manifest.json
+```
+
+工具先個別核對兩版，再確認同一日界、來源資格與匿名映射。`revisions_compared` 摘要列兩版的 SHA-256、符合資格的新增與移除數、核准時點修正數及各版整日名額。相同批次修訂號若有不同的收據，會回傳 `mismatch`。任何一版仍未結清時回傳 `pending_data`。是否撤回、補送或去重，交由通知紀錄與來源規則判定。
+
 <a id="feature-version-reconciliation"></a>
 
 ## 核對核准當時可用的特徵版本

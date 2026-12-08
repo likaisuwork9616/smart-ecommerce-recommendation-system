@@ -1186,6 +1186,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 核准名冊摘要會列出上游日結、日結訊號和最後分區都可查、以及本地凍結的時間。合成的 23 小時夏令時間業務日中，訊號在日界後 5 分鐘可查，零筆分區在 7 分 0.5 秒後才可查，名冊於第 10 分鐘凍結。包含這組時序在內的 128 項提醒與交付測試通過。[日結與等待時間欄位](docs/templates/daily_data_handoff/README.md#approval-reconciliation)
 
+同一業務日的兩版名冊可用 `--compare-revisions` 比對。合成案例從 19 張變為 20 張，涵蓋新增 2 張、移除 1 張及修正 1 張核准時點，整日上限由 1 席變為 2 席。工具也已驗證未結清的修訂、同修訂號的不同收據與不同身分映射。130 項提醒與交付測試通過。[同日修訂對帳](docs/templates/daily_data_handoff/README.md#compare-approval-revisions)
+
 收件時可先用 `python -m scripts.check_daily_handoff --directory <交接目錄> --inventory`。盤點會同時列出四份清單與各自缺少的佐證，即使核准名冊還沒到，也能追其他缺件。加入盤點後，95 項每日提醒相關測試全數通過。[缺件盤點方式](docs/templates/daily_data_handoff/README.md#handoff-inventory)
 
 整套交接只需各讀一次上下游核准流水。特徵、事件和分數三組共用已對帳的訂單與核准時點，並各自核對所引用的清單指紋。19 張合成訂單已走完四組檢查，驗過 380 筆凍結分數與每組一個名額。這輪每日提醒相關測試共 96 項通過。[每日交接](docs/templates/daily_data_handoff/README.md#handoff-check)

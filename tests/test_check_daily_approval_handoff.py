@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from scripts.check_daily_approval_handoff import HandoffError, PendingData, reconcile
+from scripts.check_daily_approval_handoff import HandoffError, PendingData, compare_revisions, reconcile
 
 
 class ApprovalPacket:
@@ -229,6 +229,56 @@ class TestApprovalReconciliation(unittest.TestCase):
         self.packet.path.write_text('{"schema":"duplicate", "schema":"duplicate"}', encoding="utf-8")
         result = subprocess.run([*args, str(self.packet.path)], capture_output=True, text=True, check=False)
         self.assertEqual((result.returncode, json.loads(result.stdout)["status"]), (1, "mismatch"))
+
+    def test_compares_two_closed_revisions_through_the_cli(self):
+        old = ApprovalPacket(self.root, orders=19)
+        old.write()
+        new_folder = self.root / "new"
+        new_folder.mkdir()
+        updated = ApprovalPacket(new_folder, orders=20)
+        updated.day["revision"] = "3"
+        updated.source["snapshot"] = "next-snapshot"
+        for receipt in (updated.upstream, updated.local):
+            receipt["day"].update(updated.day)
+            receipt["source"].update(updated.source)
+        for rows in (updated.rows, updated.local_rows):
+            by_order = {row["order_id"]: row for row in rows}
+            by_order["private-order-0"].update(order_id="new-order", approval_event_id="new-event")
+            by_order["private-order-1"]["occurred_at"] = "2026-03-08T06:31:00.123456Z"
+        updated.write()
+
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_approval_handoff", "--compare-revisions",
+                str(old.path), str(updated.path)]
+        result = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "revisions_compared")
+        self.assertEqual(report["eligible_orders"], {"previous": 19, "updated": 20, "added": 2, "removed": 1,
+                                                     "approval_time_changed": 1, "unchanged": 17})
+        self.assertEqual(report["daily_capacity_if_accepted"], {"previous": 1, "updated": 2, "change": 1})
+        self.assertNotIn("private-order", result.stdout)
+
+        updated.upstream["status"] = "reopened"
+        updated.write()
+        pending = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(pending.returncode, 2, pending.stderr)
+        self.assertIn("Updated revision", json.loads(pending.stdout)["reason"])
+
+    def test_revision_comparison_rejects_reused_receipt_identity_and_different_scope(self):
+        self.packet.write()
+        self.assertTrue(compare_revisions([self.packet.path, self.packet.path])["identical_receipts"])
+        new_folder = self.root / "new"
+        new_folder.mkdir()
+        updated = ApprovalPacket(new_folder, orders=11)
+        updated.write()
+        with self.assertRaisesRegex(HandoffError, "Different receipts claim the same batch revision"):
+            compare_revisions([self.packet.path, updated.path])
+
+        for source in (updated.source, updated.upstream["source"], updated.local["source"]):
+            source["identity_mapping"] = "different-mapping"
+        updated.write()
+        with self.assertRaisesRegex(HandoffError, "same approval scope and identity mapping"):
+            compare_revisions([self.packet.path, updated.path])
 
 
 if __name__ == "__main__":
