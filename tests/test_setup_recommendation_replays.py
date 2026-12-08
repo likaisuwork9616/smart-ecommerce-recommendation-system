@@ -67,6 +67,25 @@ class TestRecommendationSetup(unittest.TestCase):
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
         self.assertIn('--with-replays', help_result.stdout)
 
+    def test_second_process_stops_before_installation_and_can_retry_after_release(self):
+        enter_cli = ('from pathlib import Path\nimport sys\nimport scripts.setup_recommendations as setup\n'
+                     'setup.ROOT = Path(sys.argv.pop(1))\nsetup.main()')
+        take_lock = ('from pathlib import Path\nimport sys\nfrom scripts.setup_recommendations import setup_lock\n'
+                     'with setup_lock(Path(sys.argv[1])): print("setup lock acquired")')
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with setup.setup_lock(root):
+                result = subprocess.run([sys.executable, '-B', '-c', enter_cli, str(root), '--archive', 'input.zip'],
+                                        cwd=setup.ROOT, capture_output=True, text=True, timeout=15, check=False)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn('setup is already running', result.stderr)
+                self.assertFalse((root / '.venv').exists())
+                self.assertFalse((root / setup.ARCHIVE).exists())
+            after = subprocess.run([sys.executable, '-B', '-c', take_lock, str(root)], cwd=setup.ROOT,
+                                   capture_output=True, text=True, timeout=15, check=False)
+            self.assertEqual(after.returncode, 0, after.stderr)
+            self.assertIn('setup lock acquired', after.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
