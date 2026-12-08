@@ -23,6 +23,7 @@ const popularSources = new Set(["popular", "popularity"]);
 let selectedScenario = "browse";
 let activeRequest;
 let lastQuery;
+let restoredEmptyQuery = false;
 let searchTimer;
 let searchRequest;
 
@@ -269,12 +270,13 @@ async function initialize() {
     const catalog = await response.json();
     showSnapshot(catalog.as_of);
     renderExamples(catalog.items);
-    if (!lastQuery && input.value.trim()) {
+    if (lastQuery || restoredEmptyQuery) return;
+    if (input.value.trim()) {
       body.setAttribute("aria-busy", "false");
       setState("選擇商品或輸入完整編號以查看推薦。");
-    } else if (!lastQuery && catalog.items.length) {
+    } else if (catalog.items.length) {
       loadItem(catalog.items[0].item_id, {replaceAddress: true});
-    } else if (!lastQuery) {
+    } else {
       body.setAttribute("aria-busy", "false");
       setState("目前沒有可供查詢的範例商品。");
     }
@@ -282,7 +284,7 @@ async function initialize() {
     const note = element("catalog-note");
     note.textContent = "範例商品暫時無法載入，仍可輸入已知商品編號。";
     note.hidden = false;
-    if (!lastQuery) {
+    if (!lastQuery && !restoredEmptyQuery) {
       body.setAttribute("aria-busy", "false");
       setState("請輸入商品編號以查詢推薦。");
     }
@@ -317,6 +319,7 @@ body.addEventListener("click", onItemClick);
 window.addEventListener("popstate", (event) => {
   const focus = event.state?.returnFocus;
   if (loadAddress(focus)) return;
+  restoredEmptyQuery = true;
   activeRequest?.abort();
   activeRequest = null;
   lastQuery = null;
