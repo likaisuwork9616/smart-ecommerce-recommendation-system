@@ -1,6 +1,8 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -22,8 +24,11 @@ class TestFrozenDailyScoreEvidence(unittest.TestCase):
         self.saved_ranks = True
         self.make_delivery(10)
 
-    def make_delivery(self, count):
+    def make_delivery(self, count, *, revision="2"):
         self.approval = ApprovalPacket(self.root, orders=count)
+        self.approval.day["revision"] = revision
+        for receipt in (self.approval.upstream, self.approval.local):
+            receipt["day"]["revision"] = revision
         self.approval.write()
         self.runs = []
         self.rows = []
@@ -68,6 +73,36 @@ class TestFrozenDailyScoreEvidence(unittest.TestCase):
                 self.make_delivery(count)
                 report = self.check()
                 self.assertEqual((report["daily_capacity_per_run"], report["score_rows"]), (capacity, count * 20))
+
+    def test_compare_score_revisions_reports_selection_changes_without_order_ids(self):
+        self.make_delivery(19)
+        self.write()
+        previous = self.manifest
+        self.root = self.root / "updated"
+        self.root.mkdir()
+        self.manifest = self.root / previous.name
+        self.ledger = self.root / self.ledger.name
+        self.make_delivery(20, revision="3")
+        first_run = self.rows[:20]
+        first_run[0]["score"] = 0.01
+        self.runs[0]["model_sha256"] = "a" * 64
+        for rank, row in enumerate(sorted(first_run, key=lambda row: (-row["score"], row["order_id"])), 1):
+            row.update(rank=rank, alert=rank <= 2, model_sha256="a" * 64)
+        self.write()
+
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_frozen_scores", "--compare-revisions",
+                str(previous), str(self.manifest)]
+        result = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual((report["status"], report["run_count"]), ("score_revisions_compared", 20))
+        self.assertEqual(report["approval_changes"]["daily_capacity_if_accepted"], {"previous": 1, "updated": 2, "change": 1})
+        first, *remaining = report["runs"]
+        self.assertEqual((first["model_identity_matches"], first["kept"], first["added"], first["removed"]),
+                         (False, 0, 2, 1))
+        self.assertTrue(all((r["model_identity_matches"], r["kept"], r["added"], r["removed"]) == (True, 1, 1, 0)
+                            for r in remaining))
+        self.assertNotIn("private-order", result.stdout)
 
     def test_labels_are_never_used_to_qualify_a_slot(self):
         expected = self.check()

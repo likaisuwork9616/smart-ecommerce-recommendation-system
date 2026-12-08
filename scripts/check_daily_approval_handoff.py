@@ -334,7 +334,10 @@ def compare_revisions(manifests):
             checked.append(reconcile(manifest))
         except HandoffError as error:
             raise type(error)(f"{role} revision: {error}") from None
-    previous, updated = checked
+    return compare_reconciled_revisions(*checked)
+
+
+def compare_reconciled_revisions(previous, updated):
     if previous.summary["day"] != updated.summary["day"]:
         raise HandoffError("Revisions must describe the same business day and time boundaries")
     if previous.summary["approval_scope_sha256"] != updated.summary["approval_scope_sha256"]:

@@ -219,6 +219,14 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'
 
 回傳碼沿用日結入口。`delivery_verified` 摘要列出每組的分數列數、核對的名次與旗標數、預算邊界是否同分。每組都用原名冊，分數降冪、同分依 `order_id` 升冪，取 `floor(N/10)`。答案及路線不影響名額。驗收者仍需覆核來源及模型收據。此流程只讀既有分數及回傳彙總。15 項合成檢查含 0、9、10、19、20 張的預算邊界，並與既有離線交付驗收對照排序結果。
 
+兩版都有凍結分數時，可以比較每種設定與種子的入選變動。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_frozen_scores --compare-revisions old/score-delivery.json updated/score-delivery.json
+```
+
+兩份分數及其核准名冊各自通過核對後，`score_revisions_compared` 會列二十組各自保留、新增和移除的入選數，並標示兩版模型身分是否相同。摘要一併記下兩份分數清單指紋，訂單身分留在私有名冊。補送、撤回與去重仍由實際通知紀錄對帳。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

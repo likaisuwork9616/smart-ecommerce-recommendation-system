@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 import re
 
 from scripts.check_daily_approval_handoff import (
-    HandoffError, PendingData, field, file_descriptor, packet_records, read_object,
-    reconcile_reference, report_cli, timestamp,
+    HandoffError, PendingData, ReconciledDay, compare_reconciled_revisions, field, file_descriptor,
+    packet_records, parse_object, read_bytes, reconcile_reference, report_cli, timestamp,
 )
 from scripts.delay_daily_delivery_acceptance import SEEDS, VERSIONS, VERSION_SOURCE
 
@@ -119,9 +120,20 @@ def input_binding(manifest, verified_inputs):
     return "verified" if declared.keys() == verified_inputs.keys() else "pending_checks"
 
 
-def check_delivery(manifest_path, *, expected_digest=None, approved_day=None, verified_inputs=None):
+@dataclass(frozen=True)
+class VerifiedDelivery:
+    summary: dict
+    approval: ReconciledDay
+    manifest_sha256: str
+    models: dict
+    selections: dict | None
+
+
+def verify_delivery(manifest_path, *, expected_digest=None, approved_day=None, verified_inputs=None,
+                    include_selections=False):
     manifest_path = manifest_path.resolve()
-    manifest = read_object(manifest_path, "score delivery manifest", expected_digest)
+    raw = read_bytes(manifest_path, "score delivery manifest", expected_digest)
+    manifest = parse_object(raw, "score delivery manifest")
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized frozen score delivery schema")
     field(manifest, "score_source_ref", "manifest", str)
@@ -140,19 +152,60 @@ def check_delivery(manifest_path, *, expected_digest=None, approved_day=None, ve
                          approved.order_clocks, models, check_saved_ranks)
     runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks)
     count = len(approved.order_clocks)
-    return {
+    summary = {
         "schema": SCHEMA, "status": "delivery_verified", "approval_roster": approved.summary["status"],
         "eligible_orders": count, "daily_capacity_per_run": count // 10,
         "run_count": len(runs), "score_rows": sum(run["score_rows"] for run in runs),
         "runs": runs, "input_manifest_binding": binding, "source_review": "required",
         "model_applicability": "not_checked",
     }
+    selections = None
+    if include_selections:
+        selections = {key: {order for order, score in group.items() if score.alert} for key, group in scores.items()}
+    return VerifiedDelivery(summary, approved, sha256(raw).hexdigest(), models, selections)
+
+
+def check_delivery(manifest_path, *, expected_digest=None, approved_day=None, verified_inputs=None):
+    return verify_delivery(manifest_path, expected_digest=expected_digest, approved_day=approved_day,
+                           verified_inputs=verified_inputs).summary
+
+
+def compare_delivery_revisions(manifests):
+    checked = []
+    for role, manifest in zip(("Previous", "Updated"), manifests, strict=True):
+        try:
+            checked.append(verify_delivery(manifest, include_selections=True))
+        except HandoffError as error:
+            raise type(error)(f"{role} score delivery: {error}") from None
+    previous, updated = checked
+    approval_change = compare_reconciled_revisions(previous.approval, updated.approval)
+    runs = []
+    for key in RUNS:
+        version, seed = key
+        before, after = previous.selections[key], updated.selections[key]
+        kept = len(before & after)
+        runs.append({
+            "version": version, "seed": seed, "model_identity_matches": previous.models[key] == updated.models[key],
+            "previous_selections": len(before), "updated_selections": len(after),
+            "kept": kept, "added": len(after) - kept, "removed": len(before) - kept,
+        })
+    return {
+        "status": "score_revisions_compared", "approval_changes": approval_change,
+        "previous_score_manifest_sha256": previous.manifest_sha256,
+        "updated_score_manifest_sha256": updated.manifest_sha256,
+        "run_count": len(runs), "runs": runs, "notification_delivery": "not_checked",
+    }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--manifest", type=Path)
+    source.add_argument("--compare-revisions", type=Path, nargs=2, metavar=("PREVIOUS_SCORES", "UPDATED_SCORES"),
+                        help="Compare verified per-run selections for two revisions of the same day")
     args = parser.parse_args()
+    if args.compare_revisions:
+        return report_cli(compare_delivery_revisions, args.compare_revisions)
     return report_cli(check_delivery, args.manifest)
 
 
