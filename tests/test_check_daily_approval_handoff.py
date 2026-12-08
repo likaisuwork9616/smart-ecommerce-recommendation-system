@@ -82,6 +82,7 @@ class TestApprovalReconciliation(unittest.TestCase):
         self.assertEqual(summary["eligible_orders"], 10)
         self.assertEqual(summary["daily_capacity_if_accepted"], 1)
         self.assertEqual(summary["explicit_empty_partitions"], 1)
+        self.assertEqual(summary["roster_timing"]["approval_evidence_queryable_at_utc"], "2026-03-09T04:05:00+00:00")
         self.assertEqual(summary["model_applicability"], "not_checked")
         self.assertNotIn("private-order", json.dumps(summary))
 
@@ -176,6 +177,22 @@ class TestApprovalReconciliation(unittest.TestCase):
         self.packet.local["partitions"][0]["queryable_at"] = "2026-03-09T04:10:01Z"
         with self.assertRaisesRegex(HandoffError, "after the local roster was frozen"):
             self.check()
+
+    def test_reports_wait_for_both_close_signal_and_the_last_partition(self):
+        self.packet.local["partitions"][1]["queryable_at"] = "2026-03-09T00:07:00.500000-04:00"
+        timing = self.check().summary["roster_timing"]
+        self.assertEqual(timing, {
+            "business_day_seconds": 23 * 60 * 60,
+            "upstream_closed_at_utc": "2026-03-09T04:02:00+00:00",
+            "close_queryable_at_utc": "2026-03-09T04:05:00+00:00",
+            "last_partition_queryable_at_utc": "2026-03-09T04:07:00.500000+00:00",
+            "approval_evidence_queryable_at_utc": "2026-03-09T04:07:00.500000+00:00",
+            "roster_frozen_at_utc": "2026-03-09T04:10:00+00:00",
+            "day_end_to_upstream_close_seconds": 120,
+            "close_to_approval_evidence_seconds": 300.5,
+            "approval_evidence_to_roster_freeze_seconds": 179.5,
+            "day_end_to_roster_freeze_seconds": 600,
+        })
 
     def test_local_close_signal_must_follow_upstream_clock(self):
         self.packet.local["close_received_at"] = "2026-03-09T04:01:00Z"

@@ -158,6 +158,7 @@ def ordered_clock(record, label, names):
 
 def partitions(record, label, freeze_time=None):
     result = {}
+    queryable_clocks = []
     rows = field(record, "partitions", label, list)
     if not rows:
         raise PendingData(f"No declared partitions for {label}")
@@ -172,8 +173,9 @@ def partitions(record, label, freeze_time=None):
             _, queryable = ordered_clock(row, label, ("received_at", "persisted_at", "queryable_at"))
             if queryable > freeze_time:
                 raise HandoffError("Partition was first queryable after the local roster was frozen")
+            queryable_clocks.append(queryable)
         result[name] = (checkpoint, events, orders)
-    return result
+    return result, max(queryable_clocks, default=None)
 
 
 @dataclass(frozen=True)
@@ -262,9 +264,11 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
     )
     if not day.end <= closed_at <= received_at or queryable_at > frozen_at:
         raise HandoffError("Recorded close, local availability and roster freeze are out of order")
-    declared = partitions(upstream, "upstream_close")
-    if declared != partitions(local, "local_ingestion", frozen_at):
+    declared, _ = partitions(upstream, "upstream_close")
+    ingested, last_partition_at = partitions(local, "local_ingestion", frozen_at)
+    if declared != ingested:
         raise HandoffError("Upstream and local partition sets, checkpoints or counts differ")
+    approval_evidence_at = max(queryable_at, last_partition_at)
 
     expected, _ = read_approvals(*descriptors["upstream_approvals"], "upstream_approvals", declared, day)
     actual, order_clocks = read_approvals(*descriptors["local_approvals"], "local_approvals", declared, day)
@@ -287,6 +291,18 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
                 "start_utc": day.start.isoformat(), "end_utc": day.end.isoformat()},
         "approval_manifest_sha256": manifest_digest,
         "approval_scope_sha256": scope_digest,
+        "roster_timing": {
+            "business_day_seconds": (day.end - day.start).total_seconds(),
+            "upstream_closed_at_utc": closed_at.isoformat(),
+            "close_queryable_at_utc": queryable_at.isoformat(),
+            "last_partition_queryable_at_utc": last_partition_at.isoformat(),
+            "approval_evidence_queryable_at_utc": approval_evidence_at.isoformat(),
+            "roster_frozen_at_utc": frozen_at.isoformat(),
+            "day_end_to_upstream_close_seconds": (closed_at - day.end).total_seconds(),
+            "close_to_approval_evidence_seconds": (approval_evidence_at - closed_at).total_seconds(),
+            "approval_evidence_to_roster_freeze_seconds": (frozen_at - approval_evidence_at).total_seconds(),
+            "day_end_to_roster_freeze_seconds": (frozen_at - day.end).total_seconds(),
+        },
         "partitions": len(declared),
         "explicit_empty_partitions": sum(counts[1] == 0 for counts in declared.values()),
         "event_revisions": len(actual),

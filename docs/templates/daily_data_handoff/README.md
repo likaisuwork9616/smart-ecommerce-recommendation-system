@@ -143,6 +143,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/manifest.json'
 | `1` | `mismatch`。修訂、分區、時間、筆數、ID 或檔案指紋有差異，或仍有隔離列。先處理原因，摘要不給名額。 |
 | `2` | `pending_data`。檔案或必填值尚缺，或上游仍未結清這個修訂。 |
 
+`roster_timing` 列出業務日實際秒數、上游日結、日結訊號可查、最後分區可查及本地凍結時間。核准證據齊備時間取日結訊號和最後分區可查時間中較晚的一筆，包含明確申報的零筆分區。摘要也列出各段等待秒數。這些欄位描述核准名冊的入庫進度，實際通知時間由通知紀錄另行確認。
+
 摘要只列統計與對帳狀態。名冊與日結對上後，再驗每張訂單在核准時點取得的特徵版本、凍結分數與模型適用性。合成測試可用 `python -m unittest tests.test_check_daily_approval_handoff -q` 重跑，包含同筆數異 ID、未申報的零筆分區、跨日界、夏令時間與未入庫完成等情境。
 
 <a id="feature-version-reconciliation"></a>

@@ -1184,6 +1184,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 每日交接可用 `--date YYYY-MM-DD` 指定預期的業務日。日期不同便停止名冊檢查，成功對帳的摘要會附上業務日、時區、UTC 日界與名冊清單的 SHA-256。本輪 92 項每日提醒相關測試全數通過，含交接完整但日期錯誤的案例。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-check)
 
+核准名冊摘要會列出上游日結、日結訊號和最後分區都可查、以及本地凍結的時間。合成的 23 小時夏令時間業務日中，訊號在日界後 5 分鐘可查，零筆分區在 7 分 0.5 秒後才可查，名冊於第 10 分鐘凍結。包含這組時序在內的 128 項提醒與交付測試通過。[日結與等待時間欄位](docs/templates/daily_data_handoff/README.md#approval-reconciliation)
+
 收件時可先用 `python -m scripts.check_daily_handoff --directory <交接目錄> --inventory`。盤點會同時列出四份清單與各自缺少的佐證，即使核准名冊還沒到，也能追其他缺件。加入盤點後，95 項每日提醒相關測試全數通過。[缺件盤點方式](docs/templates/daily_data_handoff/README.md#handoff-inventory)
 
 整套交接只需各讀一次上下游核准流水。特徵、事件和分數三組共用已對帳的訂單與核准時點，並各自核對所引用的清單指紋。19 張合成訂單已走完四組檢查，驗過 380 筆凍結分數與每組一個名額。這輪每日提醒相關測試共 96 項通過。[每日交接](docs/templates/daily_data_handoff/README.md#handoff-check)
