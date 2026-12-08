@@ -1,0 +1,183 @@
+{
+  "analysis": "olist_development_daily_budget_before_observed_carrier_handoff",
+  "development_months": [
+    "2017-12",
+    "2018-02",
+    "2018-04"
+  ],
+  "event_source_audit": {
+    "bytes": 34886,
+    "path": "reports/stage4/event_source_availability.json",
+    "sha256": "fc5fdf4018a8b3d3202d8b7efb325904f215de78e4fe4871e48fe3e79ca29ee8"
+  },
+  "method": {
+    "approval_clock": "Original naive Olist timestamp",
+    "carrier_clock": "Approval <= observed carrier handoff <= observed delivery",
+    "daily_slots": "Floor the valid snapshot approval count divided by 10 per approval date",
+    "maximum": "For each day take the lesser of slots and eventual late deliveries still before carrier handoff",
+    "review_time": "Midnight after the original approval date plus the tested hours; carrier clock must be strictly later",
+    "scope": "Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown."
+  },
+  "months": {
+    "2017-12": {
+      "cutoffs": [
+        {
+          "days_with_more_reachable_late_orders_than_slots": 5,
+          "hours_after_approval_day_end": 0,
+          "late_orders_before_observed_carrier_handoff": 416,
+          "maximum_late_orders_with_daily_slots": 389
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 5,
+          "hours_after_approval_day_end": 12,
+          "late_orders_before_observed_carrier_handoff": 409,
+          "maximum_late_orders_with_daily_slots": 387
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 3,
+          "hours_after_approval_day_end": 24,
+          "late_orders_before_observed_carrier_handoff": 329,
+          "maximum_late_orders_with_daily_slots": 318
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 2,
+          "hours_after_approval_day_end": 48,
+          "late_orders_before_observed_carrier_handoff": 266,
+          "maximum_late_orders_with_daily_slots": 259
+        }
+      ],
+      "daily_slots": 567,
+      "late_orders": 446,
+      "late_orders_with_consistent_carrier_clock": 444,
+      "snapshot_approvals": 5832
+    },
+    "2018-02": {
+      "cutoffs": [
+        {
+          "days_with_more_reachable_late_orders_than_slots": 18,
+          "hours_after_approval_day_end": 0,
+          "late_orders_before_observed_carrier_handoff": 825,
+          "maximum_late_orders_with_daily_slots": 567
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 18,
+          "hours_after_approval_day_end": 12,
+          "late_orders_before_observed_carrier_handoff": 808,
+          "maximum_late_orders_with_daily_slots": 566
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 13,
+          "hours_after_approval_day_end": 24,
+          "late_orders_before_observed_carrier_handoff": 636,
+          "maximum_late_orders_with_daily_slots": 518
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 5,
+          "hours_after_approval_day_end": 48,
+          "late_orders_before_observed_carrier_handoff": 459,
+          "maximum_late_orders_with_daily_slots": 418
+        }
+      ],
+      "daily_slots": 658,
+      "late_orders": 890,
+      "late_orders_with_consistent_carrier_clock": 889,
+      "snapshot_approvals": 6706
+    },
+    "2018-04": {
+      "cutoffs": [
+        {
+          "days_with_more_reachable_late_orders_than_slots": 1,
+          "hours_after_approval_day_end": 0,
+          "late_orders_before_observed_carrier_handoff": 264,
+          "maximum_late_orders_with_daily_slots": 262
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 1,
+          "hours_after_approval_day_end": 12,
+          "late_orders_before_observed_carrier_handoff": 249,
+          "maximum_late_orders_with_daily_slots": 248
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 0,
+          "hours_after_approval_day_end": 24,
+          "late_orders_before_observed_carrier_handoff": 192,
+          "maximum_late_orders_with_daily_slots": 192
+        },
+        {
+          "days_with_more_reachable_late_orders_than_slots": 0,
+          "hours_after_approval_day_end": 48,
+          "late_orders_before_observed_carrier_handoff": 129,
+          "maximum_late_orders_with_daily_slots": 129
+        }
+      ],
+      "daily_slots": 665,
+      "late_orders": 306,
+      "late_orders_with_consistent_carrier_clock": 301,
+      "snapshot_approvals": 6778
+    }
+  },
+  "source_files": [
+    {
+      "bytes": 9033957,
+      "path": "data/raw/olist/olist_customers_dataset.csv",
+      "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2"
+    },
+    {
+      "bytes": 15438671,
+      "path": "data/raw/olist/olist_order_items_dataset.csv",
+      "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279"
+    },
+    {
+      "bytes": 5777138,
+      "path": "data/raw/olist/olist_order_payments_dataset.csv",
+      "sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0"
+    },
+    {
+      "bytes": 17654914,
+      "path": "data/raw/olist/olist_orders_dataset.csv",
+      "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf"
+    },
+    {
+      "bytes": 2379446,
+      "path": "data/raw/olist/olist_products_dataset.csv",
+      "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc"
+    },
+    {
+      "bytes": 174703,
+      "path": "data/raw/olist/olist_sellers_dataset.csv",
+      "sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e"
+    }
+  ],
+  "totals": {
+    "cutoffs": [
+      {
+        "days_with_more_reachable_late_orders_than_slots": 24,
+        "hours_after_approval_day_end": 0,
+        "late_orders_before_observed_carrier_handoff": 1505,
+        "maximum_late_orders_with_daily_slots": 1218
+      },
+      {
+        "days_with_more_reachable_late_orders_than_slots": 24,
+        "hours_after_approval_day_end": 12,
+        "late_orders_before_observed_carrier_handoff": 1466,
+        "maximum_late_orders_with_daily_slots": 1201
+      },
+      {
+        "days_with_more_reachable_late_orders_than_slots": 16,
+        "hours_after_approval_day_end": 24,
+        "late_orders_before_observed_carrier_handoff": 1157,
+        "maximum_late_orders_with_daily_slots": 1028
+      },
+      {
+        "days_with_more_reachable_late_orders_than_slots": 7,
+        "hours_after_approval_day_end": 48,
+        "late_orders_before_observed_carrier_handoff": 854,
+        "maximum_late_orders_with_daily_slots": 806
+      }
+    ],
+    "daily_slots": 1890,
+    "late_orders": 1642,
+    "late_orders_with_consistent_carrier_clock": 1634,
+    "snapshot_approvals": 19316
+  }
+}

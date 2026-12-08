@@ -13,33 +13,41 @@ from scripts.delay_features import CSV_FILES, add_delay_target, build_order_feat
 RAW_DIR = Path('data/raw/olist')
 OUTPUT = Path('reports/mainline/olist_daily_close_timing_20261207.json')
 BUDGET_OUTPUT = Path('reports/mainline/olist_daily_budget_capacity_20261207.json')
+HANDOFF_OUTPUT = Path('reports/mainline/olist_daily_budget_before_handoff_20261208.json')
 MONTHS = ('2017-12', '2018-02', '2018-04')
 HOURS = (0, 12, 24, 48)
 CARRIER = 'order_delivered_carrier_date'
 PROMISE = 'order_estimated_delivery_date'
 
 
-def summarize(approvals, outcomes):
+def late_clocks(outcomes):
     late = outcomes.loc[outcomes['delayed'].eq(1)]
-    midnight = late['prediction_time'].dt.normalize() + pd.Timedelta(days=1)
-    promise_deadline = pd.to_datetime(late[PROMISE]).dt.normalize() + pd.Timedelta(days=1)
     delivery = late['label_available_time']
     carrier = pd.to_datetime(late[CARRIER], errors='coerce')
     consistent_carrier = carrier.ge(late['prediction_time']) & carrier.le(delivery)
+    return pd.DataFrame({
+        'approval_day': late['prediction_time'].dt.normalize(),
+        'promise_deadline': pd.to_datetime(late[PROMISE]).dt.normalize() + pd.Timedelta(days=1),
+        'delivery': delivery, 'carrier': carrier.where(consistent_carrier),
+    })
 
+
+def summarize(approvals, outcomes):
+    late = late_clocks(outcomes)
+    midnight = late['approval_day'] + pd.Timedelta(days=1)
     cutoffs = []
     for hour in HOURS:
         cutoff = midnight + pd.Timedelta(hours=hour)
-        still_open = delivery.gt(cutoff)
+        still_open = late['delivery'].gt(cutoff)
         cutoffs.append({
             'hours_after_approval_day_end': hour,
             'late_orders_still_undelivered': int(still_open.sum()),
-            'late_orders_before_promise_deadline': int((still_open & promise_deadline.gt(cutoff)).sum()),
-            'late_orders_before_observed_carrier_handoff': int((consistent_carrier & carrier.gt(cutoff)).sum()),
+            'late_orders_before_promise_deadline': int((still_open & late['promise_deadline'].gt(cutoff)).sum()),
+            'late_orders_before_observed_carrier_handoff': int(late['carrier'].gt(cutoff).sum()),
         })
     return {
         'snapshot_approvals': len(approvals), 'labelled_deliveries': len(outcomes),
-        'late_orders': len(late), 'late_orders_with_consistent_carrier_clock': int(consistent_carrier.sum()),
+        'late_orders': len(late), 'late_orders_with_consistent_carrier_clock': int(late['carrier'].notna().sum()),
         'cutoffs': cutoffs,
     }
 
@@ -67,7 +75,35 @@ def summarize_budgets(approvals, outcomes):
     return by_month, summarize_days(all_days)
 
 
-def audit(root=ROOT, *, budget=False):
+def summarize_handoff_budget(approvals, outcomes):
+    capacity = approvals['prediction_time'].dt.normalize().value_counts() // 10
+    late = late_clocks(outcomes)
+    midnight = late['approval_day'] + pd.Timedelta(days=1)
+    cutoffs = []
+    for hour in HOURS:
+        before_handoff = late['carrier'].gt(midnight + pd.Timedelta(hours=hour))
+        reachable = late.loc[before_handoff, 'approval_day'].value_counts().reindex(capacity.index, fill_value=0)
+        best = reachable.clip(upper=capacity)
+        cutoffs.append({
+            'hours_after_approval_day_end': hour,
+            'late_orders_before_observed_carrier_handoff': int(reachable.sum()),
+            'maximum_late_orders_with_daily_slots': int(best.sum()),
+            'days_with_more_reachable_late_orders_than_slots': int(reachable.gt(capacity).sum()),
+        })
+    return {'snapshot_approvals': len(approvals), 'daily_slots': int(capacity.sum()), 'late_orders': len(late),
+            'late_orders_with_consistent_carrier_clock': int(late['carrier'].notna().sum()), 'cutoffs': cutoffs}
+
+
+def summarize_months(approvals, outcomes, summarize_scope):
+    by_month = {
+        month: summarize_scope(approvals.loc[approvals['prediction_time'].dt.strftime('%Y-%m').eq(month)],
+                               outcomes.loc[outcomes['prediction_time'].dt.strftime('%Y-%m').eq(month)])
+        for month in MONTHS
+    }
+    return by_month, summarize_scope(approvals, outcomes)
+
+
+def audit(root=ROOT, *, budget=False, handoff_budget=False):
     receipt = descriptor(root / EVENT, root)
     if receipt['sha256'] != PINNED_EVENT:
         raise ValueError('Expected the published Olist event source audit')
@@ -85,7 +121,18 @@ def audit(root=ROOT, *, budget=False):
     approvals = approvals.loc[approvals['prediction_time'].ge(approvals['order_purchase_timestamp'])]
     outcomes = add_delay_target(approvals, tables['orders']).merge(
         tables['orders'][['order_id', CARRIER, PROMISE]], on='order_id', validate='one_to_one')
-    if budget:
+    if handoff_budget:
+        by_month, totals = summarize_months(approvals, outcomes, summarize_handoff_budget)
+        analysis = 'olist_development_daily_budget_before_observed_carrier_handoff'
+        method = {
+            'approval_clock': 'Original naive Olist timestamp',
+            'daily_slots': 'Floor the valid snapshot approval count divided by 10 per approval date',
+            'carrier_clock': 'Approval <= observed carrier handoff <= observed delivery',
+            'review_time': 'Midnight after the original approval date plus the tested hours; carrier clock must be strictly later',
+            'maximum': 'For each day take the lesser of slots and eventual late deliveries still before carrier handoff',
+            'scope': 'Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown.',
+        }
+    elif budget:
         by_month, totals = summarize_budgets(approvals, outcomes)
         analysis = 'olist_development_approval_daily_budget_capacity'
         method = {
@@ -97,12 +144,7 @@ def audit(root=ROOT, *, budget=False):
             'scope': 'Retrospective snapshot counts. Operational eligibility, close and data availability remain unknown.',
         }
     else:
-        by_month = {
-            month: summarize(approvals.loc[approvals['prediction_time'].dt.strftime('%Y-%m').eq(month)],
-                             outcomes.loc[outcomes['prediction_time'].dt.strftime('%Y-%m').eq(month)])
-            for month in MONTHS
-        }
-        totals = summarize(approvals, outcomes)
+        by_month, totals = summarize_months(approvals, outcomes, summarize)
         analysis = 'olist_development_approval_day_close_timing'
         method = {
             'approval_clock': 'Original naive Olist timestamp',
@@ -124,13 +166,15 @@ def audit(root=ROOT, *, budget=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--budget', action='store_true', help='Audit daily capacity instead of review timing')
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument('--budget', action='store_true', help='Audit daily capacity')
+    view.add_argument('--handoff-budget', action='store_true', help='Audit the daily capacity upper bound before carrier handoff')
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--write', action='store_true', help='Save the aggregate report')
     action.add_argument('--check', action='store_true', help='Compare against the published report')
     args = parser.parse_args()
-    result = audit(budget=args.budget)
-    output = ROOT / (BUDGET_OUTPUT if args.budget else OUTPUT)
+    result = audit(budget=args.budget, handoff_budget=args.handoff_budget)
+    output = ROOT / (HANDOFF_OUTPUT if args.handoff_budget else BUDGET_OUTPUT if args.budget else OUTPUT)
     if args.write:
         immutable_write(output, result)
     elif args.check and result != read_json(output):

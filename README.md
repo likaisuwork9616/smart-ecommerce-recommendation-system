@@ -1226,6 +1226,19 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 可執行 `python -m scripts.audit_daily_close_timing --budget --check` 從原始表重算。
 
+### 固定名額能在交運前涵蓋多少晚到訂單？
+
+同一批 Olist 開發資料共 1,890 個每日名額。用事後已知的晚到結果，將每天仍未交運的晚到單與當日名額取較小值，再把各日加總。這個上限描述歷史快照裡的可選範圍。實際能挑中多少，仍需用當時可取得的資料驗證模型。[逐月上限與來源指紋](reports/mainline/olist_daily_budget_before_handoff_20261208.json)
+
+| 模擬距核准日結束 | 仍未交運的晚到單 | 每日名額下最多可涵蓋 | 晚到單超過名額的日數 |
+| --- | ---: | ---: | ---: |
+| 0 小時 | 1,505 | 1,218 | 24 |
+| 12 小時 | 1,466 | 1,201 | 24 |
+| 24 小時 | 1,157 | 1,028 | 16 |
+| 48 小時 | 854 | 806 | 7 |
+
+用 `python -m scripts.audit_daily_close_timing --handoff-budget --check` 可重算。四個時點的逐月與合計數字均已用原始訂單 CSV 獨立核對。
+
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 
 ## 開啟商品推薦網頁
