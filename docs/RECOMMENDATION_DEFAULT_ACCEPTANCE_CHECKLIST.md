@@ -217,7 +217,11 @@ if ($LASTEXITCODE -ne 0) { throw '名冊預檢失敗' }
 ```powershell
 $packet = Read-Host '輸入已核准的瀏覽 manifest.json 路徑'
 $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --check-roster $packet --approval-ref $approvalRef
+if ($LASTEXITCODE -ne 0) { throw '名冊預檢失敗' }
 & .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --manifest $packet --approval-ref $approvalRef
 ```
+
+瀏覽的 `--check-roster` 也會查三個檔案的 SHA-256、名冊與歷史檔的逐列對應、session 內的時間次序和補入商品的首次瀏覽時間。預檢成功後回傳查詢及補入商品筆數。既有商品的首次瀏覽證據與兩榜仍由計分入口核對。
 
 兩筆合成查詢已用本機重建訓練資料跑完兩榜。10 項合成檢查涵蓋時窗、完整前綴、原首次瀏覽證據與成熟邊界。工具會擋下保留期的事件、查詢後的瀏覽和覆寫既有首次瀏覽時間的目錄。正式資料仍需由來源負責者覆核名冊、對照及授權。

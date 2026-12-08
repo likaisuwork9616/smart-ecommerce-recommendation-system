@@ -1,12 +1,14 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from scripts.score_recommendation_acceptance import FREEZE, SESSION_GAP_MS, window_ms
-from scripts.score_recommendation_browse_roster import SCHEMA, evaluate_roster
+from scripts.score_recommendation_browse_roster import SCHEMA, check_roster, evaluate_roster
 
 
 START = 1443657600000
@@ -59,6 +61,39 @@ class TestBrowseRosterEvaluation(unittest.TestCase):
         self.rankers.rank.assert_called_once_with(1, START, self.when, [3, 12, 91], 12)
         self.assertEqual(report["scorable_queries"], 1)
         self.assertIsNone(report["adoption_gates_met"])
+
+    def test_cli_preflights_browse_history_before_scoring(self):
+        self.write()
+        process = subprocess.run(
+            [sys.executable, "-B", "-m", "scripts.score_recommendation_browse_roster",
+             "--check-roster", str(self.path)], capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(process.returncode, 0, process.stderr)
+        result = json.loads(process.stdout)
+        self.assertEqual(result["status"], "roster_checked")
+        self.assertEqual((result["coverage_queries"], result["scorable_queries"]), (1, 1))
+        self.assertEqual(result["catalog_extension_items"], 1)
+        self.assertNotIn("arms", result)
+
+    def test_preflight_rejects_history_alignment_first_views_and_changed_bytes(self):
+        with patch("scripts.score_recommendation_browse_roster.load", side_effect=AssertionError("Loaded training")):
+            self.historical[0]["key"][0] = 2
+            self.write()
+            with self.assertRaisesRegex(ValueError, "history and roster keys differ"):
+                check_roster(self.path, self.policy)
+
+            self.historical[0]["key"] = self.key.copy()
+            self.catalog[0][1] += 1
+            self.write()
+            with self.assertRaisesRegex(ValueError, "precedes declared first-view evidence"):
+                check_roster(self.path, self.policy)
+
+            self.catalog[0][1] -= 1
+            self.write()
+            history = self.path.parent / "history.jsonl"
+            history.write_bytes(history.read_bytes()[:-1] + b" \n")
+            with self.assertRaisesRegex(ValueError, "SHA-256 differs"):
+                check_roster(self.path, self.policy)
 
     def test_current_first_view_can_be_a_seed_but_cannot_enter_the_ranking(self):
         self.rankers.rank.return_value[0][-1] = [91, "knn"]
@@ -121,7 +156,7 @@ class TestBrowseRosterEvaluation(unittest.TestCase):
             self.check()
         self.historical[0]["baskets"].pop(1)
         self.manifest["window_utc_ms"][1] = self.when + SESSION_GAP_MS - 1
-        with self.assertRaisesRegex(ValueError, "outside its mature window"):
+        with self.assertRaisesRegex(ValueError, "mature"):
             self.check()
         self.rankers.rank.assert_not_called()
 

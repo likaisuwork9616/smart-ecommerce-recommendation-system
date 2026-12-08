@@ -242,24 +242,29 @@ def roster_counts(queries, expected_counts):
     return {"coverage_queries": coverage, "scorable_queries": scorable}
 
 
+def paired_query(query, ranked, catalog, scenario):
+    require(set(ranked) == {"key", *ARMS}, "Rankings must use the targets from the shared roster")
+    key, when, targets = query
+    require(list(key) == ranked["key"] and all(map(natural, ranked["key"])), "Ranking query keys differ")
+    arms = []
+    for name, sources in zip(ARMS, SOURCES[scenario], strict=True):
+        slots = ranked[name]
+        require(isinstance(slots, list) and len(slots) <= TOP_K, "Invalid ranking length")
+        seen = set()
+        for item, source in slots:
+            require(natural(item) and item not in seen and source in sources, "Invalid or duplicate ranked slot")
+            require(item in catalog and catalog[item] < when, "Ranked item is ineligible at query time")
+            require(scenario == "browse" or item != key[2], "The seed cannot be recommended")
+            seen.add(item)
+        arms.append(slots)
+    return key, targets, *arms
+
+
 def paired_rows(roster, rankings, catalog, scenario, window, locked):
     for expected, ranked in zip_longest(roster, rankings):
         require(isinstance(expected, dict) and isinstance(ranked, dict), "Roster and ranking lengths differ")
-        require(set(ranked) == {"key", *ARMS}, "Rankings must use the targets from the shared roster")
-        key, when, targets = roster_query(expected, scenario, window, locked)
-        require(list(key) == ranked["key"] and all(map(natural, ranked["key"])), "Ranking query keys differ")
-        arms = []
-        for name, sources in zip(ARMS, SOURCES[scenario], strict=True):
-            slots = ranked[name]
-            require(isinstance(slots, list) and len(slots) <= TOP_K, "Invalid ranking length")
-            seen = set()
-            for item, source in slots:
-                require(natural(item) and item not in seen and source in sources, "Invalid or duplicate ranked slot")
-                require(item in catalog and catalog[item] < when, "Ranked item is ineligible at query time")
-                require(scenario == "browse" or item != key[2], "The seed cannot be recommended")
-                seen.add(item)
-            arms.append(slots)
-        yield key, targets, *arms
+        query = roster_query(expected, scenario, window, locked)
+        yield paired_query(query, ranked, catalog, scenario)
 
 
 def evaluate_packet(manifest_path, policy, *, approval_ref=None):
