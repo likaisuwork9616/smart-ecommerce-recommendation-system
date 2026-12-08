@@ -222,6 +222,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/event-usage.json'
 
 來源若有保存產生分數時所用的輸入清單，可在 `score-delivery.json` 加上 `input_manifest_sha256`，填 `feature_versions` 與 `historical_event_usage` 兩個欄位，其值為對應 JSON 的 SHA-256。執行整套交接時會與已核對的兩份清單比對。結果可為 `verified` 或尚待佐證的 `pending_checks`，指紋相異則回報 `mismatch`。個別分數指令會回報 `declared`，原有清單則依實際內容顯示 `not_declared`。
 
+若有同一批分數檔的本地入庫收據，可加填 `score_ingestion`，提供 `receipt_ref` 和含已知 UTC offset 的 `received_at`、`persisted_at`、`queryable_at`。`score_timing` 會取分數可查和名冊凍結中較晚的一刻，並列出距日界和距名冊凍結的秒數。欄位缺漏回報待補，時序顛倒回報不符。原格式會顯示 `not_declared`。實際通知時間另依營運通知紀錄確認。
+
 ```powershell
 $manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'
 & .\.venv\Scripts\python.exe -B -m scripts.check_daily_frozen_scores --manifest $manifest

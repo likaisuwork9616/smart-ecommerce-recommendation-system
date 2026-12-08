@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -10,7 +11,7 @@ import re
 
 from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, ReconciledDay, compare_reconciled_revisions, field, file_descriptor,
-    packet_records, parse_object, read_bytes, reconcile_reference, report_cli, timestamp,
+    ordered_clock, packet_records, parse_object, read_bytes, reconcile_reference, report_cli, timestamp,
 )
 from scripts.delay_daily_delivery_acceptance import SEEDS, VERSIONS, VERSION_SOURCE
 
@@ -121,6 +122,25 @@ def input_binding(manifest, verified_inputs):
     return "verified" if declared.keys() == verified_inputs.keys() else "pending_checks"
 
 
+def score_timing(manifest, approved):
+    label = "score_ingestion"
+    if label not in manifest:
+        return {"status": "not_declared"}
+    receipt = field(manifest, label, "manifest", dict)
+    field(receipt, "receipt_ref", label, str)
+    received, queryable = ordered_clock(receipt, label, ("received_at", "persisted_at", "queryable_at"))
+    frozen = datetime.fromisoformat(approved.summary["roster_timing"]["roster_frozen_at_utc"])
+    ready = max(frozen, queryable)
+    last = "simultaneous"
+    if frozen != queryable:
+        last = "roster_freeze" if frozen > queryable else "scores_queryable"
+    return {"status": "receipt_clocks_checked", "scores_received_at_utc": received.isoformat(),
+            "scores_queryable_at_utc": queryable.isoformat(), "roster_and_scores_ready_at_utc": ready.isoformat(),
+            "last_prerequisite": last, "score_receive_to_queryable_seconds": (queryable - received).total_seconds(),
+            "day_end_to_roster_and_scores_ready_seconds": (ready - approved.day.end).total_seconds(),
+            "roster_freeze_to_ready_seconds": (ready - frozen).total_seconds()}
+
+
 @dataclass(frozen=True)
 class VerifiedDelivery:
     summary: dict
@@ -149,6 +169,7 @@ def verify_delivery(manifest_path, *, expected_digest=None, approved_day=None, v
     }
     roster_file, roster_digest = descriptors["approval_manifest"]
     approved = reconcile_reference(roster_file, roster_digest, approved_day)
+    timing = score_timing(manifest, approved)
     scores = read_scores(packet_records(*descriptors["frozen_scores"], "frozen_scores"),
                          approved.order_clocks, models, check_saved_ranks)
     runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks)
@@ -161,7 +182,7 @@ def verify_delivery(manifest_path, *, expected_digest=None, approved_day=None, v
         "schema": SCHEMA, "status": "delivery_verified", "approval_roster": approved.summary["status"],
         "eligible_orders": count, "daily_capacity_per_run": count // 10,
         "run_count": len(runs), "score_rows": sum(run["score_rows"] for run in runs),
-        "runs": runs, "input_manifest_binding": binding, "source_review": "required",
+        "runs": runs, "input_manifest_binding": binding, "score_timing": timing, "source_review": "required",
         "model_applicability": "not_checked",
     }
     selections = None

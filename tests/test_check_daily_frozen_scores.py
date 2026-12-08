@@ -66,6 +66,43 @@ class TestFrozenDailyScoreEvidence(unittest.TestCase):
         self.assertTrue(all(row["tie_at_budget_boundary"] and row["research_selections"] == 1 for row in report["runs"]))
         self.assertNotIn("private-order", json.dumps(report))
         self.assertEqual(report["model_applicability"], "not_checked")
+        self.assertEqual(report["score_timing"], {"status": "not_declared"})
+
+    def test_score_receipt_uses_the_later_of_roster_freeze_and_queryable_scores(self):
+        self.write()
+        manifest = json.loads(self.manifest.read_bytes())
+        manifest["score_ingestion"] = {
+            "receipt_ref": "private-score-clock-proof",
+            "received_at": "2026-03-09T00:07:00-04:00", "persisted_at": "2026-03-09T04:07:20Z",
+        }
+        for queryable, ready, limiting, seconds in (("04:08:00", "04:10:00", "roster_freeze", 0),
+                                                    ("04:10:00", "04:10:00", "simultaneous", 0),
+                                                    ("04:12:30.500000", "04:12:30.500000", "scores_queryable", 150.5)):
+            with self.subTest(limiting=limiting):
+                manifest["score_ingestion"]["queryable_at"] = f"2026-03-09T{queryable}Z"
+                self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+                report = check_delivery(self.manifest)
+                timing = report["score_timing"]
+                self.assertEqual(timing["status"], "receipt_clocks_checked")
+                self.assertEqual(timing["roster_and_scores_ready_at_utc"], f"2026-03-09T{ready}+00:00")
+                self.assertEqual(timing["last_prerequisite"], limiting)
+                self.assertEqual(timing["day_end_to_roster_and_scores_ready_seconds"], 600 + seconds)
+                self.assertEqual(timing["roster_freeze_to_ready_seconds"], seconds)
+                self.assertNotIn("private-score-clock-proof", json.dumps(report))
+
+    def test_incomplete_and_reversed_score_receipt_clocks_are_flagged(self):
+        self.write()
+        manifest = json.loads(self.manifest.read_bytes())
+        manifest["score_ingestion"] = {
+            "receipt_ref": "test", "received_at": "2026-03-09T04:07:00Z", "persisted_at": "2026-03-09T04:08:00Z",
+        }
+        self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(PendingData, "score_ingestion.queryable_at"):
+            check_delivery(self.manifest)
+        manifest["score_ingestion"]["queryable_at"] = "2026-03-09T04:07:59Z"
+        self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(HandoffError, "out of order for score_ingestion"):
+            check_delivery(self.manifest)
 
     def test_cap_reuses_one_full_day_for_zero_nine_ten_nineteen_twenty(self):
         for count, capacity in ((0, 0), (9, 0), (10, 1), (19, 1), (20, 2)):
