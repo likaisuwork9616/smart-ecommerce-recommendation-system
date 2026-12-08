@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from scripts.check_daily_approval_handoff import unique_object
 from scripts.evaluate_cart_popular_fill import compare, first_hit
 from scripts.evaluate_cart_recommendations import TOP_K
 
@@ -174,6 +175,16 @@ def packet_scope(manifest, policy, approval_ref):
     return times
 
 
+def parse_packet_json(raw, label):
+    def reject_constant(_):
+        raise ValueError("Nonfinite JSON number")
+
+    try:
+        return json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_constant)
+    except (ValueError, RecursionError) as error:
+        raise ValueError(f"Invalid JSON in {label}: {error}") from None
+
+
 @contextmanager
 def packet_rows(manifest_path, descriptor):
     require(isinstance(descriptor, dict), "Invalid packet file descriptor")
@@ -186,9 +197,9 @@ def packet_rows(manifest_path, descriptor):
         digest = sha256()
 
         def records():
-            for line in stream:
+            for number, line in enumerate(stream, start=1):
                 digest.update(line)
-                yield json.loads(line)
+                yield parse_packet_json(line, f"{name} row {number}")
             require(digest.hexdigest() == descriptor.get("sha256"), "Packet file SHA-256 differs")
 
         yield records()
@@ -270,7 +281,7 @@ def paired_rows(roster, rankings, catalog, scenario, window, locked):
 def evaluate_packet(manifest_path, policy, *, approval_ref=None):
     manifest_path = manifest_path.resolve()
     manifest_bytes = manifest_path.read_bytes()
-    manifest = json.loads(manifest_bytes)
+    manifest = parse_packet_json(manifest_bytes, "packet manifest")
     window = packet_scope(manifest, policy, approval_ref)
     scenario = manifest["scenario"]
     locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])

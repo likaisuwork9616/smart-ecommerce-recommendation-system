@@ -187,6 +187,26 @@ class ScoreAcceptanceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256 differs"):
             evaluate_packet(self.path, self.policy)
 
+    def test_conflicting_manifest_fields_are_refused(self):
+        self.packet()
+        raw = self.path.read_bytes()
+        self.path.write_bytes(b'{"coverage_queries":999,' + raw[1:])
+        with self.assertRaisesRegex(ValueError, "Duplicate JSON field"):
+            evaluate_packet(self.path, self.policy)
+
+    def test_ambiguous_or_nonstandard_jsonl_is_refused_even_with_matching_bytes(self):
+        for prefix, reason in ((b'"targets":null,', "Duplicate JSON field"),
+                               (b'"unused":NaN,', "Nonfinite JSON number")):
+            with self.subTest(reason=reason):
+                self.packet()
+                roster = self.path.parent / "roster.jsonl"
+                raw = b"{" + prefix + roster.read_bytes()[1:]
+                roster.write_bytes(raw)
+                self.metadata["roster"]["sha256"] = sha256(raw).hexdigest()
+                self.path.write_text(json.dumps(self.metadata), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, rf"roster\.jsonl row 1: {reason}"):
+                    evaluate_packet(self.path, self.policy)
+
 
 if __name__ == "__main__":
     unittest.main()

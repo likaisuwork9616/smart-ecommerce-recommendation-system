@@ -11,7 +11,7 @@ from api import rebuilt_index
 from scripts.rebuild_browse_acceptance_inputs import load, training_evidence
 from scripts.score_recommendation_acceptance import (
     FREEZE, ROOT, SCHEMA as PAIRED_SCHEMA, SESSION_GAP_MS, natural, packet_rows, packet_scope, paired_query,
-    read_catalog, require, roster_counts, roster_query, score, window_ms,
+    parse_packet_json, read_catalog, require, roster_counts, roster_query, score, window_ms,
 )
 from scripts.verify_rebuilt_browse_august import load_rankers
 
@@ -83,7 +83,7 @@ def ranked_rows(roster, histories, rankers, window, locked):
 
 def read_roster_manifest(manifest_path, policy, approval_ref):
     raw = manifest_path.read_bytes()
-    manifest = json.loads(raw)
+    manifest = parse_packet_json(raw, "browse roster manifest")
     require(isinstance(manifest, dict) and manifest.get("schema") == SCHEMA, "Unknown browse roster schema")
     require(manifest.get("scenario") == "browse", "This entry point accepts browse rosters")
     window = packet_scope({**manifest, "schema": PAIRED_SCHEMA}, policy, approval_ref)

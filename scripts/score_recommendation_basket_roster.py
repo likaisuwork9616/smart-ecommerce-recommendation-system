@@ -14,8 +14,8 @@ from scripts.basket_demo_model import BasketDemoModel, CART_REPORT, PURCHASE_REP
 from scripts.evaluate_cart_recommendations import ROOT, WINDOWS, activity_rows, build_model
 from scripts.evaluate_purchase_baskets import build_baskets, build_lists
 from scripts.score_recommendation_acceptance import (
-    FREEZE, SCHEMA as PAIRED_SCHEMA, natural, packet_rows, packet_scope, paired_rows, require, roster_counts,
-    roster_query, score, window_ms,
+    FREEZE, SCHEMA as PAIRED_SCHEMA, natural, packet_rows, packet_scope, paired_rows, parse_packet_json, require,
+    roster_counts, roster_query, score, window_ms,
 )
 
 
@@ -81,7 +81,7 @@ def score_roster_rows(records, training, scenario, policy, window, expected_coun
 
 def read_roster_manifest(manifest_path, policy, approval_ref):
     raw = manifest_path.read_bytes()
-    manifest = json.loads(raw)
+    manifest = parse_packet_json(raw, "basket roster manifest")
     require(isinstance(manifest, dict) and manifest.get("schema") == SCHEMA, "Unknown basket roster schema")
     scenario = manifest.get("scenario")
     require(scenario in EVENTS, "This entry point accepts cart or purchase rosters")
