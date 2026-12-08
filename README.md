@@ -1417,6 +1417,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 同日在全新 Windows 複本 `1173c8e` 執行 `setup_recommendations --archive <官方 ZIP> --with-replays`。安裝環境後，建置約 37 分 30 秒，驗過 1,885,064 筆訓練事件、1,954,889 組共同瀏覽配對，並重算 166,897 筆八月開發查詢。用這份產物啟動雙服務後，52 筆 HTTP JSON 回應的指紋及整份驗證摘要均與已公布紀錄一致。[Windows 回應指紋](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
+12 月 8 日台灣時間 09:12:30 至 12:29:00，本機雙服務抽查 41 輪，累計 2,132 筆 HTTP JSON 回應。每輪的商品與回放回應指紋都相符，失敗 0 次。截止前另重跑 217 項應用與交付測試，並核對 GitHub Pages 的 71 份公開檔案及 1,890 席商品推薦。Windows 和 Linux 的 GitHub 回歸均通過。[雙服務驗證入口](scripts/verify_rebuilt_recommendation_api.py) · [Windows 與 Linux CI](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47966159765)
+
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
 短路徑複本的完整研究套件回報 4,429 項，含 81 個錯誤、1 個失敗與 1 個略過。其中低星研究的四組在同一複本另開程序重跑，86 項通過。另有 46 個錯誤集中在舊 K1 的鎖定收據、封存錨點或來源指紋。[完整回歸與個別重跑](tests/README.md#research-suite-dec07)
