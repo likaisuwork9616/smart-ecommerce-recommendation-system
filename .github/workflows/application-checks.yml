@@ -63,3 +63,9 @@ jobs:
           tests.test_serve_c1_replay
           tests.test_backup_recommendation_replays
           tests.test_rebuild_basket_replays
+      - name: 驗證推薦名冊預檢與成對計分
+        run: >-
+          python -B -m unittest -q
+          tests.test_score_recommendation_acceptance
+          tests.test_score_recommendation_basket_roster
+          tests.test_score_recommendation_browse_roster

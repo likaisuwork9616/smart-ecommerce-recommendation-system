@@ -1404,7 +1404,7 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 #### Windows 回歸核對
 
-GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，並測試每日交接、索引建置、回放與備份。工作流使用版控內的公開檔案及合成測試資料，可在推送、提出合併請求或手動執行時查看結果。[GitHub 回歸紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/application-checks.yml)
+GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，並測試每日交接、索引建置、回放與備份。工作流也會單獨驗證瀏覽、加購、購買名冊預檢及成對榜單計分，只使用版控內的公開檔案及合成資料。加上相關應用及交付用例後，本機回歸共 241 項通過。[GitHub 回歸紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/application-checks.yml)
 
 與本輪推薦建置、回放、獨立名冊與每日提醒相關的 184 項測試全數通過。下列指令可驗證重建的推薦 API，以及回放、類別預覽和每日交接入口。
 
