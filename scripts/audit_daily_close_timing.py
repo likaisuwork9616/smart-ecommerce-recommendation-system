@@ -1,6 +1,7 @@
 """Audit simulated day-close timing and daily capacity on historical Olist approvals."""
 
 import argparse
+from contextlib import contextmanager
 import json
 from pathlib import Path
 
@@ -103,7 +104,8 @@ def summarize_months(approvals, outcomes, summarize_scope):
     return by_month, summarize_scope(approvals, outcomes)
 
 
-def audit(root=ROOT, *, budget=False, handoff_budget=False):
+@contextmanager
+def verified_snapshot(root):
     receipt = descriptor(root / EVENT, root)
     if receipt['sha256'] != PINNED_EVENT:
         raise ValueError('Expected the published Olist event source audit')
@@ -121,6 +123,11 @@ def audit(root=ROOT, *, budget=False, handoff_budget=False):
     approvals = approvals.loc[approvals['prediction_time'].ge(approvals['order_purchase_timestamp'])]
     outcomes = add_delay_target(approvals, tables['orders']).merge(
         tables['orders'][['order_id', CARRIER, PROMISE]], on='order_id', validate='one_to_one')
+    yield receipt, sources, approvals, outcomes
+    verify_sources([receipt, *sources], root)
+
+
+def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, handoff_budget=False):
     if handoff_budget:
         by_month, totals = summarize_months(approvals, outcomes, summarize_handoff_budget)
         analysis = 'olist_development_daily_budget_before_observed_carrier_handoff'
@@ -154,7 +161,6 @@ def audit(root=ROOT, *, budget=False, handoff_budget=False):
             'open_at_cutoff': 'Observed event time strictly after the simulated review time',
             'scope': 'Retrospective observed event clocks. Operational close and data availability remain unknown.',
         }
-    verify_sources([receipt, *sources], root)
     return {
         'analysis': analysis,
         'development_months': list(MONTHS), 'event_source_audit': receipt,
@@ -162,6 +168,20 @@ def audit(root=ROOT, *, budget=False, handoff_budget=False):
         'method': method,
         'months': by_month, 'totals': totals,
     }
+
+
+def audit(root=ROOT, *, budget=False, handoff_budget=False):
+    with verified_snapshot(root) as snapshot:
+        return summarize_audit(*snapshot, budget=budget, handoff_budget=handoff_budget)
+
+
+def check_all(root=ROOT):
+    reports = ((OUTPUT, {}), (BUDGET_OUTPUT, {'budget': True}), (HANDOFF_OUTPUT, {'handoff_budget': True}))
+    with verified_snapshot(root) as snapshot:
+        for path, options in reports:
+            if summarize_audit(*snapshot, **options) != read_json(root / path):
+                raise ValueError(f'The historical counts differ from {path.name}')
+    return {'verified_reports': [path.as_posix() for path, _ in reports], 'development_months': list(MONTHS)}
 
 
 def main():
@@ -172,7 +192,13 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--write', action='store_true', help='Save the aggregate report')
     action.add_argument('--check', action='store_true', help='Compare against the published report')
+    action.add_argument('--check-all', action='store_true', help='Verify all three published reports from one source read')
     args = parser.parse_args()
+    if args.check_all:
+        if args.budget or args.handoff_budget:
+            parser.error('--check-all already checks each report')
+        print(json.dumps(check_all(), indent=2))
+        return
     result = audit(budget=args.budget, handoff_budget=args.handoff_budget)
     output = ROOT / (HANDOFF_OUTPUT if args.handoff_budget else BUDGET_OUTPUT if args.budget else OUTPUT)
     if args.write:

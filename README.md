@@ -1243,6 +1243,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 用 `python -m scripts.audit_daily_close_timing --handoff-budget --check` 可重算。四個時點的逐月與合計數字均已用原始訂單 CSV 獨立核對。
 
+可用 `python -m scripts.audit_daily_close_timing --check-all` 一次重算日結時序、每日名額與交運前上限。程式以同一份來源快照完成三項核對，並在計算前後驗原始檔指紋。Windows 實測逐份重算共 57.5 秒，合併執行約 19.9 秒，三份結果都與已提交的報告相符。
+
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 
 ## 開啟商品推薦網頁
