@@ -288,6 +288,35 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         })
         self.assertNotIn("private-updated-fit", json.dumps(report))
 
+    def test_calendar_summarizes_only_recorded_score_timing(self):
+        def add_receipt_date(date_text, queryable):
+            self.score_manifest["score_ingestion"] = {"receipt_ref": "fixture", "received_at": date_text + "T04:07:00Z",
+                                                        "persisted_at": date_text + "T04:07:20Z",
+                                                        "queryable_at": date_text + "T" + queryable + "Z"}
+            self.score.write_text(json.dumps(self.score_manifest), encoding="utf-8")
+
+        self.write_complete_day(count=19)
+        add_receipt_date("2026-03-09", "04:12:30.500000")
+        plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "following")])
+        self.folder = self.folder / "following"
+        self.folder.mkdir()
+        self.write_complete_day(count=19, following_day=True)
+        result = check_calendar(plan)
+        self.assertEqual(result["score_timing"]["checked_days"], 1)
+        self.assertEqual(result["score_timing"]["verified_score_days"], 2)
+        self.assertEqual(result["score_timing"]["day_end_to_roster_and_scores_ready_seconds"]["median"], 750.5)
+
+        add_receipt_date("2026-03-10", "04:08:00")
+        self.feature.unlink()  # The second score delivery and its clock are still independently verified.
+        result = check_calendar(plan)
+        self.assertEqual((result["status"], result["completed_days"]), ("pending_data", 1))
+        self.assertEqual(result["score_timing"], {
+            "status": "summarized", "checked_days": 2, "verified_score_days": 2,
+            "last_prerequisite": {"roster_freeze": 1, "scores_queryable": 1, "simultaneous": 0},
+            "day_end_to_roster_and_scores_ready_seconds": {"minimum": 600, "median": 675.25, "maximum": 750.5},
+            "roster_freeze_to_ready_seconds": {"minimum": 0, "median": 75.25, "maximum": 150.5},
+        })
+
     def test_calendar_leaves_totals_blank_while_a_day_is_missing(self):
         self.write_complete_day(count=19)
         plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "missing")])

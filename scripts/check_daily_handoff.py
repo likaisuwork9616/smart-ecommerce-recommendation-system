@@ -195,6 +195,10 @@ def business_date(value):
     return parsed
 
 
+def duration_summary(seconds):
+    return {"minimum": min(seconds), "median": median(seconds), "maximum": max(seconds)}
+
+
 def summarize_approval_timing(days):
     approvals = [day.get("checks", {}).get("approval_roster", {}) for day in days.values()]
     checked = [approval for approval in approvals if approval.get("status") == "reconciled"]
@@ -214,8 +218,34 @@ def summarize_approval_timing(days):
         else:
             limits["close_signal" if close > partition else "last_partition"] += 1
     return {"status": "summarized", "checked_days": len(checked), "last_approval_evidence": limits,
-            "day_end_to_roster_freeze_seconds": {"minimum": min(freeze_seconds), "median": median(freeze_seconds),
-                                                  "maximum": max(freeze_seconds)}}
+            "day_end_to_roster_freeze_seconds": duration_summary(freeze_seconds)}
+
+
+def summarize_score_timing(days):
+    timings = []
+    scopes = set()
+    verified_days = 0
+    for day in days.values():
+        checks = day.get("checks", {})
+        delivery = checks.get("frozen_score_delivery", {})
+        if delivery.get("status") != "delivery_verified":
+            continue
+        verified_days += 1
+        timing = delivery["score_timing"]
+        if timing["status"] == "receipt_clocks_checked":
+            timings.append(timing)
+            scopes.add(checks["approval_roster"]["approval_scope_sha256"])
+
+    counts = {"checked_days": len(timings), "verified_score_days": verified_days}
+    if not timings:
+        return {"status": "no_score_timings", **counts}
+    if len(scopes) != 1:
+        return {"status": "different_approval_scopes", **counts}
+    limits = Counter(row["last_prerequisite"] for row in timings)
+    fields = ("day_end_to_roster_and_scores_ready_seconds", "roster_freeze_to_ready_seconds")
+    return {"status": "summarized", **counts,
+            "last_prerequisite": {name: limits[name] for name in ("roster_freeze", "scores_queryable", "simultaneous")},
+            **{name: duration_summary([row[name] for row in timings]) for name in fields}}
 
 
 def summarize_model_consistency(complete):
@@ -287,7 +317,7 @@ def check_calendar(path, *, inventory=False):
                              "orders_eligible_on_multiple_days": sum(count > 1 for count in order_days.values())}
     return {"status": status, "days": days, "completed_days": len(complete), "totals_status": totals_status,
             "totals": totals, "order_overlap": order_overlap, "approval_timing": summarize_approval_timing(days),
-            "model_consistency": summarize_model_consistency(complete),
+            "score_timing": summarize_score_timing(days), "model_consistency": summarize_model_consistency(complete),
             "source_review": "required",
             "model_applicability": "not_checked", "notification_delivery": "not_checked"}
 
