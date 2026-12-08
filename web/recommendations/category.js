@@ -29,7 +29,8 @@ async function compare() {
     if (!response.ok) throw new Error(data.error || "無法載入榜單。");
     if (active !== request) return;
     el("baseline").textContent = data.in_training ? "原共同瀏覽榜" : "全站熱門榜";
-    el("status").textContent = `商品 #${data.item_id} · ${el("at").value.replace("T"," ")} UTC`;
+    const queriedAt = new Date(data.query_at_ms).toISOString().replace("T", " ").replace(/(?:\.000)?Z$/, " UTC");
+    el("status").textContent = `商品 #${data.item_id} · ${queriedAt}`;
     el("rows").replaceChildren(...data.baseline.map((slot, index) => {
       const row = document.createElement("tr");
       const pos = document.createElement("th");
