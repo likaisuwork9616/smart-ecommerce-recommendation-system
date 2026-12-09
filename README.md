@@ -1194,6 +1194,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 12 月 9 日再用凍結索引實跑三個場景的預檢、指定指紋及兩榜計分。8 筆新合成查詢有 6 筆可評分，三份計分摘要的清單指紋均與預檢相同。把每份清單改成另一組位元組後，三次重新計分均在查榜前拒絕。正式計分仍為 0 筆。[命令列核對方式](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
 
+同日另從 Retailrocket 原始 ZIP 重算 553,237 筆八月去重事件。加購 14,725 筆查詢中有 4,266 筆可評分，購買 4,613 筆中有 1,477 筆可評分。兩場景的查詢與榜單指紋、成對結果均與原開發報告一致，九月評分筆數仍為 0。[從原始資料重跑八月加購與購買](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-august-rebuild)
+
 每日交接可用 `--date YYYY-MM-DD` 指定預期的業務日。日期不同便停止名冊檢查，成功對帳的摘要會附上業務日、時區、UTC 日界與名冊清單的 SHA-256。本輪 92 項每日提醒相關測試全數通過，含交接完整但日期錯誤的案例。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-check)
 
 核准名冊摘要會列出上游日結、日結訊號和最後分區都可查、以及本地凍結的時間。合成的 23 小時夏令時間業務日中，訊號在日界後 5 分鐘可查，零筆分區在 7 分 0.5 秒後才可查，名冊於第 10 分鐘凍結。包含這組時序在內的 128 項提醒與交付測試通過。[日結與等待時間欄位](docs/templates/daily_data_handoff/README.md#approval-reconciliation)
@@ -1446,7 +1448,7 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 #### Windows 回歸核對
 
-GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，並測試每日交接、索引建置、回放與備份。工作流也會單獨驗證瀏覽、加購、購買名冊預檢及成對榜單計分，只使用版控內的公開檔案及合成資料。加上相關應用及交付用例後，本機回歸共 250 項通過。[GitHub 回歸紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/application-checks.yml)
+GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，並測試每日交接、索引建置、回放與備份。工作流也會單獨驗證瀏覽、加購、購買名冊預檢及成對榜單計分，只使用版控內的公開檔案及合成資料。12 月 9 日本機重跑工作流用例與每日名額測試，共 256 項通過。[GitHub 回歸紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/application-checks.yml)
 
 公開站核對遇到暫時性連線中斷或伺服器錯誤時，每份檔案最多重試兩次。最終失敗會顯示檔名。8 項公開展示及回應核對測試通過，本機 71 份公開檔案與 1,890 席商品推薦也已查過。這次外部 GitHub Pages 連線未能完成 TLS 握手，部署端的逐檔核對仍待重驗。[公開展示驗證指令](scripts/verify_public_portfolio.py)
 
