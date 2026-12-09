@@ -245,6 +245,21 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'
 
 兩份分數及其核准名冊各自通過核對後，`score_revisions_compared` 會列二十組各自保留、新增和移除的入選數，並標示兩版模型身分是否相同。摘要一併記下兩份分數清單指紋，訂單身分留在私有名冊。補送、撤回與去重仍由實際通知紀錄對帳。
 
+<a id="evaluate-frozen-outcomes"></a>
+
+## 以成熟結果回算每日 10% 提醒成效
+
+完成當日交接後，由來源方按同一版核准名冊提供成熟結果。把[結果清單](outcome_manifest.template.json)複製為交接目錄的 `outcome-manifest.json`，填上來源收據 `outcome_source_ref`、晚到定義 `label_rule_ref`、評估截止 `evaluation_cutoff` 與兩份檔案的 SHA-256。結果檔由來源方依確認的晚到定義產出。
+
+`outcomes.jsonl` 為名冊上每張訂單各一列，含 `order_id`、原 `prediction_time`、`delayed` 及 `known_at`。`delayed` 填整數 `1`（晚到）、`0`（準時）或 `null`（結果未知）。已知結果的 `known_at` 需等於或晚於核准時點，並嚴格早於 `evaluation_cutoff`。未知結果的 `known_at` 留空。缺一張訂單列回報待補，重複或多列回報不符。
+
+```powershell
+$manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
+& .\.venv\Scripts\python.exe -B -m scripts.evaluate_daily_handoff_outcomes --manifest $manifest
+```
+
+`outcomes_evaluated` 會先重驗原核准名冊與凍結分數，再對固定入選名單計算正確提醒、誤報及漏報。未知結果仍留在 `floor(N/10)` 的原分母，選中的未知結果另列。召回分母為已知晚到訂單數，精確率分母為入選且結果已知的訂單數，分母為零時輸出 `null`。摘要只提供指紋、日界與統計。實際通知與模型適用性仍需各自驗收。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

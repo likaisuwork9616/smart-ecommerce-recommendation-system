@@ -1,0 +1,10 @@
+{
+  "schema": "daily_handoff_outcomes_v1",
+  "outcome_source_ref": null,
+  "label_rule_ref": null,
+  "evaluation_cutoff": null,
+  "files": {
+    "score_delivery": {"file": "score-delivery.json", "sha256": null},
+    "outcomes": {"file": "outcomes.jsonl", "sha256": null}
+  }
+}

@@ -1,0 +1,95 @@
+"""Evaluate frozen daily selections against an independently supplied outcome ledger."""
+from __future__ import annotations
+
+import argparse
+from hashlib import sha256
+from pathlib import Path
+
+from scripts.check_daily_approval_handoff import (
+    HandoffError, PendingData, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
+)
+from scripts.check_daily_frozen_scores import verify_delivery
+
+
+SCHEMA = "daily_handoff_outcomes_v1"
+FILES = {"score_delivery": ".json", "outcomes": ".jsonl"}
+
+
+def read_labels(records, order_clocks, cutoff):
+    labels = {}
+    for where, row in records:
+        order = field(row, "order_id", where, str)
+        if order not in order_clocks or order in labels:
+            raise HandoffError(f"Unexpected or duplicate order in {where}")
+        if timestamp(row, "prediction_time", where) != order_clocks[order]:
+            raise HandoffError(f"Prediction time differs from the approval roster in {where}")
+        if "delayed" not in row:
+            raise PendingData(f"Missing {where}.delayed; use null for an explicitly unknown outcome")
+        label = row["delayed"]
+        if label is not None:
+            if type(label) is not int or label not in (0, 1):
+                raise HandoffError(f"Expected 0, 1 or null for {where}.delayed")
+            if not order_clocks[order] <= timestamp(row, "known_at", where) < cutoff:
+                raise HandoffError(f"Outcome availability falls outside approval and evaluation cutoff in {where}")
+        elif row.get("known_at") is not None:
+            raise HandoffError(f"Unknown outcome has a known_at timestamp in {where}")
+        labels[order] = label
+    if len(labels) != len(order_clocks):
+        raise PendingData(f"Missing outcome rows for {len(order_clocks) - len(labels)} eligible orders")
+    return labels
+
+
+def selection_metrics(selected, late, on_time):
+    true_positive = len(selected & late)
+    false_positive = len(selected & on_time)
+    known_selected = true_positive + false_positive
+    return {
+        "selected_orders": len(selected), "selected_outcomes_unknown": len(selected) - known_selected,
+        "true_positives": true_positive, "false_positives": false_positive,
+        "true_negatives": len(on_time) - false_positive, "false_negatives": len(late) - true_positive,
+        "precision_on_known": true_positive / known_selected if known_selected else None,
+        "recall_on_known": true_positive / len(late) if late else None,
+    }
+
+
+def evaluate_outcomes(manifest_path):
+    manifest_path = manifest_path.resolve()
+    raw = read_bytes(manifest_path, "outcome manifest")
+    manifest = parse_object(raw, "outcome manifest")
+    if field(manifest, "schema", "manifest", str) != SCHEMA:
+        raise HandoffError("Unrecognized daily outcome schema")
+    field(manifest, "outcome_source_ref", "manifest", str)
+    field(manifest, "label_rule_ref", "manifest", str)
+    cutoff = timestamp(manifest, "evaluation_cutoff", "manifest")
+    files = field(manifest, "files", "manifest", dict)
+    descriptors = {label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
+                   for label, suffix in FILES.items()}
+    score_path, score_digest = descriptors["score_delivery"]
+    verified = verify_delivery(score_path, expected_digest=score_digest, include_selections=True)
+    approval = verified.approval
+    if cutoff < approval.day.end:
+        raise HandoffError("Evaluation cutoff precedes the end of the business day")
+    labels = read_labels(packet_records(*descriptors["outcomes"], "outcomes"), approval.order_clocks, cutoff)
+    late = {order for order, label in labels.items() if label == 1}
+    on_time = {order for order, label in labels.items() if label == 0}
+    runs = [{"version": version, "seed": seed, **selection_metrics(selected, late, on_time)}
+            for (version, seed), selected in verified.selections.items()]
+    return {
+        "schema": SCHEMA, "status": "outcomes_evaluated", "day": approval.summary["day"],
+        "evaluation_cutoff_utc": cutoff.isoformat(), "approval_manifest_sha256": approval.manifest_sha256,
+        "score_manifest_sha256": verified.manifest_sha256, "outcome_manifest_sha256": sha256(raw).hexdigest(),
+        "eligible_orders": len(labels), "daily_capacity_per_run": verified.summary["daily_capacity_per_run"],
+        "outcomes": {"late": len(late), "on_time": len(on_time), "unknown": len(labels) - len(late) - len(on_time)},
+        "runs": runs, "source_review": "required", "model_applicability": "not_checked",
+        "notification_delivery": "not_checked",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    return report_cli(evaluate_outcomes, parser.parse_args().manifest)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

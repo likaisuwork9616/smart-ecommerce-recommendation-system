@@ -49,6 +49,7 @@ jobs:
           tests.test_check_daily_feature_versions
           tests.test_check_daily_historical_events
           tests.test_check_daily_frozen_scores
+          tests.test_evaluate_daily_handoff_outcomes
           tests.test_accept_frozen_daily_delivery
           tests.test_audit_daily_data_contract
           tests.test_setup_recommendation_replays
