@@ -1230,6 +1230,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 成效摘要也並列 10 組同種子的基準與候選。合成案例中，有一組換入 1 張晚到與 1 張準時，同時擠掉 1 張晚到與 1 張未知。晚到命中淨變動為零，摘要仍保留逐類的換入與換出。150 項提醒與交付測試通過。[同種子比較](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
 
+成效可沿用交接日曆一次核對多日。兩天各有 19 張的合成案例合計 38 筆日資格，每組共有 2 席。基準有 1 筆命中、4 筆已知晚到，跨日召回為 1／4。跨日換過模型的組別保留逐日結果。164 項提醒與交付測試通過。[多日成效加總條件](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
+
 可把成功送出的通知紀錄對回單日凍結名單。20 張合成訂單有 2 席，例中有 1 張留下成功紀錄，從資料齊備到送出為 150 秒；另一張仍缺成功紀錄。工具也驗過重複成功、通知不在原名單及超出時間窗的案例。156 項提醒與交付測試通過。[通知對帳格式](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 通知紀錄可與同一版凍結名單的成熟結果一起核對。20 張合成訂單中有 2 張晚到，原名單入選 1 張晚到與 1 張準時，只有準時那張留下成功通知。原入選召回為 1／2，成功通知的召回為 0／2，另有 1 張誤報。159 項提醒與交付測試通過。[對照原入選與成功送出](docs/templates/daily_data_handoff/README.md#notification-receipts)

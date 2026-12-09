@@ -11,7 +11,7 @@ from scripts.check_daily_approval_handoff import HandoffError, PendingData
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
 from scripts.check_daily_notifications import SCHEMA as NOTIFICATION_SCHEMA, check_notifications
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
-from scripts.evaluate_daily_handoff_outcomes import SCHEMA, evaluate_outcomes
+from scripts.evaluate_daily_handoff_outcomes import SCHEMA, evaluate_calendar, evaluate_outcomes
 from tests.test_check_daily_approval_handoff import ApprovalPacket
 
 
@@ -32,20 +32,36 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         return self.descriptor(path)
 
-    def write_day(self, count):
+    def write_day(self, count, *, following_day=False, changed_model=None):
         approval = ApprovalPacket(self.folder, orders=count)
+        approval_time = "2026-03-08T01:30:00.123456-05:00"
+        if following_day:
+            approval_time = "2026-03-09T01:30:00.123456-04:00"
+            approval.day.update(date="2026-03-09", start="2026-03-09T00:00:00-04:00", end="2026-03-10T00:00:00-04:00")
+            for receipt in (approval.upstream, approval.local):
+                receipt["day"].update(approval.day)
+            approval.upstream["closed_at"] = "2026-03-10T04:02:00Z"
+            for name in ("frozen_at", "close_received_at", "close_persisted_at", "close_queryable_at"):
+                approval.local[name] = approval.local[name].replace("2026-03-09", "2026-03-10")
+            for row in approval.rows + approval.local_rows:
+                row["occurred_at"] = approval_time
+            for part in approval.local["partitions"]:
+                for name in ("received_at", "persisted_at", "queryable_at"):
+                    part[name] = part[name].replace("2026-03-09", "2026-03-10")
         approval.write()
         orders = sorted(row["order_id"] for row in approval.rows)
         models, scores = [], []
         for version, seed in RUNS:
             colsample, candidate = VERSION_SOURCE[version]
             model = {"version": version, "seed": seed, "model_version": "fixture-fit", "model_sha256": "a" * 64}
+            if (version, seed) == changed_model:
+                model["model_version"] += "-updated"
             models.append(dict(model, colsample_bytree=colsample, candidate=candidate))
             ranked = orders
             if (version, seed) == ("age08", 11) and len(orders) >= 5:
                 ranked = [orders[2], orders[4], *orders[:2], orders[3], *orders[5:]]
             for rank, order in enumerate(ranked, 1):
-                scores.append(dict(model, order_id=order, prediction_time="2026-03-08T06:30:00.123456Z",
+                scores.append(dict(model, order_id=order, prediction_time=approval_time,
                                    score=1 / rank, rank=rank, alert=rank <= count // 10))
         self.scores = self.folder / "score-delivery.json"
         self.scores.write_text(json.dumps({
@@ -55,8 +71,8 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                       "frozen_scores": self.write_rows("scores.jsonl", scores)},
         }), encoding="utf-8")
         self.cutoff = "2026-03-12T00:00:00Z"
-        self.rows = [{"order_id": order, "prediction_time": "2026-03-08T01:30:00.123456-05:00",
-                      "known_at": "2026-03-10T00:00:00Z", "delayed": 0} for order in orders]
+        self.rows = [{"order_id": order, "prediction_time": approval_time,
+                      "known_at": "2026-03-11T00:00:00Z", "delayed": 0} for order in orders]
 
     def write_outcomes(self, *, handoffs=False):
         self.path.write_text(json.dumps({
@@ -110,7 +126,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertTrue(all(run["selected_orders"] == 2 for run in report["runs"]))
         runs = {(run["version"], run["seed"]): run for run in report["runs"]}
         self.assertEqual(runs["base08", 11], {
-            "version": "base08", "seed": 11, "selected_orders": 2, "selected_outcomes_unknown": 1,
+            "version": "base08", "seed": 11, "model_identity_sha256": sha256(
+                json.dumps(("fixture-fit", "a" * 64), separators=(",", ":")).encode("ascii")
+            ).hexdigest(), "selected_orders": 2, "selected_outcomes_unknown": 1,
             "true_positives": 1, "false_positives": 0, "true_negatives": 16, "false_negatives": 1,
             "precision_on_known": 1, "recall_on_known": 0.5,
         })
@@ -318,3 +336,61 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 self.write_outcomes(handoffs=True)
                 with self.assertRaisesRegex(HandoffError, "Carrier handoff falls outside"):
                     evaluate_outcomes(self.path)
+
+    def write_two_day_calendar(self, *, changed_model=None):
+        root = self.folder
+        self.write_day(19)
+        self.rows[0]["delayed"] = 1
+        self.write_outcomes()
+        self.folder = root / "following-day"
+        self.folder.mkdir()
+        self.path = self.folder / self.path.name
+        self.write_day(19, following_day=True, changed_model=changed_model)
+        for index in (2, 3, 4):
+            self.rows[index]["delayed"] = 1
+        self.write_outcomes()
+        calendar = root / "calendar.json"
+        calendar.write_text(json.dumps({"days": [
+            {"date": "2026-03-09", "directory": "following-day"}, {"date": "2026-03-08", "directory": "."},
+        ]}), encoding="utf-8")
+        return calendar
+
+    def test_calendar_sums_rounded_slots_and_recomputes_recall_from_counts(self):
+        report = evaluate_calendar(self.write_two_day_calendar(changed_model=("age08", 11)))
+        self.assertEqual(report["totals_status"], "complete")
+        self.assertEqual(list(report["days"]), ["2026-03-08", "2026-03-09"])
+        self.assertEqual(report["totals"]["eligible_order_days"], 38)
+        self.assertEqual(report["totals"]["capacity_per_run"], 2)
+        self.assertEqual(report["totals"]["outcome_order_days"], {"late": 4, "on_time": 34, "unknown": 0})
+        runs = {(row["version"], row["seed"]): row for row in report["totals"]["runs"]}
+        self.assertEqual(runs["base08", 11]["true_positives"], 1)
+        self.assertEqual(runs["base08", 11]["recall_on_known"], 0.25)
+        self.assertEqual(runs["age08", 11], {"version": "age08", "seed": 11, "status": "models_changed",
+                                            "distinct_models": 2})
+
+    def test_calendar_keeps_complete_days_when_other_outcomes_are_missing(self):
+        calendar = self.write_two_day_calendar()
+        self.path.unlink()
+        result = subprocess.run([sys.executable, "-B", "-m", "scripts.evaluate_daily_handoff_outcomes",
+                                 "--calendar", str(calendar)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "pending_data")
+        self.assertEqual(report["days"]["2026-03-08"]["status"], "outcomes_evaluated")
+        self.assertEqual(report["days"]["2026-03-09"]["status"], "pending_data")
+        self.assertIsNone(report["totals"])
+
+    def test_calendar_never_combines_different_label_rules_or_mismatched_dates(self):
+        calendar = self.write_two_day_calendar()
+        manifest = json.loads(self.path.read_bytes())
+        manifest["label_rule_ref"] = "later-label-rule"
+        self.path.write_text(json.dumps(manifest), encoding="utf-8")
+        report = evaluate_calendar(calendar)
+        self.assertEqual(report["totals_status"], "different_label_rules")
+        self.assertIsNone(report["totals"])
+        plan = json.loads(calendar.read_bytes())
+        plan["days"][0]["date"] = "2026-03-10"
+        calendar.write_text(json.dumps(plan), encoding="utf-8")
+        report = evaluate_calendar(calendar)
+        self.assertEqual(report["status"], "mismatch")
+        self.assertIn("received 2026-03-09", report["days"]["2026-03-10"]["reason"])

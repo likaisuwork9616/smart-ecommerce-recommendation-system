@@ -11,12 +11,15 @@ from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
 )
 from scripts.check_daily_frozen_scores import verify_delivery
+from scripts.check_daily_handoff import calendar_folders, calendar_scope_status, combined_status, outcome, resolve_manifest
 from scripts.delay_daily_delivery_acceptance import SEEDS
 
 
 SCHEMA = "daily_handoff_outcomes_v1"
 FILES = {"score_delivery": ".json", "outcomes": ".jsonl"}
 VERSION_PAIRS = (("base08", "age08"), ("base10", "age10"))
+SELECTION_COUNTS = ("selected_orders", "selected_outcomes_unknown", "true_positives", "false_positives",
+                    "true_negatives", "false_negatives")
 
 
 def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
@@ -57,18 +60,23 @@ def outcome_counts(orders, late, on_time):
     return {"late": late_count, "on_time": on_time_count, "unknown": len(orders) - late_count - on_time_count}
 
 
+def known_rates(counts):
+    known_selected = counts["true_positives"] + counts["false_positives"]
+    known_late = counts["true_positives"] + counts["false_negatives"]
+    return {"precision_on_known": counts["true_positives"] / known_selected if known_selected else None,
+            "recall_on_known": counts["true_positives"] / known_late if known_late else None}
+
+
 def selection_metrics(selected, late, on_time):
     counts = outcome_counts(selected, late, on_time)
     true_positive = counts["late"]
     false_positive = counts["on_time"]
-    known_selected = true_positive + false_positive
-    return {
+    metrics = {
         "selected_orders": len(selected), "selected_outcomes_unknown": counts["unknown"],
         "true_positives": true_positive, "false_positives": false_positive,
         "true_negatives": len(on_time) - false_positive, "false_negatives": len(late) - true_positive,
-        "precision_on_known": true_positive / known_selected if known_selected else None,
-        "recall_on_known": true_positive / len(late) if late else None,
     }
+    return {**metrics, **known_rates(metrics)}
 
 
 def compare_selections(selections, late, on_time):
@@ -88,19 +96,20 @@ def compare_selections(selections, late, on_time):
 class VerifiedOutcomes:
     summary: dict
     cutoff: datetime
+    label_rule_ref: str
     late: set[str]
     on_time: set[str]
     carrier_handoffs: dict[str, datetime] | None
 
 
-def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None):
+def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None, expected_date=None):
     manifest_path = manifest_path.resolve()
     raw = read_bytes(manifest_path, "outcome manifest", expected_digest)
     manifest = parse_object(raw, "outcome manifest")
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized daily outcome schema")
     field(manifest, "outcome_source_ref", "manifest", str)
-    field(manifest, "label_rule_ref", "manifest", str)
+    label_rule_ref = field(manifest, "label_rule_ref", "manifest", str)
     check_handoffs = "carrier_handoff_source_ref" in manifest
     if check_handoffs:
         field(manifest, "carrier_handoff_source_ref", "manifest", str)
@@ -117,16 +126,20 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         read_bytes(score_path, "score delivery manifest", score_digest)
         verified = verified_scores
     approval = verified.approval
+    if expected_date is not None and approval.day.date != expected_date:
+        raise HandoffError(f"Expected business date {expected_date.isoformat()}, received {approval.day.date.isoformat()}")
     if cutoff < approval.day.end:
         raise HandoffError("Evaluation cutoff precedes the end of the business day")
     labels, handoffs = read_outcomes(packet_records(*descriptors["outcomes"], "outcomes"), approval.order_clocks, cutoff,
                                      check_handoffs=check_handoffs)
     late = {order for order, label in labels.items() if label == 1}
     on_time = {order for order, label in labels.items() if label == 0}
-    runs = [{"version": version, "seed": seed, **selection_metrics(selected, late, on_time)}
-            for (version, seed), selected in verified.selections.items()]
+    runs = [{"version": row["version"], "seed": row["seed"], "model_identity_sha256": row["model_identity_sha256"],
+             **selection_metrics(verified.selections[row["version"], row["seed"]], late, on_time)}
+            for row in verified.summary["runs"]]
     summary = {
         "schema": SCHEMA, "status": "outcomes_evaluated", "day": approval.summary["day"],
+        "approval_scope_sha256": approval.summary["approval_scope_sha256"],
         "evaluation_cutoff_utc": cutoff.isoformat(), "approval_manifest_sha256": approval.manifest_sha256,
         "score_manifest_sha256": verified.manifest_sha256, "outcome_manifest_sha256": sha256(raw).hexdigest(),
         "eligible_orders": len(labels), "daily_capacity_per_run": verified.summary["daily_capacity_per_run"],
@@ -135,17 +148,66 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
-    return VerifiedOutcomes(summary, cutoff, late, on_time, handoffs)
+    return VerifiedOutcomes(summary, cutoff, label_rule_ref, late, on_time, handoffs)
 
 
 def evaluate_outcomes(manifest_path):
     return verify_outcomes(manifest_path).summary
 
 
+def summarize_run_days(rows):
+    first = rows[0]
+    key = {"version": first["version"], "seed": first["seed"]}
+    identities = {row["model_identity_sha256"] for row in rows}
+    if len(identities) > 1:
+        return {**key, "status": "models_changed", "distinct_models": len(identities)}
+    totals = {name: sum(row[name] for row in rows) for name in SELECTION_COUNTS}
+    return {**key, "status": "summarized", "model_identity_sha256": first["model_identity_sha256"],
+            **totals, **known_rates(totals)}
+
+
+def evaluate_calendar(path):
+    label_rules = set()
+
+    def evaluate_day(folder, day):
+        try:
+            folder = folder.resolve()
+        except (OSError, RuntimeError):
+            raise HandoffError("Cannot resolve outcome directory") from None
+        verified = verify_outcomes(resolve_manifest(folder, "outcome-manifest.json"), expected_date=day)
+        label_rules.add(verified.label_rule_ref)
+        return verified.summary
+
+    days = {day.isoformat(): outcome(lambda: evaluate_day(folder, day))
+            for day, folder in sorted(calendar_folders(path).items())}
+    status = combined_status(days, "outcomes_evaluated")
+    totals, totals_status = None, "incomplete_day_checks"
+    if status == "outcomes_evaluated":
+        reports = list(days.values())
+        totals_status = calendar_scope_status(reports)
+        if totals_status == "complete" and len(label_rules) > 1:
+            totals_status = "different_label_rules"
+        if totals_status == "complete":
+            totals = {
+                "eligible_order_days": sum(row["eligible_orders"] for row in reports),
+                "capacity_per_run": sum(row["daily_capacity_per_run"] for row in reports),
+                "outcome_order_days": {label: sum(row["outcomes"][label] for row in reports)
+                                       for label in ("late", "on_time", "unknown")},
+                "runs": [summarize_run_days(rows) for rows in zip(*(row["runs"] for row in reports), strict=True)],
+            }
+    return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
+            "source_review": "required", "model_applicability": "not_checked", "notification_delivery": "not_checked"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
-    return report_cli(evaluate_outcomes, parser.parse_args().manifest)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--manifest", type=Path)
+    source.add_argument("--calendar", type=Path)
+    args = parser.parse_args()
+    if args.calendar is not None:
+        return report_cli(evaluate_calendar, args.calendar)
+    return report_cli(evaluate_outcomes, args.manifest)
 
 
 if __name__ == "__main__":

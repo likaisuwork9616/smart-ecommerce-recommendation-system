@@ -262,6 +262,14 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 `paired_comparisons` 分別比較 `base08` 和 `age08`、`base10` 和 `age10`，各保留五個同種子的對照。每組列保留名額、換入和換出的晚到、準時及未知件數，以及各結果的淨變動。即使淨命中為零，也能看出是否救回一張晚到單又擠掉另一張。
 
+可沿用[多日交接日曆](#handoff-calendar)，讓每個資料夾提供該日的 `outcome-manifest.json`。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.evaluate_daily_handoff_outcomes --calendar .runtime/data_handoffs/calendar.json
+```
+
+所有日期核對完成、業務日不重疊，且核准範圍與結果定義一致時才會有跨日加總。`eligible_order_days` 是逐日符合資格的筆數之和，跨日重核准的訂單在各自日期計入。`capacity_per_run` 加總每日向下取整的名額。精確率與召回用計數重算，保留各日評估截止。若某設定與種子跨日換了模型，該組列 `models_changed`，仍可查看逐日成效及其他組的加總。缺件回傳 2，對帳不符回傳 1，已核對的日期明細都會保留。
+
 <a id="notification-receipts"></a>
 
 ## 核對實際成功送出的通知

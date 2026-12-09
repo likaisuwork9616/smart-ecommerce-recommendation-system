@@ -375,17 +375,16 @@ def compare_reconciled_revisions(previous, updated):
 
 
 def report_cli(check, manifest):
-    exit_code = 0
     try:
         report = check(manifest)
     except PendingData as error:
-        exit_code, report = 2, {"status": "pending_data", "reason": str(error)}
+        report = {"status": "pending_data", "reason": str(error)}
     except HandoffError as error:
-        exit_code, report = 1, {"status": "mismatch", "reason": str(error)}
+        report = {"status": "mismatch", "reason": str(error)}
     except (OSError, RuntimeError):
-        exit_code, report = 1, {"status": "mismatch", "reason": "Cannot resolve the handoff manifest"}
+        report = {"status": "mismatch", "reason": "Cannot resolve the handoff manifest"}
     print(json.dumps(report, indent=2))
-    return exit_code
+    return {"pending_data": 2, "mismatch": 1}.get(report["status"], 0)
 
 
 def main():

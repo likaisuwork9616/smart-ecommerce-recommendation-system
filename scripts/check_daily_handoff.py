@@ -261,7 +261,7 @@ def summarize_model_consistency(complete):
             "changed_runs": changes}
 
 
-def check_calendar(path, *, inventory=False):
+def calendar_folders(path):
     plan = parse_object(read_bytes(path, "calendar"), "calendar")
     entries = field(plan, "days", "calendar", list)
     if not entries:
@@ -277,7 +277,21 @@ def check_calendar(path, *, inventory=False):
         if day in folders:
             raise HandoffError(f"Duplicate business date {value} in the calendar")
         folders[day] = path.parent / field(entry, "directory", label, str)
+    return folders
 
+
+def calendar_scope_status(approvals):
+    if len({row["approval_scope_sha256"] for row in approvals}) != 1:
+        return "different_approval_scopes"
+    windows = [(datetime.fromisoformat(row["day"]["start_utc"]), datetime.fromisoformat(row["day"]["end_utc"]))
+               for row in approvals]
+    if any(previous[1] > current[0] for previous, current in pairwise(windows)):
+        return "overlapping_business_days"
+    return "complete"
+
+
+def check_calendar(path, *, inventory=False):
+    folders = calendar_folders(path)
     if inventory:
         days = {day.isoformat(): inventory_handoff(folder, expected_date=day) for day, folder in sorted(folders.items())}
         return {"status": combined_status(days, "inventory_complete"), "days": days,
@@ -297,14 +311,8 @@ def check_calendar(path, *, inventory=False):
     totals_status = "incomplete_day_checks"
     if status == "checks_completed":
         approvals = [checks["approval_roster"] for checks in complete]
-        windows = [(datetime.fromisoformat(row["day"]["start_utc"]), datetime.fromisoformat(row["day"]["end_utc"]))
-                   for row in approvals]
-        if len({row["approval_scope_sha256"] for row in approvals}) != 1:
-            totals_status = "different_approval_scopes"
-        elif any(previous[1] > current[0] for previous, current in pairwise(windows)):
-            totals_status = "overlapping_business_days"
-        else:
-            totals_status = "complete"
+        totals_status = calendar_scope_status(approvals)
+        if totals_status == "complete":
             totals = {"eligible_orders": sum(row["eligible_orders"] for row in approvals),
                       "capacity_per_run": sum(checks["frozen_score_delivery"]["daily_capacity_per_run"]
                                               for checks in complete)}
