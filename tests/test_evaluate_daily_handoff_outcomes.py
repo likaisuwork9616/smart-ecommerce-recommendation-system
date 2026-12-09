@@ -372,13 +372,15 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, "Carrier handoff falls outside"):
                     evaluate_outcomes(self.path)
 
-    def write_two_day_calendar(self, *, changed_model=None, with_notifications=False):
+    def write_two_day_calendar(self, *, changed_model=None, with_notifications=False, handoff_times=(None, None)):
         root = self.folder
+        first_handoff, second_handoff = handoff_times
         self.write_day(19)
         self.rows[0]["delayed"] = 1
+        self.rows[0]["carrier_handoff_at"] = first_handoff
         if with_notifications:
             self.write_score_clock()
-        self.write_outcomes()
+        self.write_outcomes(handoffs=first_handoff is not None)
         if with_notifications:
             self.write_notifications([self.notification(0)], outcomes=self.path)
         self.folder = root / "following-day"
@@ -387,7 +389,8 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.write_day(19, following_day=True, changed_model=changed_model)
         for index in (2, 3, 4):
             self.rows[index]["delayed"] = 1
-        self.write_outcomes()
+        self.rows[0]["carrier_handoff_at"] = second_handoff
+        self.write_outcomes(handoffs=second_handoff is not None)
         if with_notifications:
             self.write_notifications([self.notification(0, sent_at="2026-03-10T04:30:00Z")],
                                      observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
@@ -505,6 +508,32 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.write_notifications([], observed_through="2026-03-10T05:00:00Z")
         outcome_totals = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
         self.assertEqual(outcome_totals, {"status": "missing_outcome_evidence", "matched_days": 1, "checked_days": 2})
+
+    def test_notification_calendar_pools_early_lead_times_and_keeps_late_receipts_separate(self):
+        calendar = self.write_two_day_calendar(
+            with_notifications=True, handoff_times=("2026-03-09T04:20:00Z", "2026-03-10T04:32:00Z"),
+        )
+        report = check_notification_calendar(calendar)
+        carrier = report["totals"]["notification_outcomes"]["carrier_handoff"]
+        self.assertEqual(carrier["days_with_carrier_source"], 2)
+        self.assertEqual(carrier["all_successful_receipts"], {
+            "before_handoff": 2, "at_or_after_handoff": 0, "handoff_unknown": 0,
+            "lead_time_seconds": {"minimum": 120, "median": 210, "maximum": 300},
+        })
+        self.assertEqual(carrier["known_late_receipts"]["before_handoff"], 1)
+        self.assertEqual(carrier["known_late_receipts"]["lead_time_seconds"]["median"], 300)
+
+    def test_notification_calendar_keeps_missing_carrier_source_in_the_unknown_count(self):
+        calendar = self.write_two_day_calendar(with_notifications=True, handoff_times=("2026-03-09T04:15:00Z", None))
+        report = check_notification_calendar(calendar)
+        carrier = report["totals"]["notification_outcomes"]["carrier_handoff"]
+        self.assertEqual((carrier["days_with_carrier_source"], carrier["checked_days"]), (1, 2))
+        self.assertEqual(carrier["all_successful_receipts"], {
+            "before_handoff": 0, "at_or_after_handoff": 1, "handoff_unknown": 1,
+            "lead_time_seconds": {"minimum": None, "median": None, "maximum": None},
+        })
+        self.assertEqual(report["days"]["2026-03-09"]["notification_outcomes"]["carrier_handoff"]["status"],
+                         "not_declared")
 
     def test_notification_calendar_keeps_daily_results_for_different_policies_or_missing_receipts(self):
         calendar = self.write_two_day_calendar(with_notifications=True)

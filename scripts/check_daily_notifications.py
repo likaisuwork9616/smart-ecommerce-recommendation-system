@@ -44,11 +44,10 @@ def read_notifications(records, selected, order_clocks, earliest, observed_throu
     return sent
 
 
-def handoff_metrics(sent, handoffs):
-    lead_times = [(handoffs[order] - clock).total_seconds() for order, clock in sent.items() if order in handoffs]
+def handoff_metrics(lead_times, receipt_count):
     positive_lead = [seconds for seconds in lead_times if seconds > 0]
     return {"before_handoff": len(positive_lead), "at_or_after_handoff": len(lead_times) - len(positive_lead),
-            "handoff_unknown": len(sent) - len(lead_times), "lead_time_seconds": duration_summary(positive_lead)}
+            "handoff_unknown": receipt_count - len(lead_times), "lead_time_seconds": duration_summary(positive_lead)}
 
 
 def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through):
@@ -56,12 +55,16 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
     outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
     if outcomes.cutoff < observed_through:
         raise HandoffError("Outcome evaluation cutoff precedes the notification observation end")
-    handoffs = {"status": "not_declared"}
+    handoffs, handoff_leads = {"status": "not_declared"}, None
     if outcomes.carrier_handoffs is not None:
-        late_sent = {order: clock for order, clock in sent.items() if order in outcomes.late}
+        leads = {order: (outcomes.carrier_handoffs[order] - clock).total_seconds()
+                 for order, clock in sent.items() if order in outcomes.carrier_handoffs}
+        handoff_leads = {"all_successful_receipts": list(leads.values()),
+                         "known_late_receipts": [seconds for order, seconds in leads.items() if order in outcomes.late]}
         handoffs = {"status": "handoff_clocks_checked",
-                    "all_successful_receipts": handoff_metrics(sent, outcomes.carrier_handoffs),
-                    "known_late_receipts": handoff_metrics(late_sent, outcomes.carrier_handoffs)}
+                    "all_successful_receipts": handoff_metrics(handoff_leads["all_successful_receipts"], len(sent)),
+                    "known_late_receipts": handoff_metrics(handoff_leads["known_late_receipts"],
+                                                           len(sent.keys() & outcomes.late))}
     summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
@@ -69,7 +72,7 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time),
         "carrier_handoff": handoffs,
     }
-    return summary, outcomes.label_rule_ref
+    return summary, outcomes.label_rule_ref, handoff_leads
 
 
 @dataclass(frozen=True)
@@ -80,6 +83,7 @@ class VerifiedNotifications:
     notified_orders: set[str]
     approval_waits: list[float]
     ready_waits: list[float] | None
+    handoff_leads: dict[str, list[float]] | None
 
 
 def verify_notifications(manifest_path, *, expected_date=None):
@@ -111,11 +115,12 @@ def verify_notifications(manifest_path, *, expected_date=None):
                               selected, approval.order_clocks, earliest, observed_through)
     waits = [(time - approval.order_clocks[order]).total_seconds() for order, time in sent.items()]
     after_ready = [(time - ready).total_seconds() for time in sent.values()] if ready is not None else None
-    outcomes, label_rule_ref = {"status": "not_declared"}, None
+    outcomes, label_rule_ref, handoff_leads = {"status": "not_declared"}, None, None
     if "outcome_manifest" in files:
         descriptor = field(files, "outcome_manifest", "files", dict)
-        outcomes, label_rule_ref = match_outcomes(manifest_path.parent, descriptor, verified, selected, sent,
-                                                  observed_through)
+        outcomes, label_rule_ref, handoff_leads = match_outcomes(
+            manifest_path.parent, descriptor, verified, selected, sent, observed_through,
+        )
     model = next(row for row in verified.summary["runs"] if (row["version"], row["seed"]) == run)
     summary = {
         "schema": SCHEMA, "status": "notification_receipts_checked", "day": approval.summary["day"],
@@ -130,14 +135,28 @@ def verify_notifications(manifest_path, *, expected_date=None):
         "ready_to_sent_seconds": duration_summary(after_ready) if after_ready is not None else None,
         "notification_outcomes": outcomes, "source_review": "required", "model_applicability": "not_checked",
     }
-    return VerifiedNotifications(summary, dispatch_policy_ref, label_rule_ref, set(sent), waits, after_ready)
+    return VerifiedNotifications(summary, dispatch_policy_ref, label_rule_ref, set(sent), waits, after_ready,
+                                 handoff_leads)
 
 
 def check_notifications(manifest_path):
     return verify_notifications(manifest_path).summary
 
 
-def summarize_notification_outcomes(days, label_rules):
+def summarize_handoff_days(lead_days, receipt_metrics, checked_days):
+    summary = {"status": "handoff_clocks_checked" if lead_days else "not_declared",
+               "days_with_carrier_source": len(lead_days), "checked_days": checked_days}
+    if not lead_days:
+        return summary
+    counts = {"all_successful_receipts": receipt_metrics["selected_orders"],
+              "known_late_receipts": receipt_metrics["true_positives"]}
+    for group, count in counts.items():
+        lead_times = [seconds for day in lead_days for seconds in day[group]]
+        summary[group] = handoff_metrics(lead_times, count)
+    return summary
+
+
+def summarize_notification_outcomes(days, label_rules, lead_days):
     matched = [day["notification_outcomes"] for day in days
                if day["notification_outcomes"]["status"] == "outcomes_matched"]
     coverage = {"matched_days": len(matched), "checked_days": len(days)}
@@ -149,18 +168,20 @@ def summarize_notification_outcomes(days, label_rules):
         return {"status": "different_runs", **coverage}
     if len({day["model_identity_sha256"] for day in days}) > 1:
         return {"status": "models_changed", **coverage}
+    receipt_metrics = summarize_selection_days([row["successful_receipts"] for row in matched])
     return {
         "status": "summarized", **coverage,
         "outcome_order_days": {name: sum(row["outcomes"][name] for row in matched) for name in OUTCOME_LABELS},
         "planned": summarize_selection_days([row["planned"] for row in matched]),
-        "successful_receipts": summarize_selection_days([row["successful_receipts"] for row in matched]),
+        "successful_receipts": receipt_metrics,
+        "carrier_handoff": summarize_handoff_days(lead_days, receipt_metrics, len(matched)),
     }
 
 
 def check_notification_calendar(path):
     policies, label_rules = set(), set()
     order_days = Counter()
-    approval_waits, ready_waits = [], []
+    approval_waits, ready_waits, lead_days = [], [], []
     ready_days = 0
 
     def check_day(folder, day):
@@ -169,6 +190,8 @@ def check_notification_calendar(path):
         policies.add(verified.dispatch_policy_ref)
         if verified.label_rule_ref is not None:
             label_rules.add(verified.label_rule_ref)
+        if verified.handoff_leads is not None:
+            lead_days.append(verified.handoff_leads)
         order_days.update(verified.notified_orders)
         approval_waits.extend(verified.approval_waits)
         if verified.ready_waits is not None:
@@ -193,7 +216,7 @@ def check_notification_calendar(path):
                 "approval_to_sent_seconds": duration_summary(approval_waits),
                 "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
                 "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),
-                "notification_outcomes": summarize_notification_outcomes(days.values(), label_rules),
+                "notification_outcomes": summarize_notification_outcomes(days.values(), label_rules, lead_days),
             }
     return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
             "source_review": "required", "model_applicability": "not_checked"}
