@@ -13,7 +13,10 @@ from scripts.check_daily_feature_versions import SCHEMA as FEATURE_SCHEMA
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA, check_delivery
 from scripts.check_daily_handoff import check_calendar, check_handoff, inventory_handoff
 from scripts.check_daily_historical_events import SCHEMA as EVENT_SCHEMA
+from scripts.check_daily_notifications import SCHEMA as NOTIFICATION_SCHEMA, check_notification_days
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
+from scripts.evaluate_daily_handoff_outcomes import SCHEMA as OUTCOME_SCHEMA
+from scripts.verify_daily_delivery_calendar import verify_delivery_calendar
 from tests.test_check_daily_approval_handoff import ApprovalPacket
 
 
@@ -104,6 +107,64 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         path.write_text(json.dumps({"days": [{"date": day, "directory": directory} for day, directory in days]}),
                         encoding="utf-8")
         return path
+
+    def write_operational_calendar(self, *, link_outcomes=True):
+        self.write_complete_day(10)
+        score = self.descriptor(self.score)
+        outcomes = self.folder / "outcomes.jsonl"
+        rows = [{"order_id": row["order_id"], "prediction_time": row["occurred_at"], "delayed": 0,
+                 "known_at": "2026-03-10T12:00:00Z"} for row in self.approval.rows]
+        outcomes.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        outcome_manifest = self.folder / "outcome-manifest.json"
+        outcome_manifest.write_text(json.dumps({
+            "schema": OUTCOME_SCHEMA, "outcome_source_ref": "fixture-results", "label_rule_ref": "fixture-label",
+            "evaluation_cutoff": "2026-03-11T12:00:00Z",
+            "files": {"score_delivery": score, "outcomes": self.descriptor(outcomes)},
+        }), encoding="utf-8")
+        notifications = self.folder / "notifications.jsonl"
+        notifications.write_bytes(b"")
+        files = {"score_delivery": score, "successful_notifications": self.descriptor(notifications)}
+        if link_outcomes:
+            files["outcome_manifest"] = self.descriptor(outcome_manifest)
+        receipt = self.folder / "notification-manifest.json"
+        receipt.write_text(json.dumps({
+            "schema": NOTIFICATION_SCHEMA, "notification_source_ref": "fixture-receipts",
+            "dispatch_policy_ref": "fixture-policy", "observed_through": "2026-03-09T05:00:00Z",
+            "run": {"version": "base08", "seed": 11}, "files": files,
+        }), encoding="utf-8")
+        return self.write_calendar([("2026-03-08", ".")]), receipt
+
+    def test_operational_calendar_cli_binds_the_four_reports(self):
+        calendar, _ = self.write_operational_calendar()
+        run = subprocess.run([sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar",
+                              "--calendar", str(calendar)], capture_output=True, text=True, check=True)
+        result = json.loads(run.stdout)
+        self.assertEqual(result["status"], "revisions_verified")
+        self.assertEqual(result["verified_days"], 1)
+        self.assertEqual(result["revision_binding"]["2026-03-08"], {"status": "revisions_matched"})
+        self.assertNotIn(self.approval.rows[0]["order_id"], run.stdout)
+
+    def test_operational_calendar_requires_the_notification_to_link_mature_outcomes(self):
+        calendar, _ = self.write_operational_calendar(link_outcomes=False)
+        result = verify_delivery_calendar(calendar)
+        self.assertEqual(result["status"], "pending_data")
+        self.assertEqual(result["checks"]["notifications"]["status"], "notification_receipts_checked")
+        self.assertIn("Link the mature outcome manifest", result["revision_binding"]["2026-03-08"]["reason"])
+
+    def test_operational_calendar_rejects_a_valid_manifest_replaced_after_inventory(self):
+        calendar, receipt = self.write_operational_calendar()
+
+        def replace_receipt(folders):
+            manifest = json.loads(receipt.read_bytes())
+            manifest["notification_source_ref"] = "fixture-later-receipt"
+            receipt.write_text(json.dumps(manifest), encoding="utf-8")
+            return check_notification_days(folders)
+
+        with patch("scripts.verify_daily_delivery_calendar.check_notification_days", side_effect=replace_receipt):
+            result = verify_delivery_calendar(calendar)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertEqual(result["checks"]["notifications"]["status"], "notification_receipts_checked")
+        self.assertEqual(result["revision_binding"]["2026-03-08"]["conflicting_manifests"], [receipt.name])
 
     def test_missing_approval_stays_pending_without_running_dependents(self):
         result = check_handoff(self.folder)

@@ -17,6 +17,11 @@ from scripts.check_daily_approval_handoff import (
 )
 
 
+def check_frozen_scores(path, *, approved_day, verified_inputs):
+    checked = check_daily_frozen_scores.verify_delivery(path, approved_day=approved_day, verified_inputs=verified_inputs)
+    return {**checked.summary, "score_manifest_sha256": checked.manifest_sha256}
+
+
 APPROVAL_MANIFEST = "manifest.json"
 OUTCOME_MANIFEST = "outcome-manifest.json"
 NOTIFICATION_MANIFEST = "notification-manifest.json"
@@ -26,8 +31,7 @@ CHECKS = {
                          check_daily_feature_versions.check_versions),
     "historical_event_usage": ("event-usage.json", check_daily_historical_events,
                                check_daily_historical_events.check_events),
-    "frozen_score_delivery": ("score-delivery.json", check_daily_frozen_scores,
-                              check_daily_frozen_scores.check_delivery),
+    "frozen_score_delivery": ("score-delivery.json", check_daily_frozen_scores, check_frozen_scores),
 }
 EXIT = {"inventory_complete": 0, "checks_completed": 0, "mismatch": 1, "pending_data": 2}
 
@@ -322,7 +326,10 @@ def calendar_scope_status(approvals):
 
 
 def check_calendar(path, *, inventory=False, with_evidence=False):
-    folders = calendar_folders(path)
+    return check_handoff_days(calendar_folders(path), inventory=inventory, with_evidence=with_evidence)
+
+
+def check_handoff_days(folders, *, inventory=False, with_evidence=False):
     if inventory:
         days = {day.isoformat(): inventory_handoff(folder, expected_date=day, with_evidence=with_evidence)
                 for day, folder in sorted(folders.items())}

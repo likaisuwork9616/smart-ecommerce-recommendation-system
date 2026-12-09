@@ -179,6 +179,10 @@ def summarize_notification_outcomes(days, label_rules, lead_days):
 
 
 def check_notification_calendar(path):
+    return check_notification_days(calendar_folders(path))
+
+
+def check_notification_days(folders):
     policies, label_rules = set(), set()
     order_days = Counter()
     approval_waits, ready_waits, lead_days = [], [], []
@@ -200,7 +204,7 @@ def check_notification_calendar(path):
         return verified.summary
 
     days = {day.isoformat(): outcome(lambda: check_day(folder, day))
-            for day, folder in sorted(calendar_folders(path).items())}
+            for day, folder in sorted(folders.items())}
     status = combined_status(days, "notification_receipts_checked")
     totals, totals_status = None, "incomplete_day_checks"
     if status == "notification_receipts_checked":

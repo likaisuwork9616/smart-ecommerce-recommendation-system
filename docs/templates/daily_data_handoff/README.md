@@ -131,7 +131,15 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 收件時可在同一個日曆指令加上 `--inventory`。它會列出每個業務日的四份清單、缺少的佐證及當天是否收到正確日期的核准清單。`days_with_all_files` 計入日期相符且檔案齊全的日數。任一天有缺件時回傳 2，格式或申報日期錯誤時回傳 1。盤點單一目錄也可同時指定 `--inventory --date YYYY-MM-DD`。收齊後執行 `--calendar` 可驗正式名冊、時序與檔案指紋。
 
-成熟結果與通知紀錄都到齊後，沿用同一份日曆跑四項檢查。各命令的 JSON 摘要可保存到私有交接目錄，供覆核簽收時引用。
+成熟結果與通知紀錄都到齊後，可用同一份日曆產出合併驗收摘要。先在通知清單填入所引用的結果清單與指紋。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar .runtime/data_handoffs/calendar.json
+```
+
+`checks` 保留四項檢查的完整摘要。`revision_binding` 逐日核對六份清單的指紋，並確認通知引用相同的結果版本。四項檢查及版本核對均過關時回傳 `0` 與 `revisions_verified`。若驗收期間文件換版，回傳 `1` 並列出衝突項目。缺件或缺通知引用的結果清單時回傳 `2`。跨日加總是否可用，依各項檢查的 `totals_status` 判定。
+
+要逐項追查時，可單獨執行下列命令。各命令的 JSON 摘要可保存到私有交接目錄，供覆核簽收時引用。
 
 ```powershell
 $calendar = '.runtime/data_handoffs/calendar.json'

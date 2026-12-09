@@ -190,6 +190,10 @@ def summarize_pair_days(rows, runs):
 
 
 def evaluate_calendar(path):
+    return evaluate_outcome_days(calendar_folders(path))
+
+
+def evaluate_outcome_days(folders):
     label_rules = set()
 
     def evaluate_day(folder, day):
@@ -198,7 +202,7 @@ def evaluate_calendar(path):
         return verified.summary
 
     days = {day.isoformat(): outcome(lambda: evaluate_day(folder, day))
-            for day, folder in sorted(calendar_folders(path).items())}
+            for day, folder in sorted(folders.items())}
     status = combined_status(days, "outcomes_evaluated")
     totals, totals_status = None, "incomplete_day_checks"
     if status == "outcomes_evaluated":

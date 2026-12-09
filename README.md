@@ -1262,6 +1262,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 跨日通知摘要可查交運時點。兩天合成交接的兩筆晚到成功通知，一筆早於交運、一筆晚於交運。另一個合成案例的兩筆成功通知各早 120 秒與 300 秒，跨日中位數為 210 秒。整日缺承運商來源時，當日成功通知會計入缺交運時鐘的件數。[跨日交運統計](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
+整批簽收可用 `python -m scripts.verify_daily_delivery_calendar --calendar <日曆檔>` 保存四份摘要和逐日版本核對。兩天合成交接均確認六份清單版本一致。若盤點後替換通知清單，即使新清單單獨通過，合併驗收仍會指出版本衝突。缺通知引用的成熟結果時會列待補。[整批版本核對](docs/templates/daily_data_handoff/README.md#handoff-calendar)
+
 日結紀錄和本地入庫收據若誤指向同一個檔案，收件盤點會列出兩個衝突欄位，並保留其他清單的缺件狀態。合成案例與完整對帳皆判定需補正。134 項提醒與交付測試通過。[收件時的檔案欄位檢查](docs/templates/daily_data_handoff/README.md#handoff-inventory)
 
 同日兩版凍結分數也可逐組核對入選變動。合成演練從 19 張擴為 20 張後，每組名額由 1 席變為 2 席。19 組各保留 1 張並新增 1 張，換過模型的 1 組則移除原 1 張、新增 2 張。摘要只列計數及兩版指紋。131 項提醒與交付測試通過。[重開後核對入選名單](docs/templates/daily_data_handoff/README.md#核對同一名冊的凍結分數與每日名額)
