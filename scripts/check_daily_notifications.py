@@ -1,0 +1,86 @@
+"""Reconcile existing notification receipts to one frozen daily selection."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime
+from hashlib import sha256
+from pathlib import Path
+
+from scripts.check_daily_approval_handoff import (
+    HandoffError, duration_summary, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
+)
+from scripts.check_daily_frozen_scores import run_key, verify_delivery
+
+
+SCHEMA = "daily_notification_evidence_v1"
+FILES = {"score_delivery": ".json", "successful_notifications": ".jsonl"}
+
+
+def read_notifications(records, selected, order_clocks, earliest, observed_through):
+    sent = {}
+    receipt_ids = set()
+    for where, row in records:
+        order = field(row, "order_id", where, str)
+        receipt = field(row, "notification_id", where, str)
+        if order not in selected:
+            raise HandoffError(f"Notification is outside the declared run's selection in {where}")
+        if order in sent or receipt in receipt_ids:
+            raise HandoffError(f"Duplicate order or notification receipt in {where}")
+        if timestamp(row, "prediction_time", where) != order_clocks[order]:
+            raise HandoffError(f"Notification approval time differs from the roster in {where}")
+        sent_at = timestamp(row, "sent_at", where)
+        if not earliest <= sent_at <= observed_through:
+            raise HandoffError(f"Notification timestamp is outside the checked delivery window in {where}")
+        receipt_ids.add(receipt)
+        sent[order] = sent_at
+    return sent
+
+
+def check_notifications(manifest_path):
+    manifest_path = manifest_path.resolve()
+    raw = read_bytes(manifest_path, "notification manifest")
+    manifest = parse_object(raw, "notification manifest")
+    if field(manifest, "schema", "manifest", str) != SCHEMA:
+        raise HandoffError("Unrecognized daily notification schema")
+    for name in ("notification_source_ref", "dispatch_policy_ref"):
+        field(manifest, name, "manifest", str)
+    run = run_key(field(manifest, "run", "manifest", dict), "manifest.run")
+    observed_through = timestamp(manifest, "observed_through", "manifest")
+    files = field(manifest, "files", "manifest", dict)
+    descriptors = {label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
+                   for label, suffix in FILES.items()}
+    score_path, score_digest = descriptors["score_delivery"]
+    verified = verify_delivery(score_path, expected_digest=score_digest, include_selections=True)
+    approval = verified.approval
+    ready_clock = verified.summary["score_timing"].get("roster_and_scores_ready_at_utc")
+    freeze = datetime.fromisoformat(approval.summary["roster_timing"]["roster_frozen_at_utc"])
+    ready = datetime.fromisoformat(ready_clock) if ready_clock is not None else None
+    earliest = ready or freeze
+    if observed_through < earliest:
+        raise HandoffError("Notification observation ends before the roster and available score evidence")
+    selected = verified.selections[run]
+    sent = read_notifications(packet_records(*descriptors["successful_notifications"], "successful_notifications"),
+                              selected, approval.order_clocks, earliest, observed_through)
+    waits = [(time - approval.order_clocks[order]).total_seconds() for order, time in sent.items()]
+    after_ready = [(time - ready).total_seconds() for time in sent.values()] if ready is not None else None
+    return {
+        "schema": SCHEMA, "status": "notification_receipts_checked", "day": approval.summary["day"],
+        "observed_through_utc": observed_through.isoformat(), "roster_and_scores_ready_at_utc": ready_clock,
+        "approval_manifest_sha256": approval.manifest_sha256, "score_manifest_sha256": verified.manifest_sha256,
+        "notification_manifest_sha256": sha256(raw).hexdigest(), "run": {"version": run[0], "seed": run[1]},
+        "eligible_orders": len(approval.order_clocks), "daily_capacity": len(selected),
+        "successful_receipts": len(sent), "selected_without_success_receipt": len(selected) - len(sent),
+        "approval_to_sent_seconds": duration_summary(waits),
+        "ready_to_sent_seconds": duration_summary(after_ready) if after_ready is not None else None,
+        "source_review": "required", "model_applicability": "not_checked",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    return report_cli(check_notifications, parser.parse_args().manifest)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -8,6 +8,7 @@ import unittest
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
+from scripts.check_daily_notifications import SCHEMA as NOTIFICATION_SCHEMA, check_notifications
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import SCHEMA, evaluate_outcomes
 from tests.test_check_daily_approval_handoff import ApprovalPacket
@@ -67,6 +68,30 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
     def evaluate(self):
         self.write_outcomes()
         return evaluate_outcomes(self.path)
+
+    def write_score_clock(self):
+        manifest = json.loads(self.scores.read_bytes())
+        manifest["score_ingestion"] = {
+            "receipt_ref": "private-receipt", "received_at": "2026-03-09T04:11:00Z",
+            "persisted_at": "2026-03-09T04:12:00Z", "queryable_at": "2026-03-09T04:12:30Z",
+        }
+        self.scores.write_text(json.dumps(manifest), encoding="utf-8")
+
+    def notification(self, index, *, sent_at="2026-03-09T04:15:00Z"):
+        row = self.rows[index]
+        return {"order_id": row["order_id"], "notification_id": f"private-receipt-{index}",
+                "prediction_time": row["prediction_time"], "sent_at": sent_at}
+
+    def write_notifications(self, rows, *, version="base08", observed_through="2026-03-09T05:00:00Z"):
+        path = self.folder / "notification-manifest.json"
+        path.write_text(json.dumps({
+            "schema": NOTIFICATION_SCHEMA, "notification_source_ref": "private-log-ref",
+            "dispatch_policy_ref": "fixture-dispatch-policy", "observed_through": observed_through,
+            "run": {"version": version, "seed": 11},
+            "files": {"score_delivery": self.descriptor(self.scores),
+                      "successful_notifications": self.write_rows("notifications.jsonl", rows)},
+        }), encoding="utf-8")
+        return path
 
     def test_known_and_unknown_orders_keep_the_same_fixed_capacity(self):
         for index in (0, 2):
@@ -174,3 +199,61 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                                  "--manifest", str(self.path)], capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(result.stdout)["status"], "outcomes_evaluated")
         self.assertNotIn("private-", result.stdout)
+
+    def test_successful_receipt_wait_and_missing_send_are_reported_without_ids(self):
+        self.write_score_clock()
+        path = self.write_notifications([self.notification(0)])
+        report = check_notifications(path)
+        self.assertEqual(report["daily_capacity"], 2)
+        self.assertEqual(report["successful_receipts"], 1)
+        self.assertEqual(report["selected_without_success_receipt"], 1)
+        self.assertEqual(report["approval_to_sent_seconds"]["median"], 78299.876544)
+        self.assertEqual(report["ready_to_sent_seconds"], {"minimum": 150.0, "median": 150.0, "maximum": 150.0})
+        self.assertNotIn("private-", json.dumps(report))
+
+    def test_notification_for_another_run_or_wrong_approval_is_rejected(self):
+        path = self.write_notifications([self.notification(0)], version="age08")
+        with self.assertRaisesRegex(HandoffError, "outside the declared run"):
+            check_notifications(path)
+        row = dict(self.notification(0), prediction_time="2026-03-08T06:30:00.123455Z")
+        with self.assertRaisesRegex(HandoffError, "approval time differs"):
+            check_notifications(self.write_notifications([row]))
+
+    def test_duplicate_notification_ids_and_duplicate_orders_are_rejected(self):
+        first = self.notification(0)
+        for wrong in (dict(self.notification(1), notification_id=first["notification_id"]),
+                      dict(first, notification_id="second-success-for-the-same-order")):
+            with self.subTest(wrong=wrong):
+                path = self.write_notifications([first, wrong])
+                with self.assertRaisesRegex(HandoffError, "Duplicate order or notification receipt"):
+                    check_notifications(path)
+
+    def test_notification_window_enforces_readiness_and_export_end(self):
+        self.write_score_clock()
+        for clock in ("2026-03-09T04:12:29.999999Z", "2026-03-09T05:00:00.000001Z"):
+            with self.subTest(clock=clock):
+                path = self.write_notifications([self.notification(0, sent_at=clock)])
+                with self.assertRaisesRegex(HandoffError, "outside the checked delivery window"):
+                    check_notifications(path)
+        path = self.write_notifications([self.notification(0, sent_at="2026-03-09T05:00:00Z")])
+        self.assertEqual(check_notifications(path)["successful_receipts"], 1)
+
+    def test_empty_delivery_and_missing_score_clock_keep_time_unknown(self):
+        self.write_day(9)
+        report = check_notifications(self.write_notifications([]))
+        self.assertEqual(report["eligible_orders"], 9)
+        self.assertEqual(report["daily_capacity"], 0)
+        self.assertEqual(report["successful_receipts"], 0)
+        self.assertIsNone(report["approval_to_sent_seconds"]["median"])
+        self.assertIsNone(report["roster_and_scores_ready_at_utc"])
+        self.assertIsNone(report["ready_to_sent_seconds"])
+        self.write_day(20)
+        row = self.notification(0, sent_at="2026-03-09T04:09:59Z")
+        with self.assertRaisesRegex(HandoffError, "outside the checked delivery window"):
+            check_notifications(self.write_notifications([row]))
+
+    def test_cli_exposes_notification_aggregate(self):
+        manifest = self.write_notifications([self.notification(0)])
+        result = subprocess.run([sys.executable, "-B", "-m", "scripts.check_daily_notifications",
+                                 "--manifest", str(manifest)], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout)["status"], "notification_receipts_checked")

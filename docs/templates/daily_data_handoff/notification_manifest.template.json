@@ -1,0 +1,11 @@
+{
+  "schema": "daily_notification_evidence_v1",
+  "notification_source_ref": null,
+  "dispatch_policy_ref": null,
+  "run": {"version": null, "seed": null},
+  "observed_through": null,
+  "files": {
+    "score_delivery": {"file": "score-delivery.json", "sha256": null},
+    "successful_notifications": {"file": "successful-notifications.jsonl", "sha256": null}
+  }
+}

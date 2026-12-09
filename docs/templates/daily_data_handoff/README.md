@@ -262,6 +262,21 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 `paired_comparisons` 分別比較 `base08` 和 `age08`、`base10` 和 `age10`，各保留五個同種子的對照。每組列保留名額、換入和換出的晚到、準時及未知件數，以及各結果的淨變動。即使淨命中為零，也能看出是否救回一張晚到單又擠掉另一張。
 
+<a id="notification-receipts"></a>
+
+## 核對實際成功送出的通知
+
+取得已送出的紀錄後，將[通知清單](notification_manifest.template.json)複製為 `notification-manifest.json`。填入原始通知紀錄 `notification_source_ref`、當日採用的通知與去重規則 `dispatch_policy_ref`，以及資料涵蓋到的最後時點 `observed_through`。`run` 填通知當時使用的設定與種子，`score_delivery` 指向當時的凍結分數清單及其 SHA-256。
+
+`successful-notifications.jsonl` 每筆含 `order_id`、`notification_id`、原 `prediction_time` 及 `sent_at`。來源方應提供截至 `observed_through` 的全部成功紀錄，包括重複成功的紀錄，以供對帳。工具會標出不在原入選名單、重複訂單、重複通知憑證及時點不符的列。核對範圍為同一業務日、同一名冊修訂與一次選定的設定。涉及跨修訂的補送或撤回時，依來源確認的規則另行核對。
+
+```powershell
+$manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_notifications --manifest $manifest
+```
+
+`notification_receipts_checked` 列出每日名額、成功紀錄數，以及截至交付時點仍缺成功紀錄的入選數。`approval_to_sent_seconds` 是核准到送出的實際等待。有分數入庫時鐘時，也輸出 `ready_to_sent_seconds`，從名冊與分數皆齊備算到送出。摘要只列彙總，使用方是否已處置由交接紀錄另行覆核。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。
