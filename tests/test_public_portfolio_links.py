@@ -1,10 +1,12 @@
 import json
 from pathlib import Path
+from ssl import SSLCertVerificationError, SSLEOFError
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError, URLError
 
-from scripts.verify_public_portfolio import static_files
+from scripts.verify_public_portfolio import static_files, verify_deployed_files
 
 
 class PortfolioLinksTests(unittest.TestCase):
@@ -54,3 +56,37 @@ class PortfolioLinksTests(unittest.TestCase):
                 content['/products/data.json'] = b'{"ranks": [2, 1]}'
                 with self.assertRaisesRegex(ValueError, 'Deployed Pages content differs for products/data.json'):
                     static_files(root, base_url)
+
+    def test_deployed_check_retries_transient_failures_before_comparing_bytes(self):
+        base_url = 'https://example.test/portfolio'
+        with TemporaryDirectory() as temp:
+            docs = Path(temp)
+            target = docs / 'item.json'
+            target.write_bytes(b'{}')
+            response = MagicMock()
+            response.__enter__.return_value.status = 200
+            response.__enter__.return_value.read.return_value = b'{"different": true}'
+            attempts = [URLError(SSLEOFError('connection interrupted')),
+                        HTTPError(base_url + '/item.json', 503, 'temporarily unavailable', None, None), response]
+            with patch('scripts.verify_public_portfolio.urlopen', side_effect=attempts) as opened, \
+                    patch('scripts.verify_public_portfolio.sleep') as waited:
+                with self.assertRaisesRegex(ValueError, 'Deployed Pages content differs for item.json'):
+                    verify_deployed_files(docs, {target}, base_url)
+                self.assertEqual(opened.call_count, 3)
+                self.assertEqual(waited.call_count, 2)
+
+    def test_deployed_check_reports_path_on_permanent_or_repeated_failures(self):
+        base_url = 'https://example.test/portfolio'
+        with TemporaryDirectory() as temp:
+            docs = Path(temp)
+            target = docs / 'item.json'
+            target.write_bytes(b'{}')
+            for error, attempts in ((HTTPError(base_url + '/item.json', 404, 'missing', None, None), 1),
+                                    (URLError(SSLCertVerificationError('bad certificate')), 1),
+                                    (URLError(SSLEOFError('connection interrupted')), 3)):
+                with self.subTest(error=error):
+                    with patch('scripts.verify_public_portfolio.urlopen', side_effect=error) as opened, \
+                            patch('scripts.verify_public_portfolio.sleep'):
+                        with self.assertRaisesRegex(ValueError, 'Cannot fetch deployed Pages file item.json'):
+                            verify_deployed_files(docs, {target}, base_url)
+                        self.assertEqual(opened.call_count, attempts)

@@ -3,8 +3,12 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 from html.parser import HTMLParser
+from http.client import IncompleteRead
 import json
 import re
+from ssl import SSLCertVerificationError, SSLEOFError
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import urlopen
 
@@ -95,6 +99,23 @@ class Links(HTMLParser):
             self.urls.append(values[key])
 
 
+def fetch_deployed_file(url, path):
+    delays = (0, 0.5, 1)
+    for attempt, delay in enumerate(delays, start=1):
+        if delay:
+            sleep(delay)
+        try:
+            with urlopen(url, timeout=20) as response:
+                require(response.status == 200, f'Unexpected HTTP {response.status} for Pages file {path}')
+                return response.read()
+        except (URLError, TimeoutError, ConnectionError, IncompleteRead, SSLCertVerificationError, SSLEOFError) as error:
+            permanent_http = isinstance(error, HTTPError) and error.code not in (408, 429, 500, 502, 503, 504)
+            certificate_error = isinstance(error, SSLCertVerificationError) or isinstance(
+                getattr(error, 'reason', None), SSLCertVerificationError)
+            if permanent_http or certificate_error or attempt == len(delays):
+                raise ValueError(f'Cannot fetch deployed Pages file {path}: {error}') from error
+
+
 def verify_deployed_files(docs, targets, pages_url):
     base = urlsplit(pages_url)
     require(base.scheme in ('http', 'https') and base.hostname and not (base.query or base.fragment),
@@ -104,9 +125,7 @@ def verify_deployed_files(docs, targets, pages_url):
         route = path.removesuffix('index.html') if target.name == 'index.html' else path
         url = pages_url.rstrip('/') + '/' + quote(route)
         expected = target.read_bytes()
-        with urlopen(url, timeout=20) as response:
-            require(response.status == 200, f'Unexpected HTTP {response.status} for Pages file {path}')
-            actual = response.read()
+        actual = fetch_deployed_file(url, path)
         if target.suffix in ('.html', '.js', '.css', '.json', '.svg'):
             expected = expected.replace(b'\r\n', b'\n')
             actual = actual.replace(b'\r\n', b'\n')
@@ -345,4 +364,9 @@ def verify(pages_url=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pages-url', help='Also compare the published paths to this Pages base URL')
-    print(json.dumps(verify(parser.parse_args().pages_url), indent=2))
+    args = parser.parse_args()
+    try:
+        result = verify(args.pages_url)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f'Portfolio verification failed: {error}\n')
+    print(json.dumps(result, indent=2))

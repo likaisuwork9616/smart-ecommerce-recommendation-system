@@ -1440,6 +1440,8 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，並測試每日交接、索引建置、回放與備份。工作流也會單獨驗證瀏覽、加購、購買名冊預檢及成對榜單計分，只使用版控內的公開檔案及合成資料。加上相關應用及交付用例後，本機回歸共 250 項通過。[GitHub 回歸紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/application-checks.yml)
 
+公開站核對遇到暫時性連線中斷或伺服器錯誤時，每份檔案最多重試兩次。最終失敗會顯示檔名。8 項公開展示及回應核對測試通過，本機 71 份公開檔案與 1,890 席商品推薦也已查過。這次外部 GitHub Pages 連線未能完成 TLS 握手，部署端的逐檔核對仍待重驗。[公開展示驗證指令](scripts/verify_public_portfolio.py)
+
 與本輪推薦建置、回放、獨立名冊與每日提醒相關的 184 項測試全數通過。下列指令可驗證重建的推薦 API，以及回放、類別預覽和每日交接入口。
 
 ```powershell
