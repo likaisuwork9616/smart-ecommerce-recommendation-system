@@ -415,6 +415,16 @@ reports/stage12/retailrocket_session_knn_v1_validation_acceptance.json -text
 docs/STAGE12_RETAILROCKET_KNN_VALIDATION_ATTEMPT_V1.md text eol=lf
 reports/stage12/retailrocket_session_knn_v1_validation_attempt.json -text
 
+# Check out the original line endings recorded by the V22–V25 source receipts.
+scripts/retailrocket_session_knn_overlap_candidate_v21.py text eol=lf
+scripts/run_retailrocket_session_knn_overlap_v22.py text eol=crlf
+reports/stage12/retailrocket_session_knn_v22_overlap_specification_20261109.json text eol=crlf
+reports/stage12/retailrocket_session_knn_v22_overlap_inventory_20261109.json text eol=crlf
+reports/stage12/retailrocket_session_knn_v22_overlap_compare48_20261109.json text eol=crlf
+reports/stage12/retailrocket_session_knn_v23_priority_costs_20261109.json text eol=crlf
+reports/stage12/retailrocket_session_knn_v23_priority_decisions_20261109.json text eol=crlf
+reports/stage12/retailrocket_session_knn_v23_priority_inventory_20261109.json text eol=crlf
+
 # Preserve V24 source/setup observer method and sealed receipt bytes.
 scripts/retailrocket_session_knn_sources_v24.py text eol=lf
 scripts/accept_retailrocket_session_knn_sources_v24.py text eol=lf

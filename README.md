@@ -1485,6 +1485,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 12 月 9 日的乾淨複本回歸另重現 Windows 同時換檔與讀取推薦索引時的短暫權限錯誤。原版同一測試重跑 80 次有 21 次出錯。讀取加入有限重試後，80 次全過，15 項推薦服務回歸也通過。每次讀完仍驗檔長和 SHA-256，這組測試已納入雙平台工作流。[回歸紀錄](tests/README.md#research-suite-dec09)
 
+舊 K1 有 8 份公開來源的換行格式可由原收據確認，已在 Git 指定取出格式。V22 的 7 項合成測試通過。V24 已核對 13 份、尚缺 4 份私有來源，V25 已核對 18 份、尚缺 5 份。兩組現有來源的檔案大小與指紋均相符。[舊封存的複本驗收](tests/README.md#research-suite-dec09)
+
 已重現低星回歸中的 Git 錯誤。Windows 的測試程序清空再還原環境後，Git 子程序可能少收到值為空字串的設定。使用 `python -m scripts.run_research_regression discover -s tests -q` 可在執行原有測試時完整傳遞 Git 設定。實測相同的 `git check-ignore` 從回傳 128 恢復為 0。主動重現環境切換後，86 項低星測試也全數通過。[重跑與歷史測試範圍](tests/README.md#research-suite-dec07)
 
 用修正後入口在乾淨短路徑 Windows 複本重跑完整研究套件，回報 4,439 項。低星相關測試在整套執行中通過。剩下 46 個錯誤均為舊 K1 封存測試，另有 1 組原版 API 因缺少私有訓練資料略過。[本輪尚待驗的檔案與指紋](tests/README.md#research-suite-dec07)
