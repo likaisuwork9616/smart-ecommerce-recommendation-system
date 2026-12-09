@@ -1483,6 +1483,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 12 月 8 日下午台灣時間 13:41:04 至 17:29:00，本機雙服務完成 47 輪抽查，2,444 筆 HTTP JSON 回應的指紋均相符，失敗 0 次。截止前重跑 250 項應用及交付測試，核對 GitHub Pages 上 71 份公開檔案及 1,890 席商品推薦。最新版 Windows 與 Linux 回歸皆通過。[雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48001699758)
 
+12 月 9 日台灣時間 08:51:36 至 12:29:00，本機雙服務完成 45 輪抽查，2,340 筆 HTTP JSON 回應的指紋均相符，失敗與重啟各 0 次。截止前重跑 259 項應用與交付測試，並用目前版本重新啟動雙服務，另有 52 筆回應通過比對。Windows 與 Linux 的 GitHub 回歸均通過。[雙服務核對指令](scripts/verify_rebuilt_recommendation_api.py) · [雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48212526221)
+
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
 短路徑複本的完整研究套件回報 4,429 項，含 81 個錯誤、1 個失敗與 1 個略過。其中低星研究的四組在同一複本另開程序重跑，86 項通過。另有 46 個錯誤集中在舊 K1 的鎖定收據、封存錨點或來源指紋。[完整回歸與個別重跑](tests/README.md#research-suite-dec07)
