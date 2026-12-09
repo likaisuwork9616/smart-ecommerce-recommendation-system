@@ -178,6 +178,15 @@ class TestApprovalReconciliation(unittest.TestCase):
         with self.assertRaisesRegex(HandoffError, "after the local roster was frozen"):
             self.check()
 
+    def test_partition_cannot_be_queryable_before_an_approval_it_contains(self):
+        partition = self.packet.local["partitions"][0]
+        partition.update(received_at="2026-03-08T06:29:59Z", persisted_at="2026-03-08T06:30:00Z",
+                         queryable_at="2026-03-08T06:30:00.123455Z")
+        with self.assertRaisesRegex(HandoffError, "before the approval occurred in local_approvals row 1"):
+            self.check()
+        partition["queryable_at"] = "2026-03-08T06:30:00.123456Z"
+        self.assertEqual(self.check().summary["eligible_orders"], 10)
+
     def test_reports_wait_for_both_close_signal_and_the_last_partition(self):
         self.packet.local["partitions"][1]["queryable_at"] = "2026-03-09T00:07:00.500000-04:00"
         timing = self.check().summary["roster_timing"]

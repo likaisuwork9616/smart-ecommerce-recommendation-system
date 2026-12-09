@@ -166,7 +166,7 @@ def ordered_clock(record, label, names):
 
 def partitions(record, label, freeze_time=None):
     result = {}
-    queryable_clocks = []
+    queryable_clocks = {}
     rows = field(record, "partitions", label, list)
     if not rows:
         raise PendingData(f"No declared partitions for {label}")
@@ -181,9 +181,9 @@ def partitions(record, label, freeze_time=None):
             _, queryable = ordered_clock(row, label, ("received_at", "persisted_at", "queryable_at"))
             if queryable > freeze_time:
                 raise HandoffError("Partition was first queryable after the local roster was frozen")
-            queryable_clocks.append(queryable)
+            queryable_clocks[name] = queryable
         result[name] = (checkpoint, events, orders)
-    return result, max(queryable_clocks, default=None)
+    return result, queryable_clocks
 
 
 @dataclass(frozen=True)
@@ -194,7 +194,7 @@ class Approval:
     disposition: str
 
 
-def read_approvals(path, expected_digest, label, expected_partitions, day):
+def read_approvals(path, expected_digest, label, expected_partitions, day, *, partition_queryable=None):
     ledger = {}
     order_clocks = {}
     events = Counter()
@@ -210,6 +210,8 @@ def read_approvals(path, expected_digest, label, expected_partitions, day):
             raise HandoffError(f"Duplicate event revision in {where}")
         if partition not in expected_partitions or not day.start <= when < day.end:
             raise HandoffError(f"Undeclared partition or approval outside the day in {where}")
+        if partition_queryable is not None and when > partition_queryable[partition]:
+            raise HandoffError(f"Partition was first queryable before the approval occurred in {where}")
         if disposition not in DISPOSITIONS:
             raise HandoffError(f"Unrecognized approval disposition in {where}")
         if disposition == "eligible":
@@ -273,13 +275,15 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
     if not day.end <= closed_at <= received_at or queryable_at > frozen_at:
         raise HandoffError("Recorded close, local availability and roster freeze are out of order")
     declared, _ = partitions(upstream, "upstream_close")
-    ingested, last_partition_at = partitions(local, "local_ingestion", frozen_at)
+    ingested, partition_queryable = partitions(local, "local_ingestion", frozen_at)
     if declared != ingested:
         raise HandoffError("Upstream and local partition sets, checkpoints or counts differ")
+    last_partition_at = max(partition_queryable.values())
     approval_evidence_at = max(queryable_at, last_partition_at)
 
     expected, _ = read_approvals(*descriptors["upstream_approvals"], "upstream_approvals", declared, day)
-    actual, order_clocks = read_approvals(*descriptors["local_approvals"], "local_approvals", declared, day)
+    actual, order_clocks = read_approvals(*descriptors["local_approvals"], "local_approvals", declared, day,
+                                          partition_queryable=partition_queryable)
     if expected != actual:
         missing = len(expected.keys() - actual.keys())
         added = len(actual.keys() - expected.keys())
