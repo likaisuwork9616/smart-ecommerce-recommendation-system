@@ -9,10 +9,12 @@ from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
 )
 from scripts.check_daily_frozen_scores import verify_delivery
+from scripts.delay_daily_delivery_acceptance import SEEDS
 
 
 SCHEMA = "daily_handoff_outcomes_v1"
 FILES = {"score_delivery": ".json", "outcomes": ".jsonl"}
+VERSION_PAIRS = (("base08", "age08"), ("base10", "age10"))
 
 
 def read_labels(records, order_clocks, cutoff):
@@ -39,17 +41,37 @@ def read_labels(records, order_clocks, cutoff):
     return labels
 
 
+def outcome_counts(orders, late, on_time):
+    late_count = len(orders & late)
+    on_time_count = len(orders & on_time)
+    return {"late": late_count, "on_time": on_time_count, "unknown": len(orders) - late_count - on_time_count}
+
+
 def selection_metrics(selected, late, on_time):
-    true_positive = len(selected & late)
-    false_positive = len(selected & on_time)
+    counts = outcome_counts(selected, late, on_time)
+    true_positive = counts["late"]
+    false_positive = counts["on_time"]
     known_selected = true_positive + false_positive
     return {
-        "selected_orders": len(selected), "selected_outcomes_unknown": len(selected) - known_selected,
+        "selected_orders": len(selected), "selected_outcomes_unknown": counts["unknown"],
         "true_positives": true_positive, "false_positives": false_positive,
         "true_negatives": len(on_time) - false_positive, "false_negatives": len(late) - true_positive,
         "precision_on_known": true_positive / known_selected if known_selected else None,
         "recall_on_known": true_positive / len(late) if late else None,
     }
+
+
+def compare_selections(selections, late, on_time):
+    pairs = []
+    for baseline, candidate in VERSION_PAIRS:
+        for seed in SEEDS:
+            before, after = selections[baseline, seed], selections[candidate, seed]
+            added = outcome_counts(after - before, late, on_time)
+            removed = outcome_counts(before - after, late, on_time)
+            pairs.append({"baseline": baseline, "candidate": candidate, "seed": seed, "kept": len(before & after),
+                          "added": added, "removed": removed,
+                          "net_change": {label: added[label] - removed[label] for label in added}})
+    return pairs
 
 
 def evaluate_outcomes(manifest_path):
@@ -79,8 +101,9 @@ def evaluate_outcomes(manifest_path):
         "evaluation_cutoff_utc": cutoff.isoformat(), "approval_manifest_sha256": approval.manifest_sha256,
         "score_manifest_sha256": verified.manifest_sha256, "outcome_manifest_sha256": sha256(raw).hexdigest(),
         "eligible_orders": len(labels), "daily_capacity_per_run": verified.summary["daily_capacity_per_run"],
-        "outcomes": {"late": len(late), "on_time": len(on_time), "unknown": len(labels) - len(late) - len(on_time)},
-        "runs": runs, "source_review": "required", "model_applicability": "not_checked",
+        "outcomes": outcome_counts(labels.keys(), late, on_time), "runs": runs,
+        "paired_comparisons": compare_selections(verified.selections, late, on_time),
+        "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
 

@@ -94,6 +94,23 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         with self.assertRaisesRegex(PendingData, "1 eligible orders"):
             self.evaluate()
 
+    def test_same_seed_comparison_keeps_offsetting_late_gains_and_losses_visible(self):
+        for index in (0, 2):
+            self.rows[index]["delayed"] = 1
+        self.rows[1].update(delayed=None, known_at=None)
+        pairs = self.evaluate()["paired_comparisons"]
+        self.assertEqual(len(pairs), 10)
+        self.assertEqual(pairs[0], {
+            "baseline": "base08", "candidate": "age08", "seed": 11, "kept": 0,
+            "added": {"late": 1, "on_time": 1, "unknown": 0},
+            "removed": {"late": 1, "on_time": 0, "unknown": 1},
+            "net_change": {"late": 0, "on_time": 1, "unknown": -1},
+        })
+        for pair in pairs[1:]:
+            self.assertEqual(pair["kept"], 2)
+            self.assertEqual(pair["added"], pair["removed"])
+            self.assertEqual(sum(pair["added"].values()), 0)
+
     def test_swapped_or_duplicate_ids_fail_even_with_the_original_row_count(self):
         for order in ("other-order", self.rows[1]["order_id"]):
             with self.subTest(order=order):
