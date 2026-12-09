@@ -1192,6 +1192,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 使用本機重建的凍結訓練索引，把三份合成名冊從預檢走到計分。瀏覽 2 筆查詢皆可評分，加購與購買各 3 筆且各有 2 筆可評分。三份完整計分摘要均與上午的程式版本 `42f4a42` 相符。正式計分仍為 0 筆，九月保留期維持封存。[預檢與計分操作](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
 
+12 月 9 日再用凍結索引實跑三個場景的預檢、指定指紋及兩榜計分。8 筆新合成查詢有 6 筆可評分，三份計分摘要的清單指紋均與預檢相同。把每份清單改成另一組位元組後，三次重新計分均在查榜前拒絕。正式計分仍為 0 筆。[命令列核對方式](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
+
 每日交接可用 `--date YYYY-MM-DD` 指定預期的業務日。日期不同便停止名冊檢查，成功對帳的摘要會附上業務日、時區、UTC 日界與名冊清單的 SHA-256。本輪 92 項每日提醒相關測試全數通過，含交接完整但日期錯誤的案例。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-check)
 
 核准名冊摘要會列出上游日結、日結訊號和最後分區都可查、以及本地凍結的時間。合成的 23 小時夏令時間業務日中，訊號在日界後 5 分鐘可查，零筆分區在 7 分 0.5 秒後才可查，名冊於第 10 分鐘凍結。包含這組時序在內的 128 項提醒與交付測試通過。[日結與等待時間欄位](docs/templates/daily_data_handoff/README.md#approval-reconciliation)
