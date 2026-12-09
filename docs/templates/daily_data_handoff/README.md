@@ -278,6 +278,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 所有日期核對完成、業務日不重疊，且核准範圍與結果定義一致時才會有跨日加總。`eligible_order_days` 是逐日符合資格的筆數之和，跨日重核准的訂單在各自日期計入。`capacity_per_run` 加總每日向下取整的名額。精確率與召回用計數重算，保留各日評估截止。若某設定與種子跨日換了模型，該組列 `models_changed`，仍可查看逐日成效及其他組的加總。缺件回傳 2，對帳不符回傳 1，已核對的日期明細都會保留。
 
+`totals.paired_comparisons` 加總十組同種子比較的保留、換入、換出及各結果的淨變動。換入和換出以逐日名額計，同一訂單可在多個業務日計入。若比較任一方跨日換了模型，該組會列 `models_changed` 與 `changed_versions`，仍可查看各日的換入及換出。
+
 <a id="notification-receipts"></a>
 
 ## 核對實際成功送出的通知

@@ -408,6 +408,23 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(runs["base08", 11]["recall_on_known"], 0.25)
         self.assertEqual(runs["age08", 11], {"version": "age08", "seed": 11, "status": "models_changed",
                                             "distinct_models": 2})
+        comparisons = report["totals"]["paired_comparisons"]
+        self.assertEqual(comparisons[0], {"baseline": "base08", "candidate": "age08", "seed": 11,
+                                          "status": "models_changed", "changed_versions": ["age08"]})
+        self.assertTrue(all(pair["status"] == "summarized" for pair in comparisons[1:]))
+        self.assertEqual(report["days"]["2026-03-09"]["paired_comparisons"][0]["added"]["late"], 1)
+
+    def test_calendar_keeps_paired_swaps_even_when_the_net_change_is_zero(self):
+        report = evaluate_calendar(self.write_two_day_calendar())
+        comparisons = report["totals"]["paired_comparisons"]
+        self.assertEqual(len(comparisons), 10)
+        self.assertEqual(comparisons[0], {
+            "baseline": "base08", "candidate": "age08", "seed": 11, "status": "summarized", "kept": 0,
+            "added": {"late": 1, "on_time": 1, "unknown": 0},
+            "removed": {"late": 1, "on_time": 1, "unknown": 0},
+            "net_change": {"late": 0, "on_time": 0, "unknown": 0},
+        })
+        self.assertEqual(comparisons[1]["kept"], 2)
 
     def test_calendar_keeps_complete_days_when_other_outcomes_are_missing(self):
         calendar = self.write_two_day_calendar()

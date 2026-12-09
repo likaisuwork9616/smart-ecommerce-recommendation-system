@@ -11,7 +11,9 @@ from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
 )
 from scripts.check_daily_frozen_scores import verify_delivery
-from scripts.check_daily_handoff import calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome
+from scripts.check_daily_handoff import (
+    OUTCOME_MANIFEST, calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome,
+)
 from scripts.delay_daily_delivery_acceptance import SEEDS
 
 
@@ -166,11 +168,27 @@ def summarize_run_days(rows):
             **totals, **known_rates(totals)}
 
 
+def summarize_pair_days(rows, runs):
+    first = rows[0]
+    baseline, candidate, seed = first["baseline"], first["candidate"], first["seed"]
+    key = {"baseline": baseline, "candidate": candidate, "seed": seed}
+    changed = [version for version in (baseline, candidate) if runs[version, seed]["status"] == "models_changed"]
+    if changed:
+        return {**key, "status": "models_changed", "changed_versions": changed}
+    swaps = {
+        side: {label: sum(row[side][label] for row in rows) for label in first[side]}
+        for side in ("added", "removed")
+    }
+    added, removed = swaps["added"], swaps["removed"]
+    return {**key, "status": "summarized", "kept": sum(row["kept"] for row in rows), **swaps,
+            "net_change": {label: added[label] - removed[label] for label in added}}
+
+
 def evaluate_calendar(path):
     label_rules = set()
 
     def evaluate_day(folder, day):
-        verified = verify_outcomes(calendar_manifest(folder, "outcome-manifest.json"), expected_date=day)
+        verified = verify_outcomes(calendar_manifest(folder, OUTCOME_MANIFEST), expected_date=day)
         label_rules.add(verified.label_rule_ref)
         return verified.summary
 
@@ -184,12 +202,17 @@ def evaluate_calendar(path):
         if totals_status == "complete" and len(label_rules) > 1:
             totals_status = "different_label_rules"
         if totals_status == "complete":
+            run_days = zip(*(row["runs"] for row in reports), strict=True)
+            runs = [summarize_run_days(rows) for rows in run_days]
+            runs_by_key = {(row["version"], row["seed"]): row for row in runs}
+            pair_days = zip(*(row["paired_comparisons"] for row in reports), strict=True)
             totals = {
                 "eligible_order_days": sum(row["eligible_orders"] for row in reports),
                 "capacity_per_run": sum(row["daily_capacity_per_run"] for row in reports),
                 "outcome_order_days": {label: sum(row["outcomes"][label] for row in reports)
                                        for label in ("late", "on_time", "unknown")},
-                "runs": [summarize_run_days(rows) for rows in zip(*(row["runs"] for row in reports), strict=True)],
+                "runs": runs,
+                "paired_comparisons": [summarize_pair_days(rows, runs_by_key) for rows in pair_days],
             }
     return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
             "source_review": "required", "model_applicability": "not_checked", "notification_delivery": "not_checked"}
