@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 
@@ -74,9 +76,17 @@ def compare_selections(selections, late, on_time):
     return pairs
 
 
-def evaluate_outcomes(manifest_path):
+@dataclass(frozen=True)
+class VerifiedOutcomes:
+    summary: dict
+    cutoff: datetime
+    late: set[str]
+    on_time: set[str]
+
+
+def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None):
     manifest_path = manifest_path.resolve()
-    raw = read_bytes(manifest_path, "outcome manifest")
+    raw = read_bytes(manifest_path, "outcome manifest", expected_digest)
     manifest = parse_object(raw, "outcome manifest")
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized daily outcome schema")
@@ -87,7 +97,13 @@ def evaluate_outcomes(manifest_path):
     descriptors = {label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
                    for label, suffix in FILES.items()}
     score_path, score_digest = descriptors["score_delivery"]
-    verified = verify_delivery(score_path, expected_digest=score_digest, include_selections=True)
+    if verified_scores is None:
+        verified = verify_delivery(score_path, expected_digest=score_digest, include_selections=True)
+    else:
+        if score_digest != verified_scores.manifest_sha256:
+            raise HandoffError("Outcome manifest refers to a different score revision")
+        read_bytes(score_path, "score delivery manifest", score_digest)
+        verified = verified_scores
     approval = verified.approval
     if cutoff < approval.day.end:
         raise HandoffError("Evaluation cutoff precedes the end of the business day")
@@ -96,7 +112,7 @@ def evaluate_outcomes(manifest_path):
     on_time = {order for order, label in labels.items() if label == 0}
     runs = [{"version": version, "seed": seed, **selection_metrics(selected, late, on_time)}
             for (version, seed), selected in verified.selections.items()]
-    return {
+    summary = {
         "schema": SCHEMA, "status": "outcomes_evaluated", "day": approval.summary["day"],
         "evaluation_cutoff_utc": cutoff.isoformat(), "approval_manifest_sha256": approval.manifest_sha256,
         "score_manifest_sha256": verified.manifest_sha256, "outcome_manifest_sha256": sha256(raw).hexdigest(),
@@ -106,6 +122,11 @@ def evaluate_outcomes(manifest_path):
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
+    return VerifiedOutcomes(summary, cutoff, late, on_time)
+
+
+def evaluate_outcomes(manifest_path):
+    return verify_outcomes(manifest_path).summary
 
 
 def main():

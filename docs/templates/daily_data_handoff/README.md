@@ -277,6 +277,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 `notification_receipts_checked` 列出每日名額、成功紀錄數，以及截至交付時點仍缺成功紀錄的入選數。`approval_to_sent_seconds` 是核准到送出的實際等待。有分數入庫時鐘時，也輸出 `ready_to_sent_seconds`，從名冊與分數皆齊備算到送出。摘要只列彙總，使用方是否已處置由交接紀錄另行覆核。
 
+成熟結果齊備時，可在 `files` 加上 `outcome_manifest`，填同目錄的 `outcome-manifest.json` 檔名和 SHA-256。工具會對照同一版凍結分數，並核對結果的評估截止涵蓋通知觀察範圍。`notification_outcomes` 分別列原入選與實際成功通知的召回、誤報、漏報和未知結果件數。兩者使用同一批已知晚到與準時分母。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

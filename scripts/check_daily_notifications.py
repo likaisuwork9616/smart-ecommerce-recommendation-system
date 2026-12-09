@@ -10,6 +10,7 @@ from scripts.check_daily_approval_handoff import (
     HandoffError, duration_summary, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
 )
 from scripts.check_daily_frozen_scores import run_key, verify_delivery
+from scripts.evaluate_daily_handoff_outcomes import selection_metrics, verify_outcomes
 
 
 SCHEMA = "daily_notification_evidence_v1"
@@ -34,6 +35,19 @@ def read_notifications(records, selected, order_clocks, earliest, observed_throu
         receipt_ids.add(receipt)
         sent[order] = sent_at
     return sent
+
+
+def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through):
+    path, digest = file_descriptor(folder, descriptor, "outcome_manifest", ".json")
+    outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
+    if outcomes.cutoff < observed_through:
+        raise HandoffError("Outcome evaluation cutoff precedes the notification observation end")
+    return {
+        "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
+        "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
+        "planned": selection_metrics(selected, outcomes.late, outcomes.on_time),
+        "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time),
+    }
 
 
 def check_notifications(manifest_path):
@@ -63,6 +77,10 @@ def check_notifications(manifest_path):
                               selected, approval.order_clocks, earliest, observed_through)
     waits = [(time - approval.order_clocks[order]).total_seconds() for order, time in sent.items()]
     after_ready = [(time - ready).total_seconds() for time in sent.values()] if ready is not None else None
+    outcomes = {"status": "not_declared"}
+    if "outcome_manifest" in files:
+        descriptor = field(files, "outcome_manifest", "files", dict)
+        outcomes = match_outcomes(manifest_path.parent, descriptor, verified, selected, sent, observed_through)
     return {
         "schema": SCHEMA, "status": "notification_receipts_checked", "day": approval.summary["day"],
         "observed_through_utc": observed_through.isoformat(), "roster_and_scores_ready_at_utc": ready_clock,
@@ -72,7 +90,7 @@ def check_notifications(manifest_path):
         "successful_receipts": len(sent), "selected_without_success_receipt": len(selected) - len(sent),
         "approval_to_sent_seconds": duration_summary(waits),
         "ready_to_sent_seconds": duration_summary(after_ready) if after_ready is not None else None,
-        "source_review": "required", "model_applicability": "not_checked",
+        "notification_outcomes": outcomes, "source_review": "required", "model_applicability": "not_checked",
     }
 
 

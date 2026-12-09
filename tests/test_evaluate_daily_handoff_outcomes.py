@@ -5,6 +5,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
@@ -82,14 +83,16 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         return {"order_id": row["order_id"], "notification_id": f"private-receipt-{index}",
                 "prediction_time": row["prediction_time"], "sent_at": sent_at}
 
-    def write_notifications(self, rows, *, version="base08", observed_through="2026-03-09T05:00:00Z"):
+    def write_notifications(self, rows, *, version="base08", observed_through="2026-03-09T05:00:00Z", outcomes=None):
         path = self.folder / "notification-manifest.json"
+        files = {"score_delivery": self.descriptor(self.scores),
+                 "successful_notifications": self.write_rows("notifications.jsonl", rows)}
+        if outcomes is not None:
+            files["outcome_manifest"] = self.descriptor(outcomes)
         path.write_text(json.dumps({
             "schema": NOTIFICATION_SCHEMA, "notification_source_ref": "private-log-ref",
             "dispatch_policy_ref": "fixture-dispatch-policy", "observed_through": observed_through,
-            "run": {"version": version, "seed": 11},
-            "files": {"score_delivery": self.descriptor(self.scores),
-                      "successful_notifications": self.write_rows("notifications.jsonl", rows)},
+            "run": {"version": version, "seed": 11}, "files": files,
         }), encoding="utf-8")
         return path
 
@@ -209,6 +212,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(report["selected_without_success_receipt"], 1)
         self.assertEqual(report["approval_to_sent_seconds"]["median"], 78299.876544)
         self.assertEqual(report["ready_to_sent_seconds"], {"minimum": 150.0, "median": 150.0, "maximum": 150.0})
+        self.assertEqual(report["notification_outcomes"], {"status": "not_declared"})
         self.assertNotIn("private-", json.dumps(report))
 
     def test_notification_for_another_run_or_wrong_approval_is_rejected(self):
@@ -257,3 +261,31 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         result = subprocess.run([sys.executable, "-B", "-m", "scripts.check_daily_notifications",
                                  "--manifest", str(manifest)], capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(result.stdout)["status"], "notification_receipts_checked")
+
+    def test_notification_outcomes_compare_planned_recall_with_successful_sends(self):
+        self.rows[0]["delayed"] = 1
+        self.rows[2]["delayed"] = 1
+        self.write_outcomes()
+        manifest = self.write_notifications([self.notification(1)], outcomes=self.path)
+        with patch("scripts.evaluate_daily_handoff_outcomes.verify_delivery", side_effect=AssertionError):
+            report = check_notifications(manifest)
+        outcomes = report["notification_outcomes"]
+        self.assertEqual(outcomes["status"], "outcomes_matched")
+        self.assertEqual(outcomes["outcomes"], {"late": 2, "on_time": 18, "unknown": 0})
+        self.assertEqual(outcomes["planned"]["recall_on_known"], 0.5)
+        self.assertEqual(outcomes["successful_receipts"]["recall_on_known"], 0)
+        self.assertEqual(outcomes["successful_receipts"]["false_positives"], 1)
+        self.assertNotIn("private-", json.dumps(report))
+
+    def test_notification_outcomes_reject_a_different_frozen_score_revision(self):
+        self.write_outcomes()
+        self.write_score_clock()
+        manifest = self.write_notifications([self.notification(0)], outcomes=self.path)
+        with self.assertRaisesRegex(HandoffError, "different score revision"):
+            check_notifications(manifest)
+
+    def test_notification_outcomes_require_a_cutoff_covering_the_observation_end(self):
+        self.write_outcomes()
+        manifest = self.write_notifications([], outcomes=self.path, observed_through="2026-03-12T00:00:01Z")
+        with self.assertRaisesRegex(HandoffError, "cutoff precedes the notification observation end"):
+            check_notifications(manifest)
