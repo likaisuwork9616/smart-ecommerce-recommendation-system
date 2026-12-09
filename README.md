@@ -1248,6 +1248,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 同一份日曆的兩天合成交接已用四個命令逐關跑通。19 張與 20 張合計 39 筆日資格、780 筆凍結分數及每組 3 席，兩日分數都對上特徵和歷史事件清單。3 席中有 2 筆成功通知，來自同一張訂單，一筆在交運前、一筆在交運後。從資料齊備到送出的中位數為 6 分鐘。[收件與多日交接](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [通知及交運收據](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
+首批營運資料收到後，可用同一份簽收範本保存名冊與分數版本、成熟結果分母、實際通知等待，以及交運前後的證據。真實資料尚待交付，各項簽收欄維持待補。[營運覆核紀錄範本](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)
+
 日結紀錄和本地入庫收據若誤指向同一個檔案，收件盤點會列出兩個衝突欄位，並保留其他清單的缺件狀態。合成案例與完整對帳皆判定需補正。134 項提醒與交付測試通過。[收件時的檔案欄位檢查](docs/templates/daily_data_handoff/README.md#handoff-inventory)
 
 同日兩版凍結分數也可逐組核對入選變動。合成演練從 19 張擴為 20 張後，每組名額由 1 席變為 2 席。19 組各保留 1 張並新增 1 張，換過模型的 1 組則移除原 1 張、新增 2 張。摘要只列計數及兩版指紋。131 項提醒與交付測試通過。[重開後核對入選名單](docs/templates/daily_data_handoff/README.md#核對同一名冊的凍結分數與每日名額)
