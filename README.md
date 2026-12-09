@@ -1177,7 +1177,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 順序 | 開始前所需資料 | 完成時可核對的成果 |
 | --- | --- | --- |
 | 1. 驗收第一批真實業務日 | 完整核准名冊、來源日結和分區、原始可查時間、特徵與事件版本。 | 先盤點缺件，再核對每個業務日的名冊與指紋。重核准、重開以及通知去重由來源方確認。[每日交接清單](docs/templates/daily_data_handoff/README.md#handoff-calendar) |
-| 2. 重驗固定 10% 提醒 | 步驟 1 的已對帳名冊、固定版本模型的分數與成熟結果。 | 以同一份每日分母與名額比較基準及候選，檢查召回、誤報和核准至實際可通知的等待。沿模型卡既有門檻判定適用範圍。[模型卡與交付條件](docs/STAGE4_MODEL_APPLICABILITY.md) |
+| 2. 重驗固定 10% 提醒 | 步驟 1 的已對帳名冊、固定版本模型的分數與成熟結果。另備成功通知和交運收據。 | 用同一份每日分母驗算召回和誤報，再對照原入選與成功送出，查等待和交運先後。依模型卡既有門檻判定適用範圍。[成效與通知驗收](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes) · [模型卡](docs/STAGE4_MODEL_APPLICABILITY.md) |
 | 3. 製作營運 Dashboard | 提醒流程與操作用途通過驗收，來源方確認每日更新與重開方式。 | 看得到核准分母、每日名額、日結時間及追蹤結果，資料缺件時可直接查到原因。[日結與重開契約](docs/STAGE4_OFFLINE_DAILY_ACCEPTANCE.md#日結完成與重開契約) |
 | 並行驗收預設推薦 | 取得獨立且獲授權的瀏覽、加購或購買名冊，附 UTC 時間窗與來源指紋。 | 用同一批查詢比對基準和候選，依原門檻、成對區間與新增及失去的命中決定是否採用。九月保留測試維持封存。[推薦驗收清單](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#正式驗收的執行順序) |
 | 整理舊研究封存 | 取得原 K1 鎖定檔、封存指紋及原私有 API 資料。 | 在短路徑複本重驗可核對的舊紀錄，依各原窗口的封存條件處理。[剩餘 Windows 回歸項目](tests/README.md#research-suite-dec07) |
@@ -1245,6 +1245,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 有交運時鐘時，摘要會直接算通知是否早於交運。40 張合成訂單有 4 筆成功通知，其中 1 筆早 5 分鐘、2 筆與交運同時或更晚、1 筆缺交運時鐘。也可單獨查看已知晚到訂單的分布。161 項提醒與交付測試通過。[交運時點對帳](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 多日通知可用交接日曆一起核對。兩天各 19 張的合成案例共有 2 個名額、2 筆成功通知，兩筆都指向同一張訂單。只有一天有資料齊備時鐘，該天從齊備到送出為 150 秒，摘要同步列出涵蓋 1 日、1 筆。167 項提醒與交付測試通過。[跨日通知核對](docs/templates/daily_data_handoff/README.md#notification-receipts)
+
+同一份日曆的兩天合成交接已用四個命令逐關跑通。19 張與 20 張合計 39 筆日資格、780 筆凍結分數及每組 3 席，兩日分數都對上特徵和歷史事件清單。3 席中有 2 筆成功通知，來自同一張訂單，一筆在交運前、一筆在交運後。從資料齊備到送出的中位數為 6 分鐘。[收件與多日交接](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [通知及交運收據](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 日結紀錄和本地入庫收據若誤指向同一個檔案，收件盤點會列出兩個衝突欄位，並保留其他清單的缺件狀態。合成案例與完整對帳皆判定需補正。134 項提醒與交付測試通過。[收件時的檔案欄位檢查](docs/templates/daily_data_handoff/README.md#handoff-inventory)
 
