@@ -1450,7 +1450,7 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，並測試每日交接、索引建置、回放與備份。工作流也會單獨驗證瀏覽、加購、購買名冊預檢及成對榜單計分，只使用版控內的公開檔案及合成資料。12 月 9 日本機重跑工作流用例與每日名額測試，共 256 項通過。[GitHub 回歸紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/application-checks.yml)
 
-公開站核對遇到暫時性連線中斷或伺服器錯誤時，每份檔案最多重試兩次。最終失敗會顯示檔名。8 項公開展示及回應核對測試通過，本機 71 份公開檔案與 1,890 席商品推薦也已查過。這次外部 GitHub Pages 連線未能完成 TLS 握手，部署端的逐檔核對仍待重驗。[公開展示驗證指令](scripts/verify_public_portfolio.py)
+公開站核對遇到暫時性連線中斷或伺服器錯誤時，每份檔案最多重試兩次。最終失敗會顯示檔名。8 項公開展示及回應核對測試通過，本機展示也已核對 1,890 席商品推薦。12 月 9 日直接連線一度中斷，改用隔離 Chrome 後完成 GitHub Pages 的逐檔查驗，71 份檔案均與本機指紋相符，含重試後確認的 13 張圖。[公開展示驗證指令](scripts/verify_public_portfolio.py)
 
 12 月 9 日用隔離的 Chrome 實際操作本機推薦，18 項檢查通過。從熱門榜點進商品、切換購買補位兩榜、返回原名次、修正跨類查詢日期，以及切換加購與購買回放都可完成。將首看案例刻意延後載入時，訪客仍能先用手動時間查榜，案例到達後也保留原查詢。[本機商品推薦與訪客頁啟動方式](#開啟商品推薦網頁)
 
