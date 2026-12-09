@@ -378,18 +378,19 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.rows[0]["delayed"] = 1
         if with_notifications:
             self.write_score_clock()
-            self.write_notifications([self.notification(0)])
         self.write_outcomes()
+        if with_notifications:
+            self.write_notifications([self.notification(0)], outcomes=self.path)
         self.folder = root / "following-day"
         self.folder.mkdir()
         self.path = self.folder / self.path.name
         self.write_day(19, following_day=True, changed_model=changed_model)
         for index in (2, 3, 4):
             self.rows[index]["delayed"] = 1
+        self.write_outcomes()
         if with_notifications:
             self.write_notifications([self.notification(0, sent_at="2026-03-10T04:30:00Z")],
-                                     observed_through="2026-03-10T05:00:00Z")
-        self.write_outcomes()
+                                     observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
         calendar = root / "calendar.json"
         calendar.write_text(json.dumps({"days": [
             {"date": "2026-03-09", "directory": "following-day"}, {"date": "2026-03-08", "directory": "."},
@@ -468,6 +469,42 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertAlmostEqual(totals["approval_to_sent_seconds"]["median"], 80549.876544)
         self.assertEqual((totals["ready_to_sent_days"], totals["ready_to_sent_receipts"]), (1, 1))
         self.assertEqual(totals["ready_to_sent_seconds"]["median"], 150)
+
+    def test_notification_calendar_recomputes_recall_for_planned_and_successful_notifications(self):
+        calendar = self.write_two_day_calendar(with_notifications=True)
+        self.rows[0]["delayed"] = 1
+        self.write_outcomes()
+        self.write_notifications([], observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
+        result = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
+        self.assertEqual(result["status"], "summarized")
+        self.assertEqual((result["matched_days"], result["checked_days"]), (2, 2))
+        self.assertEqual(result["outcome_order_days"], {"late": 5, "on_time": 33, "unknown": 0})
+        self.assertEqual(result["planned"]["recall_on_known"], 2 / 5)
+        self.assertEqual(result["successful_receipts"]["recall_on_known"], 1 / 5)
+        self.assertEqual(result["successful_receipts"]["false_negatives"], 4)
+
+    def test_notification_calendar_preserves_receipt_totals_when_outcomes_cannot_be_combined(self):
+        calendar = self.write_two_day_calendar(changed_model=("base08", 11), with_notifications=True)
+        reports = check_notification_calendar(calendar)
+        totals = reports["totals"]
+        self.assertEqual(totals["notification_outcomes"]["status"], "models_changed")
+        self.assertEqual(totals["successful_receipts"], 2)
+        self.assertEqual(reports["days"]["2026-03-08"]["notification_outcomes"]["status"], "outcomes_matched")
+
+        self.write_notifications([], version="base10", observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
+        outcome_totals = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
+        self.assertEqual(outcome_totals["status"], "different_runs")
+
+        manifest = json.loads(self.path.read_bytes())
+        manifest["label_rule_ref"] = "different-label-rule"
+        self.path.write_text(json.dumps(manifest), encoding="utf-8")
+        self.write_notifications([], observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
+        outcome_totals = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
+        self.assertEqual(outcome_totals["status"], "different_label_rules")
+
+        self.write_notifications([], observed_through="2026-03-10T05:00:00Z")
+        outcome_totals = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
+        self.assertEqual(outcome_totals, {"status": "missing_outcome_evidence", "matched_days": 1, "checked_days": 2})
 
     def test_notification_calendar_keeps_daily_results_for_different_policies_or_missing_receipts(self):
         calendar = self.write_two_day_calendar(with_notifications=True)

@@ -20,6 +20,7 @@ from scripts.delay_daily_delivery_acceptance import SEEDS
 SCHEMA = "daily_handoff_outcomes_v1"
 FILES = {"score_delivery": ".json", "outcomes": ".jsonl"}
 VERSION_PAIRS = (("base08", "age08"), ("base10", "age10"))
+OUTCOME_LABELS = ("late", "on_time", "unknown")
 SELECTION_COUNTS = ("selected_orders", "selected_outcomes_unknown", "true_positives", "false_positives",
                     "true_negatives", "false_negatives")
 
@@ -157,15 +158,19 @@ def evaluate_outcomes(manifest_path):
     return verify_outcomes(manifest_path).summary
 
 
+def summarize_selection_days(rows):
+    totals = {name: sum(row[name] for row in rows) for name in SELECTION_COUNTS}
+    return {**totals, **known_rates(totals)}
+
+
 def summarize_run_days(rows):
     first = rows[0]
     key = {"version": first["version"], "seed": first["seed"]}
     identities = {row["model_identity_sha256"] for row in rows}
     if len(identities) > 1:
         return {**key, "status": "models_changed", "distinct_models": len(identities)}
-    totals = {name: sum(row[name] for row in rows) for name in SELECTION_COUNTS}
     return {**key, "status": "summarized", "model_identity_sha256": first["model_identity_sha256"],
-            **totals, **known_rates(totals)}
+            **summarize_selection_days(rows)}
 
 
 def summarize_pair_days(rows, runs):
@@ -210,7 +215,7 @@ def evaluate_calendar(path):
                 "eligible_order_days": sum(row["eligible_orders"] for row in reports),
                 "capacity_per_run": sum(row["daily_capacity_per_run"] for row in reports),
                 "outcome_order_days": {label: sum(row["outcomes"][label] for row in reports)
-                                       for label in ("late", "on_time", "unknown")},
+                                       for label in OUTCOME_LABELS},
                 "runs": runs,
                 "paired_comparisons": [summarize_pair_days(rows, runs_by_key) for rows in pair_days],
             }

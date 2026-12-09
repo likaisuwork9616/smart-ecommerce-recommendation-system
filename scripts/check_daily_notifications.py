@@ -12,8 +12,12 @@ from scripts.check_daily_approval_handoff import (
     HandoffError, duration_summary, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
 )
 from scripts.check_daily_frozen_scores import run_key, verify_delivery
-from scripts.check_daily_handoff import calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome
-from scripts.evaluate_daily_handoff_outcomes import selection_metrics, verify_outcomes
+from scripts.check_daily_handoff import (
+    NOTIFICATION_MANIFEST, calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome,
+)
+from scripts.evaluate_daily_handoff_outcomes import (
+    OUTCOME_LABELS, selection_metrics, summarize_selection_days, verify_outcomes,
+)
 
 
 SCHEMA = "daily_notification_evidence_v1"
@@ -58,19 +62,21 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         handoffs = {"status": "handoff_clocks_checked",
                     "all_successful_receipts": handoff_metrics(sent, outcomes.carrier_handoffs),
                     "known_late_receipts": handoff_metrics(late_sent, outcomes.carrier_handoffs)}
-    return {
+    summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
         "planned": selection_metrics(selected, outcomes.late, outcomes.on_time),
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time),
         "carrier_handoff": handoffs,
     }
+    return summary, outcomes.label_rule_ref
 
 
 @dataclass(frozen=True)
 class VerifiedNotifications:
     summary: dict
     dispatch_policy_ref: str
+    label_rule_ref: str | None
     notified_orders: set[str]
     approval_waits: list[float]
     ready_waits: list[float] | None
@@ -105,39 +111,64 @@ def verify_notifications(manifest_path, *, expected_date=None):
                               selected, approval.order_clocks, earliest, observed_through)
     waits = [(time - approval.order_clocks[order]).total_seconds() for order, time in sent.items()]
     after_ready = [(time - ready).total_seconds() for time in sent.values()] if ready is not None else None
-    outcomes = {"status": "not_declared"}
+    outcomes, label_rule_ref = {"status": "not_declared"}, None
     if "outcome_manifest" in files:
         descriptor = field(files, "outcome_manifest", "files", dict)
-        outcomes = match_outcomes(manifest_path.parent, descriptor, verified, selected, sent, observed_through)
+        outcomes, label_rule_ref = match_outcomes(manifest_path.parent, descriptor, verified, selected, sent,
+                                                  observed_through)
+    model = next(row for row in verified.summary["runs"] if (row["version"], row["seed"]) == run)
     summary = {
         "schema": SCHEMA, "status": "notification_receipts_checked", "day": approval.summary["day"],
         "approval_scope_sha256": approval.summary["approval_scope_sha256"],
         "observed_through_utc": observed_through.isoformat(), "roster_and_scores_ready_at_utc": ready_clock,
         "approval_manifest_sha256": approval.manifest_sha256, "score_manifest_sha256": verified.manifest_sha256,
         "notification_manifest_sha256": sha256(raw).hexdigest(), "run": {"version": run[0], "seed": run[1]},
+        "model_identity_sha256": model["model_identity_sha256"],
         "eligible_orders": len(approval.order_clocks), "daily_capacity": len(selected),
         "successful_receipts": len(sent), "selected_without_success_receipt": len(selected) - len(sent),
         "approval_to_sent_seconds": duration_summary(waits),
         "ready_to_sent_seconds": duration_summary(after_ready) if after_ready is not None else None,
         "notification_outcomes": outcomes, "source_review": "required", "model_applicability": "not_checked",
     }
-    return VerifiedNotifications(summary, dispatch_policy_ref, set(sent), waits, after_ready)
+    return VerifiedNotifications(summary, dispatch_policy_ref, label_rule_ref, set(sent), waits, after_ready)
 
 
 def check_notifications(manifest_path):
     return verify_notifications(manifest_path).summary
 
 
+def summarize_notification_outcomes(days, label_rules):
+    matched = [day["notification_outcomes"] for day in days
+               if day["notification_outcomes"]["status"] == "outcomes_matched"]
+    coverage = {"matched_days": len(matched), "checked_days": len(days)}
+    if len(matched) != len(days):
+        return {"status": "missing_outcome_evidence", **coverage}
+    if len(label_rules) > 1:
+        return {"status": "different_label_rules", **coverage}
+    if len({(day["run"]["version"], day["run"]["seed"]) for day in days}) > 1:
+        return {"status": "different_runs", **coverage}
+    if len({day["model_identity_sha256"] for day in days}) > 1:
+        return {"status": "models_changed", **coverage}
+    return {
+        "status": "summarized", **coverage,
+        "outcome_order_days": {name: sum(row["outcomes"][name] for row in matched) for name in OUTCOME_LABELS},
+        "planned": summarize_selection_days([row["planned"] for row in matched]),
+        "successful_receipts": summarize_selection_days([row["successful_receipts"] for row in matched]),
+    }
+
+
 def check_notification_calendar(path):
-    policies = set()
+    policies, label_rules = set(), set()
     order_days = Counter()
     approval_waits, ready_waits = [], []
     ready_days = 0
 
     def check_day(folder, day):
         nonlocal ready_days
-        verified = verify_notifications(calendar_manifest(folder, "notification-manifest.json"), expected_date=day)
+        verified = verify_notifications(calendar_manifest(folder, NOTIFICATION_MANIFEST), expected_date=day)
         policies.add(verified.dispatch_policy_ref)
+        if verified.label_rule_ref is not None:
+            label_rules.add(verified.label_rule_ref)
         order_days.update(verified.notified_orders)
         approval_waits.extend(verified.approval_waits)
         if verified.ready_waits is not None:
@@ -162,6 +193,7 @@ def check_notification_calendar(path):
                 "approval_to_sent_seconds": duration_summary(approval_waits),
                 "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
                 "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),
+                "notification_outcomes": summarize_notification_outcomes(days.values(), label_rules),
             }
     return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
             "source_review": "required", "model_applicability": "not_checked"}
