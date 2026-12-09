@@ -70,6 +70,8 @@ python -m scripts.run_research_regression discover -s tests -q
 
 將 8 份舊 K1 公開來源的原始 LF／CRLF 格式寫入 Git 屬性。在 `core.autocrlf=false` 的複本重新取出後，V22 全部 7 項合成測試通過。V24 證據表的 13 份現有檔案與 V25 的 18 份現有檔案，均符合原收據的大小及 SHA-256。兩表仍各缺 4 份與 5 份私有檔案，含原請求、測試日誌或逐筆帳本收據。[Git 換行屬性](https://git-scm.com/docs/gitattributes#_checking_out_and_checking_in)
 
+在另一份乾淨複本以 `81f1fb1` 重跑 `scripts.run_research_regression discover -s tests -q`，用時 1,164.671 秒，回報 4,501 項、45 個錯誤與 1 個略過。索引併發用例和 V22 封存指紋用例已通過。45 個錯誤全部出在舊 K1 封存套件。V24、V25 的錯誤由公開檔案指紋不符推進到原私有收據缺件，其餘仍涉及封存檔、驗收錨點或窗口重跑保護。
+
 V77保留全部34方法／196子案例，先封存後唯一窗口94.047秒failed；147通過／1失敗／48未執行。A09精確拒收通過，A12真程序prefix未過；窗口已用完，不做單例或完整補跑。見[本輪工具與進度](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md)。
 
 Stage 12 V39：核心40項（850向量含322內容差分）與完整整合165項全通。整合含core21／worker56／publisher18／未改snapshot18／V34 15／原oracle19＋ownership12＋時點6；98.602秒，129要求映射到成功ID。人工14帳本672次科學bytes核對、新程序pub、原late時點、失敗poison、兩root發佈、weaklease即時釋放及停態log全驗。Eligibility邊界不冒稱oracle拒絕；無真實查詢或加速比例。[核心收據](../reports/stage12/retailrocket_session_knn_v39_typed_core_acceptance_20261110.json) · [完整驗收](../reports/stage12/retailrocket_session_knn_v39_typed_acceptance_20261110.json) · [方法](../docs/STAGE12_KNN_LATE_TYPED_V39_20261110.md)

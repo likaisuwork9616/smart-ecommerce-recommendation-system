@@ -1489,6 +1489,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 舊 K1 有 8 份公開來源的換行格式可由原收據確認，已在 Git 指定取出格式。V22 的 7 項合成測試通過。V24 已核對 13 份、尚缺 4 份私有來源，V25 已核對 18 份、尚缺 5 份。兩組現有來源的檔案大小與指紋均相符。[舊封存的複本驗收](tests/README.md#research-suite-dec09)
 
+修正後用另一份乾淨複本 `81f1fb1` 完整重跑，回報 4,501 項。索引併發讀取與 V22 指紋用例均通過。餘下 45 個錯誤集中在舊 K1 封存來源、原驗收錨點及已結束的執行窗口，另有 1 個原版私有 API 用例略過。[第二次完整回歸](tests/README.md#research-suite-dec09)
+
 已重現低星回歸中的 Git 錯誤。Windows 的測試程序清空再還原環境後，Git 子程序可能少收到值為空字串的設定。使用 `python -m scripts.run_research_regression discover -s tests -q` 可在執行原有測試時完整傳遞 Git 設定。實測相同的 `git check-ignore` 從回傳 128 恢復為 0。主動重現環境切換後，86 項低星測試也全數通過。[重跑與歷史測試範圍](tests/README.md#research-suite-dec07)
 
 用修正後入口在乾淨短路徑 Windows 複本重跑完整研究套件，回報 4,439 項。低星相關測試在整套執行中通過。剩下 46 個錯誤均為舊 K1 封存測試，另有 1 組原版 API 因缺少私有訓練資料略過。[本輪尚待驗的檔案與指紋](tests/README.md#research-suite-dec07)
