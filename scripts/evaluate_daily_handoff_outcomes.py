@@ -11,7 +11,7 @@ from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
 )
 from scripts.check_daily_frozen_scores import verify_delivery
-from scripts.check_daily_handoff import calendar_folders, calendar_scope_status, combined_status, outcome, resolve_manifest
+from scripts.check_daily_handoff import calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome
 from scripts.delay_daily_delivery_acceptance import SEEDS
 
 
@@ -170,11 +170,7 @@ def evaluate_calendar(path):
     label_rules = set()
 
     def evaluate_day(folder, day):
-        try:
-            folder = folder.resolve()
-        except (OSError, RuntimeError):
-            raise HandoffError("Cannot resolve outcome directory") from None
-        verified = verify_outcomes(resolve_manifest(folder, "outcome-manifest.json"), expected_date=day)
+        verified = verify_outcomes(calendar_manifest(folder, "outcome-manifest.json"), expected_date=day)
         label_rules.add(verified.label_rule_ref)
         return verified.summary
 

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
-from scripts.check_daily_notifications import SCHEMA as NOTIFICATION_SCHEMA, check_notifications
+from scripts.check_daily_notifications import SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import SCHEMA, evaluate_calendar, evaluate_outcomes
 from tests.test_check_daily_approval_handoff import ApprovalPacket
@@ -100,7 +100,8 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         return {"order_id": row["order_id"], "notification_id": f"private-receipt-{index}",
                 "prediction_time": row["prediction_time"], "sent_at": sent_at}
 
-    def write_notifications(self, rows, *, version="base08", observed_through="2026-03-09T05:00:00Z", outcomes=None):
+    def write_notifications(self, rows, *, version="base08", observed_through="2026-03-09T05:00:00Z", outcomes=None,
+                            policy="fixture-dispatch-policy"):
         path = self.folder / "notification-manifest.json"
         files = {"score_delivery": self.descriptor(self.scores),
                  "successful_notifications": self.write_rows("notifications.jsonl", rows)}
@@ -108,7 +109,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             files["outcome_manifest"] = self.descriptor(outcomes)
         path.write_text(json.dumps({
             "schema": NOTIFICATION_SCHEMA, "notification_source_ref": "private-log-ref",
-            "dispatch_policy_ref": "fixture-dispatch-policy", "observed_through": observed_through,
+            "dispatch_policy_ref": policy, "observed_through": observed_through,
             "run": {"version": version, "seed": 11}, "files": files,
         }), encoding="utf-8")
         return path
@@ -337,10 +338,13 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, "Carrier handoff falls outside"):
                     evaluate_outcomes(self.path)
 
-    def write_two_day_calendar(self, *, changed_model=None):
+    def write_two_day_calendar(self, *, changed_model=None, with_notifications=False):
         root = self.folder
         self.write_day(19)
         self.rows[0]["delayed"] = 1
+        if with_notifications:
+            self.write_score_clock()
+            self.write_notifications([self.notification(0)])
         self.write_outcomes()
         self.folder = root / "following-day"
         self.folder.mkdir()
@@ -348,6 +352,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.write_day(19, following_day=True, changed_model=changed_model)
         for index in (2, 3, 4):
             self.rows[index]["delayed"] = 1
+        if with_notifications:
+            self.write_notifications([self.notification(0, sent_at="2026-03-10T04:30:00Z")],
+                                     observed_through="2026-03-10T05:00:00Z")
         self.write_outcomes()
         calendar = root / "calendar.json"
         calendar.write_text(json.dumps({"days": [
@@ -394,3 +401,32 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         report = evaluate_calendar(calendar)
         self.assertEqual(report["status"], "mismatch")
         self.assertIn("received 2026-03-09", report["days"]["2026-03-10"]["reason"])
+
+    def test_notification_calendar_counts_repeated_orders_and_measured_waits(self):
+        calendar = self.write_two_day_calendar(with_notifications=True)
+        result = subprocess.run([sys.executable, "-B", "-m", "scripts.check_daily_notifications",
+                                 "--calendar", str(calendar)], capture_output=True, text=True, check=True)
+        self.assertNotIn("private-", result.stdout)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["totals_status"], "complete")
+        totals = report["totals"]
+        self.assertEqual((totals["daily_capacity"], totals["successful_receipts"],
+                          totals["selected_without_success_receipt"]), (2, 2, 0))
+        self.assertEqual(totals["unique_notified_orders"], 1)
+        self.assertEqual(totals["orders_notified_on_multiple_days"], 1)
+        self.assertAlmostEqual(totals["approval_to_sent_seconds"]["median"], 80549.876544)
+        self.assertEqual((totals["ready_to_sent_days"], totals["ready_to_sent_receipts"]), (1, 1))
+        self.assertEqual(totals["ready_to_sent_seconds"]["median"], 150)
+
+    def test_notification_calendar_keeps_daily_results_for_different_policies_or_missing_receipts(self):
+        calendar = self.write_two_day_calendar(with_notifications=True)
+        manifest = self.write_notifications([], policy="later-policy", observed_through="2026-03-10T05:00:00Z")
+        report = check_notification_calendar(calendar)
+        self.assertEqual(report["totals_status"], "different_dispatch_policies")
+        self.assertIsNone(report["totals"])
+        self.assertEqual(report["days"]["2026-03-09"]["selected_without_success_receipt"], 1)
+        manifest.unlink()
+        report = check_notification_calendar(calendar)
+        self.assertEqual(report["status"], "pending_data")
+        self.assertEqual(report["totals_status"], "incomplete_day_checks")
+        self.assertEqual(report["days"]["2026-03-08"]["successful_receipts"], 1)

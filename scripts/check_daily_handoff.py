@@ -282,6 +282,14 @@ def calendar_folders(path):
     return folders
 
 
+def calendar_manifest(folder, name):
+    try:
+        folder = folder.resolve()
+    except (OSError, RuntimeError):
+        raise HandoffError("Cannot resolve the handoff directory") from None
+    return resolve_manifest(folder, name)
+
+
 def calendar_scope_status(approvals):
     if len({row["approval_scope_sha256"] for row in approvals}) != 1:
         return "different_approval_scopes"

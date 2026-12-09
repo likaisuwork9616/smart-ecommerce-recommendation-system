@@ -289,6 +289,14 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 若有承運商的實際交運證據，在結果清單填 `carrier_handoff_source_ref`，並為可查的訂單列加上 `carrier_handoff_at`。它須等於或晚於核准時點，並嚴格早於結果評估截止。`carrier_handoff` 會分別統計全部成功通知及其中已知晚到訂單，列出嚴格早於交運、同時或晚於交運、缺交運時鐘的件數。提早秒數只用確實早於交運的成功通知計算。使用方的反應與介入結果另由營運覆核。
 
+各業務日都有 `notification-manifest.json` 時，也可沿用同一份交接日曆一次核對。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_notifications --calendar .runtime/data_handoffs/calendar.json
+```
+
+所有日期核對完成、核准範圍與通知規則參照相同且日界不重疊時，摘要才加總名額、成功通知及缺成功紀錄的入選數。另列通知過的唯一訂單數、兩個以上業務日都曾收到成功通知的訂單數，以及按成功通知逐筆重算的等待統計。資料齊備到通知的統計會列涵蓋日數及筆數。遇到不同通知規則或尚待補件時，各日紀錄仍可單獨核對。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

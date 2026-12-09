@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
@@ -10,6 +12,7 @@ from scripts.check_daily_approval_handoff import (
     HandoffError, duration_summary, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
 )
 from scripts.check_daily_frozen_scores import run_key, verify_delivery
+from scripts.check_daily_handoff import calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome
 from scripts.evaluate_daily_handoff_outcomes import selection_metrics, verify_outcomes
 
 
@@ -64,14 +67,23 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
     }
 
 
-def check_notifications(manifest_path):
+@dataclass(frozen=True)
+class VerifiedNotifications:
+    summary: dict
+    dispatch_policy_ref: str
+    notified_orders: set[str]
+    approval_waits: list[float]
+    ready_waits: list[float] | None
+
+
+def verify_notifications(manifest_path, *, expected_date=None):
     manifest_path = manifest_path.resolve()
     raw = read_bytes(manifest_path, "notification manifest")
     manifest = parse_object(raw, "notification manifest")
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized daily notification schema")
-    for name in ("notification_source_ref", "dispatch_policy_ref"):
-        field(manifest, name, "manifest", str)
+    field(manifest, "notification_source_ref", "manifest", str)
+    dispatch_policy_ref = field(manifest, "dispatch_policy_ref", "manifest", str)
     run = run_key(field(manifest, "run", "manifest", dict), "manifest.run")
     observed_through = timestamp(manifest, "observed_through", "manifest")
     files = field(manifest, "files", "manifest", dict)
@@ -80,6 +92,8 @@ def check_notifications(manifest_path):
     score_path, score_digest = descriptors["score_delivery"]
     verified = verify_delivery(score_path, expected_digest=score_digest, include_selections=True)
     approval = verified.approval
+    if expected_date is not None and approval.day.date != expected_date:
+        raise HandoffError(f"Expected business date {expected_date.isoformat()}, received {approval.day.date.isoformat()}")
     ready_clock = verified.summary["score_timing"].get("roster_and_scores_ready_at_utc")
     freeze = datetime.fromisoformat(approval.summary["roster_timing"]["roster_frozen_at_utc"])
     ready = datetime.fromisoformat(ready_clock) if ready_clock is not None else None
@@ -95,8 +109,9 @@ def check_notifications(manifest_path):
     if "outcome_manifest" in files:
         descriptor = field(files, "outcome_manifest", "files", dict)
         outcomes = match_outcomes(manifest_path.parent, descriptor, verified, selected, sent, observed_through)
-    return {
+    summary = {
         "schema": SCHEMA, "status": "notification_receipts_checked", "day": approval.summary["day"],
+        "approval_scope_sha256": approval.summary["approval_scope_sha256"],
         "observed_through_utc": observed_through.isoformat(), "roster_and_scores_ready_at_utc": ready_clock,
         "approval_manifest_sha256": approval.manifest_sha256, "score_manifest_sha256": verified.manifest_sha256,
         "notification_manifest_sha256": sha256(raw).hexdigest(), "run": {"version": run[0], "seed": run[1]},
@@ -106,12 +121,61 @@ def check_notifications(manifest_path):
         "ready_to_sent_seconds": duration_summary(after_ready) if after_ready is not None else None,
         "notification_outcomes": outcomes, "source_review": "required", "model_applicability": "not_checked",
     }
+    return VerifiedNotifications(summary, dispatch_policy_ref, set(sent), waits, after_ready)
+
+
+def check_notifications(manifest_path):
+    return verify_notifications(manifest_path).summary
+
+
+def check_notification_calendar(path):
+    policies = set()
+    order_days = Counter()
+    approval_waits, ready_waits = [], []
+    ready_days = 0
+
+    def check_day(folder, day):
+        nonlocal ready_days
+        verified = verify_notifications(calendar_manifest(folder, "notification-manifest.json"), expected_date=day)
+        policies.add(verified.dispatch_policy_ref)
+        order_days.update(verified.notified_orders)
+        approval_waits.extend(verified.approval_waits)
+        if verified.ready_waits is not None:
+            ready_days += 1
+            ready_waits.extend(verified.ready_waits)
+        return verified.summary
+
+    days = {day.isoformat(): outcome(lambda: check_day(folder, day))
+            for day, folder in sorted(calendar_folders(path).items())}
+    status = combined_status(days, "notification_receipts_checked")
+    totals, totals_status = None, "incomplete_day_checks"
+    if status == "notification_receipts_checked":
+        totals_status = calendar_scope_status(days.values())
+        if totals_status == "complete" and len(policies) > 1:
+            totals_status = "different_dispatch_policies"
+        if totals_status == "complete":
+            counts = ("daily_capacity", "successful_receipts", "selected_without_success_receipt")
+            totals = {
+                **{name: sum(day[name] for day in days.values()) for name in counts},
+                "unique_notified_orders": len(order_days),
+                "orders_notified_on_multiple_days": sum(count > 1 for count in order_days.values()),
+                "approval_to_sent_seconds": duration_summary(approval_waits),
+                "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
+                "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),
+            }
+    return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
+            "source_review": "required", "model_applicability": "not_checked"}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
-    return report_cli(check_notifications, parser.parse_args().manifest)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--manifest", type=Path)
+    source.add_argument("--calendar", type=Path)
+    args = parser.parse_args()
+    if args.calendar is not None:
+        return report_cli(check_notification_calendar, args.calendar)
+    return report_cli(check_notifications, args.manifest)
 
 
 if __name__ == "__main__":
