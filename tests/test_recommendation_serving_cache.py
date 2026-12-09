@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -81,10 +82,24 @@ class ServingCacheTests(unittest.TestCase):
             with ThreadPoolExecutor(max_workers=5) as pool:
                 def read_during_writes():
                     for _ in range(64):
-                        self.assertIn(path.read_bytes(), [b'initial', *payloads])
+                        self.assertIn(cache.read_artifact(path, len(payloads[0]) + 1), [b'initial', *payloads])
                 readers = [pool.submit(read_during_writes) for _ in range(2)]
                 list(pool.map(lambda content: cache.install(path, content), payloads))
                 for reader in readers:
                     reader.result()
             self.assertIn(path.read_bytes(), payloads)
             self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_verified_read_retries_a_transient_sharing_conflict(self):
+        body = b'complete artifact bytes'
+        manifest = {'artifact': cache.identity(body)}
+        with patch.object(Path, 'open', side_effect=[PermissionError('sharing conflict'), BytesIO(body)]) as open_file, \
+                patch('api.serving_cache.time.sleep') as waited:
+            self.assertEqual(cache.trusted_content(Path('temporary'), manifest), body)
+            self.assertEqual(open_file.call_count, 2)
+            waited.assert_called_once_with(0.05)
+        with patch.object(Path, 'open', side_effect=PermissionError('permanently denied')) as open_file, \
+                patch('api.serving_cache.time.sleep'):
+            with self.assertRaises(PermissionError):
+                cache.trusted_content(Path('temporary'), manifest)
+            self.assertEqual(open_file.call_count, 4)

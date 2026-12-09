@@ -78,10 +78,28 @@ def rebuild(root):
     return content, {'version': 1, 'inputs': sources, 'artifact': identity(content), 'equivalence': equivalence}
 
 
+def retry_file_access(operation):
+    for attempt in range(4):
+        try:
+            return operation()
+        except PermissionError:
+            # On Windows, a read and an atomic replacement may briefly conflict.
+            if attempt == 3:
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
+def read_artifact(path, limit):
+    def read():
+        with path.open('rb') as stream:
+            return stream.read(limit)
+
+    return retry_file_access(read)
+
+
 def trusted_content(root, manifest):
     # Check the bytes actually read. Replacing an artifact concurrently cannot mix two versions.
-    with (root / CACHE).open('rb') as stream:
-        content = stream.read(manifest['artifact']['bytes'] + 1)
+    content = read_artifact(root / CACHE, manifest['artifact']['bytes'] + 1)
     if identity(content) != manifest['artifact']:
         raise ValueError('Prepared file differs from the versioned serving manifest')
     return content
@@ -114,15 +132,7 @@ def install(path, content):
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-        for attempt in range(4):
-            try:
-                os.replace(partial, path)
-                return
-            except PermissionError:
-                # Windows may keep the old file open for a concurrent bounded read.
-                if attempt == 3:
-                    raise
-                time.sleep(0.05 * (attempt + 1))
+        retry_file_access(lambda: os.replace(partial, path))
     finally:
         partial.unlink(missing_ok=True)
 

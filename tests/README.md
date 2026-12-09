@@ -60,6 +60,14 @@ python -m scripts.run_research_regression discover -s tests -q
 
 逐檔以原封存 SHA-256 判定內容。V22 只執行規格用例，兩個重建的公開檔案保留於獨立測試複本。V24、V25 只核對公開收據及存在性。
 
+<a id="research-suite-dec09"></a>
+
+### 2026-12-09 完整研究回歸
+
+短路徑乾淨複本在 `ada1df6` 回報 4,495 項、47 個錯誤及 1 個略過。其中 46 個錯誤仍出在舊 K1 的封存、指紋與已關閉的歷史窗口。另一項是 `test_interrupted_or_concurrent_install_preserves_complete_artifacts`，讀取時遇到 Windows 換檔造成的短暫權限錯誤。[Windows 檔案共用及改名行為](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew)
+
+原版併發用例獨立重跑 80 次，出現 21 次權限錯誤。修正後以同一批數重跑，0 次錯誤及失敗。15 項服務、索引與回應驗證測試全過。讀取和安裝共用有上限的重試。持續遭拒會回報原錯誤，完成讀取後仍與版控清單的大小及 SHA-256 對照。
+
 V77保留全部34方法／196子案例，先封存後唯一窗口94.047秒failed；147通過／1失敗／48未執行。A09精確拒收通過，A12真程序prefix未過；窗口已用完，不做單例或完整補跑。見[本輪工具與進度](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md)。
 
 Stage 12 V39：核心40項（850向量含322內容差分）與完整整合165項全通。整合含core21／worker56／publisher18／未改snapshot18／V34 15／原oracle19＋ownership12＋時點6；98.602秒，129要求映射到成功ID。人工14帳本672次科學bytes核對、新程序pub、原late時點、失敗poison、兩root發佈、weaklease即時釋放及停態log全驗。Eligibility邊界不冒稱oracle拒絕；無真實查詢或加速比例。[核心收據](../reports/stage12/retailrocket_session_knn_v39_typed_core_acceptance_20261110.json) · [完整驗收](../reports/stage12/retailrocket_session_knn_v39_typed_acceptance_20261110.json) · [方法](../docs/STAGE12_KNN_LATE_TYPED_V39_20261110.md)

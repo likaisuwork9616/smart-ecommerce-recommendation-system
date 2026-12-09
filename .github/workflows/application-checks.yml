@@ -53,6 +53,7 @@ jobs:
           tests.test_accept_frozen_daily_delivery
           tests.test_audit_daily_data_contract
           tests.test_setup_recommendation_replays
+          tests.test_recommendation_serving_cache
           tests.test_rebuilt_index
           tests.test_verify_rebuilt_recommendation_api
           tests.test_local_recommendation_api.LocalApiTests
