@@ -131,6 +131,18 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 收件時可在同一個日曆指令加上 `--inventory`。它會列出每個業務日的四份清單、缺少的佐證及當天是否收到正確日期的核准清單。`days_with_all_files` 計入日期相符且檔案齊全的日數。任一天有缺件時回傳 2，格式或申報日期錯誤時回傳 1。盤點單一目錄也可同時指定 `--inventory --date YYYY-MM-DD`。收齊後執行 `--calendar` 可驗正式名冊、時序與檔案指紋。
 
+成熟結果與通知紀錄都到齊後，沿用同一份日曆跑四項檢查。各命令的 JSON 摘要可保存到私有交接目錄，供覆核簽收時引用。
+
+```powershell
+$calendar = '.runtime/data_handoffs/calendar.json'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --calendar $calendar --inventory --with-evidence
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --calendar $calendar
+& .\.venv\Scripts\python.exe -B -m scripts.evaluate_daily_handoff_outcomes --calendar $calendar
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_notifications --calendar $calendar
+```
+
+依序查看 `inventory_complete`、`checks_completed`、`outcomes_evaluated`、`notification_receipts_checked`。前兩份摘要用來確認缺件、名冊、分數版本及每日名額。後兩份用來對照原名單成效、成功通知及交運時點。跨日加總是否可用，另依各摘要的 `totals_status` 判定。
+
 `approval_timing` 只統計已對帳的核准名冊，列實際納入日數、日界到凍結的最短、中位數和最長秒數，以及日結訊號或最後分區何者較晚可查。分數未到時，已對帳的名冊仍可納入這份等待摘要。來源範圍不同時，各日時鐘可在 `days` 查閱。
 
 `score_timing` 彙整已核對分數及入庫時鐘的日數，另列有分數但可能未提供時鐘的日數。摘要顯示哪一項較晚齊備，以及距日界、名冊凍結的最短、中位數和最長秒數。無時鐘的日子不納入時間統計，來源範圍不同時保留各日結果。

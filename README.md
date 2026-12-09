@@ -1250,7 +1250,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 多日通知可用交接日曆一起核對。兩天各 19 張的合成案例共有 2 個名額、2 筆成功通知，兩筆都指向同一張訂單。只有一天有資料齊備時鐘，該天從齊備到送出為 150 秒，摘要同步列出涵蓋 1 日、1 筆。167 項提醒與交付測試通過。[跨日通知核對](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
-同一份日曆的兩天合成交接已用四個命令逐關跑通。19 張與 20 張合計 39 筆日資格、780 筆凍結分數及每組 3 席，兩日分數都對上特徵和歷史事件清單。3 席中有 2 筆成功通知，來自同一張訂單，一筆在交運前、一筆在交運後。從資料齊備到送出的中位數為 6 分鐘。[收件與多日交接](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [通知及交運收據](docs/templates/daily_data_handoff/README.md#notification-receipts)
+用同一份日曆重跑兩天合成交接，四個命令均通過。共核對 12 份清單、39 筆日資格及 780 筆凍結分數，十組比較的每日名額加總各為 3 席。3 席中有 2 筆成功通知，來自同一張訂單，一筆在交運前、一筆在交運後。從資料齊備到送出的中位數為 6 分鐘。另有 262 項應用與交付測試通過，公開推薦驗證核對 1,890 席商品推薦。[四項交接命令](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [通知及交運收據](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 首批營運資料收到後，可用同一份簽收範本保存名冊與分數版本、成熟結果分母、實際通知等待，以及交運前後的證據。真實資料尚待交付，各項簽收欄維持待補。[營運覆核紀錄範本](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)
 
