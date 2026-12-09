@@ -58,9 +58,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.rows = [{"order_id": order, "prediction_time": "2026-03-08T01:30:00.123456-05:00",
                       "known_at": "2026-03-10T00:00:00Z", "delayed": 0} for order in orders]
 
-    def write_outcomes(self):
+    def write_outcomes(self, *, handoffs=False):
         self.path.write_text(json.dumps({
             "schema": SCHEMA, "outcome_source_ref": "private-source-reference", "label_rule_ref": "fixture-label-rule",
+            **({"carrier_handoff_source_ref": "private-carrier-events"} if handoffs else {}),
             "evaluation_cutoff": self.cutoff,
             "files": {"score_delivery": self.descriptor(self.scores),
                       "outcomes": self.write_rows("outcomes.jsonl", reversed(self.rows))},
@@ -275,6 +276,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(outcomes["planned"]["recall_on_known"], 0.5)
         self.assertEqual(outcomes["successful_receipts"]["recall_on_known"], 0)
         self.assertEqual(outcomes["successful_receipts"]["false_positives"], 1)
+        self.assertEqual(outcomes["carrier_handoff"], {"status": "not_declared"})
         self.assertNotIn("private-", json.dumps(report))
 
     def test_notification_outcomes_reject_a_different_frozen_score_revision(self):
@@ -289,3 +291,30 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         manifest = self.write_notifications([], outcomes=self.path, observed_through="2026-03-12T00:00:01Z")
         with self.assertRaisesRegex(HandoffError, "cutoff precedes the notification observation end"):
             check_notifications(manifest)
+
+    def test_notification_handoff_reports_early_equal_late_and_unknown_clocks(self):
+        self.write_day(40)
+        for index, handoff in enumerate(("04:20:00Z", "04:15:00Z", "04:14:00Z", None)):
+            self.rows[index].update(delayed=int(index < 3),
+                                    carrier_handoff_at=f"2026-03-09T{handoff}" if handoff else None)
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([self.notification(index) for index in range(4)], outcomes=self.path)
+        summary = check_notifications(path)["notification_outcomes"]["carrier_handoff"]
+        self.assertEqual(summary["status"], "handoff_clocks_checked")
+        self.assertEqual(summary["all_successful_receipts"], {
+            "before_handoff": 1, "at_or_after_handoff": 2, "handoff_unknown": 1,
+            "lead_time_seconds": {"minimum": 300.0, "median": 300.0, "maximum": 300.0},
+        })
+        self.assertEqual(summary["known_late_receipts"]["handoff_unknown"], 0)
+        self.assertEqual(summary["known_late_receipts"]["before_handoff"], 1)
+
+    def test_carrier_handoff_clocks_require_a_source_and_a_valid_time(self):
+        self.rows[0]["carrier_handoff_at"] = "2026-03-09T04:30:00Z"
+        with self.assertRaisesRegex(PendingData, "carrier_handoff_source_ref"):
+            self.evaluate()
+        for clock in ("2026-03-08T06:30:00.123455Z", self.cutoff):
+            with self.subTest(clock=clock):
+                self.rows[0]["carrier_handoff_at"] = clock
+                self.write_outcomes(handoffs=True)
+                with self.assertRaisesRegex(HandoffError, "Carrier handoff falls outside"):
+                    evaluate_outcomes(self.path)

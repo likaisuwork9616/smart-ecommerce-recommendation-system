@@ -37,16 +37,30 @@ def read_notifications(records, selected, order_clocks, earliest, observed_throu
     return sent
 
 
+def handoff_metrics(sent, handoffs):
+    lead_times = [(handoffs[order] - clock).total_seconds() for order, clock in sent.items() if order in handoffs]
+    positive_lead = [seconds for seconds in lead_times if seconds > 0]
+    return {"before_handoff": len(positive_lead), "at_or_after_handoff": len(lead_times) - len(positive_lead),
+            "handoff_unknown": len(sent) - len(lead_times), "lead_time_seconds": duration_summary(positive_lead)}
+
+
 def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through):
     path, digest = file_descriptor(folder, descriptor, "outcome_manifest", ".json")
     outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
     if outcomes.cutoff < observed_through:
         raise HandoffError("Outcome evaluation cutoff precedes the notification observation end")
+    handoffs = {"status": "not_declared"}
+    if outcomes.carrier_handoffs is not None:
+        late_sent = {order: clock for order, clock in sent.items() if order in outcomes.late}
+        handoffs = {"status": "handoff_clocks_checked",
+                    "all_successful_receipts": handoff_metrics(sent, outcomes.carrier_handoffs),
+                    "known_late_receipts": handoff_metrics(late_sent, outcomes.carrier_handoffs)}
     return {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
         "planned": selection_metrics(selected, outcomes.late, outcomes.on_time),
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time),
+        "carrier_handoff": handoffs,
     }
 
 

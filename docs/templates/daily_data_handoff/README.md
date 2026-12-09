@@ -279,6 +279,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 成熟結果齊備時，可在 `files` 加上 `outcome_manifest`，填同目錄的 `outcome-manifest.json` 檔名和 SHA-256。工具會對照同一版凍結分數，並核對結果的評估截止涵蓋通知觀察範圍。`notification_outcomes` 分別列原入選與實際成功通知的召回、誤報、漏報和未知結果件數。兩者使用同一批已知晚到與準時分母。
 
+若有承運商的實際交運證據，在結果清單填 `carrier_handoff_source_ref`，並為可查的訂單列加上 `carrier_handoff_at`。它須等於或晚於核准時點，並嚴格早於結果評估截止。`carrier_handoff` 會分別統計全部成功通知及其中已知晚到訂單，列出嚴格早於交運、同時或晚於交運、缺交運時鐘的件數。提早秒數只用確實早於交運的成功通知計算。使用方的反應與介入結果另由營運覆核。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

@@ -19,8 +19,9 @@ FILES = {"score_delivery": ".json", "outcomes": ".jsonl"}
 VERSION_PAIRS = (("base08", "age08"), ("base10", "age10"))
 
 
-def read_labels(records, order_clocks, cutoff):
+def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
     labels = {}
+    handoffs = {} if check_handoffs else None
     for where, row in records:
         order = field(row, "order_id", where, str)
         if order not in order_clocks or order in labels:
@@ -38,9 +39,16 @@ def read_labels(records, order_clocks, cutoff):
         elif row.get("known_at") is not None:
             raise HandoffError(f"Unknown outcome has a known_at timestamp in {where}")
         labels[order] = label
+        if row.get("carrier_handoff_at") is not None:
+            if handoffs is None:
+                raise PendingData("Provide carrier_handoff_source_ref for carrier handoff evidence")
+            handoff_at = timestamp(row, "carrier_handoff_at", where)
+            if not order_clocks[order] <= handoff_at < cutoff:
+                raise HandoffError(f"Carrier handoff falls outside approval and evaluation cutoff in {where}")
+            handoffs[order] = handoff_at
     if len(labels) != len(order_clocks):
         raise PendingData(f"Missing outcome rows for {len(order_clocks) - len(labels)} eligible orders")
-    return labels
+    return labels, handoffs
 
 
 def outcome_counts(orders, late, on_time):
@@ -82,6 +90,7 @@ class VerifiedOutcomes:
     cutoff: datetime
     late: set[str]
     on_time: set[str]
+    carrier_handoffs: dict[str, datetime] | None
 
 
 def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None):
@@ -92,6 +101,9 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         raise HandoffError("Unrecognized daily outcome schema")
     field(manifest, "outcome_source_ref", "manifest", str)
     field(manifest, "label_rule_ref", "manifest", str)
+    check_handoffs = "carrier_handoff_source_ref" in manifest
+    if check_handoffs:
+        field(manifest, "carrier_handoff_source_ref", "manifest", str)
     cutoff = timestamp(manifest, "evaluation_cutoff", "manifest")
     files = field(manifest, "files", "manifest", dict)
     descriptors = {label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
@@ -107,7 +119,8 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
     approval = verified.approval
     if cutoff < approval.day.end:
         raise HandoffError("Evaluation cutoff precedes the end of the business day")
-    labels = read_labels(packet_records(*descriptors["outcomes"], "outcomes"), approval.order_clocks, cutoff)
+    labels, handoffs = read_outcomes(packet_records(*descriptors["outcomes"], "outcomes"), approval.order_clocks, cutoff,
+                                     check_handoffs=check_handoffs)
     late = {order for order, label in labels.items() if label == 1}
     on_time = {order for order, label in labels.items() if label == 0}
     runs = [{"version": version, "seed": seed, **selection_metrics(selected, late, on_time)}
@@ -122,7 +135,7 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
-    return VerifiedOutcomes(summary, cutoff, late, on_time)
+    return VerifiedOutcomes(summary, cutoff, late, on_time, handoffs)
 
 
 def evaluate_outcomes(manifest_path):
