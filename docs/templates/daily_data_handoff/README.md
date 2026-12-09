@@ -94,6 +94,14 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 若分數清單有填 `input_manifest_sha256`，`input_manifest_binding` 也會比對盤點收到的特徵及事件清單指紋。兩份一致時顯示 `matched`，缺件時列出 `missing_manifests`，已收到的清單若版本不符會直接回報 `mismatch`。正式對帳仍會逐筆驗證這兩份清單的內容。
 
+到了收成熟結果及通知紀錄的階段，可加 `--with-evidence` 將盤點擴為六份清單。單一交接目錄與 `--calendar` 都支援此選項。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --directory $handoff --inventory --with-evidence
+```
+
+盤點會檢查兩份收據各自引用的分數清單，以及通知清單已選填的結果清單，包含申報指紋、副本內容和同目錄主清單版本。結果及通知明細會檢查檔案是否齊備。逐筆內容、成效和成功送出時間請接著執行[成熟結果回算](#evaluate-frozen-outcomes)與[通知對帳](#notification-receipts)。
+
 同一份清單若把同一個檔案填到多個證據欄位，`file_roles.conflicting_roles` 會列出重複指定的欄位。其他清單仍會繼續盤點，摘要只顯示欄位名稱。
 
 `pending_data` 表示缺少檔案或必要描述，`mismatch` 表示清單格式、日期、指紋或路徑不符。同一批裡兩種情況都會逐項列出。回傳 `0` 和 `inventory_complete` 表示盤點齊備，回傳 `1` 或 `2` 時可依各項 `reason` 請提供方補正。

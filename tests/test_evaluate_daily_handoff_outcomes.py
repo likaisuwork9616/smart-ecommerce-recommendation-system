@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
+from scripts.check_daily_handoff import inventory_handoff
 from scripts.check_daily_notifications import SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import SCHEMA, evaluate_calendar, evaluate_outcomes
@@ -113,6 +114,39 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "run": {"version": version, "seed": 11}, "files": files,
         }), encoding="utf-8")
         return path
+
+    def test_receipt_inventory_reports_stale_score_and_missing_notification_rows_together(self):
+        self.write_outcomes()
+        notification = self.write_notifications([self.notification(0)], outcomes=self.path)
+        self.assertNotIn(notification.name, inventory_handoff(self.folder)["manifests"])
+        manifests = inventory_handoff(self.folder, with_evidence=True)["manifests"]
+        self.assertEqual(manifests[self.path.name]["status"], "present")
+        self.assertEqual(manifests[notification.name]["status"], "present")
+
+        self.write_score_clock()
+        (self.folder / "notifications.jsonl").unlink()
+        result = inventory_handoff(self.folder, with_evidence=True)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertEqual(result["manifests"][self.path.name]["files"]["score_delivery"]["status"], "mismatch")
+        files = result["manifests"][notification.name]["files"]
+        self.assertEqual(files["score_delivery"]["status"], "mismatch")
+        self.assertEqual(files["successful_notifications"]["status"], "pending_data")
+        self.assertEqual(files["outcome_manifest"]["status"], "present")
+
+    def test_receipt_inventory_checks_optional_outcome_copy_when_declared(self):
+        self.write_outcomes()
+        notification = self.write_notifications([])
+        result = inventory_handoff(self.folder, with_evidence=True)
+        self.assertNotIn("outcome_manifest", result["manifests"][notification.name]["files"])
+
+        copy = self.folder / "outcome-copy.json"
+        copy.write_bytes(self.path.read_bytes())
+        self.write_notifications([], outcomes=copy)
+        copy.write_bytes(b"{}")
+        result = inventory_handoff(self.folder, with_evidence=True)
+        files = result["manifests"][notification.name]["files"]
+        self.assertEqual(files["outcome_manifest"]["status"], "mismatch")
+        self.assertEqual(files["score_delivery"]["status"], "present")
 
     def test_known_and_unknown_orders_keep_the_same_fixed_capacity(self):
         for index in (0, 2):

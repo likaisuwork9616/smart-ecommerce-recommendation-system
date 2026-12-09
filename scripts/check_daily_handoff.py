@@ -18,6 +18,9 @@ from scripts.check_daily_approval_handoff import (
 
 
 APPROVAL_MANIFEST = "manifest.json"
+OUTCOME_MANIFEST = "outcome-manifest.json"
+NOTIFICATION_MANIFEST = "notification-manifest.json"
+REFERENCED_REVISIONS = {"approval_manifest": "approval", "score_delivery": "score", "outcome_manifest": "outcome"}
 CHECKS = {
     "feature_versions": ("feature-versions.json", check_daily_feature_versions,
                          check_daily_feature_versions.check_versions),
@@ -68,14 +71,15 @@ def require_regular_file(path, label):
         raise HandoffError(f"Expected a regular file for {label}")
 
 
-def inventory_file(folder, files, label, suffix, approval_digest):
+def inventory_file(folder, files, label, suffix, revision_digests):
     path, digest = file_descriptor(folder, field(files, label, "files", dict), label, suffix)
 
     def check():
         require_regular_file(path, label)
-        if label == "approval_manifest":
-            if approval_digest is not None and digest != approval_digest:
-                raise HandoffError("Evidence refers to a different approval revision")
+        if label in REFERENCED_REVISIONS:
+            expected = revision_digests.get(label)
+            if expected is not None and digest != expected:
+                raise HandoffError(f"Evidence refers to a different {REFERENCED_REVISIONS[label]} revision")
             read_bytes(path, label, digest)
         return {"status": "present"}
 
@@ -101,8 +105,8 @@ def inventory_score_binding(manifest, observed_inputs):
     return {"status": "matched" if binding == "verified" else binding}
 
 
-def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, approval_digest=None,
-                       score_inputs=None):
+def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, revision_digests=None,
+                       score_inputs=None, optional_files=None):
     path = resolve_manifest(folder, name)
     require_regular_file(path, name)
     raw = read_bytes(path, name)
@@ -110,9 +114,11 @@ def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, 
     if field(manifest, "schema", name, str) != schema:
         raise HandoffError(f"Unrecognized schema in {name}")
     files = field(manifest, "files", name, dict)
+    declared_types = {**file_types, **{label: suffix for label, suffix in (optional_files or {}).items()
+                                     if label in files}}
     results = {
-        label: outcome(lambda: inventory_file(folder, files, label, suffix, approval_digest))
-        for label, suffix in file_types.items()
+        label: outcome(lambda: inventory_file(folder, files, label, suffix, revision_digests or {}))
+        for label, suffix in declared_types.items()
     }
     checks = {}
     roles_by_path = {path: ["manifest"]}
@@ -132,7 +138,7 @@ def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, 
             "manifest_sha256": sha256(raw).hexdigest(), **checks}
 
 
-def inventory_handoff(folder, *, expected_date=None):
+def inventory_handoff(folder, *, expected_date=None, with_evidence=False):
     try:
         folder = folder.resolve()
     except (OSError, RuntimeError):
@@ -142,7 +148,7 @@ def inventory_handoff(folder, *, expected_date=None):
                                                                APPROVAL_SCHEMA, APPROVAL_FILES,
                                                                expected_date=expected_date)),
     }
-    approval_digest = manifests[APPROVAL_MANIFEST].get("manifest_sha256")
+    revisions = {"approval_manifest": manifests[APPROVAL_MANIFEST].get("manifest_sha256")}
     for label, (name, module, _) in CHECKS.items():
         score_inputs = None
         if label == "frozen_score_delivery":
@@ -150,7 +156,22 @@ def inventory_handoff(folder, *, expected_date=None):
             score_inputs = {key: report["manifest_sha256"] for key, report in inputs.items()
                             if "manifest_sha256" in report}
         manifests[name] = outcome(lambda: inventory_manifest(folder, name, module.SCHEMA, module.FILES,
-                                                             approval_digest=approval_digest, score_inputs=score_inputs))
+                                                             revision_digests=revisions, score_inputs=score_inputs))
+    if with_evidence:
+        # The receipt validators also use the calendar helpers in this module.
+        from scripts import check_daily_notifications, evaluate_daily_handoff_outcomes
+
+        score = manifests[CHECKS["frozen_score_delivery"][0]]
+        revisions["score_delivery"] = score.get("manifest_sha256")
+        manifests[OUTCOME_MANIFEST] = outcome(lambda: inventory_manifest(
+            folder, OUTCOME_MANIFEST, evaluate_daily_handoff_outcomes.SCHEMA, evaluate_daily_handoff_outcomes.FILES,
+            revision_digests=revisions,
+        ))
+        revisions["outcome_manifest"] = manifests[OUTCOME_MANIFEST].get("manifest_sha256")
+        manifests[NOTIFICATION_MANIFEST] = outcome(lambda: inventory_manifest(
+            folder, NOTIFICATION_MANIFEST, check_daily_notifications.SCHEMA, check_daily_notifications.FILES,
+            revision_digests=revisions, optional_files={"outcome_manifest": ".json"},
+        ))
     return {"status": combined_status(manifests, "inventory_complete"), "manifests": manifests}
 
 
@@ -300,10 +321,11 @@ def calendar_scope_status(approvals):
     return "complete"
 
 
-def check_calendar(path, *, inventory=False):
+def check_calendar(path, *, inventory=False, with_evidence=False):
     folders = calendar_folders(path)
     if inventory:
-        days = {day.isoformat(): inventory_handoff(folder, expected_date=day) for day, folder in sorted(folders.items())}
+        days = {day.isoformat(): inventory_handoff(folder, expected_date=day, with_evidence=with_evidence)
+                for day, folder in sorted(folders.items())}
         return {"status": combined_status(days, "inventory_complete"), "days": days,
                 "days_with_all_files": sum(report["status"] == "inventory_complete" for report in days.values())}
 
@@ -342,14 +364,19 @@ def main():
     source.add_argument("--calendar", type=Path, help="JSON list of expected days and their handoff folders")
     parser.add_argument("--date", type=business_date, help="Require the declared business date (YYYY-MM-DD)")
     parser.add_argument("--inventory", action="store_true", help="List every missing manifest and referenced file")
+    parser.add_argument("--with-evidence", action="store_true",
+                        help="Include mature outcomes and notification receipts in the inventory")
     args = parser.parse_args()
     if args.calendar and args.date is not None:
         parser.error('--calendar supplies its own dates')
+    if args.with_evidence and not args.inventory:
+        parser.error("--with-evidence requires --inventory")
     try:
         if args.calendar:
-            report = outcome(lambda: check_calendar(args.calendar, inventory=args.inventory))
+            report = outcome(lambda: check_calendar(args.calendar, inventory=args.inventory,
+                                                     with_evidence=args.with_evidence))
         elif args.inventory:
-            report = inventory_handoff(args.directory, expected_date=args.date)
+            report = inventory_handoff(args.directory, expected_date=args.date, with_evidence=args.with_evidence)
         else:
             report = check_handoff(args.directory, expected_date=args.date)
     except (OSError, RuntimeError):
