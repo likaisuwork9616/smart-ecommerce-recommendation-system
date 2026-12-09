@@ -1475,6 +1475,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 同日在全新 Windows 複本 `1173c8e` 執行 `setup_recommendations --archive <官方 ZIP> --with-replays`。安裝環境後，建置約 37 分 30 秒，驗過 1,885,064 筆訓練事件、1,954,889 組共同瀏覽配對，並重算 166,897 筆八月開發查詢。用這份產物啟動雙服務後，52 筆 HTTP JSON 回應的指紋及整份驗證摘要均與已公布紀錄一致。[Windows 回應指紋](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
+12 月 9 日在全新 Windows 複本 `4be627b` 以相同原始 ZIP 重建，安裝與建置共約 41 分 43 秒。另開沒有原始 ZIP 的複本，還原 2 個索引檔與 12 個回放檔。重建和還原各查驗 52 筆 HTTP JSON 回應，兩份完整摘要相同，均符合已公布的 Windows／Linux 比對基準。[回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
+
 12 月 8 日台灣時間 09:12:30 至 12:29:00，本機雙服務抽查 41 輪，累計 2,132 筆 HTTP JSON 回應。每輪的商品與回放回應指紋都相符，失敗 0 次。截止前另重跑 217 項應用與交付測試，並核對 GitHub Pages 的 71 份公開檔案及 1,890 席商品推薦。Windows 和 Linux 的 GitHub 回歸均通過。[雙服務驗證入口](scripts/verify_rebuilt_recommendation_api.py) · [Windows 與 Linux CI](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47966159765)
 
 12 月 8 日下午台灣時間 13:41:04 至 17:29:00，本機雙服務完成 47 輪抽查，2,444 筆 HTTP JSON 回應的指紋均相符，失敗 0 次。截止前重跑 250 項應用及交付測試，核對 GitHub Pages 上 71 份公開檔案及 1,890 席商品推薦。最新版 Windows 與 Linux 回歸皆通過。[雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48001699758)
