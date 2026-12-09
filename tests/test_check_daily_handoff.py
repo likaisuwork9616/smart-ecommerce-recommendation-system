@@ -147,6 +147,24 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(inventory_handoff(self.folder)["status"], "inventory_complete")
         self.assertEqual(check_handoff(self.folder)["checks"]["historical_event_usage"]["status"], "mismatch")
 
+    def test_inventory_checks_the_bytes_of_the_approval_copy_not_just_the_declared_binding(self):
+        self.write_complete_day(19)
+        original = self.approval.path.read_bytes()
+        copy = self.folder / "approval-copy.json"
+        copy.write_bytes(original + b"\n")
+        self.feature_manifest["files"]["approval_manifest"]["file"] = copy.name
+        self.feature.write_text(json.dumps(self.feature_manifest), encoding="utf-8")
+        (self.folder / "required_joins.jsonl").unlink()
+        report = inventory_handoff(self.folder)
+        self.assertEqual(report["status"], "mismatch")
+        files = report["manifests"][self.feature.name]["files"]
+        self.assertIn("SHA-256 mismatch", files["approval_manifest"]["reason"])
+        self.assertEqual(files["required_joins"]["status"], "pending_data")
+        copy.write_bytes(original)
+        report = inventory_handoff(self.folder)
+        self.assertEqual(report["status"], "pending_data")
+        self.assertEqual(report["manifests"][self.feature.name]["files"]["approval_manifest"]["status"], "present")
+
     def test_inventory_reports_shared_evidence_files_alongside_missing_inputs(self):
         self.write_complete_day()
         manifest = json.loads(self.approval.path.read_bytes())

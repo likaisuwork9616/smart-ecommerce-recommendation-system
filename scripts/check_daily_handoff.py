@@ -73,8 +73,10 @@ def inventory_file(folder, files, label, suffix, approval_digest):
 
     def check():
         require_regular_file(path, label)
-        if label == "approval_manifest" and approval_digest is not None and digest != approval_digest:
-            raise HandoffError("Evidence refers to a different approval revision")
+        if label == "approval_manifest":
+            if approval_digest is not None and digest != approval_digest:
+                raise HandoffError("Evidence refers to a different approval revision")
+            read_bytes(path, label, digest)
         return {"status": "present"}
 
     return {"path": path, **outcome(check)}

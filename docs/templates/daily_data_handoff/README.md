@@ -90,7 +90,7 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 & .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --directory $handoff --inventory
 ```
 
-`manifests` 會列出四份清單，以及各自已填寫並找到的檔案。`manifest_sha256` 是盤點當下讀到的清單指紋。收到核准清單時，盤點也會比較特徵、事件及分數清單引用的 `approval_manifest` 指紋。其他證據檔的內容指紋、日結與排名由上面的 `--date` 指令完整查驗。
+`manifests` 會列出四份清單，以及各自已填寫並找到的檔案。`manifest_sha256` 是盤點當下讀到的清單指紋。盤點會重算特徵、事件與分數清單各自指向的核准檔指紋，並與申報值比對。收到主核准清單時，也會確認三份證據引用同一版。其他證據檔的內容指紋、日結與排名由上面的 `--date` 指令完整查驗。
 
 若分數清單有填 `input_manifest_sha256`，`input_manifest_binding` 也會比對盤點收到的特徵及事件清單指紋。兩份一致時顯示 `matched`，缺件時列出 `missing_manifests`，已收到的清單若版本不符會直接回報 `mismatch`。正式對帳仍會逐筆驗證這兩份清單的內容。
 
