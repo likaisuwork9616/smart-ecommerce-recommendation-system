@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-from hashlib import sha256
 from itertools import zip_longest
 import json
 from pathlib import Path
@@ -11,7 +10,7 @@ from api import rebuilt_index
 from scripts.rebuild_browse_acceptance_inputs import load, training_evidence
 from scripts.score_recommendation_acceptance import (
     FREEZE, ROOT, SCHEMA as PAIRED_SCHEMA, SESSION_GAP_MS, natural, packet_rows, packet_scope, paired_query,
-    parse_packet_json, read_catalog, require, roster_counts, roster_query, score, window_ms,
+    read_catalog, read_packet_manifest, require, roster_counts, roster_query, score, window_ms,
 )
 from scripts.verify_rebuilt_browse_august import load_rankers
 
@@ -81,9 +80,8 @@ def ranked_rows(roster, histories, rankers, window, locked):
         yield paired_query(query, ranked, rankers.first_seen, "browse")
 
 
-def read_roster_manifest(manifest_path, policy, approval_ref):
-    raw = manifest_path.read_bytes()
-    manifest = parse_packet_json(raw, "browse roster manifest")
+def read_roster_manifest(manifest_path, policy, approval_ref, expected_manifest_sha256):
+    manifest, digest = read_packet_manifest(manifest_path, "browse roster manifest", expected_manifest_sha256)
     require(isinstance(manifest, dict) and manifest.get("schema") == SCHEMA, "Unknown browse roster schema")
     require(manifest.get("scenario") == "browse", "This entry point accepts browse rosters")
     window = packet_scope({**manifest, "schema": PAIRED_SCHEMA}, policy, approval_ref)
@@ -91,7 +89,7 @@ def read_roster_manifest(manifest_path, policy, approval_ref):
         for field in ("item_mapping_ref", "history_export_ref", "first_view_export_ref"):
             value = manifest.get(field)
             require(isinstance(value, str) and value.strip(), f"Retained roster requires its {field}")
-    return manifest, window, sha256(raw).hexdigest()
+    return manifest, window, digest
 
 
 def read_catalog_extension(manifest_path, descriptor, policy, window_end, locked_end):
@@ -101,9 +99,9 @@ def read_catalog_extension(manifest_path, descriptor, policy, window_end, locked
     return catalog_extension
 
 
-def check_roster(manifest_path, policy, *, approval_ref=None):
+def check_roster(manifest_path, policy, *, approval_ref=None, expected_manifest_sha256=None):
     manifest_path = manifest_path.resolve()
-    manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref)
+    manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref, expected_manifest_sha256)
     locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])
     extension = read_catalog_extension(manifest_path, manifest["catalog_extension"], policy, window[1], locked[1])
     with (packet_rows(manifest_path, manifest["roster"]) as roster,
@@ -121,9 +119,9 @@ def check_roster(manifest_path, policy, *, approval_ref=None):
             "catalog_extension_items": len(extension), **counts}
 
 
-def evaluate_roster(manifest_path, policy, *, approval_ref=None, load_training=frozen_rankers):
+def evaluate_roster(manifest_path, policy, *, approval_ref=None, expected_manifest_sha256=None, load_training=frozen_rankers):
     manifest_path = manifest_path.resolve()
-    manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref)
+    manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref, expected_manifest_sha256)
     locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])
     catalog_extension = read_catalog_extension(manifest_path, manifest["catalog_extension"], policy, window[1], locked[1])
     rankers, training = load_training(catalog_extension)
@@ -145,13 +143,16 @@ def main():
     action.add_argument("--manifest", type=Path, help="Approved or synthetic roster manifest")
     action.add_argument("--check-roster", type=Path, metavar="MANIFEST", help="Validate the roster before loading training")
     parser.add_argument("--approval-ref", help="Recorded scoped approval for the independent roster")
+    parser.add_argument("--expect-manifest-sha256", help="Match the manifest fingerprint recorded at roster preflight")
     args = parser.parse_args()
     try:
         policy = json.loads(FREEZE.read_bytes())
         if args.check_roster:
-            result = check_roster(args.check_roster, policy, approval_ref=args.approval_ref)
+            result = check_roster(args.check_roster, policy, approval_ref=args.approval_ref,
+                                  expected_manifest_sha256=args.expect_manifest_sha256)
         else:
-            result = evaluate_roster(args.manifest, policy, approval_ref=args.approval_ref)
+            result = evaluate_roster(args.manifest, policy, approval_ref=args.approval_ref,
+                                     expected_manifest_sha256=args.expect_manifest_sha256)
     except (ValueError, KeyError, TypeError, OSError) as error:
         parser.exit(2, f"Scoring refused: {error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

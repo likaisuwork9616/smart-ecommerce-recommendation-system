@@ -75,6 +75,21 @@ class TestBrowseRosterEvaluation(unittest.TestCase):
         self.assertEqual(result["catalog_extension_items"], 1)
         self.assertNotIn("arms", result)
 
+    def test_scoring_cli_refuses_a_different_manifest_from_browse_preflight(self):
+        self.write()
+        digest = check_roster(self.path, self.policy)["manifest_sha256"]
+        report = evaluate_roster(self.path, self.policy, expected_manifest_sha256=digest, load_training=self.loader)
+        self.assertEqual(report["manifest_sha256"], digest)
+        self.catalog.append([92, self.when])
+        self.write()
+        process = subprocess.run(
+            [sys.executable, "-B", "-m", "scripts.score_recommendation_browse_roster",
+             "--manifest", str(self.path), "--expect-manifest-sha256", digest],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(process.returncode, 2, process.stderr)
+        self.assertIn("Manifest SHA-256 differs", process.stderr)
+
     def test_preflight_rejects_history_alignment_first_views_and_changed_bytes(self):
         with patch("scripts.score_recommendation_browse_roster.load", side_effect=AssertionError("Loaded training")):
             self.historical[0]["key"][0] = 2

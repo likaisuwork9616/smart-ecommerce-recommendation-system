@@ -8,6 +8,7 @@ from hashlib import sha256
 from itertools import zip_longest
 import json
 from pathlib import Path
+import re
 
 import numpy as np
 
@@ -185,6 +186,16 @@ def parse_packet_json(raw, label):
         raise ValueError(f"Invalid JSON in {label}: {error}") from None
 
 
+def read_packet_manifest(path, label, expected_digest=None):
+    raw = path.read_bytes()
+    digest = sha256(raw).hexdigest()
+    if expected_digest is not None:
+        require(isinstance(expected_digest, str) and re.fullmatch(r"[0-9A-Fa-f]{64}", expected_digest),
+                "Expected manifest SHA-256 must contain exactly 64 hex digits")
+        require(digest == expected_digest.lower(), "Manifest SHA-256 differs from the approved fingerprint")
+    return parse_packet_json(raw, label), digest
+
+
 @contextmanager
 def packet_rows(manifest_path, descriptor):
     require(isinstance(descriptor, dict), "Invalid packet file descriptor")
@@ -278,10 +289,9 @@ def paired_rows(roster, rankings, catalog, scenario, window, locked):
         yield paired_query(query, ranked, catalog, scenario)
 
 
-def evaluate_packet(manifest_path, policy, *, approval_ref=None):
+def evaluate_packet(manifest_path, policy, *, approval_ref=None, expected_manifest_sha256=None):
     manifest_path = manifest_path.resolve()
-    manifest_bytes = manifest_path.read_bytes()
-    manifest = parse_packet_json(manifest_bytes, "packet manifest")
+    manifest, digest = read_packet_manifest(manifest_path, "packet manifest", expected_manifest_sha256)
     window = packet_scope(manifest, policy, approval_ref)
     scenario = manifest["scenario"]
     locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])
@@ -295,7 +305,7 @@ def evaluate_packet(manifest_path, policy, *, approval_ref=None):
         result = score(rows, scenario, policy, (manifest["coverage_queries"], manifest["scorable_queries"]))
     return {
         "schema": SCHEMA, "role": manifest["role"], "scenario": scenario,
-        "window_utc_ms": window, "manifest_sha256": sha256(manifest_bytes).hexdigest(),
+        "window_utc_ms": window, "manifest_sha256": digest,
         "frozen_training_commit": policy["frozen_git_commit"],
         "reserved_test": "locked", **result,
         "adoption_gates_met": result["all_gates_pass"] if manifest["role"] == "retained" else None,
@@ -306,9 +316,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--approval-ref", help="Recorded scoped approval for a retained packet")
+    parser.add_argument("--expect-manifest-sha256", help="Verify the exact approved manifest bytes before scoring")
     args = parser.parse_args()
     try:
-        result = evaluate_packet(args.manifest, json.loads(FREEZE.read_bytes()), approval_ref=args.approval_ref)
+        result = evaluate_packet(args.manifest, json.loads(FREEZE.read_bytes()), approval_ref=args.approval_ref,
+                                 expected_manifest_sha256=args.expect_manifest_sha256)
     except (ValueError, KeyError, TypeError, OSError) as error:
         parser.exit(2, f"Scoring refused: {error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

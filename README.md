@@ -1188,6 +1188,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 推薦名冊的預檢與計分會拒絕重複 JSON 欄位及 `NaN` 等非法值。合成案例的名冊雖與申報指紋相符，因第一列目標欄位重複或有非法數字，工具仍會指出檔案及列號。70 項推薦相關測試通過。[名冊檔案格式](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#paired-scorer)
 
+推薦計分可帶入預檢輸出的 `manifest_sha256`。瀏覽、加購與購買各用合成資料驗過同版可計分、換版會在載入訓練索引前退回。既有成對榜單也可核對核准時保存的清單指紋。91 項推薦和交付回歸通過。[從名冊預檢到計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-roster-scorer)
+
 使用本機重建的凍結訓練索引，把三份合成名冊從預檢走到計分。瀏覽 2 筆查詢皆可評分，加購與購買各 3 筆且各有 2 筆可評分。三份完整計分摘要均與上午的程式版本 `42f4a42` 相符。正式計分仍為 0 筆，九月保留期維持封存。[預檢與計分操作](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
 
 每日交接可用 `--date YYYY-MM-DD` 指定預期的業務日。日期不同便停止名冊檢查，成功對帳的摘要會附上業務日、時區、UTC 日界與名冊清單的 SHA-256。本輪 92 項每日提醒相關測試全數通過，含交接完整但日期錯誤的案例。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-check)

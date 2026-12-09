@@ -148,9 +148,10 @@ if ($LASTEXITCODE -ne 0) { throw '八月成對計分核對失敗' }
 ```powershell
 $packet = Read-Host '輸入已核准名冊的 manifest.json 路徑'
 $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
+$digest = Read-Host '輸入核准時保存的清單 SHA-256'
 $formal = '.runtime/verification/default-retained-' + [guid]::NewGuid().ToString('N')
 New-Item -ItemType Directory -Path $formal -ErrorAction Stop | Out-Null
-& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_acceptance --manifest $packet --approval-ref $approvalRef |
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_acceptance --manifest $packet --approval-ref $approvalRef --expect-manifest-sha256 $digest |
     Set-Content -Encoding utf8NoBOM "$formal/result.json"
 if ($LASTEXITCODE -ne 0) { throw '正式名冊計分失敗' }
 ```
@@ -166,13 +167,16 @@ if ($LASTEXITCODE -ne 0) { throw '正式名冊計分失敗' }
 ```powershell
 $packet = Read-Host '輸入已核准的加購或購買 manifest.json 路徑'
 $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
-& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --check-roster $packet --approval-ref $approvalRef
+$preflight = & .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --check-roster $packet --approval-ref $approvalRef
 if ($LASTEXITCODE -ne 0) { throw '名冊預檢失敗' }
+$digest = ($preflight | ConvertFrom-Json).manifest_sha256
 & .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --check-training
-& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --manifest $packet --approval-ref $approvalRef
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_basket_roster --manifest $packet --approval-ref $approvalRef --expect-manifest-sha256 $digest
 ```
 
 `--check-roster` 先查授權參照、UTC 窗、查詢鍵、目標、筆數與名冊 SHA-256。回傳 `roster_checked` 時可核對覆蓋與可評分筆數。訓練索引、商品資格及成對榜單由後續計分核對。
+
+將預檢的 `manifest_sha256` 交給 `--expect-manifest-sha256`，可在載入索引前確認計分使用同一份清單。名冊重新匯出時，即使筆數相同，也要用更新後的清單重新預檢。既有成對榜單入口可用同一參數核對核准時保存的指紋。
 
 收到新來源後，仍應查核名冊完整性、來源交易分組、授權範圍及商品對照。入口保留相同的封存日期檢查，正式名冊尚未送入。瀏覽可走[瀏覽名冊產榜入口](#browse-roster-scorer)。
 
@@ -217,9 +221,10 @@ if ($LASTEXITCODE -ne 0) { throw '名冊預檢失敗' }
 ```powershell
 $packet = Read-Host '輸入已核准的瀏覽 manifest.json 路徑'
 $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
-& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --check-roster $packet --approval-ref $approvalRef
+$preflight = & .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --check-roster $packet --approval-ref $approvalRef
 if ($LASTEXITCODE -ne 0) { throw '名冊預檢失敗' }
-& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --manifest $packet --approval-ref $approvalRef
+$digest = ($preflight | ConvertFrom-Json).manifest_sha256
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --manifest $packet --approval-ref $approvalRef --expect-manifest-sha256 $digest
 ```
 
 瀏覽的 `--check-roster` 也會查三個檔案的 SHA-256、名冊與歷史檔的逐列對應、session 內的時間次序和補入商品的首次瀏覽時間。預檢成功後回傳查詢及補入商品筆數。既有商品的首次瀏覽證據與兩榜仍由計分入口核對。

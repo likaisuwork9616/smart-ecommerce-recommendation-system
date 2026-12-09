@@ -64,6 +64,18 @@ class ScoreAcceptanceTest(unittest.TestCase):
         self.assertFalse(report["gates"]["hit_at_1"])
         self.assertIsNone(report["adoption_gates_met"])
 
+    def test_paired_manifest_can_be_bound_before_any_payload_access(self):
+        self.packet()
+        digest = sha256(self.path.read_bytes()).hexdigest()
+        self.assertEqual(evaluate_packet(self.path, self.policy, expected_manifest_sha256=digest.upper())[
+            "manifest_sha256"], digest)
+        with self.assertRaisesRegex(ValueError, "exactly 64 hex digits"):
+            evaluate_packet(self.path, self.policy, expected_manifest_sha256="invalid")
+        self.path.write_bytes(self.path.read_bytes() + b"\n")
+        (self.path.parent / "catalog.jsonl").unlink()
+        with self.assertRaisesRegex(ValueError, "Manifest SHA-256 differs"):
+            evaluate_packet(self.path, self.policy, expected_manifest_sha256=digest)
+
     def test_gate_pass_stays_synthetic(self):
         self.ranks[1]["baseline"] = []
         self.target_rows[-1]["targets"] = [1]

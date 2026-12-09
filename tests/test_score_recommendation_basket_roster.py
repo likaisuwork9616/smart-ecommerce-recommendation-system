@@ -108,6 +108,23 @@ class TestBasketRosterEvaluation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate query key"):
                 check_roster(self.path, self.policy)
 
+    def test_preflight_fingerprint_blocks_a_reexported_cart_or_purchase_manifest(self):
+        for scenario in ("cart", "purchase"):
+            with self.subTest(scenario=scenario):
+                self.roster[0]["targets"] = [2 if scenario == "cart" else 4]
+                self.manifest["scenario"] = scenario
+                self.write()
+                digest = check_roster(self.path, self.policy)["manifest_sha256"]
+                report = evaluate_roster(self.path, self.policy, expected_manifest_sha256=digest,
+                                         load_training=lambda: self.training)
+                self.assertEqual(report["manifest_sha256"], digest)
+                self.roster[0]["targets"] = [5]
+                self.write()
+                with patch("scripts.score_recommendation_basket_roster.rebuilt_index.load") as index_load:
+                    with self.assertRaisesRegex(ValueError, "Manifest SHA-256 differs"):
+                        evaluate_roster(self.path, self.policy, expected_manifest_sha256=digest)
+                    index_load.assert_not_called()
+
     def test_seed_is_removed_from_popularity_even_when_related_list_is_empty(self):
         record = rank_query(self.training.model, "purchase", {"key": [9, 20, 1]})
         self.assertEqual(record["candidate"], record["baseline"])

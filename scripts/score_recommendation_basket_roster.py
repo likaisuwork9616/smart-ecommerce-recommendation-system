@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from hashlib import sha256
 from itertools import tee
 import json
 from pathlib import Path
@@ -14,7 +13,7 @@ from scripts.basket_demo_model import BasketDemoModel, CART_REPORT, PURCHASE_REP
 from scripts.evaluate_cart_recommendations import ROOT, WINDOWS, activity_rows, build_model
 from scripts.evaluate_purchase_baskets import build_baskets, build_lists
 from scripts.score_recommendation_acceptance import (
-    FREEZE, SCHEMA as PAIRED_SCHEMA, natural, packet_rows, packet_scope, paired_rows, parse_packet_json, require,
+    FREEZE, SCHEMA as PAIRED_SCHEMA, natural, packet_rows, packet_scope, paired_rows, read_packet_manifest, require,
     roster_counts, roster_query, score, window_ms,
 )
 
@@ -79,9 +78,8 @@ def score_roster_rows(records, training, scenario, policy, window, expected_coun
     return score(rows, scenario, policy, expected_counts)
 
 
-def read_roster_manifest(manifest_path, policy, approval_ref):
-    raw = manifest_path.read_bytes()
-    manifest = parse_packet_json(raw, "basket roster manifest")
+def read_roster_manifest(manifest_path, policy, approval_ref, expected_manifest_sha256):
+    manifest, digest = read_packet_manifest(manifest_path, "basket roster manifest", expected_manifest_sha256)
     require(isinstance(manifest, dict) and manifest.get("schema") == SCHEMA, "Unknown basket roster schema")
     scenario = manifest.get("scenario")
     require(scenario in EVENTS, "This entry point accepts cart or purchase rosters")
@@ -89,12 +87,12 @@ def read_roster_manifest(manifest_path, policy, approval_ref):
     if manifest["role"] == "retained":
         mapping = manifest.get("item_mapping_ref")
         require(isinstance(mapping, str) and mapping.strip(), "Retained roster requires its item identity mapping reference")
-    return manifest, window, sha256(raw).hexdigest()
+    return manifest, window, digest
 
 
-def check_roster(manifest_path, policy, *, approval_ref=None):
+def check_roster(manifest_path, policy, *, approval_ref=None, expected_manifest_sha256=None):
     manifest_path = manifest_path.resolve()
-    manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref)
+    manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref, expected_manifest_sha256)
     scenario = manifest["scenario"]
     locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])
     with packet_rows(manifest_path, manifest["roster"]) as records:
@@ -104,9 +102,9 @@ def check_roster(manifest_path, policy, *, approval_ref=None):
             "window_utc_ms": window, "manifest_sha256": digest, "reserved_test": "locked", **counts}
 
 
-def evaluate_roster(manifest_path, policy, *, approval_ref=None, load_training=frozen_training):
+def evaluate_roster(manifest_path, policy, *, approval_ref=None, expected_manifest_sha256=None, load_training=frozen_training):
     manifest_path = manifest_path.resolve()
-    manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref)
+    manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref, expected_manifest_sha256)
     scenario = manifest["scenario"]
     training = load_training()
     require(tuple(training.evidence["training_window_ms"]) == window_ms(
@@ -129,16 +127,21 @@ def main():
     action.add_argument("--check-roster", type=Path, metavar="MANIFEST", help="Validate the roster before loading training")
     action.add_argument("--check-training", action="store_true", help="Reverify only the frozen basket training")
     parser.add_argument("--approval-ref", help="Recorded scoped approval for the independent roster")
+    parser.add_argument("--expect-manifest-sha256", help="Match the manifest fingerprint recorded at roster preflight")
     args = parser.parse_args()
+    if args.check_training and args.expect_manifest_sha256 is not None:
+        parser.error("--expect-manifest-sha256 requires a roster manifest")
     try:
         if args.check_training:
             result = frozen_training().evidence
         else:
             policy = json.loads(FREEZE.read_bytes())
             if args.check_roster:
-                result = check_roster(args.check_roster, policy, approval_ref=args.approval_ref)
+                result = check_roster(args.check_roster, policy, approval_ref=args.approval_ref,
+                                      expected_manifest_sha256=args.expect_manifest_sha256)
             else:
-                result = evaluate_roster(args.manifest, policy, approval_ref=args.approval_ref)
+                result = evaluate_roster(args.manifest, policy, approval_ref=args.approval_ref,
+                                         expected_manifest_sha256=args.expect_manifest_sha256)
     except (ValueError, KeyError, TypeError, OSError) as error:
         parser.exit(2, f"Scoring refused: {error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))
