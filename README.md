@@ -1557,6 +1557,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 GitHub Linux 也完成從 Retailrocket 原始 ZIP 重建及在沒有原始 ZIP 的複本還原備份。兩份複本的瀏覽訓練摘要與加購、購買訓練摘要皆逐位元組相同，37,254 張購物榜通過訓練指紋核對。兩份雙服務摘要彼此相同，各自的 52 筆 HTTP 回應都符合 Windows 公開基準。[Linux 完整重建紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48451344620) · [Windows 回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
+新版 Linux 重建流程在兩份複本上都執行 `check_recommendation_handoff --check-training`，再逐位元組比較整份訓練摘要。每份摘要會直接留在 GitHub 執行紀錄，方便查看是哪組訓練缺件或指紋不符。[Linux 完整重建工作流](.github/workflows/linux-retailrocket-rebuild.yml)
+
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 12 月 9 日在全新 Windows 複本 `4be627b` 以相同原始 ZIP 重建，安裝與建置共約 41 分 43 秒。另開沒有原始 ZIP 的複本，還原 2 個索引檔與 12 個回放檔。重建和還原各查驗 52 筆 HTTP JSON 回應，兩份完整摘要相同，均符合已公布的 Windows／Linux 比對基準。[回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)

@@ -48,21 +48,18 @@ jobs:
           test ! -e data/raw/retailrocket/ecommerce-dataset-v2.zip
       - name: 核對重建與還原後的三種推薦訓練
         run: |
-          for mode in browse basket; do
-            module="scripts.score_recommendation_${mode}_roster"
-            rebuilt="$RUNNER_TEMP/rebuilt-${mode}-training.json"
-            restored="$RUNNER_TEMP/restored-${mode}-training.json"
-            (
-              cd "$GITHUB_WORKSPACE"
-              ./.venv/bin/python -B -m "$module" --check-training
-            ) > "$rebuilt"
-            (
-              cd "$RUNNER_TEMP/retailrocket-restored"
-              ./.venv/bin/python -B -m "$module" --check-training
-            ) > "$restored"
-            cmp "$rebuilt" "$restored"
-            cat "$restored"
-          done
+          set -o pipefail
+          rebuilt="$RUNNER_TEMP/rebuilt-training.json"
+          restored="$RUNNER_TEMP/restored-training.json"
+          (
+            cd "$GITHUB_WORKSPACE"
+            ./.venv/bin/python -B -m scripts.check_recommendation_handoff --check-training
+          ) | tee "$rebuilt"
+          (
+            cd "$RUNNER_TEMP/retailrocket-restored"
+            ./.venv/bin/python -B -m scripts.check_recommendation_handoff --check-training
+          ) | tee "$restored"
+          cmp "$rebuilt" "$restored"
       - name: 核對 Windows 比對紀錄使用的來源版本
         run: |
           ./.venv/bin/python -B - <<'PY'
