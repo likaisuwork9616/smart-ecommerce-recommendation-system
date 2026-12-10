@@ -159,6 +159,29 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(files["outcome_manifest"]["status"], "mismatch")
         self.assertEqual(files["score_delivery"]["status"], "present")
 
+    def test_inventory_can_hash_received_payloads_while_other_evidence_is_missing(self):
+        self.write_outcomes()
+        notification = self.write_notifications([self.notification(0)], outcomes=self.path)
+        with (self.folder / "notifications.jsonl").open("ab") as stream:
+            stream.write(b"changed receipt bytes")
+        self.path.unlink()
+
+        baseline = inventory_handoff(self.folder, with_evidence=True)
+        self.assertEqual(baseline["status"], "pending_data")
+        self.assertEqual(baseline["manifests"][notification.name]["files"]["successful_notifications"],
+                         {"status": "present"})
+        args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder),
+                "--inventory", "--with-evidence", "--verify-payloads"]
+        run = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        result = json.loads(run.stdout)
+        revision = result["manifests"][notification.name]["files"]
+        self.assertEqual(revision["successful_notifications"]["status"], "mismatch")
+        self.assertIn("SHA-256 mismatch", revision["successful_notifications"]["reason"])
+        self.assertEqual(revision["outcome_manifest"]["status"], "pending_data")
+        self.assertEqual(revision["score_delivery"], {"status": "present", "sha256_verified": True})
+        self.assertGreater(result["file_references_verified_sha256"], 0)
+
     def test_known_and_unknown_orders_keep_the_same_fixed_capacity(self):
         for index in (0, 2):
             self.rows[index]["delayed"] = 1

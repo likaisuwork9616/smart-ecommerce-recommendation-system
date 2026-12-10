@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from datetime import date, datetime
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from itertools import pairwise
 import json
 from pathlib import Path
@@ -75,7 +75,19 @@ def require_regular_file(path, label):
         raise HandoffError(f"Expected a regular file for {label}")
 
 
-def inventory_file(folder, files, label, suffix, revision_digests):
+def verify_payload_digest(path, label, expected):
+    try:
+        with path.open("rb") as stream:
+            observed = file_digest(stream, "sha256").hexdigest()
+    except FileNotFoundError:
+        raise PendingData(f"Missing file for {label}") from None
+    except OSError:
+        raise HandoffError(f"Cannot read file for {label}") from None
+    if observed != expected:
+        raise HandoffError(f"SHA-256 mismatch in {label}")
+
+
+def inventory_file(folder, files, label, suffix, revision_digests, *, verify_payloads):
     path, digest = file_descriptor(folder, field(files, label, "files", dict), label, suffix)
 
     def check():
@@ -84,8 +96,9 @@ def inventory_file(folder, files, label, suffix, revision_digests):
             expected = revision_digests.get(label)
             if expected is not None and digest != expected:
                 raise HandoffError(f"Evidence refers to a different {REFERENCED_REVISIONS[label]} revision")
-            read_bytes(path, label, digest)
-        return {"status": "present"}
+        if verify_payloads or label in REFERENCED_REVISIONS:
+            verify_payload_digest(path, label, digest)
+        return {"status": "present", **({"sha256_verified": True} if verify_payloads else {})}
 
     return {"path": path, **outcome(check)}
 
@@ -110,7 +123,7 @@ def inventory_score_binding(manifest, observed_inputs):
 
 
 def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, revision_digests=None,
-                       score_inputs=None, optional_files=None):
+                       score_inputs=None, optional_files=None, verify_payloads=False):
     path = resolve_manifest(folder, name)
     require_regular_file(path, name)
     raw = read_bytes(path, name)
@@ -121,7 +134,8 @@ def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, 
     declared_types = {**file_types, **{label: suffix for label, suffix in (optional_files or {}).items()
                                      if label in files}}
     results = {
-        label: outcome(lambda: inventory_file(folder, files, label, suffix, revision_digests or {}))
+        label: outcome(lambda: inventory_file(folder, files, label, suffix, revision_digests or {},
+                                              verify_payloads=verify_payloads))
         for label, suffix in declared_types.items()
     }
     checks = {}
@@ -142,7 +156,7 @@ def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, 
             "manifest_sha256": sha256(raw).hexdigest(), **checks}
 
 
-def inventory_handoff(folder, *, expected_date=None, with_evidence=False):
+def inventory_handoff(folder, *, expected_date=None, with_evidence=False, verify_payloads=False):
     try:
         folder = folder.resolve()
     except (OSError, RuntimeError):
@@ -150,7 +164,8 @@ def inventory_handoff(folder, *, expected_date=None, with_evidence=False):
     manifests = {
         APPROVAL_MANIFEST: outcome(lambda: inventory_manifest(folder, APPROVAL_MANIFEST,
                                                                APPROVAL_SCHEMA, APPROVAL_FILES,
-                                                               expected_date=expected_date)),
+                                                               expected_date=expected_date,
+                                                               verify_payloads=verify_payloads)),
     }
     revisions = {"approval_manifest": manifests[APPROVAL_MANIFEST].get("manifest_sha256")}
     for label, (name, module, _) in CHECKS.items():
@@ -160,7 +175,8 @@ def inventory_handoff(folder, *, expected_date=None, with_evidence=False):
             score_inputs = {key: report["manifest_sha256"] for key, report in inputs.items()
                             if "manifest_sha256" in report}
         manifests[name] = outcome(lambda: inventory_manifest(folder, name, module.SCHEMA, module.FILES,
-                                                             revision_digests=revisions, score_inputs=score_inputs))
+                                                             revision_digests=revisions, score_inputs=score_inputs,
+                                                             verify_payloads=verify_payloads))
     if with_evidence:
         # The receipt validators also use the calendar helpers in this module.
         from scripts import check_daily_notifications, evaluate_daily_handoff_outcomes
@@ -169,14 +185,20 @@ def inventory_handoff(folder, *, expected_date=None, with_evidence=False):
         revisions["score_delivery"] = score.get("manifest_sha256")
         manifests[OUTCOME_MANIFEST] = outcome(lambda: inventory_manifest(
             folder, OUTCOME_MANIFEST, evaluate_daily_handoff_outcomes.SCHEMA, evaluate_daily_handoff_outcomes.FILES,
-            revision_digests=revisions,
+            revision_digests=revisions, verify_payloads=verify_payloads,
         ))
         revisions["outcome_manifest"] = manifests[OUTCOME_MANIFEST].get("manifest_sha256")
         manifests[NOTIFICATION_MANIFEST] = outcome(lambda: inventory_manifest(
             folder, NOTIFICATION_MANIFEST, check_daily_notifications.SCHEMA, check_daily_notifications.FILES,
-            revision_digests=revisions, optional_files={"outcome_manifest": ".json"},
+            revision_digests=revisions, optional_files={"outcome_manifest": ".json"}, verify_payloads=verify_payloads,
         ))
-    return {"status": combined_status(manifests, "inventory_complete"), "manifests": manifests}
+    report = {"status": combined_status(manifests, "inventory_complete"), "manifests": manifests}
+    if verify_payloads:
+        report["file_references_verified_sha256"] = sum(
+            file.get("sha256_verified", False)
+            for manifest in manifests.values() for file in manifest.get("files", {}).values()
+        )
+    return report
 
 
 def inspect_handoff(folder, expected_date):
@@ -330,16 +352,23 @@ def calendar_scope_status(approvals):
     return "complete"
 
 
-def check_calendar(path, *, inventory=False, with_evidence=False):
-    return check_handoff_days(calendar_folders(path), inventory=inventory, with_evidence=with_evidence)
+def check_calendar(path, *, inventory=False, with_evidence=False, verify_payloads=False):
+    return check_handoff_days(calendar_folders(path), inventory=inventory, with_evidence=with_evidence,
+                              verify_payloads=verify_payloads)
 
 
-def check_handoff_days(folders, *, inventory=False, with_evidence=False):
+def check_handoff_days(folders, *, inventory=False, with_evidence=False, verify_payloads=False):
     if inventory:
-        days = {day.isoformat(): inventory_handoff(folder, expected_date=day, with_evidence=with_evidence)
+        days = {day.isoformat(): inventory_handoff(folder, expected_date=day, with_evidence=with_evidence,
+                                                 verify_payloads=verify_payloads)
                 for day, folder in sorted(folders.items())}
-        return {"status": combined_status(days, "inventory_complete"), "days": days,
-                "days_with_all_files": sum(report["status"] == "inventory_complete" for report in days.values())}
+        report = {"status": combined_status(days, "inventory_complete"), "days": days,
+                  "days_with_all_files": sum(day["status"] == "inventory_complete" for day in days.values())}
+        if verify_payloads:
+            report["file_references_verified_sha256"] = sum(
+                day.get("file_references_verified_sha256", 0) for day in days.values()
+            )
+        return report
 
     days = {}
     order_days = Counter()
@@ -378,17 +407,23 @@ def main():
     parser.add_argument("--inventory", action="store_true", help="List every missing manifest and referenced file")
     parser.add_argument("--with-evidence", action="store_true",
                         help="Include mature outcomes and notification receipts in the inventory")
+    parser.add_argument("--verify-payloads", action="store_true",
+                        help="Check the SHA-256 of referenced files during inventory")
     args = parser.parse_args()
     if args.calendar and args.date is not None:
         parser.error('--calendar supplies its own dates')
     if args.with_evidence and not args.inventory:
         parser.error("--with-evidence requires --inventory")
+    if args.verify_payloads and not args.inventory:
+        parser.error("--verify-payloads requires --inventory")
     try:
         if args.calendar:
             report = outcome(lambda: check_calendar(args.calendar, inventory=args.inventory,
-                                                     with_evidence=args.with_evidence))
+                                                     with_evidence=args.with_evidence,
+                                                     verify_payloads=args.verify_payloads))
         elif args.inventory:
-            report = inventory_handoff(args.directory, expected_date=args.date, with_evidence=args.with_evidence)
+            report = inventory_handoff(args.directory, expected_date=args.date, with_evidence=args.with_evidence,
+                                       verify_payloads=args.verify_payloads)
         else:
             report = check_handoff(args.directory, expected_date=args.date)
     except (OSError, RuntimeError):
