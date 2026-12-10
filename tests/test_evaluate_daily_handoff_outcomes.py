@@ -460,6 +460,24 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "known_late_orders": 0, "confirmed_recall": None, "recall_if_unknown_handoffs_were_early": None,
         })
 
+    def test_notification_outcomes_compare_readiness_to_all_and_selected_late_orders(self):
+        self.write_day(30)
+        self.write_score_clock()
+        times = ("04:12:29Z", "04:12:30Z", "04:20:00Z", None, "04:12:00Z")
+        for row, handoff in zip(self.rows[:5], times, strict=True):
+            row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{handoff}" if handoff else None)
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([], outcomes=self.path)
+        readiness = check_notifications(path)["notification_outcomes"]["readiness_vs_handoff"]
+        self.assertEqual(readiness["all_known_late_orders"], {
+            "ready_before_handoff": 1, "ready_at_or_after_handoff": 3, "missing_ready_clock": 0,
+            "missing_handoff_clock": 1, "missing_both_clocks": 0,
+        })
+        self.assertEqual(readiness["selected_known_late_orders"], {
+            "ready_before_handoff": 1, "ready_at_or_after_handoff": 2, "missing_ready_clock": 0,
+            "missing_handoff_clock": 0, "missing_both_clocks": 0,
+        })
+
     def test_carrier_handoff_clocks_require_a_source_and_a_valid_time(self):
         self.rows[0]["carrier_handoff_at"] = "2026-03-09T04:30:00Z"
         with self.assertRaisesRegex(PendingData, "carrier_handoff_source_ref"):
@@ -645,6 +663,25 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(carrier["known_late_receipts"]["handoff_unknown"], 1)
         self.assertEqual(carrier["known_late_before_handoff_recall"], {
             "known_late_orders": 5, "confirmed_recall": 1 / 5, "recall_if_unknown_handoffs_were_early": 2 / 5,
+        })
+
+    def test_notification_calendar_does_not_use_roster_freeze_as_score_readiness(self):
+        calendar = self.write_two_day_calendar(
+            with_notifications=True, handoff_times=("2026-03-09T04:20:00Z", "2026-03-10T04:32:00Z"),
+        )
+        self.rows[0]["delayed"] = 1
+        self.write_outcomes(handoffs=True)
+        self.write_notifications([self.notification(0, sent_at="2026-03-10T04:30:00Z")],
+                                 observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
+        report = check_notification_calendar(calendar)
+        readiness = report["totals"]["notification_outcomes"]["readiness_vs_handoff"]
+        self.assertEqual(readiness["all_known_late_orders"], {
+            "ready_before_handoff": 1, "ready_at_or_after_handoff": 0, "missing_ready_clock": 1,
+            "missing_handoff_clock": 0, "missing_both_clocks": 3,
+        })
+        self.assertEqual(readiness["selected_known_late_orders"], {
+            "ready_before_handoff": 1, "ready_at_or_after_handoff": 0, "missing_ready_clock": 1,
+            "missing_handoff_clock": 0, "missing_both_clocks": 0,
         })
 
     def test_notification_calendar_keeps_daily_results_for_different_policies_or_missing_receipts(self):

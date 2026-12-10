@@ -67,15 +67,28 @@ def recall_before_handoff(known_late_orders, successful_late_receipts):
     }
 
 
-def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through):
+def readiness_before_handoff(orders, ready, handoffs):
+    observed = [handoffs[order] for order in orders if order in handoffs]
+    missing_handoff = len(orders) - len(observed)
+    if ready is None:
+        return {"ready_before_handoff": 0, "ready_at_or_after_handoff": 0,
+                "missing_ready_clock": len(observed), "missing_handoff_clock": 0,
+                "missing_both_clocks": missing_handoff}
+    before = sum(ready < handoff for handoff in observed)
+    return {"ready_before_handoff": before, "ready_at_or_after_handoff": len(observed) - before,
+            "missing_ready_clock": 0, "missing_handoff_clock": missing_handoff, "missing_both_clocks": 0}
+
+
+def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through, *, ready):
     path, digest = file_descriptor(folder, descriptor, "outcome_manifest", ".json")
     outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
     if outcomes.cutoff < observed_through:
         raise HandoffError("Outcome evaluation cutoff precedes the notification observation end")
     handoffs, handoff_leads = {"status": "not_declared"}, None
+    carrier_times = outcomes.carrier_handoffs or {}
     if outcomes.carrier_handoffs is not None:
-        leads = {order: (outcomes.carrier_handoffs[order] - receipt.sent_at).total_seconds()
-                 for order, receipt in sent.items() if order in outcomes.carrier_handoffs}
+        leads = {order: (carrier_times[order] - receipt.sent_at).total_seconds()
+                 for order, receipt in sent.items() if order in carrier_times}
         handoff_leads = {"all_successful_receipts": list(leads.values()),
                          "known_late_receipts": [seconds for order, seconds in leads.items() if order in outcomes.late]}
         handoffs = {"status": "handoff_clocks_checked",
@@ -90,6 +103,10 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         "planned": selection_metrics(selected, outcomes.late, outcomes.on_time),
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time),
         "carrier_handoff": handoffs,
+        "readiness_vs_handoff": {
+            "all_known_late_orders": readiness_before_handoff(outcomes.late, ready, carrier_times),
+            "selected_known_late_orders": readiness_before_handoff(selected & outcomes.late, ready, carrier_times),
+        },
     }
     return summary, outcomes.label_rule_ref, handoff_leads
 
@@ -139,7 +156,7 @@ def verify_notifications(manifest_path, *, expected_date=None):
     if "outcome_manifest" in files:
         descriptor = field(files, "outcome_manifest", "files", dict)
         outcomes, label_rule_ref, handoff_leads = match_outcomes(
-            manifest_path.parent, descriptor, verified, selected, sent, observed_through,
+            manifest_path.parent, descriptor, verified, selected, sent, observed_through, ready=ready,
         )
     model = next(row for row in verified.summary["runs"] if (row["version"], row["seed"]) == run)
     summary = {
@@ -251,12 +268,17 @@ def summarize_notification_outcomes(days, label_rules, lead_days):
     if len({day["model_identity_sha256"] for day in days}) > 1:
         return {"status": "models_changed", **coverage}
     receipt_metrics = summarize_selection_days([row["successful_receipts"] for row in matched])
+    readiness = [row["readiness_vs_handoff"] for row in matched]
     return {
         "status": "summarized", **coverage,
         "outcome_order_days": {name: sum(row["outcomes"][name] for row in matched) for name in OUTCOME_LABELS},
         "planned": summarize_selection_days([row["planned"] for row in matched]),
         "successful_receipts": receipt_metrics,
         "carrier_handoff": summarize_handoff_days(lead_days, receipt_metrics, len(matched)),
+        "readiness_vs_handoff": {
+            group: {name: sum(day[group][name] for day in readiness) for name in counts}
+            for group, counts in readiness[0].items()
+        },
     }
 
 
