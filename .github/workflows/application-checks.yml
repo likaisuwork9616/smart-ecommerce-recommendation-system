@@ -51,6 +51,7 @@ jobs:
           tests.test_check_daily_frozen_scores
           tests.test_evaluate_daily_handoff_outcomes
           tests.test_accept_frozen_daily_delivery
+          tests.test_delay_daily_delivery_acceptance
           tests.test_audit_daily_data_contract
           tests.test_setup_recommendation_replays
           tests.test_recommendation_serving_cache
@@ -71,3 +72,5 @@ jobs:
           tests.test_score_recommendation_acceptance
           tests.test_score_recommendation_basket_roster
           tests.test_score_recommendation_browse_roster
+          tests.test_verify_rebuilt_browse_august
+          tests.test_verify_rebuilt_basket_august

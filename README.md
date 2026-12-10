@@ -1527,6 +1527,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 12 月 10 日以 `f4e5296` 啟動一組獨立的本機商品與回放服務，用 4 個客戶端併發抽查 48 輪。2,496 筆 HTTP JSON 回應均符合原指紋，失敗 0 輪。測試涵蓋商品、回放、跨類、購物車及訪客首看。[雙服務核對指令](scripts/verify_rebuilt_recommendation_api.py)
 
+Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月瀏覽留一席的重建契約，以及加購、購買名冊的八月事件篩選。本機依照新版工作流執行，291 項全數通過，公開推薦驗證核對 1,890 席商品推薦。[雙平台回歸工作流](.github/workflows/application-checks.yml)
+
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
 短路徑複本的完整研究套件回報 4,429 項，含 81 個錯誤、1 個失敗與 1 個略過。其中低星研究的四組在同一複本另開程序重跑，86 項通過。另有 46 個錯誤集中在舊 K1 的鎖定收據、封存錨點或來源指紋。[完整回歸與個別重跑](tests/README.md#research-suite-dec07)
