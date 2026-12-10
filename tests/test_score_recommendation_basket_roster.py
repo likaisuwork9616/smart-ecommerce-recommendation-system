@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.basket_demo_model import BasketDemoModel
+from scripts.check_daily_approval_handoff import HandoffError
 from scripts.check_recommendation_handoff import CHECKERS, check_plan, check_training_artifacts
 from scripts.evaluate_cart_recommendations import CartModel
 from scripts.score_recommendation_acceptance import DAY_MS, FREEZE
@@ -205,6 +206,7 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         with patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training):
             report = check_plan(plan, score=True, expected_preflight=receipt)
         self.assertEqual(report["status"], "scores_completed")
+        self.assertEqual(report["expected_preflight_policy_sha256"], approved["policy_sha256"])
         self.assertEqual(report["expected_preflight_manifest_sha256"], {"cart": digest})
         self.assertEqual(report["score_results"]["cart"]["manifest_sha256"], digest)
 
@@ -229,6 +231,37 @@ class TestBasketRosterEvaluation(unittest.TestCase):
                              capture_output=True, text=True, check=False)
         self.assertEqual(run.returncode, 1, run.stderr)
         self.assertIn("Plan SHA-256 differs", json.loads(run.stdout)["reason"])
+
+    def test_recommendation_saved_preflight_pins_policy_content_across_formatting(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        receipt = self.path.parent / "preflight.json"
+        approved = check_plan(plan)
+        receipt.write_text(json.dumps(approved), encoding="utf-8")
+        current = self.path.parent / "policy.json"
+        current.write_text(json.dumps(self.policy, sort_keys=True, indent=4), encoding="utf-8", newline="\r\n")
+
+        with patch("scripts.check_recommendation_handoff.FREEZE", current):
+            same_policy = check_plan(plan, expected_preflight=receipt)
+            self.assertEqual(same_policy["policy_sha256"], approved["policy_sha256"])
+            self.policy["adoption"]["minimum_first_rank_hit_rate_delta"] = 0.1
+            current.write_text(json.dumps(self.policy), encoding="utf-8")
+            with patch("scripts.check_recommendation_handoff.frozen_training") as loader:
+                with self.assertRaisesRegex(HandoffError, "policy SHA-256 differs"):
+                    check_plan(plan, score=True, expected_preflight=receipt)
+            loader.assert_not_called()
+            comparison = check_plan(plan, compare_preflight=receipt)["preflight_comparison"]
+            self.assertTrue(comparison["plan_sha256_matches"])
+            self.assertFalse(comparison["policy_sha256_matches"])
+            self.assertEqual(comparison["changed_manifests"], {})
+
+            approved.pop("policy_sha256")
+            receipt.write_text(json.dumps(approved), encoding="utf-8")
+            with patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training):
+                legacy = check_plan(plan, score=True, expected_preflight=receipt)
+            self.assertEqual(legacy["status"], "scores_completed")
+            self.assertIsNone(legacy["expected_preflight_policy_sha256"])
 
     def test_compare_recommendation_preflight_keeps_version_changes_and_missing_scenarios(self):
         self.write()
@@ -256,6 +289,7 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertEqual(result["scenarios"]["browse"]["status"], "pending_data")
         self.assertEqual(result["preflight_comparison"], {
             "previous_plan_sha256": original["plan_sha256"], "plan_sha256_matches": False,
+            "previous_policy_sha256": original["policy_sha256"], "policy_sha256_matches": True,
             "added_scenarios": ["browse"], "removed_scenarios": ["purchase"], "uncompared_scenarios": [],
             "changed_manifests": {"cart": {"previous_sha256": original["scenarios"]["cart"]["manifest_sha256"],
                                            "current_sha256": sha256(cart.read_bytes()).hexdigest()}},

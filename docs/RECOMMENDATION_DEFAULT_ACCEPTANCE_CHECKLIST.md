@@ -154,13 +154,15 @@ $preflight | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
 
 計畫檔位元組有變時整批回傳 `1`。單一名冊換版時，該場景會在載入訓練前指出指紋不符，其餘符合預檢版本的場景可繼續。`expected_preflight_manifest_sha256` 會保留這次指定的各場景指紋。
 
+新版預檢另記 `policy_sha256`，綁定規則 JSON 的內容，縮排、換行和欄位順序可調整。指定的預檢若記有規則指紋，規則換版時整批回傳 `1`。舊摘要照原計畫和名冊核對，此時 `expected_preflight_policy_sha256` 為 `null`，可重新預檢保存規則指紋。
+
 收件更新時可先用 `--compare-preflight` 和已保存的成功預檢比對。
 
 ```powershell
 & .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan --compare-preflight $receipt
 ```
 
-`preflight_comparison` 列出原計畫指紋、場景新增或移除、前後名冊指紋及尚無法比對的場景。回傳碼依新版預檢判定，缺件和不符原因仍可從 `scenarios` 查看。完成版本覆核後，可保存新版成功預檢以供 `--expect-preflight` 計分。
+`preflight_comparison` 列出原計畫與規則指紋、場景新增或移除、前後名冊指紋及尚無法比對的場景。回傳碼依新版預檢判定，缺件和不符原因仍可從 `scenarios` 查看。完成版本覆核後，可保存新版成功預檢以供 `--expect-preflight` 計分。
 
 <a id="recommendation-training-check"></a>
 

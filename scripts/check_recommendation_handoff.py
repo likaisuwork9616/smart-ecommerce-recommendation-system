@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from functools import cache, partial
 from hashlib import sha256
+import json
 from pathlib import Path
 import re
 from sqlite3 import DatabaseError
@@ -66,6 +67,11 @@ def read_preflight_receipt(path):
     plan_digest = receipt.get("plan_sha256")
     if not isinstance(plan_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", plan_digest):
         raise HandoffError("Invalid plan SHA-256 in saved preflight")
+    policy_digest = None
+    if "policy_sha256" in receipt:
+        policy_digest = field(receipt, "policy_sha256", "saved preflight", str)
+        if not re.fullmatch(r"[0-9a-f]{64}", policy_digest):
+            raise HandoffError("Invalid policy SHA-256 in saved preflight")
     scenarios = field(receipt, "scenarios", "saved preflight", dict)
     if not scenarios or scenarios.keys() - CHECKERS.keys():
         raise HandoffError("Invalid scenarios in saved preflight")
@@ -76,15 +82,17 @@ def read_preflight_receipt(path):
         if report.get("status") != "roster_checked" or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise HandoffError(f"Invalid roster status or SHA-256 in {label}")
         digests[scenario] = digest
-    return plan_digest, digests
+    return plan_digest, policy_digest, digests
 
 
-def compare_preflight_versions(plan_digest, results, previous):
-    previous_plan, previous_digests = previous
+def compare_preflight_versions(plan_digest, policy_digest, results, previous):
+    previous_plan, previous_policy, previous_digests = previous
     common = sorted(results.keys() & previous_digests.keys())
     observed = {name: results[name]["manifest_sha256"] for name in common if results[name]["status"] == "roster_checked"}
     return {
         "previous_plan_sha256": previous_plan, "plan_sha256_matches": previous_plan == plan_digest,
+        "previous_policy_sha256": previous_policy,
+        "policy_sha256_matches": previous_policy == policy_digest if previous_policy is not None else None,
         "added_scenarios": sorted(results.keys() - previous_digests.keys()),
         "removed_scenarios": sorted(previous_digests.keys() - results.keys()),
         "changed_manifests": {name: {"previous_sha256": previous_digests[name], "current_sha256": digest}
@@ -131,15 +139,23 @@ def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=
     if not entries or entries.keys() - CHECKERS.keys():
         raise HandoffError("Choose one or more supported roster scenarios: browse, cart, purchase")
     plan_digest = sha256(raw).hexdigest()
+    approved_policy = None
     approved_digests = {}
     if expected_preflight is not None:
-        previous_plan, approved_digests = read_preflight_receipt(expected_preflight)
+        previous_plan, approved_policy, approved_digests = read_preflight_receipt(expected_preflight)
         if plan_digest != previous_plan:
             raise HandoffError("Plan SHA-256 differs from the saved preflight")
         if entries.keys() != approved_digests.keys():
             raise HandoffError("Saved preflight scenarios differ from the plan")
     previous = read_preflight_receipt(compare_preflight) if compare_preflight is not None else None
     policy = read_object(FREEZE, "frozen recommendation policy")
+    try:
+        policy_payload = json.dumps(policy, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("ascii")
+    except ValueError:
+        raise HandoffError("Invalid numeric value in frozen recommendation policy") from None
+    policy_digest = sha256(policy_payload).hexdigest()
+    if approved_policy is not None and approved_policy != policy_digest:
+        raise HandoffError("Frozen recommendation policy SHA-256 differs from the saved preflight")
     results = {
         scenario: outcome(lambda: run_entry(scenario, entries[scenario], path.parent, policy, CHECKERS[scenario],
                                             checked_digest=approved_digests.get(scenario)))
@@ -147,14 +163,15 @@ def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=
     }
     report = {
         "status": combined_status(results, "rosters_checked"),
-        "plan_sha256": plan_digest, "scenarios": results,
+        "plan_sha256": plan_digest, "policy_sha256": policy_digest, "scenarios": results,
         "checked_scenarios": sum(report["status"] == "roster_checked" for report in results.values()),
         "reserved_test": "locked",
     }
     if approved_digests:
+        report["expected_preflight_policy_sha256"] = approved_policy
         report["expected_preflight_manifest_sha256"] = approved_digests
     if previous is not None:
-        report["preflight_comparison"] = compare_preflight_versions(plan_digest, results, previous)
+        report["preflight_comparison"] = compare_preflight_versions(plan_digest, policy_digest, results, previous)
     if score:
         scored = score_preflighted_rosters(entries, results, path.parent, policy)
         report.update(status=combined_status({**results, **scored}, "scores_completed"), score_results=scored,
@@ -169,7 +186,8 @@ def main():
     source.add_argument("--check-training", action="store_true", help="Check frozen browse, cart and purchase training")
     parser.add_argument("--score", action="store_true", help="Score the rosters that pass preflight")
     receipt = parser.add_mutually_exclusive_group()
-    receipt.add_argument("--expect-preflight", type=Path, help="Require the plan and roster fingerprints from a saved preflight")
+    receipt.add_argument("--expect-preflight", type=Path,
+                         help="Require the plan, roster and recorded policy fingerprints from a saved preflight")
     receipt.add_argument("--compare-preflight", type=Path, help="Report roster revisions relative to a saved preflight")
     args = parser.parse_args()
     if args.check_training:
