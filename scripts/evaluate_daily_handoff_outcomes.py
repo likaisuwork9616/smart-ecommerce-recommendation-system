@@ -13,7 +13,8 @@ from scripts.check_daily_approval_handoff import (
 )
 from scripts.check_daily_frozen_scores import verify_delivery
 from scripts.check_daily_handoff import (
-    OUTCOME_MANIFEST, calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome,
+    OUTCOME_MANIFEST, calendar_folders, calendar_manifest, calendar_reference_groups, calendar_scope_status,
+    combined_status, outcome,
 )
 from scripts.delay_daily_delivery_acceptance import SEEDS
 
@@ -282,21 +283,22 @@ def evaluate_calendar(path):
 
 
 def evaluate_outcome_days(folders):
-    label_rules = set()
+    label_rules = {}
 
     def evaluate_day(folder, day):
         verified = verify_outcomes(calendar_manifest(folder, OUTCOME_MANIFEST), expected_date=day)
-        label_rules.add(verified.label_rule_ref)
+        label_rules[day.isoformat()] = verified.label_rule_ref
         return verified.summary
 
     days = {day.isoformat(): outcome(lambda: evaluate_day(folder, day))
             for day, folder in sorted(folders.items())}
+    label_groups = calendar_reference_groups(label_rules)
     status = combined_status(days, "outcomes_evaluated")
     totals, totals_status = None, "incomplete_day_checks"
     if status == "outcomes_evaluated":
         reports = list(days.values())
         totals_status = calendar_scope_status(reports)
-        if totals_status == "complete" and len(label_rules) > 1:
+        if totals_status == "complete" and len(label_groups) > 1:
             totals_status = "different_label_rules"
         if totals_status == "complete":
             run_days = zip(*(row["runs"] for row in reports), strict=True)
@@ -311,8 +313,11 @@ def evaluate_outcome_days(folders):
                 "runs": runs,
                 "paired_comparisons": [summarize_pair_days(rows, runs_by_key, outcomes) for rows in pair_days],
             }
-    return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
-            "source_review": "required", "model_applicability": "not_checked", "notification_delivery": "not_checked"}
+    report = {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
+              "source_review": "required", "model_applicability": "not_checked", "notification_delivery": "not_checked"}
+    if len(label_groups) > 1:
+        report["scope_conflicts"] = {"label_rule_date_groups": label_groups}
+    return report
 
 
 def main():

@@ -14,7 +14,8 @@ from scripts.check_daily_approval_handoff import (
 )
 from scripts.check_daily_frozen_scores import VerifiedDelivery, run_key, verify_delivery
 from scripts.check_daily_handoff import (
-    NOTIFICATION_MANIFEST, calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome,
+    NOTIFICATION_MANIFEST, calendar_folders, calendar_manifest, calendar_reference_groups, calendar_scope_status,
+    combined_status, outcome,
 )
 from scripts.evaluate_daily_handoff_outcomes import (
     OUTCOME_LABELS, selection_metrics, summarize_selection_days, verify_outcomes,
@@ -318,13 +319,13 @@ def summarize_handoff_days(lead_days, receipt_metrics, checked_days):
     return summary
 
 
-def summarize_notification_outcomes(days, label_rules, lead_days, ready_lead_days):
+def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_days):
     matched = [day["notification_outcomes"] for day in days
                if day["notification_outcomes"]["status"] == "outcomes_matched"]
     coverage = {"matched_days": len(matched), "checked_days": len(days)}
     if len(matched) != len(days):
         return {"status": "missing_outcome_evidence", **coverage}
-    if len(label_rules) > 1:
+    if len(label_groups) > 1:
         return {"status": "different_label_rules", **coverage}
     if len({(day["run"]["version"], day["run"]["seed"]) for day in days}) > 1:
         return {"status": "different_runs", **coverage}
@@ -368,7 +369,7 @@ def summarize_observations(days):
 
 
 def check_notification_days(folders):
-    policies, label_rules = set(), set()
+    policies, label_rules = {}, {}
     order_days, receipt_days = Counter(), Counter()
     approval_waits, ready_waits = [], []
     lead_days, ready_lead_days = [], []
@@ -377,9 +378,9 @@ def check_notification_days(folders):
     def check_day(folder, day):
         nonlocal ready_days
         verified = verify_notifications(calendar_manifest(folder, NOTIFICATION_MANIFEST), expected_date=day)
-        policies.add(verified.dispatch_policy_ref)
+        policies[day.isoformat()] = verified.dispatch_policy_ref
         if verified.label_rule_ref is not None:
-            label_rules.add(verified.label_rule_ref)
+            label_rules[day.isoformat()] = verified.label_rule_ref
         if verified.handoff_leads is not None:
             lead_days.append(verified.handoff_leads)
         if verified.readiness_leads is not None:
@@ -394,11 +395,13 @@ def check_notification_days(folders):
 
     days = {day.isoformat(): outcome(lambda: check_day(folder, day))
             for day, folder in sorted(folders.items())}
+    policy_groups = calendar_reference_groups(policies)
+    label_groups = calendar_reference_groups(label_rules)
     status = combined_status(days, "notification_receipts_checked")
     totals, totals_status = None, "incomplete_day_checks"
     if status == "notification_receipts_checked":
         totals_status = calendar_scope_status(days.values())
-        if totals_status == "complete" and len(policies) > 1:
+        if totals_status == "complete" and len(policy_groups) > 1:
             totals_status = "different_dispatch_policies"
         if totals_status == "complete":
             counts = ("daily_capacity", "successful_receipts", "selected_without_success_receipt")
@@ -411,11 +414,16 @@ def check_notification_days(folders):
                 "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
                 "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),
                 "observation": summarize_observations(days.values()),
-                "notification_outcomes": summarize_notification_outcomes(days.values(), label_rules, lead_days,
+                "notification_outcomes": summarize_notification_outcomes(days.values(), label_groups, lead_days,
                                                                          ready_lead_days),
             }
-    return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
-            "source_review": "required", "model_applicability": "not_checked"}
+    report = {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
+              "source_review": "required", "model_applicability": "not_checked"}
+    reference_groups = {"dispatch_policy_date_groups": policy_groups, "label_rule_date_groups": label_groups}
+    conflicts = {name: groups for name, groups in reference_groups.items() if len(groups) > 1}
+    if conflicts:
+        report["scope_conflicts"] = conflicts
+    return report
 
 
 def main():

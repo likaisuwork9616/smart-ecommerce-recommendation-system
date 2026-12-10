@@ -736,6 +736,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         report = evaluate_calendar(calendar)
         self.assertEqual(report["totals_status"], "different_label_rules")
         self.assertIsNone(report["totals"])
+        self.assertEqual(report["scope_conflicts"], {"label_rule_date_groups": [["2026-03-08"], ["2026-03-09"]]})
         plan = json.loads(calendar.read_bytes())
         plan["days"][0]["date"] = "2026-03-10"
         calendar.write_text(json.dumps(plan), encoding="utf-8")
@@ -821,8 +822,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         manifest["label_rule_ref"] = "different-label-rule"
         self.path.write_text(json.dumps(manifest), encoding="utf-8")
         self.write_notifications([], observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
-        outcome_totals = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
+        report = check_notification_calendar(calendar)
+        outcome_totals = report["totals"]["notification_outcomes"]
         self.assertEqual(outcome_totals["status"], "different_label_rules")
+        self.assertEqual(report["scope_conflicts"], {"label_rule_date_groups": [["2026-03-08"], ["2026-03-09"]]})
 
         self.write_notifications([], observed_through="2026-03-10T05:00:00Z")
         outcome_totals = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
@@ -896,6 +899,8 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         report = check_notification_calendar(calendar)
         self.assertEqual(report["totals_status"], "different_dispatch_policies")
         self.assertIsNone(report["totals"])
+        self.assertEqual(report["scope_conflicts"], {"dispatch_policy_date_groups": [["2026-03-08"], ["2026-03-09"]]})
+        self.assertNotIn("later-policy", json.dumps(report))
         self.assertEqual(report["days"]["2026-03-09"]["selected_without_success_receipt"], 1)
         manifest.unlink()
         report = check_notification_calendar(calendar)

@@ -353,6 +353,13 @@ def calendar_scope_status(approvals):
     return "complete"
 
 
+def calendar_reference_groups(references):
+    by_reference = {}
+    for day, reference in sorted(references.items()):
+        by_reference.setdefault(reference, []).append(day)
+    return list(by_reference.values())
+
+
 def check_calendar(path, *, inventory=False, with_evidence=False, verify_payloads=False):
     return check_handoff_days(calendar_folders(path), inventory=inventory, with_evidence=with_evidence,
                               verify_payloads=verify_payloads)

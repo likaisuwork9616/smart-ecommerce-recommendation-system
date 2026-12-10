@@ -343,6 +343,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 所有日期核對完成、業務日不重疊，且核准範圍與結果定義一致時才會有跨日加總。`eligible_order_days` 是逐日符合資格的筆數之和，跨日重核准的訂單在各自日期計入。`capacity_per_run` 加總每日向下取整的名額。精確率與召回用計數重算，保留各日評估截止。若某設定與種子跨日換了模型，該組列 `models_changed`，仍可查看逐日成效及其他組的加總。缺件回傳 2，對帳不符回傳 1，已核對的日期明細都會保留。
 
+已核對的日期若使用多個晚到定義，`scope_conflicts.label_rule_date_groups` 會把使用相同結果定義的業務日列在同組，供來源方確認版本。
+
 `totals.paired_comparisons` 加總十組同種子比較的保留、換入、換出及各結果的淨變動，再從跨日件數重算成對範圍。換入和換出以逐日名額計，同一訂單可在多個業務日計入。若比較任一方跨日換了模型，該組會列 `models_changed` 與 `changed_versions`，仍可查看各日的換入及換出。
 
 <a id="notification-receipts"></a>
@@ -373,6 +375,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 ```
 
 所有日期核對完成、核准範圍與通知規則參照相同且日界不重疊時，摘要才加總名額、成功通知及缺成功紀錄的入選數。另列通知過的唯一訂單數、兩個以上業務日都曾收到成功通知的訂單數，以及按成功通知逐筆重算的等待統計。資料齊備到通知的統計會列涵蓋日數及筆數。遇到不同通知規則或尚待補件時，各日紀錄仍可單獨核對。
+
+通知規則或晚到定義有分歧時，`scope_conflicts` 分別列 `dispatch_policy_date_groups` 與 `label_rule_date_groups`。每組只顯示同版的業務日，來源參照可在私有清單查閱。
 
 `receipt_ids_reported_on_multiple_days` 列出出現在兩個以上業務日的通知編號數，和跨日重核准的訂單數各自計算。成功紀錄件數仍依各日收到的紀錄加總，來源方可用私有收據查重複匯出、實際重送或編號重用。
 
