@@ -1,4 +1,4 @@
-"""Reconcile existing notification receipts to one frozen daily selection."""
+"""Reconcile successful daily notifications and compare reopened selections."""
 from __future__ import annotations
 
 import argparse
@@ -9,9 +9,10 @@ from hashlib import sha256
 from pathlib import Path
 
 from scripts.check_daily_approval_handoff import (
-    HandoffError, duration_summary, field, file_descriptor, packet_records, parse_object, read_bytes, report_cli, timestamp,
+    HandoffError, compare_reconciled_revisions, duration_summary, field, file_descriptor, packet_records, parse_object,
+    read_bytes, report_cli, timestamp,
 )
-from scripts.check_daily_frozen_scores import run_key, verify_delivery
+from scripts.check_daily_frozen_scores import VerifiedDelivery, run_key, verify_delivery
 from scripts.check_daily_handoff import (
     NOTIFICATION_MANIFEST, calendar_folders, calendar_manifest, calendar_scope_status, combined_status, outcome,
 )
@@ -84,6 +85,7 @@ class VerifiedNotifications:
     approval_waits: list[float]
     ready_waits: list[float] | None
     handoff_leads: dict[str, list[float]] | None
+    delivery: VerifiedDelivery
 
 
 def verify_notifications(manifest_path, *, expected_date=None):
@@ -136,11 +138,38 @@ def verify_notifications(manifest_path, *, expected_date=None):
         "notification_outcomes": outcomes, "source_review": "required", "model_applicability": "not_checked",
     }
     return VerifiedNotifications(summary, dispatch_policy_ref, label_rule_ref, set(sent), waits, after_ready,
-                                 handoff_leads)
+                                 handoff_leads, verified)
 
 
 def check_notifications(manifest_path):
     return verify_notifications(manifest_path).summary
+
+
+def compare_notified_to_updated_scores(paths):
+    previous_path, updated_path = paths
+    previous = verify_notifications(previous_path)
+    updated = verify_delivery(updated_path, include_selections=True)
+    approvals = compare_reconciled_revisions(previous.delivery.approval, updated.approval)
+
+    run = previous.summary["run"]
+    key = run["version"], run["seed"]
+    selected = updated.selections[key]
+    eligible = updated.approval.order_clocks.keys()
+    sent = previous.notified_orders
+    return {
+        "status": "notified_orders_compared", "approval_changes": approvals, "run": run,
+        "model_identity_matches": previous.delivery.models[key] == updated.models[key],
+        "previous_notification_manifest_sha256": previous.summary["notification_manifest_sha256"],
+        "previous_score_manifest_sha256": previous.delivery.manifest_sha256,
+        "updated_score_manifest_sha256": updated.manifest_sha256,
+        "previous_observed_through_utc": previous.summary["observed_through_utc"],
+        "previous_successful_receipts": len(sent),
+        "previous_success_still_selected": len(sent & selected),
+        "previous_success_eligible_not_selected": len((sent & eligible) - selected),
+        "previous_success_no_longer_eligible": len(sent - eligible),
+        "updated_selected_without_previous_success": len(selected - sent),
+        "source_review": "required", "dispatch_policy_review": "required",
+    }
 
 
 def summarize_handoff_days(lead_days, receipt_metrics, checked_days):
@@ -231,9 +260,14 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--manifest", type=Path)
     source.add_argument("--calendar", type=Path)
+    source.add_argument("--compare-updated-scores", type=Path, nargs=2,
+                        metavar=("PREVIOUS_NOTIFICATIONS", "UPDATED_SCORES"),
+                        help="Compare verified previous notifications to a newer frozen selection")
     args = parser.parse_args()
     if args.calendar is not None:
         return report_cli(check_notification_calendar, args.calendar)
+    if args.compare_updated_scores is not None:
+        return report_cli(compare_notified_to_updated_scores, args.compare_updated_scores)
     return report_cli(check_notifications, args.manifest)
 
 

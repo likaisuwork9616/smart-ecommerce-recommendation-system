@@ -331,6 +331,20 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 其中的 `carrier_handoff` 另列有申報承運商來源的日數，分別按所有成功通知和已知晚到的成功通知，加總早於交運、同時或較晚與缺時鐘的件數。沒有交運時鐘的成功通知也算入缺時鐘件數，包含整日未提供承運商來源的情況。提早秒數用跨日所有早於交運的通知逐筆重算，可從各日期的 `carrier_handoff` 查看證據狀態。
 
+<a id="notification-revision-comparison"></a>
+
+### 對照重開前已送通知與新版名單
+
+同一業務日重開後，把舊版通知清單與新版凍結分數分開保存。使用舊版通知的設定與種子，比對兩版核准日界、來源範圍與匿名映射，再核對已送訂單在新版名單的位置。
+
+```powershell
+$previous = '.runtime/data_handoffs/<previous>/notification-manifest.json'
+$updated = '.runtime/data_handoffs/<updated>/score-delivery.json'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_notifications --compare-updated-scores $previous $updated
+```
+
+`notified_orders_compared` 會列出舊版有成功收據的訂單中，仍入選、仍符合資格但落榜，以及不再符合資格的件數。另列新版入選但在舊版觀察截止前未見成功收據的件數，以及兩版是否沿用同一模型。摘要附兩版分數和舊通知清單的指紋。補送、撤回及累計名額由來源方依確認的通知規則覆核。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

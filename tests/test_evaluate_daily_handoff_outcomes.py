@@ -10,7 +10,9 @@ from unittest.mock import patch
 from scripts.check_daily_approval_handoff import HandoffError, PendingData
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
 from scripts.check_daily_handoff import inventory_handoff
-from scripts.check_daily_notifications import SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications
+from scripts.check_daily_notifications import (
+    SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications, compare_notified_to_updated_scores,
+)
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import SCHEMA, evaluate_calendar, evaluate_outcomes
 from tests.test_check_daily_approval_handoff import ApprovalPacket
@@ -33,8 +35,16 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         return self.descriptor(path)
 
-    def write_day(self, count, *, following_day=False, changed_model=None):
+    def write_day(self, count, *, following_day=False, changed_model=None, revision="2", rekey=None):
         approval = ApprovalPacket(self.folder, orders=count)
+        approval.day["revision"] = revision
+        for receipt in (approval.upstream, approval.local):
+            receipt["day"]["revision"] = revision
+        if rekey is not None:
+            original, replacement = rekey
+            for row in approval.rows + approval.local_rows:
+                if row["order_id"] == original:
+                    row["order_id"] = replacement
         approval_time = "2026-03-08T01:30:00.123456-05:00"
         if following_day:
             approval_time = "2026-03-09T01:30:00.123456-04:00"
@@ -315,6 +325,41 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         result = subprocess.run([sys.executable, "-B", "-m", "scripts.check_daily_notifications",
                                  "--manifest", str(manifest)], capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(result.stdout)["status"], "notification_receipts_checked")
+
+    def test_compare_previous_notifications_to_the_updated_selection(self):
+        self.write_day(30)
+        previous = self.write_notifications([self.notification(index) for index in (0, 2, 4)], version="age08")
+        self.folder = self.folder / "updated"
+        self.folder.mkdir()
+        self.write_day(30, revision="3", rekey=("private-order-10", "private-order-updated"),
+                       changed_model=("age08", 11))
+
+        result = subprocess.run([
+            sys.executable, "-B", "-m", "scripts.check_daily_notifications", "--compare-updated-scores",
+            str(previous), str(self.scores),
+        ], capture_output=True, text=True, check=True)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "notified_orders_compared")
+        self.assertEqual(report["run"], {"version": "age08", "seed": 11})
+        self.assertFalse(report["model_identity_matches"])
+        self.assertEqual(report["previous_successful_receipts"], 3)
+        self.assertEqual(report["previous_success_still_selected"], 1)
+        self.assertEqual(report["previous_success_eligible_not_selected"], 1)
+        self.assertEqual(report["previous_success_no_longer_eligible"], 1)
+        self.assertEqual(report["updated_selected_without_previous_success"], 2)
+        self.assertEqual(report["dispatch_policy_review"], "required")
+        self.assertNotIn("private-", result.stdout)
+
+    def test_compare_previous_notifications_reuses_the_approval_day_and_revision_guards(self):
+        previous = self.write_notifications([self.notification(0)])
+        self.folder = self.folder / "updated"
+        self.folder.mkdir()
+        self.write_day(21)
+        with self.assertRaisesRegex(HandoffError, "claim the same batch revision"):
+            compare_notified_to_updated_scores((previous, self.scores))
+        self.write_day(20, following_day=True)
+        with self.assertRaisesRegex(HandoffError, "same business day"):
+            compare_notified_to_updated_scores((previous, self.scores))
 
     def test_notification_outcomes_compare_planned_recall_with_successful_sends(self):
         self.rows[0]["delayed"] = 1
