@@ -1559,6 +1559,8 @@ GitHub Linux 也完成從 Retailrocket 原始 ZIP 重建及在沒有原始 ZIP �
 
 12 月 10 日以 `f4e5296` 啟動一組獨立的本機商品與回放服務，用 4 個客戶端併發抽查 48 輪。2,496 筆 HTTP JSON 回應均符合原指紋，失敗 0 輪。測試涵蓋商品、回放、跨類、購物車及訪客首看。[雙服務核對指令](scripts/verify_rebuilt_recommendation_api.py)
 
+以 `fe70fc1` 在同一台 Windows 電腦另開一組新程序，商品與回放從啟動到首筆成功回應各約 2.56 秒、2.26 秒。暖機後做 8 輪單客戶端及 16 輪四客戶端並行檢查，1,248 筆 JSON 回應均符合原指紋。四客戶端並行時，商品及回放回應完整讀取耗時的第 95 百分位為 7.36 與 7.61 毫秒。[雙服務核對指令](scripts/verify_rebuilt_recommendation_api.py)
+
 Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月瀏覽留一席的重建契約，以及加購、購買名冊的八月事件篩選。本機依照新版工作流執行，291 項全數通過，公開推薦驗證核對 1,890 席商品推薦。[雙平台回歸工作流](.github/workflows/application-checks.yml)
 
 12 月 10 日用 `c83e7fd` 執行新版應用回歸，294 項全數通過。GitHub Windows 與 Linux 也通過。另用隔離瀏覽器比對 GitHub Pages，71 份公開檔案與專案相符，本機公開驗證核對 1,890 席商品推薦。[雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48452456554) · [公開站](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
