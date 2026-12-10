@@ -152,6 +152,12 @@ $approvedDigest = (Get-Content -Raw -Encoding utf8 -LiteralPath $receipt | Conve
 & .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar --expect-evidence-sha256 $approvedDigest
 ```
 
+也可直接帶入已簽收的完整摘要。工具先核對舊摘要中的清單指紋，再用 `receipt_comparison` 列出新增、移除的日期，以及同一日期哪些清單換版。新舊資料一致時三項為空，日期或版本有變時回傳 `1` 並保留新版的查核明細。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar --compare-with-receipt $receipt
+```
+
 要逐項追查時，可單獨執行下列命令。各命令的 JSON 摘要可保存到私有交接目錄，供覆核簽收時引用。
 
 ```powershell

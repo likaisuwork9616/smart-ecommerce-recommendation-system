@@ -7,16 +7,18 @@ import json
 from pathlib import Path
 import re
 
-from scripts.check_daily_approval_handoff import report_cli
+from scripts.check_daily_approval_handoff import HandoffError, field, read_object, report_cli
 from scripts.check_daily_handoff import (
-    APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, check_handoff_days, combined_status,
-    read_handoff_calendar,
+    APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
+    combined_status, read_handoff_calendar,
 )
 from scripts.check_daily_notifications import check_notification_days
 from scripts.evaluate_daily_handoff_outcomes import evaluate_outcome_days
 
 
 EVIDENCE_SCHEMA = "daily_delivery_evidence_v1"
+EVIDENCE_MANIFESTS = {APPROVAL_MANIFEST, OUTCOME_MANIFEST, NOTIFICATION_MANIFEST,
+                      *(entry[0] for entry in CHECKS.values())}
 
 
 def bind_day_reports(reports):
@@ -53,15 +55,58 @@ def bind_day_reports(reports):
     return {"status": "revisions_matched"}
 
 
-def evidence_fingerprint(inventory):
-    manifests_by_day = {day: {name: manifest["manifest_sha256"] for name, manifest in row["manifests"].items()}
-                        for day, row in inventory["days"].items()}
+def evidence_manifests(inventory):
+    days = field(inventory, "days", "inventory", dict)
+    if not days:
+        raise HandoffError("Delivery evidence must contain at least one business date")
+    fingerprints = {}
+    for day, row in days.items():
+        try:
+            business_date(day)
+        except argparse.ArgumentTypeError:
+            raise HandoffError("Invalid business date in delivery evidence") from None
+        manifests = field(row, "manifests", "inventory day", dict)
+        if manifests.keys() != EVIDENCE_MANIFESTS:
+            raise HandoffError(f"Expected six manifests in the delivery evidence for {day}")
+        digests = {name: field(manifest, "manifest_sha256", name, str) for name, manifest in manifests.items()}
+        if any(not re.fullmatch(r"[0-9a-f]{64}", digest) for digest in digests.values()):
+            raise HandoffError(f"Invalid manifest SHA-256 in the delivery evidence for {day}")
+        fingerprints[day] = digests
+    return fingerprints
+
+
+def evidence_fingerprint(manifests_by_day):
     data = {"schema": EVIDENCE_SCHEMA, "manifests_by_day": manifests_by_day}
     payload = json.dumps(data, sort_keys=True, separators=(",", ":")).encode("ascii")
     return sha256(payload).hexdigest()
 
 
-def verify_delivery_calendar(path, *, expected_evidence_sha256=None):
+def read_saved_evidence(path):
+    receipt = read_object(path, "saved delivery receipt")
+    if receipt.get("status") != "revisions_verified" or receipt.get("evidence_schema") != EVIDENCE_SCHEMA:
+        raise HandoffError("Expected a verified delivery receipt with a supported evidence schema")
+    digest = field(receipt, "evidence_sha256", "saved delivery receipt", str)
+    checks = field(receipt, "checks", "saved delivery receipt", dict)
+    manifests = evidence_manifests(field(checks, "inventory", "checks", dict))
+    if evidence_fingerprint(manifests) != digest:
+        raise HandoffError("Saved delivery receipt SHA-256 does not match its manifest inventory")
+    return digest, manifests
+
+
+def compare_evidence_manifests(previous, current):
+    changed = {}
+    for day in sorted(previous.keys() & current.keys()):
+        files = sorted(name for name in EVIDENCE_MANIFESTS if previous[day][name] != current[day][name])
+        if files:
+            changed[day] = files
+    return {"added_days": sorted(current.keys() - previous.keys()),
+            "removed_days": sorted(previous.keys() - current.keys()), "changed_manifests": changed}
+
+
+def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None):
+    previous_manifests = None
+    if previous_receipt is not None:
+        expected_evidence_sha256, previous_manifests = read_saved_evidence(previous_receipt)
     folders, calendar_digest = read_handoff_calendar(path)
     reports = {
         "inventory": check_handoff_days(folders, inventory=True, with_evidence=True),
@@ -72,7 +117,8 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None):
     binding = {day: bind_day_reports({name: report["days"][day] for name, report in reports.items()})
                for day in reports["inventory"]["days"]}
     status = combined_status(binding, "revisions_verified")
-    evidence_digest = evidence_fingerprint(reports["inventory"]) if status == "revisions_verified" else None
+    manifests = evidence_manifests(reports["inventory"]) if status == "revisions_verified" else None
+    evidence_digest = evidence_fingerprint(manifests) if manifests is not None else None
     result = {
         "status": status, "calendar_sha256": calendar_digest,
         "evidence_schema": EVIDENCE_SCHEMA, "evidence_sha256": evidence_digest,
@@ -84,18 +130,23 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None):
         result["expected_evidence_sha256"] = expected_evidence_sha256
         if evidence_digest is not None and evidence_digest != expected_evidence_sha256:
             result.update(status="mismatch", reason="Verified evidence SHA-256 differs from the approved evidence")
+    if previous_manifests is not None and manifests is not None:
+        result["receipt_comparison"] = compare_evidence_manifests(previous_manifests, manifests)
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calendar", type=Path, required=True)
-    parser.add_argument("--expect-evidence-sha256", help="Pin the approved digest of the six manifests per business day")
+    binding = parser.add_mutually_exclusive_group()
+    binding.add_argument("--expect-evidence-sha256", help="Pin the approved digest of the six manifests per business day")
+    binding.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
     args = parser.parse_args()
     digest = args.expect_evidence_sha256
     if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", digest):
         parser.error("--expect-evidence-sha256 requires a lowercase SHA-256 digest")
-    return report_cli(lambda path: verify_delivery_calendar(path, expected_evidence_sha256=digest), args.calendar)
+    return report_cli(lambda path: verify_delivery_calendar(path, expected_evidence_sha256=digest,
+                                                           previous_receipt=args.compare_with_receipt), args.calendar)
 
 
 if __name__ == "__main__":

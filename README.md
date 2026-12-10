@@ -1266,6 +1266,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 整批通過後可保存 `evidence_sha256`，用 `--expect-evidence-sha256` 重驗同一批資料。兩天合成交接的原指紋重驗成功，指定其他指紋回傳 1。另確認日曆重新排版後仍能重驗，正式更換清單會改變整批指紋。[保存與重驗交付摘要](docs/templates/daily_data_handoff/README.md#handoff-calendar)
 
+重驗時可用 `--compare-with-receipt` 帶入已存的完整摘要。兩天與單天的合成日曆互比時，摘要指出增加或移除的日期。若只換通知清單，差異只列當日該份清單。也驗過舊摘要裡的清單指紋遭改動時會被拒收。[比對已存交付摘要](docs/templates/daily_data_handoff/README.md#handoff-calendar)
+
 同一業務日重開時，可把舊版成功通知對到新版的同種子名單。30 張合成訂單的舊版有 3 筆成功通知，新版中有 1 張仍入選、1 張仍符合資格但落榜，另 1 張已不在合格名冊。新版入選有 2 張未見舊版成功收據，可供來源方覆核。[重開前後的通知對帳](docs/templates/daily_data_handoff/README.md#notification-revision-comparison)
 
 兩版都有成功紀錄時，可核對兩份通知清單。合成案例的 6 列成功紀錄涉及 5 張訂單，查到 1 筆收據在兩版重複匯出及 1 個通知編號指向不同訂單。另一個合成案例查到同一張訂單有兩個通知編號。[兩版收據比對](docs/templates/daily_data_handoff/README.md#notification-revision-comparison)

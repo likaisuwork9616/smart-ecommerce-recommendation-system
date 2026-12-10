@@ -170,6 +170,34 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertNotEqual(result["evidence_sha256"], digest)
         self.assertEqual(result["expected_evidence_sha256"], digest)
 
+    def test_operational_calendar_identifies_changed_manifests_against_a_saved_receipt(self):
+        calendar, notification = self.write_operational_calendar()
+        saved_path = self.folder / "checked-receipt.json"
+        saved = verify_delivery_calendar(calendar)
+        saved_path.write_text(json.dumps(saved), encoding="utf-8")
+        unchanged = verify_delivery_calendar(calendar, previous_receipt=saved_path)
+        self.assertEqual(unchanged["receipt_comparison"], {
+            "added_days": [], "removed_days": [], "changed_manifests": {},
+        })
+
+        manifest = json.loads(notification.read_bytes())
+        manifest["notification_source_ref"] = "later-notification-source"
+        notification.write_text(json.dumps(manifest), encoding="utf-8")
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(calendar),
+                "--compare-with-receipt", str(saved_path)]
+        comparison = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(comparison.returncode, 1, comparison.stderr)
+        self.assertEqual(json.loads(comparison.stdout)["receipt_comparison"], {
+            "added_days": [], "removed_days": [], "changed_manifests": {"2026-03-08": [notification.name]},
+        })
+
+        inventory = saved["checks"]["inventory"]["days"]["2026-03-08"]["manifests"]
+        inventory[notification.name]["manifest_sha256"] = "0" * 64
+        saved_path.write_text(json.dumps(saved), encoding="utf-8")
+        altered = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(altered.returncode, 1, altered.stderr)
+        self.assertIn("does not match its manifest inventory", json.loads(altered.stdout)["reason"])
+
     def test_operational_calendar_requires_the_notification_to_link_mature_outcomes(self):
         calendar, _ = self.write_operational_calendar(link_outcomes=False)
         result = verify_delivery_calendar(calendar)
