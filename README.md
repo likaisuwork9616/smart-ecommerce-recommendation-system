@@ -1529,6 +1529,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 從同一份備份還原後，再用 `check_recommendation_handoff --score` 預檢及計分。合成的瀏覽、加購、購買名冊共 8 筆查詢，其中 6 筆可評分。整份 JSON 摘要逐位元組與原索引的結果相同，正式計分仍為 0 筆。[推薦名冊批次驗收](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
+GitHub Linux 也完成從 Retailrocket 原始 ZIP 重建及在沒有原始 ZIP 的複本還原備份。兩份複本的瀏覽訓練摘要與加購、購買訓練摘要皆逐位元組相同，37,254 張購物榜通過訓練指紋核對。兩份雙服務摘要彼此相同，各自的 52 筆 HTTP 回應都符合 Windows 公開基準。[Linux 完整重建紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48451344620) · [Windows 回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
+
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 12 月 9 日在全新 Windows 複本 `4be627b` 以相同原始 ZIP 重建，安裝與建置共約 41 分 43 秒。另開沒有原始 ZIP 的複本，還原 2 個索引檔與 12 個回放檔。重建和還原各查驗 52 筆 HTTP JSON 回應，兩份完整摘要相同，均符合已公布的 Windows／Linux 比對基準。[回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
@@ -1548,6 +1550,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月瀏覽留一席的重建契約，以及加購、購買名冊的八月事件篩選。本機依照新版工作流執行，291 項全數通過，公開推薦驗證核對 1,890 席商品推薦。[雙平台回歸工作流](.github/workflows/application-checks.yml)
 
 12 月 10 日用 `c83e7fd` 執行新版應用回歸，294 項全數通過。GitHub Windows 與 Linux 也通過。另用隔離瀏覽器比對 GitHub Pages，71 份公開檔案與專案相符，本機公開驗證核對 1,890 席商品推薦。[雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48452456554) · [公開站](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
+
+加入缺件版本比對後，`c702267` 本機應用與交付回歸共 295 項通過。GitHub Windows 與 Linux 的公開展示、交接、備份和推薦計分檢查也均通過。[雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48454493589)
 
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
