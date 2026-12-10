@@ -192,9 +192,11 @@ def compare_notified_to_updated_scores(paths):
 
     run = previous.summary["run"]
     key = run["version"], run["seed"]
+    previous_selection = previous.delivery.selections[key]
     selected = updated.selections[key]
     eligible = updated.approval.order_clocks.keys()
     sent = previous.receipts.keys()
+    selected_without_previous_success = selected - sent
     return {
         "status": "notified_orders_compared", "approval_changes": approvals, "run": run,
         "model_identity_matches": previous.delivery.models[key] == updated.models[key],
@@ -206,7 +208,11 @@ def compare_notified_to_updated_scores(paths):
         "previous_success_still_selected": len(sent & selected),
         "previous_success_eligible_not_selected": len((sent & eligible) - selected),
         "previous_success_no_longer_eligible": len(sent - eligible),
-        "updated_selected_without_previous_success": len(selected - sent),
+        "updated_selected_without_previous_success": len(selected_without_previous_success),
+        "updated_selected_without_previous_success_breakdown": {
+            "retained_from_previous_selection": len(selected_without_previous_success & previous_selection),
+            "newly_selected": len(selected_without_previous_success - previous_selection),
+        },
         "source_review": "required", "dispatch_policy_review": "required",
     }
 

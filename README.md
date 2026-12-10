@@ -1292,6 +1292,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 同一業務日重開時，可把舊版成功通知對到新版的同種子名單。30 張合成訂單的舊版有 3 筆成功通知，新版中有 1 張仍入選、1 張仍符合資格但落榜，另 1 張已不在合格名冊。新版入選有 2 張未見舊版成功收據，可供來源方覆核。[重開前後的通知對帳](docs/templates/daily_data_handoff/README.md#notification-revision-comparison)
 
+另以 40 張合成訂單重開日結，每版 4 席。新版 3 張未見舊成功收據的訂單中，1 張沿用原入選，2 張新入選。對照只輸出件數及版本指紋，來源方可依原通知規則覆核。297 項應用與交付測試全數通過。[重開前後的通知對帳](docs/templates/daily_data_handoff/README.md#notification-revision-comparison)
+
 兩版都有成功紀錄時，可核對兩份通知清單。合成案例的 6 列成功紀錄涉及 5 張訂單，查到 1 筆收據在兩版重複匯出及 1 個通知編號指向不同訂單。另一個合成案例查到同一張訂單有兩個通知編號。[兩版收據比對](docs/templates/daily_data_handoff/README.md#notification-revision-comparison)
 
 日結紀錄和本地入庫收據若誤指向同一個檔案，收件盤點會列出兩個衝突欄位，並保留其他清單的缺件狀態。合成案例與完整對帳皆判定需補正。134 項提醒與交付測試通過。[收件時的檔案欄位檢查](docs/templates/daily_data_handoff/README.md#handoff-inventory)

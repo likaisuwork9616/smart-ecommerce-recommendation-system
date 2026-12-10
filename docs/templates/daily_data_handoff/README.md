@@ -374,6 +374,8 @@ $updated = '.runtime/data_handoffs/<updated>/score-delivery.json'
 
 `notified_orders_compared` 會列出舊版有成功收據的訂單中，仍入選、仍符合資格但落榜，以及不再符合資格的件數。另列新版入選但在舊版觀察截止前未見成功收據的件數，以及兩版是否沿用同一模型。摘要附兩版分數和舊通知清單的指紋。補送、撤回及累計名額由來源方依確認的通知規則覆核。
 
+`updated_selected_without_previous_success_breakdown` 將新版入選且未見舊成功收據的訂單分成兩類。`retained_from_previous_selection` 是舊版就入選的件數，`newly_selected` 是這次新入選的件數。兩者合計等於 `updated_selected_without_previous_success`。
+
 兩版都已收到成功通知紀錄時，可對照兩份通知清單。
 
 ```powershell

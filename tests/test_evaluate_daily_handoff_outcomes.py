@@ -331,11 +331,11 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["status"], "notification_receipts_checked")
 
     def test_compare_previous_notifications_to_the_updated_selection(self):
-        self.write_day(30)
+        self.write_day(40)
         previous = self.write_notifications([self.notification(index) for index in (0, 2, 4)], version="age08")
         self.folder = self.folder / "updated"
         self.folder.mkdir()
-        self.write_day(30, revision="3", rekey=("private-order-10", "private-order-updated"),
+        self.write_day(40, revision="3", rekey=("private-order-10", "private-order-updated"),
                        changed_model=("age08", 11))
 
         result = subprocess.run([
@@ -350,7 +350,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(report["previous_success_still_selected"], 1)
         self.assertEqual(report["previous_success_eligible_not_selected"], 1)
         self.assertEqual(report["previous_success_no_longer_eligible"], 1)
-        self.assertEqual(report["updated_selected_without_previous_success"], 2)
+        self.assertEqual(report["updated_selected_without_previous_success"], 3)
+        self.assertEqual(report["updated_selected_without_previous_success_breakdown"], {
+            "retained_from_previous_selection": 1, "newly_selected": 2,
+        })
         self.assertEqual(report["dispatch_policy_review"], "required")
         self.assertNotIn("private-", result.stdout)
 
