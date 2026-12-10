@@ -579,7 +579,13 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{handoff}" if handoff else None)
         self.write_outcomes(handoffs=True)
         path = self.write_notifications([], outcomes=self.path)
-        readiness = check_notifications(path)["notification_outcomes"]["readiness_vs_handoff"]
+        result = check_notifications(path)["notification_outcomes"]
+        self.assertEqual(result["before_handoff_capacity_ceiling"], {
+            "daily_slots": 3, "known_late_orders": 5, "possible_hits_with_confirmed_clocks": 1,
+            "possible_hits_if_unknown_clocks_were_early": 2,
+            "recall_ceiling_with_confirmed_clocks": 1 / 5, "recall_ceiling_if_unknown_clocks_were_early": 2 / 5,
+        })
+        readiness = result["readiness_vs_handoff"]
         self.assertEqual(readiness["all_known_late_orders"], {
             "ready_before_handoff": 1, "ready_at_or_after_handoff": 3, "missing_ready_clock": 0,
             "missing_handoff_clock": 1, "missing_both_clocks": 0,
@@ -599,6 +605,31 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 self.write_outcomes(handoffs=True)
                 with self.assertRaisesRegex(HandoffError, "Carrier handoff falls outside"):
                     evaluate_outcomes(self.path)
+
+    def test_before_handoff_capacity_ceiling_applies_the_budget_within_each_day(self):
+        root = self.folder
+        for directory, following in (("first", False), ("second", True)):
+            self.folder = root / directory
+            self.folder.mkdir()
+            self.path = self.folder / "outcome-manifest.json"
+            self.write_day(19, following_day=following)
+            if not following:
+                self.write_score_clock()
+                for row in self.rows[:2]:
+                    row.update(delayed=1, carrier_handoff_at="2026-03-09T04:20:00Z")
+            self.write_outcomes(handoffs=not following)
+            observed = "2026-03-10T05:00:00Z" if following else "2026-03-09T05:00:00Z"
+            self.write_notifications([], observed_through=observed, outcomes=self.path)
+        calendar = root / "calendar.json"
+        calendar.write_text(json.dumps({"days": [{"date": "2026-03-08", "directory": "first"},
+                                                 {"date": "2026-03-09", "directory": "second"}]}), encoding="utf-8")
+        totals = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
+        self.assertEqual(totals["readiness_vs_handoff"]["all_known_late_orders"]["ready_before_handoff"], 2)
+        self.assertEqual(totals["before_handoff_capacity_ceiling"], {
+            "daily_slots": 2, "known_late_orders": 2, "possible_hits_with_confirmed_clocks": 1,
+            "possible_hits_if_unknown_clocks_were_early": 1,
+            "recall_ceiling_with_confirmed_clocks": 0.5, "recall_ceiling_if_unknown_clocks_were_early": 0.5,
+        })
 
     def test_ready_selected_orders_distinguish_no_receipt_after_handoff_from_observation_ending_early(self):
         self.write_day(60)
