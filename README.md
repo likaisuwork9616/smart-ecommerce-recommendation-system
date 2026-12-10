@@ -1519,6 +1519,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 同一份乾淨複本重算 553,237 筆八月開發事件。加購 4,266 筆可評查詢的候選與只補空榜基準分別命中 130、126 筆，購買 1,477 筆則命中 113、109 筆。名冊指紋、兩榜及配對區間完全重現公開報告。正式計分為 0 筆。[加購與購買的八月重建](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-august-rebuild)
 
+同一份 Windows 複本從來源核對到全部回放建成約 39 分 34 秒，包含重算 166,897 筆八月瀏覽查詢。用新產物啟動後，49 筆商品回應和 3 筆回放回應均符合基準。18 項瀏覽器流程通過，含購買榜比較、跨類時間更正及訪客查詢切換。[雙服務驗證指令](scripts/verify_rebuilt_recommendation_api.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
+
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 12 月 9 日在全新 Windows 複本 `4be627b` 以相同原始 ZIP 重建，安裝與建置共約 41 分 43 秒。另開沒有原始 ZIP 的複本，還原 2 個索引檔與 12 個回放檔。重建和還原各查驗 52 筆 HTTP JSON 回應，兩份完整摘要相同，均符合已公布的 Windows／Linux 比對基準。[回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
