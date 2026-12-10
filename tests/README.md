@@ -15,6 +15,10 @@
 
 三個封存版本的清單指向同一組原人工來源。宣告的 3 份案例清單、78 個私有檔案在本機均缺件，各窗口維持原正式結果。[V75](../docs/STAGE12_KNN_SYNTHETIC_INTEGRATION_V75_20261117.md) · [V77](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md) · [V80](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V80_20261118.md)
 
+另查 64 份相關公開 JSON，六份共用程式與測試檔的 242 筆封存參照都使用 LF 版位元組。在 Windows 以 `core.autocrlf=true` 取出時，原設定得到 0／6 相符。固定六份檔案的換行後，`core.autocrlf=true` 與 `false` 的獨立取出均為 6／6。原歷史來源及其收據繼續保留。[Git 換行屬性](../.gitattributes)
+
+相關的 checkpoint、檢查、反讀與 SQL 測試共 110 項。在專案原路徑有 3 個深層寫檔用例遇到 Windows 路徑錯誤，以短路徑複本重跑同一組，全數通過。
+
 <a id="windows-clean-checkout"></a>
 
 ## 在乾淨的 Windows 複本驗證

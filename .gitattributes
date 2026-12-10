@@ -706,6 +706,12 @@ docs/STAGE12_KNN_MINIMAL_INTEGRATION_SPEC_V74_20261116.md text eol=lf
 reports/mainline/v74_*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 
 # Preserve V75 sealed synthetic source bytes and documentary receipts.
+scripts/retailrocket_session_knn_checkpoint_v2.py text eol=lf
+scripts/retailrocket_session_knn_checks_v4.py text eol=lf
+scripts/retailrocket_session_knn_readback_v2.py text eol=lf
+scripts/retailrocket_session_knn_sql_v2.py text eol=lf
+scripts/retailrocket_session_knn_sql_v4.py text eol=lf
+tests/test_retailrocket_session_knn_checkpoint_v2.py text eol=lf
 scripts/*v75.py text eol=lf
 tests/*v75.py text eol=lf
 docs/contracts/retailrocket_session_knn_cases_v75.json -text

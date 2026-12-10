@@ -1531,6 +1531,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 12 月 10 日唯讀核對 V75、V77、V80 的四個歷史窗口。四組工具封存的 144 個來源描述均可用當時 Git 版本及原換行格式對回。原人工案例的 3 份清單與 78 個私有檔案仍缺，各窗口維持原正式結果。[封存來源與缺件](tests/README.md#archived-k1-source-dec10)
 
+另固定六份舊封存共用檔案的 LF 格式，242 筆公開封存參照均對應同一版位元組。修正後 Windows 兩種 `core.autocrlf` 設定取出的六份檔案都符合原指紋。[共用檔案的換行驗證](tests/README.md#archived-k1-source-dec10)
+
 已重現低星回歸中的 Git 錯誤。Windows 的測試程序清空再還原環境後，Git 子程序可能少收到值為空字串的設定。使用 `python -m scripts.run_research_regression discover -s tests -q` 可在執行原有測試時完整傳遞 Git 設定。實測相同的 `git check-ignore` 從回傳 128 恢復為 0。主動重現環境切換後，86 項低星測試也全數通過。[重跑與歷史測試範圍](tests/README.md#research-suite-dec07)
 
 用修正後入口在乾淨短路徑 Windows 複本重跑完整研究套件，回報 4,439 項。低星相關測試在整套執行中通過。剩下 46 個錯誤均為舊 K1 封存測試，另有 1 組原版 API 因缺少私有訓練資料略過。[本輪尚待驗的檔案與指紋](tests/README.md#research-suite-dec07)
