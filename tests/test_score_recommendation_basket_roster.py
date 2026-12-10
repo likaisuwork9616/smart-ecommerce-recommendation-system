@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.basket_demo_model import BasketDemoModel
-from scripts.check_recommendation_handoff import check_plan
+from scripts.check_recommendation_handoff import CHECKERS, check_plan
 from scripts.evaluate_cart_recommendations import CartModel
 from scripts.score_recommendation_acceptance import DAY_MS, FREEZE
 from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, check_roster, evaluate_roster, rank_query
@@ -128,6 +128,47 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         entries["cart"]["manifest_sha256"] = "0" * 64
         plan.write_text(json.dumps({"rosters": {"cart": entries["cart"]}}), encoding="utf-8")
         self.assertIn("SHA-256 differs", check_plan(plan)["scenarios"]["cart"]["reason"])
+
+    def test_recommendation_batch_scoring_reuses_basket_training_for_verified_rosters(self):
+        self.write()
+        cart = self.path
+        self.path = cart.parent / "purchase" / "manifest.json"
+        self.path.parent.mkdir()
+        self.manifest["scenario"] = "purchase"
+        self.write()
+        plan = cart.parent / "plan.json"
+        entries = {"cart": {"manifest": cart.name}, "purchase": {"manifest": "purchase/manifest.json"},
+                   "browse": {"manifest": "not-delivered.json"}}
+        plan.write_text(json.dumps({"rosters": entries}), encoding="utf-8")
+        with patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training) as loader:
+            report = check_plan(plan, score=True)
+        loader.assert_called_once_with()
+        self.assertEqual(report["status"], "pending_data")
+        self.assertEqual(report["scored_scenarios"], 2)
+        self.assertEqual(report["score_results"].keys(), {"cart", "purchase"})
+        for scenario, score in report["score_results"].items():
+            self.assertEqual(score["manifest_sha256"], report["scenarios"][scenario]["manifest_sha256"])
+            self.assertIsNone(score["adoption_gates_met"])
+            self.assertEqual(score["reserved_test"], "locked")
+
+    def test_recommendation_batch_scoring_rejects_changes_after_preflight_before_loading_training(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        checker = CHECKERS["cart"]
+
+        def check_then_replace(path, *args, **kwargs):
+            verified = checker(path, *args, **kwargs)
+            path.write_bytes(path.read_bytes() + b"\n")
+            return verified
+
+        with (patch.dict(CHECKERS, cart=check_then_replace),
+              patch("scripts.check_recommendation_handoff.frozen_training") as loader):
+            report = check_plan(plan, score=True)
+        loader.assert_not_called()
+        self.assertEqual(report["scenarios"]["cart"]["status"], "roster_checked")
+        self.assertEqual(report["status"], "mismatch")
+        self.assertIn("SHA-256 differs", report["score_results"]["cart"]["reason"])
 
     def test_preflight_checks_digest_duplicates_and_frozen_counts_before_training(self):
         self.write()
