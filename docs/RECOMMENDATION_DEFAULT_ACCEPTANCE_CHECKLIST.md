@@ -116,6 +116,28 @@ if ($LASTEXITCODE -ne 0) { throw '八月證據比對失敗' }
 
 八月先驗門檻的比較順序與公式見[預設推薦採用門檻](RECOMMENDATION_DEFAULT_ACCEPTANCE.md)。
 
+<a id="recommendation-handoff-plan"></a>
+
+### 一次檢查收到的推薦名冊
+
+在私有收件目錄建立 `plan.json`，用 `rosters` 填預計檢查的場景。可填其中一種或多種，路徑相對於計畫檔。正式名冊填各自的授權參照。手上已有已核對的清單指紋時，可另填 `manifest_sha256`。
+
+```json
+{
+  "rosters": {
+    "browse": {"manifest": "browse/manifest.json", "approval_ref": "<瀏覽授權參照>"},
+    "cart": {"manifest": "cart/manifest.json", "approval_ref": "<加購授權參照>"},
+    "purchase": {"manifest": "purchase/manifest.json", "approval_ref": "<購買授權參照>"}
+  }
+}
+```
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan .runtime/recommendation_handoffs/plan.json
+```
+
+摘要逐場景列出名冊版本、覆蓋與可評分分母、訪客數及缺件原因，另記計畫檔指紋。全部通過時回傳 `0` 和 `rosters_checked`。清單、時間窗或場景不符回傳 `1`，檔案未齊回傳 `2`。其他場景的結果都會保留，後續可依通過預檢的指紋及來源方核准紀錄執行各場景計分。
+
 <a id="paired-scorer"></a>
 
 ## 成對計分入口

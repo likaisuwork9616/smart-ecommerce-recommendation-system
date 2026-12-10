@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.basket_demo_model import BasketDemoModel
+from scripts.check_recommendation_handoff import check_plan
 from scripts.evaluate_cart_recommendations import CartModel
 from scripts.score_recommendation_acceptance import DAY_MS, FREEZE
 from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, check_roster, evaluate_roster, rank_query
@@ -105,6 +106,28 @@ class TestBasketRosterEvaluation(unittest.TestCase):
             {"utc_day_start_ms": QUERY_START, "coverage_queries": 2, "scorable_queries": 2},
             {"utc_day_start_ms": following_day, "coverage_queries": 2, "scorable_queries": 0},
         ])
+
+    def test_recommendation_handoff_keeps_valid_missing_and_wrong_scenario_results(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        entries = {"cart": {"manifest": self.path.name}, "browse": {"manifest": "missing.json"},
+                   "purchase": {"manifest": self.path.name}}
+        plan.write_text(json.dumps({"rosters": entries}), encoding="utf-8")
+        run = subprocess.run([sys.executable, "-B", "-m", "scripts.check_recommendation_handoff", "--plan", str(plan)],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        result = json.loads(run.stdout)
+        self.assertEqual(result["checked_scenarios"], 1)
+        self.assertEqual(result["scenarios"]["browse"]["status"], "pending_data")
+        self.assertEqual(result["scenarios"]["cart"]["coverage_queries"], 3)
+        self.assertEqual(result["scenarios"]["purchase"]["status"], "mismatch")
+        self.assertIn("Expected a purchase roster", result["scenarios"]["purchase"]["reason"])
+
+        plan.write_text(json.dumps({"rosters": {"cart": entries["cart"]}}), encoding="utf-8")
+        self.assertEqual(check_plan(plan)["status"], "rosters_checked")
+        entries["cart"]["manifest_sha256"] = "0" * 64
+        plan.write_text(json.dumps({"rosters": {"cart": entries["cart"]}}), encoding="utf-8")
+        self.assertIn("SHA-256 differs", check_plan(plan)["scenarios"]["cart"]["reason"])
 
     def test_preflight_checks_digest_duplicates_and_frozen_counts_before_training(self):
         self.write()
