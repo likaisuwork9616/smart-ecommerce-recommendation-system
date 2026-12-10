@@ -1523,6 +1523,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 把此次重建的 2 個索引檔和 12 個回放檔製成新備份，在沒有原始 ZIP 的乾淨 Windows 複本 `0ec214e` 還原。還原後雙服務的 52 筆 HTTP JSON 回應通過核對，整份摘要逐位元組與原始重建相符。[雙備份校驗與還原](scripts/backup_recommendation_replays.py)
 
+從同一份備份還原後，再用 `check_recommendation_handoff --score` 預檢及計分。合成的瀏覽、加購、購買名冊共 8 筆查詢，其中 6 筆可評分。整份 JSON 摘要逐位元組與原索引的結果相同，正式計分仍為 0 筆。[推薦名冊批次驗收](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
+
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 12 月 9 日在全新 Windows 複本 `4be627b` 以相同原始 ZIP 重建，安裝與建置共約 41 分 43 秒。另開沒有原始 ZIP 的複本，還原 2 個索引檔與 12 個回放檔。重建和還原各查驗 52 筆 HTTP JSON 回應，兩份完整摘要相同，均符合已公布的 Windows／Linux 比對基準。[回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
