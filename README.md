@@ -1585,6 +1585,8 @@ GitHub Linux 也完成從 Retailrocket 原始 ZIP 重建及在沒有原始 ZIP �
 
 另一份乾淨 Windows 複本 `0b6cbaf` 採用 `core.autocrlf=true`。先通過 311 項應用與交付測試，並核對公開展示的 1,890 席商品推薦。加入合成交接後，14 天、252 個檔案參照與原簽收指紋相符。從備份還原後，三種訓練摘要相符，瀏覽、加購和購買的合成計分均對回已鎖定的原規則，商品與回放服務的 52 筆 HTTP JSON 回應也一致。複本全程未放入原始 ZIP。[整批簽收](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [推薦預檢與計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
+用同一複本演練備份故障。測試用 ZIP 可正常解壓，內含的一個回放檔案內容經過改動，`--check-pair` 與 `--restore-pair` 均因指紋不符而拒收。複本原有的 15 個受驗檔案指紋一致，再用完整備份補回一個暫時移開的回放檔，恢復後的 52 筆 HTTP JSON 回應也與原基準一致。[備份查核及還原入口](scripts/backup_recommendation_replays.py)
+
 同日下午逐檔對照 GitHub Pages 的 71 份公開展示檔案，全部與專案相符。公開驗證另核對 1,890 席商品推薦與 12 個 HTTP 範例。當時程式版本 `732b5e5` 的 Windows 與 Linux 應用回歸也均通過。[線上作品集](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) · [雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48489252560)
 
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
