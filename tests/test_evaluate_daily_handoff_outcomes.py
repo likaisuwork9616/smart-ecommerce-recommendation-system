@@ -242,6 +242,21 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "on_time": {"late": 1, "on_time": 12, "unknown": 1},
             "unknown": {"late": 1, "on_time": 1, "unknown": 1},
         })
+        selections = {(row["version"], row["seed"]): row for row in result["selected_order_transitions"]}
+        self.assertEqual(selections.keys(), set(RUNS))
+        self.assertEqual(selections["base08", 11]["outcome_transitions"], {
+            "late": {"late": 1, "on_time": 0, "unknown": 0},
+            "on_time": {"late": 1, "on_time": 0, "unknown": 0},
+            "unknown": {"late": 0, "on_time": 0, "unknown": 0},
+        })
+        self.assertEqual(selections["age08", 11]["outcome_transitions"], {
+            "late": {"late": 0, "on_time": 0, "unknown": 1},
+            "on_time": {"late": 0, "on_time": 0, "unknown": 0},
+            "unknown": {"late": 1, "on_time": 0, "unknown": 0},
+        })
+        for row in selections.values():
+            self.assertEqual(row["selected_orders"], 2)
+            self.assertEqual(sum(sum(counts.values()) for counts in row["outcome_transitions"].values()), 2)
         self.assertNotIn("private-", run.stdout)
         with self.assertRaisesRegex(HandoffError, "cutoff precedes the previous cutoff"):
             compare_outcome_revisions((self.path, previous))

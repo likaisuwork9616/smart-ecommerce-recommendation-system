@@ -152,6 +152,7 @@ class VerifiedOutcomes:
     late: set[str]
     on_time: set[str]
     carrier_handoffs: dict[str, datetime] | None
+    selections: dict[tuple[str, int], set[str]]
 
 
 def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None, expected_date=None):
@@ -202,26 +203,31 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
-    return VerifiedOutcomes(summary, cutoff, label_rule_ref, late, on_time, handoffs)
+    return VerifiedOutcomes(summary, cutoff, label_rule_ref, late, on_time, handoffs, verified.selections)
 
 
 def evaluate_outcomes(manifest_path):
     return verify_outcomes(manifest_path).summary
 
 
-def outcome_label_transitions(previous, updated):
+def outcome_label_transitions(previous, updated, *, selected=None):
     prior = {"late": previous.late, "on_time": previous.on_time}
     current = {"late": updated.late, "on_time": updated.on_time}
+    total = previous.summary["eligible_orders"]
+    if selected is not None:
+        total = len(selected)
+        prior = {label: orders & selected for label, orders in prior.items()}
+        current = {label: orders & selected for label, orders in current.items()}
     transitions = {}
     for label, orders in prior.items():
         row = {new_label: len(orders & new_orders) for new_label, new_orders in current.items()}
         transitions[label] = {**row, "unknown": len(orders) - sum(row.values())}
-    previously_known = previous.late | previous.on_time
-    now_known = updated.late | updated.on_time
+    previously_known = prior["late"] | prior["on_time"]
+    now_known = current["late"] | current["on_time"]
     transitions["unknown"] = {
-        "late": len(updated.late - previously_known),
-        "on_time": len(updated.on_time - previously_known),
-        "unknown": previous.summary["eligible_orders"] - len(previously_known | now_known),
+        "late": len(current["late"] - previously_known),
+        "on_time": len(current["on_time"] - previously_known),
+        "unknown": total - len(previously_known | now_known),
     }
     return transitions
 
@@ -243,6 +249,11 @@ def compare_outcome_revisions(paths):
         "previous": {key: previous.summary[key] for key in receipt_fields},
         "updated": {key: updated.summary[key] for key in receipt_fields},
         "outcome_transitions": outcome_label_transitions(previous, updated),
+        "selected_order_transitions": [
+            {"version": version, "seed": seed, "selected_orders": len(selected),
+             "outcome_transitions": outcome_label_transitions(previous, updated, selected=selected)}
+            for (version, seed), selected in sorted(previous.selections.items())
+        ],
         "source_review": "required", "model_applicability": "not_checked",
     }
 

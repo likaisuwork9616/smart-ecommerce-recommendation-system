@@ -1260,6 +1260,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 同一份凍結名單有新一版結果時，可用 `--compare-revisions` 對照成熟進度。184 張合成訂單的兩版總數一致，逐筆核對找出 2 張新成熟、2 張在準時與晚到互換、2 張變回未知。兩份結果須沿用相同核准名冊、分數及晚到定義。[逐筆核對結果更新](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
 
+同一組兩版合成結果也已逐筆核對 20 組凍結名單，每組 18 席。各組入選單的晚到件數都相同，但每組都有入選訂單的標註變動。98 項相關測試通過。[各組入選的標註變動](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
+
 可把成功送出的通知紀錄對回單日凍結名單。20 張合成訂單有 2 席，例中有 1 張留下成功紀錄，從資料齊備到送出為 150 秒；另一張仍缺成功紀錄。工具也驗過重複成功、通知不在原名單及超出時間窗的案例。156 項提醒與交付測試通過。[通知對帳格式](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 通知紀錄可與同一版凍結名單的成熟結果一起核對。20 張合成訂單中有 2 張晚到，原名單入選 1 張晚到與 1 張準時，只有準時那張留下成功通知。原入選召回為 1／2，成功通知的召回為 0／2，另有 1 張誤報。159 項提醒與交付測試通過。[對照原入選與成功送出](docs/templates/daily_data_handoff/README.md#notification-receipts)

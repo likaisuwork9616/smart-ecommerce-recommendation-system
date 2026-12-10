@@ -331,6 +331,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 `outcome_revisions_compared` 的 `outcome_transitions` 列舊結果到新結果的件數。未知轉為晚到或準時可視為新成熟，晚到與準時互換或變回未知的件數可交來源方覆核。摘要也會列兩份結果指紋與評估截止，逐筆訂單身分留在私有檔案。
 
+`selected_order_transitions` 以 20 組凍結名單各自列入選件數及同樣的結果變動，即使入選的晚到件數相同，也能看出個別標註更正。各組可選到同一張訂單，應逐組閱讀件數。
+
 `paired_comparisons` 分別比較 `base08` 和 `age08`、`base10` 和 `age10`，各保留五個同種子的對照。每組列保留名額、換入和換出的晚到、準時及未知件數，以及各結果的淨變動。即使淨命中為零，也能看出是否救回一張晚到單又擠掉另一張。
 
 `outcome_difference_bounds` 會以候選減基準計算淨命中與召回差的可能範圍。換入、換出及其他未知結果一起使用同一個晚到分母，換入未知只有成為晚到時才增加淨命中，換出未知則會減少淨命中。沒有任何可能的晚到訂單時，召回差區間為 `null`。
