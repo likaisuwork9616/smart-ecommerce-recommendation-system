@@ -1563,6 +1563,8 @@ Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月�
 
 加入缺件版本比對後，`c702267` 本機應用與交付回歸共 295 項通過。GitHub Windows 與 Linux 的公開展示、交接、備份和推薦計分檢查也均通過。[雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48454493589)
 
+`b491fab` 的 299 項應用與交付測試全數通過，GitHub Windows 與 Linux 也都通過。同版使用 4 個程序併發重驗同一份 14 天合成交接共 8 次，每次均完成 14 天核對，完整摘要逐位元組相同，也都符合原簽收的整批證據指紋。[雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48456429579) · [整批版本核對](docs/templates/daily_data_handoff/README.md#handoff-calendar)
+
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
 短路徑複本的完整研究套件回報 4,429 項，含 81 個錯誤、1 個失敗與 1 個略過。其中低星研究的四組在同一複本另開程序重跑，86 項通過。另有 46 個錯誤集中在舊 K1 的鎖定收據、封存錨點或來源指紋。[完整回歸與個別重跑](tests/README.md#research-suite-dec07)
