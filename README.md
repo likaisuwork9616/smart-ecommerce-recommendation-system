@@ -1587,6 +1587,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 以修好五份共用檔案的 `d184ab9` 在一般 Windows 換行設定重跑 4,533 項。原本卡在換行指紋的 V25 用例已能查到下一個缺件，也就是原請求。45 個舊封存錯誤的用例與例外類型都對回原基準，另有 1 項略過。[完整回歸和本機缺件](tests/README.md#research-suite-dec10)
 
+固定繼承來源之後，同一版 `f68a6f8` 用兩種 Windows 換行設定各跑 4,533 項。兩份結果的 45 個既知舊封存錯誤、子案例及例外類型逐項一致，皆有 1 項略過。該版本的 GitHub Windows 與 Linux 應用回歸均通過。[完整研究回歸對照](tests/README.md#research-suite-dec10) · [GitHub 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48459458114)
+
 12 月 10 日唯讀核對 V75、V77、V80 的四個歷史窗口。四組工具封存的 144 個來源描述均可用當時 Git 版本及原換行格式對回。原人工案例的 3 份清單與 78 個私有檔案仍缺，各窗口維持原正式結果。[封存來源與缺件](tests/README.md#archived-k1-source-dec10)
 
 另固定六份舊封存共用檔案的 LF 格式，242 筆公開封存參照均對應同一版位元組。修正後 Windows 兩種 `core.autocrlf` 設定取出的六份檔案都符合原指紋。[共用檔案的換行驗證](tests/README.md#archived-k1-source-dec10)
