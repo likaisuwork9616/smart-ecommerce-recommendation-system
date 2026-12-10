@@ -1583,6 +1583,8 @@ GitHub Linux 也完成從 Retailrocket 原始 ZIP 重建及在沒有原始 ZIP �
 
 12 月 10 日下午在沒有原始 ZIP 的乾淨 Windows 複本 `78e70c4` 實測雙備份還原，耗時約 8.12 秒。12 個回放檔通過核對，還原前後兩份備份的 SHA-256 一致。新版合併訓練摘要與主目錄相同，啟動還原後的商品與回放服務另有 52 筆 JSON 回應通過指紋檢查。[雙備份還原入口](scripts/backup_recommendation_replays.py) · [合併訓練查核](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-training-check)
 
+另一份乾淨 Windows 複本 `0b6cbaf` 採用 `core.autocrlf=true`。先通過 311 項應用與交付測試，並核對公開展示的 1,890 席商品推薦。加入合成交接後，14 天、252 個檔案參照與原簽收指紋相符。從備份還原後，三種訓練摘要相符，瀏覽、加購和購買的合成計分均對回已鎖定的原規則，商品與回放服務的 52 筆 HTTP JSON 回應也一致。複本全程未放入原始 ZIP。[整批簽收](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [推薦預檢與計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
+
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 12 月 9 日在全新 Windows 複本 `4be627b` 以相同原始 ZIP 重建，安裝與建置共約 41 分 43 秒。另開沒有原始 ZIP 的複本，還原 2 個索引檔與 12 個回放檔。重建和還原各查驗 52 筆 HTTP JSON 回應，兩份完整摘要相同，均符合已公布的 Windows／Linux 比對基準。[回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
