@@ -2,15 +2,21 @@
 from __future__ import annotations
 
 import argparse
+from hashlib import sha256
+import json
 from pathlib import Path
+import re
 
 from scripts.check_daily_approval_handoff import report_cli
 from scripts.check_daily_handoff import (
-    APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, calendar_folders, check_handoff_days,
-    combined_status,
+    APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, check_handoff_days, combined_status,
+    read_handoff_calendar,
 )
 from scripts.check_daily_notifications import check_notification_days
 from scripts.evaluate_daily_handoff_outcomes import evaluate_outcome_days
+
+
+EVIDENCE_SCHEMA = "daily_delivery_evidence_v1"
 
 
 def bind_day_reports(reports):
@@ -47,8 +53,16 @@ def bind_day_reports(reports):
     return {"status": "revisions_matched"}
 
 
-def verify_delivery_calendar(path):
-    folders = calendar_folders(path)
+def evidence_fingerprint(inventory):
+    manifests_by_day = {day: {name: manifest["manifest_sha256"] for name, manifest in row["manifests"].items()}
+                        for day, row in inventory["days"].items()}
+    data = {"schema": EVIDENCE_SCHEMA, "manifests_by_day": manifests_by_day}
+    payload = json.dumps(data, sort_keys=True, separators=(",", ":")).encode("ascii")
+    return sha256(payload).hexdigest()
+
+
+def verify_delivery_calendar(path, *, expected_evidence_sha256=None):
+    folders, calendar_digest = read_handoff_calendar(path)
     reports = {
         "inventory": check_handoff_days(folders, inventory=True, with_evidence=True),
         "handoff": check_handoff_days(folders),
@@ -57,19 +71,31 @@ def verify_delivery_calendar(path):
     }
     binding = {day: bind_day_reports({name: report["days"][day] for name, report in reports.items()})
                for day in reports["inventory"]["days"]}
-    return {
-        "status": combined_status(binding, "revisions_verified"),
+    status = combined_status(binding, "revisions_verified")
+    evidence_digest = evidence_fingerprint(reports["inventory"]) if status == "revisions_verified" else None
+    result = {
+        "status": status, "calendar_sha256": calendar_digest,
+        "evidence_schema": EVIDENCE_SCHEMA, "evidence_sha256": evidence_digest,
         "verified_days": sum(day["status"] == "revisions_matched" for day in binding.values()),
         "revision_binding": binding, "checks": reports,
         "source_review": "required", "model_applicability": "not_checked",
     }
+    if expected_evidence_sha256 is not None:
+        result["expected_evidence_sha256"] = expected_evidence_sha256
+        if evidence_digest is not None and evidence_digest != expected_evidence_sha256:
+            result.update(status="mismatch", reason="Verified evidence SHA-256 differs from the approved evidence")
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calendar", type=Path, required=True)
+    parser.add_argument("--expect-evidence-sha256", help="Pin the approved digest of the six manifests per business day")
     args = parser.parse_args()
-    return report_cli(verify_delivery_calendar, args.calendar)
+    digest = args.expect_evidence_sha256
+    if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", digest):
+        parser.error("--expect-evidence-sha256 requires a lowercase SHA-256 digest")
+    return report_cli(lambda path: verify_delivery_calendar(path, expected_evidence_sha256=digest), args.calendar)
 
 
 if __name__ == "__main__":

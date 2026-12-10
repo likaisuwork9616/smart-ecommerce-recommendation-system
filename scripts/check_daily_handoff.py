@@ -289,7 +289,12 @@ def summarize_model_consistency(complete):
 
 
 def calendar_folders(path):
-    plan = parse_object(read_bytes(path, "calendar"), "calendar")
+    return read_handoff_calendar(path)[0]
+
+
+def read_handoff_calendar(path):
+    raw = read_bytes(path, "calendar")
+    plan = parse_object(raw, "calendar")
     entries = field(plan, "days", "calendar", list)
     if not entries:
         raise HandoffError("The calendar must include at least one business date")
@@ -304,7 +309,7 @@ def calendar_folders(path):
         if day in folders:
             raise HandoffError(f"Duplicate business date {value} in the calendar")
         folders[day] = path.parent / field(entry, "directory", label, str)
-    return folders
+    return folders, sha256(raw).hexdigest()
 
 
 def calendar_manifest(folder, name):

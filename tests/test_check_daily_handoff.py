@@ -144,12 +144,39 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(result["revision_binding"]["2026-03-08"], {"status": "revisions_matched"})
         self.assertNotIn(self.approval.rows[0]["order_id"], run.stdout)
 
+    def test_operational_calendar_pins_the_evidence_across_calendar_formatting_but_rejects_new_receipts(self):
+        calendar, notification = self.write_operational_calendar()
+        approved = verify_delivery_calendar(calendar)
+        self.assertEqual(approved["calendar_sha256"], self.descriptor(calendar)["sha256"])
+        digest = approved["evidence_sha256"]
+        self.assertRegex(digest, "^[0-9a-f]{64}$")
+
+        plan = json.loads(calendar.read_bytes())
+        calendar.write_text(json.dumps(plan, indent=2), encoding="utf-8")
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(calendar),
+                "--expect-evidence-sha256", digest]
+        accepted = subprocess.run(args, capture_output=True, text=True, check=True)
+        self.assertNotEqual(json.loads(accepted.stdout)["calendar_sha256"], approved["calendar_sha256"])
+        self.assertEqual(json.loads(accepted.stdout)["evidence_sha256"], digest)
+
+        manifest = json.loads(notification.read_bytes())
+        manifest["notification_source_ref"] = "replacement-receipt"
+        notification.write_text(json.dumps(manifest), encoding="utf-8")
+        rejected = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(rejected.returncode, 1, rejected.stderr)
+        result = json.loads(rejected.stdout)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertEqual(result["verified_days"], 1)
+        self.assertNotEqual(result["evidence_sha256"], digest)
+        self.assertEqual(result["expected_evidence_sha256"], digest)
+
     def test_operational_calendar_requires_the_notification_to_link_mature_outcomes(self):
         calendar, _ = self.write_operational_calendar(link_outcomes=False)
         result = verify_delivery_calendar(calendar)
         self.assertEqual(result["status"], "pending_data")
         self.assertEqual(result["checks"]["notifications"]["status"], "notification_receipts_checked")
         self.assertIn("Link the mature outcome manifest", result["revision_binding"]["2026-03-08"]["reason"])
+        self.assertIsNone(result["evidence_sha256"])
 
     def test_operational_calendar_rejects_a_valid_manifest_replaced_after_inventory(self):
         calendar, receipt = self.write_operational_calendar()

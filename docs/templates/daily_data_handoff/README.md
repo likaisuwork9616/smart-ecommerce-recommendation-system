@@ -139,6 +139,19 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 `checks` 保留四項檢查的完整摘要。`revision_binding` 逐日核對六份清單的指紋，並確認通知引用相同的結果版本。四項檢查及版本核對均過關時回傳 `0` 與 `revisions_verified`。若驗收期間文件換版，回傳 `1` 並列出衝突項目。缺件或缺通知引用的結果清單時回傳 `2`。跨日加總是否可用，依各項檢查的 `totals_status` 判定。
 
+摘要的 `calendar_sha256` 記錄日曆檔的原始位元組。整批通過時，`evidence_sha256` 固定業務日與六份清單的版本，資料搬移或日曆重新排版時仍可比對。可將摘要存入私有目錄，簽收時保存該指紋。重驗可指定已簽收的值，任一版清單有變就回傳 `1`。
+
+```powershell
+$calendar = '.runtime/data_handoffs/calendar.json'
+$receipt = '.runtime/data_handoffs/acceptance-receipt.json'
+$report = & .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar
+if ($LASTEXITCODE -ne 0) { $report; throw '請先核對日曆驗收摘要' }
+$report | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
+
+$approvedDigest = (Get-Content -Raw -Encoding utf8 -LiteralPath $receipt | ConvertFrom-Json).evidence_sha256
+& .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar --expect-evidence-sha256 $approvedDigest
+```
+
 要逐項追查時，可單獨執行下列命令。各命令的 JSON 摘要可保存到私有交接目錄，供覆核簽收時引用。
 
 ```powershell
