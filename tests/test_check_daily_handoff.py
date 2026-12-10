@@ -206,6 +206,26 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertIn("Link the mature outcome manifest", result["revision_binding"]["2026-03-08"]["reason"])
         self.assertIsNone(result["evidence_sha256"])
 
+    def test_receipt_comparison_reports_observed_changes_before_all_evidence_arrives(self):
+        calendar, notification = self.write_operational_calendar()
+        saved_receipt = self.folder / "checked-receipt.json"
+        saved_receipt.write_text(json.dumps(verify_delivery_calendar(calendar)), encoding="utf-8")
+
+        manifest = json.loads(notification.read_bytes())
+        manifest["notification_source_ref"] = "later-notification-source"
+        notification.write_text(json.dumps(manifest), encoding="utf-8")
+        (self.folder / "feature-versions.json").unlink()
+        calendar = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "not-yet-delivered")])
+
+        result = verify_delivery_calendar(calendar, previous_receipt=saved_receipt)
+        self.assertEqual(result["status"], "pending_data")
+        self.assertIsNone(result["evidence_sha256"])
+        self.assertEqual(result["receipt_comparison"], {
+            "scope": "inventory_only", "added_days": ["2026-03-09"], "removed_days": [],
+            "changed_manifests": {"2026-03-08": [notification.name]},
+            "uncompared_manifests": {"2026-03-08": ["feature-versions.json"]},
+        })
+
     def test_operational_calendar_rejects_a_valid_manifest_replaced_after_inventory(self):
         calendar, receipt = self.write_operational_calendar()
 

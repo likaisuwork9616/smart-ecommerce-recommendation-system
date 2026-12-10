@@ -96,11 +96,23 @@ def read_saved_evidence(path):
 def compare_evidence_manifests(previous, current):
     changed = {}
     for day in sorted(previous.keys() & current.keys()):
-        files = sorted(name for name in EVIDENCE_MANIFESTS if previous[day][name] != current[day][name])
+        files = sorted(name for name, digest in current[day].items() if previous[day][name] != digest)
         if files:
             changed[day] = files
     return {"added_days": sorted(current.keys() - previous.keys()),
             "removed_days": sorted(previous.keys() - current.keys()), "changed_manifests": changed}
+
+
+def compare_inventory_with_receipt(previous, inventory):
+    observed = {
+        day: {name: report["manifest_sha256"] for name, report in row.get("manifests", {}).items()
+              if "manifest_sha256" in report}
+        for day, row in inventory["days"].items()
+    }
+    uncompared = {day: sorted(previous[day].keys() - observed[day].keys())
+                  for day in sorted(previous.keys() & observed.keys())}
+    return {**compare_evidence_manifests(previous, observed), "scope": "inventory_only",
+            "uncompared_manifests": {day: names for day, names in uncompared.items() if names}}
 
 
 def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None):
@@ -130,8 +142,11 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
         result["expected_evidence_sha256"] = expected_evidence_sha256
         if evidence_digest is not None and evidence_digest != expected_evidence_sha256:
             result.update(status="mismatch", reason="Verified evidence SHA-256 differs from the approved evidence")
-    if previous_manifests is not None and manifests is not None:
-        result["receipt_comparison"] = compare_evidence_manifests(previous_manifests, manifests)
+    if previous_manifests is not None:
+        result["receipt_comparison"] = (
+            compare_inventory_with_receipt(previous_manifests, reports["inventory"]) if manifests is None
+            else compare_evidence_manifests(previous_manifests, manifests)
+        )
     return result
 
 

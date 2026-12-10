@@ -152,7 +152,9 @@ $approvedDigest = (Get-Content -Raw -Encoding utf8 -LiteralPath $receipt | Conve
 & .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar --expect-evidence-sha256 $approvedDigest
 ```
 
-也可直接帶入已簽收的完整摘要。工具先核對舊摘要中的清單指紋，再用 `receipt_comparison` 列出新增、移除的日期，以及同一日期哪些清單換版。新舊資料一致時三項為空，日期或版本有變時回傳 `1` 並保留新版的查核明細。
+也可直接帶入已簽收的完整摘要。工具先核對舊摘要中的清單指紋，再用 `receipt_comparison` 列出新增、移除的日期，以及同一日期哪些清單換版。新版整批核對通過後，新舊資料一致時三項為空，日期或版本有變時回傳 `1` 並保留新版的查核明細。
+
+新版交接尚未通過時也可先對照。`scope: inventory_only` 代表用盤點當時已讀到的清單指紋比對，`uncompared_manifests` 列出共同日期中哪些清單尚無法比對。回傳碼仍依缺件或核對錯誤判定，整批指紋會保留空值。
 
 ```powershell
 & .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar --compare-with-receipt $receipt
