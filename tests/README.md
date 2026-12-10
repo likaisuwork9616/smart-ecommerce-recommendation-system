@@ -1,5 +1,20 @@
 # 測試與驗證
 
+<a id="archived-k1-source-dec10"></a>
+
+## 2026-12-10 舊 K1 封存來源唯讀核對
+
+用四份正式結果保存的 SHA-256 找到各自的工具封存及案例清單，再以工具封存發布當時的 Git 位元組逐檔核對。四組共 144 個程式與案例規格描述，140 個原樣相符，4 個依原 CRLF 格式轉換後相符。
+
+| 歷史窗口 | 工具封存發布提交 | 原樣相符 | 依 CRLF 對回 | 原正式結果 |
+| --- | --- | ---: | ---: | --- |
+| V75 第一次 | [2a5b37b](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/commit/2a5b37b) | 34 | 1 | `failed` |
+| V75 第二次 | [ae66404](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/commit/ae66404) | 34 | 1 | `failed` |
+| V77 | [c8b0d23](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/commit/c8b0d23) | 35 | 1 | `failed` |
+| V80 | [c78003a](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/commit/c78003a) | 37 | 1 | `incomplete_timeout` |
+
+三個封存版本的清單指向同一組原人工來源。宣告的 3 份案例清單、78 個私有檔案在本機均缺件，各窗口維持原正式結果。[V75](../docs/STAGE12_KNN_SYNTHETIC_INTEGRATION_V75_20261117.md) · [V77](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md) · [V80](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V80_20261118.md)
+
 <a id="windows-clean-checkout"></a>
 
 ## 在乾淨的 Windows 複本驗證
