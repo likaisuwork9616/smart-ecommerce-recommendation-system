@@ -416,8 +416,13 @@ docs/STAGE12_RETAILROCKET_KNN_VALIDATION_ATTEMPT_V1.md text eol=lf
 reports/stage12/retailrocket_session_knn_v1_validation_attempt.json -text
 
 # Check out the original line endings recorded by the V22–V25 source receipts.
+scripts/retailrocket_session_knn_checkpoint_cost_v5.py text eol=lf
+scripts/retailrocket_session_knn_detailed_cost_v6.py text eol=lf
+scripts/retailrocket_session_knn_diagnostics_v20.py text eol=lf
 scripts/retailrocket_session_knn_overlap_candidate_v21.py text eol=lf
+scripts/retailrocket_session_knn_pair_v4.py text eol=lf
 scripts/run_retailrocket_session_knn_overlap_v22.py text eol=crlf
+scripts/run_retailrocket_session_knn_v2.py text eol=lf
 reports/stage12/retailrocket_session_knn_v22_overlap_specification_20261109.json text eol=crlf
 reports/stage12/retailrocket_session_knn_v22_overlap_inventory_20261109.json text eol=crlf
 reports/stage12/retailrocket_session_knn_v22_overlap_compare48_20261109.json text eol=crlf
