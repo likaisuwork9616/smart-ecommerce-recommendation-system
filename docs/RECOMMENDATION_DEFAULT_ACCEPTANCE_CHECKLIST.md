@@ -245,6 +245,8 @@ $digest = ($preflight | ConvertFrom-Json).manifest_sha256
 
 備妥[本機訓練索引](../README.md#從-retailrocket-原始資料重建本機推薦索引)與上節的瀏覽名冊後，執行 `python -m scripts.verify_rebuilt_browse_august`。已實測逐筆重算全部 166,897 組 K1 與 C1 留一席的前十名。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。覆蓋、命中名次、訪客成對抽樣區間及採用門檻的開發判定均與已發布的報告相符。另取 33 個固定位置，用密集矩陣核對 K1 的完整預測、用 SQLite 獨立核對 C1 的前十名。正式計分 0 筆，九月保留窗繼續封存。[八月已發布結果](../reports/mainline/recommendation_default_paired_august_20261123.json)
 
+12 月 10 日以 `f067c6e` 的乾淨 Windows 複本從新建的凍結訓練索引再次逐筆重算，約 34 分 33 秒。完整摘要與 12 月 9 日重跑及已發布的八月成對結果相符。這批開發查詢淨增 8,301 次命中，以 62,235 位訪客重算的 95% 成對區間為增加 4.62 至 5.31 個百分點。正式名冊與九月保留窗各評分 0 筆。[八月成對結果](../reports/mainline/recommendation_default_paired_august_20261123.json)
+
 <a id="browse-roster-scorer"></a>
 
 ## 直接從獨立瀏覽名冊產榜並計分

@@ -1533,6 +1533,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 同一份乾淨複本重算 553,237 筆八月開發事件。加購 4,266 筆可評查詢的候選與只補空榜基準分別命中 130、126 筆，購買 1,477 筆則命中 113、109 筆。名冊指紋、兩榜及配對區間完全重現公開報告。正式計分為 0 筆。[加購與購買的八月重建](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-august-rebuild)
 
+同一份新建凍結索引另逐筆重算 166,897 筆八月瀏覽成對查詢，約 34 分 33 秒。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。命中名次、訪客成對抽樣區間及完整摘要均與原八月及前一日重跑相符。正式計分為 0 筆。[八月瀏覽開發重算](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild)
+
 同一份 Windows 複本從來源核對到全部回放建成約 39 分 34 秒，包含重算 166,897 筆八月瀏覽查詢。用新產物啟動後，49 筆商品回應和 3 筆回放回應均符合基準。18 項瀏覽器流程通過，含購買榜比較、跨類時間更正及訪客查詢切換。[雙服務驗證指令](scripts/verify_rebuilt_recommendation_api.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 把此次重建的 2 個索引檔和 12 個回放檔製成新備份，在沒有原始 ZIP 的乾淨 Windows 複本 `0ec214e` 還原。還原後雙服務的 52 筆 HTTP JSON 回應通過核對，整份摘要逐位元組與原始重建相符。[雙備份校驗與還原](scripts/backup_recommendation_replays.py)
