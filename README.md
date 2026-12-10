@@ -1575,6 +1575,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 同一份 Windows 複本從來源核對到全部回放建成約 39 分 34 秒，包含重算 166,897 筆八月瀏覽查詢。用新產物啟動後，49 筆商品回應和 3 筆回放回應均符合基準。18 項瀏覽器流程通過，含購買榜比較、跨類時間更正及訪客查詢切換。[雙服務驗證指令](scripts/verify_rebuilt_recommendation_api.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
+12 月 10 日下午在乾淨 Windows 複本 `32f8ccb` 沿用已備妥的 Python 環境，從核對原始 ZIP 指紋到重建全部回放約 39 分 30 秒，重算 166,897 筆八月瀏覽查詢。三種訓練的完整摘要與 Windows 備份還原、Linux 原始重建和 Linux 備份還原逐欄一致。用重建產物啟動雙服務，52 筆 HTTP JSON 回應均符合原基準。[Linux 執行紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48488593151) · [HTTP 核對指令](scripts/verify_rebuilt_recommendation_api.py)
+
 把此次重建的 2 個索引檔和 12 個回放檔製成新備份，在沒有原始 ZIP 的乾淨 Windows 複本 `0ec214e` 還原。還原後雙服務的 52 筆 HTTP JSON 回應通過核對，整份摘要逐位元組與原始重建相符。[雙備份校驗與還原](scripts/backup_recommendation_replays.py)
 
 從同一份備份還原後，再用 `check_recommendation_handoff --score` 預檢及計分。合成的瀏覽、加購、購買名冊共 8 筆查詢，其中 6 筆可評分。整份 JSON 摘要逐位元組與原索引的結果相同，正式計分仍為 0 筆。[推薦名冊批次驗收](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
