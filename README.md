@@ -1537,6 +1537,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月瀏覽留一席的重建契約，以及加購、購買名冊的八月事件篩選。本機依照新版工作流執行，291 項全數通過，公開推薦驗證核對 1,890 席商品推薦。[雙平台回歸工作流](.github/workflows/application-checks.yml)
 
+12 月 10 日用 `c83e7fd` 執行新版應用回歸，294 項全數通過。GitHub Windows 與 Linux 也通過。另用隔離瀏覽器比對 GitHub Pages，71 份公開檔案與專案相符，本機公開驗證核對 1,890 席商品推薦。[雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48452456554) · [公開站](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
+
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
 短路徑複本的完整研究套件回報 4,429 項，含 81 個錯誤、1 個失敗與 1 個略過。其中低星研究的四組在同一複本另開程序重跑，86 項通過。另有 46 個錯誤集中在舊 K1 的鎖定收據、封存錨點或來源指紋。[完整回歸與個別重跑](tests/README.md#research-suite-dec07)
