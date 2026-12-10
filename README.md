@@ -1254,6 +1254,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 多日通知可用交接日曆一起核對。兩天各 19 張的合成案例共有 2 個名額、2 筆成功通知，兩筆都指向同一張訂單。只有一天有資料齊備時鐘，該天從齊備到送出為 150 秒，摘要同步列出涵蓋 1 日、1 筆。167 項提醒與交付測試通過。[跨日通知核對](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
+跨日通知摘要也會獨立計算重複出現的通知編號。兩天合成案例有 2 張不同訂單共用 1 個通知編號。14 天演練中則有 23 張訂單跨日收到成功通知，所有通知編號各自唯一。[跨日通知編號核對](docs/templates/daily_data_handoff/README.md#notification-receipts)
+
 用同一份日曆重跑兩天合成交接，四個命令均通過。共核對 12 份清單、39 筆日資格及 780 筆凍結分數，十組比較的每日名額加總各為 3 席。3 席中有 2 筆成功通知，來自同一張訂單，一筆在交運前、一筆在交運後。從資料齊備到送出的中位數為 6 分鐘。另有 262 項應用與交付測試通過，公開推薦驗證核對 1,890 席商品推薦。[四項交接命令](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [通知及交運收據](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 12 月 10 日把合成交接擴到 14 天，核對 3,759 筆每日資格、75,180 筆凍結分數及逐日計算的每組 370 席。247 筆合成成功通知中，123 筆早於交運、94 筆於交運同時或其後、30 筆缺交運時鐘。乾淨的 Windows 短路徑複本使用原摘要重驗，14 天的清單指紋與合計均相符。[整批版本與通知核對](docs/templates/daily_data_handoff/README.md#handoff-calendar)

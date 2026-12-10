@@ -586,9 +586,22 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                           totals["selected_without_success_receipt"]), (2, 2, 0))
         self.assertEqual(totals["unique_notified_orders"], 1)
         self.assertEqual(totals["orders_notified_on_multiple_days"], 1)
+        self.assertEqual(totals["receipt_ids_reported_on_multiple_days"], 1)
         self.assertAlmostEqual(totals["approval_to_sent_seconds"]["median"], 80549.876544)
         self.assertEqual((totals["ready_to_sent_days"], totals["ready_to_sent_receipts"]), (1, 1))
         self.assertEqual(totals["ready_to_sent_seconds"]["median"], 150)
+
+    def test_notification_calendar_reports_reused_receipt_ids_for_different_orders(self):
+        calendar = self.write_two_day_calendar(with_notifications=True)
+        self.write_day(19, following_day=True, rekey=("private-order-0", "private-order-replacement"))
+        self.write_outcomes()
+        self.write_notifications([self.notification(0, sent_at="2026-03-10T04:30:00Z")],
+                                 observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
+        totals = check_notification_calendar(calendar)["totals"]
+        self.assertEqual(totals["successful_receipts"], 2)
+        self.assertEqual(totals["unique_notified_orders"], 2)
+        self.assertEqual(totals["orders_notified_on_multiple_days"], 0)
+        self.assertEqual(totals["receipt_ids_reported_on_multiple_days"], 1)
 
     def test_notification_calendar_recomputes_recall_for_planned_and_successful_notifications(self):
         calendar = self.write_two_day_calendar(with_notifications=True)

@@ -288,7 +288,7 @@ def check_notification_calendar(path):
 
 def check_notification_days(folders):
     policies, label_rules = set(), set()
-    order_days = Counter()
+    order_days, receipt_days = Counter(), Counter()
     approval_waits, ready_waits, lead_days = [], [], []
     ready_days = 0
 
@@ -301,6 +301,7 @@ def check_notification_days(folders):
         if verified.handoff_leads is not None:
             lead_days.append(verified.handoff_leads)
         order_days.update(verified.receipts.keys())
+        receipt_days.update(receipt.receipt_id for receipt in verified.receipts.values())
         approval_waits.extend(verified.approval_waits)
         if verified.ready_waits is not None:
             ready_days += 1
@@ -321,6 +322,7 @@ def check_notification_days(folders):
                 **{name: sum(day[name] for day in days.values()) for name in counts},
                 "unique_notified_orders": len(order_days),
                 "orders_notified_on_multiple_days": sum(count > 1 for count in order_days.values()),
+                "receipt_ids_reported_on_multiple_days": sum(count > 1 for count in receipt_days.values()),
                 "approval_to_sent_seconds": duration_summary(approval_waits),
                 "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
                 "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),
