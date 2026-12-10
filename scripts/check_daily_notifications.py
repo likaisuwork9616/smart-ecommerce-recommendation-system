@@ -25,6 +25,12 @@ SCHEMA = "daily_notification_evidence_v1"
 FILES = {"score_delivery": ".json", "successful_notifications": ".jsonl"}
 
 
+@dataclass(frozen=True)
+class SuccessfulNotification:
+    receipt_id: str
+    sent_at: datetime
+
+
 def read_notifications(records, selected, order_clocks, earliest, observed_through):
     sent = {}
     receipt_ids = set()
@@ -41,7 +47,7 @@ def read_notifications(records, selected, order_clocks, earliest, observed_throu
         if not earliest <= sent_at <= observed_through:
             raise HandoffError(f"Notification timestamp is outside the checked delivery window in {where}")
         receipt_ids.add(receipt)
-        sent[order] = sent_at
+        sent[order] = SuccessfulNotification(receipt, sent_at)
     return sent
 
 
@@ -58,8 +64,8 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         raise HandoffError("Outcome evaluation cutoff precedes the notification observation end")
     handoffs, handoff_leads = {"status": "not_declared"}, None
     if outcomes.carrier_handoffs is not None:
-        leads = {order: (outcomes.carrier_handoffs[order] - clock).total_seconds()
-                 for order, clock in sent.items() if order in outcomes.carrier_handoffs}
+        leads = {order: (outcomes.carrier_handoffs[order] - receipt.sent_at).total_seconds()
+                 for order, receipt in sent.items() if order in outcomes.carrier_handoffs}
         handoff_leads = {"all_successful_receipts": list(leads.values()),
                          "known_late_receipts": [seconds for order, seconds in leads.items() if order in outcomes.late]}
         handoffs = {"status": "handoff_clocks_checked",
@@ -81,7 +87,7 @@ class VerifiedNotifications:
     summary: dict
     dispatch_policy_ref: str
     label_rule_ref: str | None
-    notified_orders: set[str]
+    receipts: dict[str, SuccessfulNotification]
     approval_waits: list[float]
     ready_waits: list[float] | None
     handoff_leads: dict[str, list[float]] | None
@@ -115,8 +121,8 @@ def verify_notifications(manifest_path, *, expected_date=None):
     selected = verified.selections[run]
     sent = read_notifications(packet_records(*descriptors["successful_notifications"], "successful_notifications"),
                               selected, approval.order_clocks, earliest, observed_through)
-    waits = [(time - approval.order_clocks[order]).total_seconds() for order, time in sent.items()]
-    after_ready = [(time - ready).total_seconds() for time in sent.values()] if ready is not None else None
+    waits = [(receipt.sent_at - approval.order_clocks[order]).total_seconds() for order, receipt in sent.items()]
+    after_ready = [(receipt.sent_at - ready).total_seconds() for receipt in sent.values()] if ready is not None else None
     outcomes, label_rule_ref, handoff_leads = {"status": "not_declared"}, None, None
     if "outcome_manifest" in files:
         descriptor = field(files, "outcome_manifest", "files", dict)
@@ -137,7 +143,7 @@ def verify_notifications(manifest_path, *, expected_date=None):
         "ready_to_sent_seconds": duration_summary(after_ready) if after_ready is not None else None,
         "notification_outcomes": outcomes, "source_review": "required", "model_applicability": "not_checked",
     }
-    return VerifiedNotifications(summary, dispatch_policy_ref, label_rule_ref, set(sent), waits, after_ready,
+    return VerifiedNotifications(summary, dispatch_policy_ref, label_rule_ref, sent, waits, after_ready,
                                  handoff_leads, verified)
 
 
@@ -155,7 +161,7 @@ def compare_notified_to_updated_scores(paths):
     key = run["version"], run["seed"]
     selected = updated.selections[key]
     eligible = updated.approval.order_clocks.keys()
-    sent = previous.notified_orders
+    sent = previous.receipts.keys()
     return {
         "status": "notified_orders_compared", "approval_changes": approvals, "run": run,
         "model_identity_matches": previous.delivery.models[key] == updated.models[key],
@@ -168,6 +174,39 @@ def compare_notified_to_updated_scores(paths):
         "previous_success_eligible_not_selected": len((sent & eligible) - selected),
         "previous_success_no_longer_eligible": len(sent - eligible),
         "updated_selected_without_previous_success": len(selected - sent),
+        "source_review": "required", "dispatch_policy_review": "required",
+    }
+
+
+def receipt_details_by_id(verified):
+    clocks = verified.delivery.approval.order_clocks
+    return {receipt.receipt_id: (order, clocks[order], receipt.sent_at)
+            for order, receipt in verified.receipts.items()}
+
+
+def compare_notification_revisions(paths):
+    previous_path, updated_path = paths
+    previous, updated = verify_notifications(previous_path), verify_notifications(updated_path)
+    approvals = compare_reconciled_revisions(previous.delivery.approval, updated.delivery.approval)
+
+    earlier, later = previous.receipts, updated.receipts
+    prior_details, later_details = receipt_details_by_id(previous), receipt_details_by_id(updated)
+    shared_orders = earlier.keys() & later.keys()
+    shared_ids = prior_details.keys() & later_details.keys()
+    identical = sum(prior_details[key] == later_details[key] for key in shared_ids)
+    summary_fields = ("notification_manifest_sha256", "score_manifest_sha256", "run",
+                      "model_identity_sha256", "observed_through_utc", "successful_receipts")
+    return {
+        "status": "notification_revisions_compared", "approval_changes": approvals,
+        "previous": {key: previous.summary[key] for key in summary_fields},
+        "updated": {key: updated.summary[key] for key in summary_fields},
+        "dispatch_policy_ref_matches": previous.dispatch_policy_ref == updated.dispatch_policy_ref,
+        "unique_notified_orders": len(earlier) + len(later) - len(shared_orders),
+        "orders_reported_in_both_revisions": len(shared_orders),
+        "orders_with_distinct_receipt_ids": sum(earlier[order].receipt_id != later[order].receipt_id
+                                                for order in shared_orders),
+        "identical_receipt_records": identical,
+        "shared_receipt_ids_with_conflicting_details": len(shared_ids) - identical,
         "source_review": "required", "dispatch_policy_review": "required",
     }
 
@@ -225,7 +264,7 @@ def check_notification_days(folders):
             label_rules.add(verified.label_rule_ref)
         if verified.handoff_leads is not None:
             lead_days.append(verified.handoff_leads)
-        order_days.update(verified.notified_orders)
+        order_days.update(verified.receipts.keys())
         approval_waits.extend(verified.approval_waits)
         if verified.ready_waits is not None:
             ready_days += 1
@@ -263,11 +302,16 @@ def main():
     source.add_argument("--compare-updated-scores", type=Path, nargs=2,
                         metavar=("PREVIOUS_NOTIFICATIONS", "UPDATED_SCORES"),
                         help="Compare verified previous notifications to a newer frozen selection")
+    source.add_argument("--compare-revisions", type=Path, nargs=2,
+                        metavar=("PREVIOUS_NOTIFICATIONS", "UPDATED_NOTIFICATIONS"),
+                        help="Compare verified notification receipts from two revisions of the same business day")
     args = parser.parse_args()
     if args.calendar is not None:
         return report_cli(check_notification_calendar, args.calendar)
     if args.compare_updated_scores is not None:
         return report_cli(compare_notified_to_updated_scores, args.compare_updated_scores)
+    if args.compare_revisions is not None:
+        return report_cli(compare_notification_revisions, args.compare_revisions)
     return report_cli(check_notifications, args.manifest)
 
 

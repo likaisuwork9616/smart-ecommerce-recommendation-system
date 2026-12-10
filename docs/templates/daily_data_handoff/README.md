@@ -345,6 +345,15 @@ $updated = '.runtime/data_handoffs/<updated>/score-delivery.json'
 
 `notified_orders_compared` 會列出舊版有成功收據的訂單中，仍入選、仍符合資格但落榜，以及不再符合資格的件數。另列新版入選但在舊版觀察截止前未見成功收據的件數，以及兩版是否沿用同一模型。摘要附兩版分數和舊通知清單的指紋。補送、撤回及累計名額由來源方依確認的通知規則覆核。
 
+兩版都已收到成功通知紀錄時，可對照兩份通知清單。
+
+```powershell
+$updatedNotifications = '.runtime/data_handoffs/<updated>/notification-manifest.json'
+& .\.venv\Scripts\python.exe -B -m scripts.check_daily_notifications --compare-revisions $previous $updatedNotifications
+```
+
+`notification_revisions_compared` 保留兩版的觀察範圍、成功件數、設定及指紋，再列合計涉及的唯一訂單數。同一通知編號、訂單、核准時間及送出時間完全相同時，列為一筆重複匯出的收據；同一通知編號但內容不同時，列為衝突。另列兩版使用不同通知編號的同單件數及通知規則參照是否相同，供來源方複查編號範圍與實送情況。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。

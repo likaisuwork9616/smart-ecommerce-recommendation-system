@@ -11,7 +11,8 @@ from scripts.check_daily_approval_handoff import HandoffError, PendingData
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
 from scripts.check_daily_handoff import inventory_handoff
 from scripts.check_daily_notifications import (
-    SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications, compare_notified_to_updated_scores,
+    SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications, compare_notification_revisions,
+    compare_notified_to_updated_scores,
 )
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import SCHEMA, evaluate_calendar, evaluate_outcomes
@@ -360,6 +361,48 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.write_day(20, following_day=True)
         with self.assertRaisesRegex(HandoffError, "same business day"):
             compare_notified_to_updated_scores((previous, self.scores))
+
+    def test_notification_revision_comparison_separates_reused_ids_from_identical_receipts(self):
+        self.write_day(30)
+        previous = self.write_notifications([self.notification(index) for index in (0, 2, 4)], version="age08")
+        self.folder = self.folder / "updated"
+        self.folder.mkdir()
+        self.write_day(30, revision="3", rekey=("private-order-10", "private-order-updated"))
+        updated_rows = [self.notification(0), self.notification(2),
+                        dict(self.notification(4), notification_id="private-new-receipt")]
+        updated = self.write_notifications(updated_rows, version="age08", policy="updated-policy")
+
+        run = subprocess.run([
+            sys.executable, "-B", "-m", "scripts.check_daily_notifications", "--compare-revisions",
+            str(previous), str(updated),
+        ], capture_output=True, text=True, check=True)
+        report = json.loads(run.stdout)
+        self.assertEqual(report["status"], "notification_revisions_compared")
+        self.assertEqual(report["previous"]["successful_receipts"], 3)
+        self.assertEqual(report["updated"]["successful_receipts"], 3)
+        self.assertEqual(report["unique_notified_orders"], 5)
+        self.assertEqual(report["orders_reported_in_both_revisions"], 1)
+        self.assertEqual(report["identical_receipt_records"], 1)
+        self.assertEqual(report["shared_receipt_ids_with_conflicting_details"], 1)
+        self.assertEqual(report["orders_with_distinct_receipt_ids"], 0)
+        self.assertFalse(report["dispatch_policy_ref_matches"])
+        self.assertNotIn("private-", run.stdout)
+
+    def test_notification_revision_comparison_reports_a_second_receipt_for_the_same_order(self):
+        previous = self.write_notifications([self.notification(0), self.notification(1)])
+        self.folder = self.folder / "updated"
+        self.folder.mkdir()
+        self.write_day(20, revision="3")
+        updated = self.write_notifications([
+            dict(self.notification(0), notification_id="private-later-receipt"),
+            self.notification(1, sent_at="2026-03-09T04:17:00Z"),
+        ])
+        report = compare_notification_revisions((previous, updated))
+        self.assertEqual(report["orders_reported_in_both_revisions"], 2)
+        self.assertEqual(report["orders_with_distinct_receipt_ids"], 1)
+        self.assertEqual(report["identical_receipt_records"], 0)
+        self.assertEqual(report["shared_receipt_ids_with_conflicting_details"], 1)
+        self.assertTrue(report["dispatch_policy_ref_matches"])
 
     def test_notification_outcomes_compare_planned_recall_with_successful_sends(self):
         self.rows[0]["delayed"] = 1
