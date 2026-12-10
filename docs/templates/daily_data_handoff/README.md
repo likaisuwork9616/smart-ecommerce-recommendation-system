@@ -350,6 +350,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 其中的 `carrier_handoff` 另列有申報承運商來源的日數，分別按所有成功通知和已知晚到的成功通知，加總早於交運、同時或較晚與缺時鐘的件數。沒有交運時鐘的成功通知也算入缺時鐘件數，包含整日未提供承運商來源的情況。提早秒數用跨日所有早於交運的通知逐筆重算，可從各日期的 `carrier_handoff` 查看證據狀態。
 
+單日及可加總的跨日報表都會提供 `known_late_before_handoff_recall`。分母是所有已知晚到訂單，包含落榜或未留成功通知的訂單。`confirmed_recall` 只計確認早於交運的成功通知。另一欄以成功通知中缺交運時鐘的晚到訂單全部在交運前送出為假設，列出在現有紀錄下的上限。沒有已知晚到訂單時，兩項比例皆為 `null`。
+
 <a id="notification-revision-comparison"></a>
 
 ### 對照重開前已送通知與新版名單

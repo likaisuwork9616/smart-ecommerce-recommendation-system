@@ -448,6 +448,17 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         })
         self.assertEqual(summary["known_late_receipts"]["handoff_unknown"], 0)
         self.assertEqual(summary["known_late_receipts"]["before_handoff"], 1)
+        self.assertEqual(summary["known_late_before_handoff_recall"], {
+            "known_late_orders": 3, "confirmed_recall": 1 / 3, "recall_if_unknown_handoffs_were_early": 1 / 3,
+        })
+
+    def test_before_handoff_recall_is_undefined_when_no_orders_are_known_late(self):
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([], outcomes=self.path)
+        carrier = check_notifications(path)["notification_outcomes"]["carrier_handoff"]
+        self.assertEqual(carrier["known_late_before_handoff_recall"], {
+            "known_late_orders": 0, "confirmed_recall": None, "recall_if_unknown_handoffs_were_early": None,
+        })
 
     def test_carrier_handoff_clocks_require_a_source_and_a_valid_time(self):
         self.rows[0]["carrier_handoff_at"] = "2026-03-09T04:30:00Z"
@@ -622,6 +633,19 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         })
         self.assertEqual(report["days"]["2026-03-09"]["notification_outcomes"]["carrier_handoff"]["status"],
                          "not_declared")
+
+    def test_notification_calendar_bounds_before_handoff_recall_with_unknown_clocks(self):
+        calendar = self.write_two_day_calendar(with_notifications=True, handoff_times=("2026-03-09T04:20:00Z", None))
+        self.rows[0]["delayed"] = 1
+        self.write_outcomes()
+        self.write_notifications([self.notification(0, sent_at="2026-03-10T04:30:00Z")],
+                                 observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
+        report = check_notification_calendar(calendar)
+        carrier = report["totals"]["notification_outcomes"]["carrier_handoff"]
+        self.assertEqual(carrier["known_late_receipts"]["handoff_unknown"], 1)
+        self.assertEqual(carrier["known_late_before_handoff_recall"], {
+            "known_late_orders": 5, "confirmed_recall": 1 / 5, "recall_if_unknown_handoffs_were_early": 2 / 5,
+        })
 
     def test_notification_calendar_keeps_daily_results_for_different_policies_or_missing_receipts(self):
         calendar = self.write_two_day_calendar(with_notifications=True)

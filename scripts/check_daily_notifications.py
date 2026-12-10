@@ -57,6 +57,16 @@ def handoff_metrics(lead_times, receipt_count):
             "handoff_unknown": receipt_count - len(lead_times), "lead_time_seconds": duration_summary(positive_lead)}
 
 
+def recall_before_handoff(known_late_orders, successful_late_receipts):
+    early = successful_late_receipts["before_handoff"]
+    unresolved = successful_late_receipts["handoff_unknown"]
+    return {
+        "known_late_orders": known_late_orders,
+        "confirmed_recall": early / known_late_orders if known_late_orders else None,
+        "recall_if_unknown_handoffs_were_early": (early + unresolved) / known_late_orders if known_late_orders else None,
+    }
+
+
 def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through):
     path, digest = file_descriptor(folder, descriptor, "outcome_manifest", ".json")
     outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
@@ -72,6 +82,8 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
                     "all_successful_receipts": handoff_metrics(handoff_leads["all_successful_receipts"], len(sent)),
                     "known_late_receipts": handoff_metrics(handoff_leads["known_late_receipts"],
                                                            len(sent.keys() & outcomes.late))}
+        handoffs["known_late_before_handoff_recall"] = recall_before_handoff(len(outcomes.late),
+                                                                            handoffs["known_late_receipts"])
     summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
@@ -221,6 +233,8 @@ def summarize_handoff_days(lead_days, receipt_metrics, checked_days):
     for group, count in counts.items():
         lead_times = [seconds for day in lead_days for seconds in day[group]]
         summary[group] = handoff_metrics(lead_times, count)
+    late_orders = receipt_metrics["true_positives"] + receipt_metrics["false_negatives"]
+    summary["known_late_before_handoff_recall"] = recall_before_handoff(late_orders, summary["known_late_receipts"])
     return summary
 
 

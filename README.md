@@ -1268,6 +1268,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 跨日通知摘要可查交運時點。兩天合成交接的兩筆晚到成功通知，一筆早於交運、一筆晚於交運。另一個合成案例的兩筆成功通知各早 120 秒與 300 秒，跨日中位數為 210 秒。整日缺承運商來源時，當日成功通知會計入缺交運時鐘的件數。[跨日交運統計](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
+交運統計可查看所有已知晚到中確認早於交運送出的比例。兩天合成案例有 5 筆晚到，1 筆已確認早於交運、1 筆成功通知缺交運時鐘。已確認比例為 20%，若缺時鐘的一筆也早於交運，上限為 40%。[交運前通知的分母與上限](docs/templates/daily_data_handoff/README.md#notification-receipts)
+
 整批簽收可用 `python -m scripts.verify_daily_delivery_calendar --calendar <日曆檔>` 保存四份摘要和逐日版本核對。兩天合成交接均確認六份清單版本一致。若盤點後替換通知清單，即使新清單單獨通過，合併驗收仍會指出版本衝突。缺通知引用的成熟結果時會列待補。[整批版本核對](docs/templates/daily_data_handoff/README.md#handoff-calendar)
 
 整批通過後可保存 `evidence_sha256`，用 `--expect-evidence-sha256` 重驗同一批資料。兩天合成交接的原指紋重驗成功，指定其他指紋回傳 1。另確認日曆重新排版後仍能重驗，正式更換清單會改變整批指紋。[保存與重驗交付摘要](docs/templates/daily_data_handoff/README.md#handoff-calendar)
