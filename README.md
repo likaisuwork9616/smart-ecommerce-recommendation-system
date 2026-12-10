@@ -1419,6 +1419,8 @@ Linux 工作流會用同一版原始 ZIP，比對 Linux 重建與還原的回應
 
 Linux 工作流現在讓重建與還原兩份複本各自用 `--expect-report` 比對同一份 Windows 紀錄，並保留原始 ZIP 指紋和兩份輸出的核對。本機已檢查工作流的 5 段 Bash 指令與來源收據，244 項應用及交付測試通過。[Linux 工作流](.github/workflows/linux-retailrocket-rebuild.yml)
 
+Linux 完整重建也會從重建與還原複本各跑瀏覽及購物訓練預檢，逐位元組比對兩份摘要。Windows 本機用有原始 ZIP 的重建複本及只有備份的還原複本驗過同一流程，瀏覽、加購與購買的訓練摘要均相符。[訓練比對工作流](.github/workflows/linux-retailrocket-rebuild.yml)
+
 下午的 GitHub Linux 實測從建置開始至回應比對通過約 22 分 33 秒。備份內 2 個索引檔和 12 個回放檔通過校驗，重建與還原兩份複本各自比對 52 筆 HTTP JSON 回應，完整摘要都與 Windows 公布紀錄一致。[新版 Linux 驗收日誌](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47998381323/job/147247235900)
 
 想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會先建置類別索引與訪客瀏覽歷史，核對兩種跨類購買對照及首看前後的訪客榜，再建立八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
