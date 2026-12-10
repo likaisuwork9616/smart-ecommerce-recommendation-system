@@ -1270,6 +1270,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 跨日通知摘要也會獨立計算重複出現的通知編號。兩天合成案例有 2 張不同訂單共用 1 個通知編號。14 天演練中則有 23 張訂單跨日收到成功通知，所有通知編號各自唯一。[跨日通知編號核對](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
+摘要會列出這些跨日重複涉及哪些業務日，以及各日涉及幾張訂單與幾個通知編號。從 14 天合成收據獨立重算，各日件數均與摘要一致，14 天都涉及跨日重複訂單。98 項相關測試通過。[逐日重複件數](docs/templates/daily_data_handoff/README.md#notification-receipts)
+
 通知摘要可查名冊凍結及資料齊備距觀察截止的時間。兩天合成案例的觀察截止分別距名冊凍結 50 分鐘及 0 分鐘，兩天均列入報表，資料齊備的時間則只有 1 天可查。14 天合成演練的資料齊備距截止均為 62 分鐘。[通知觀察時間](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 用同一份日曆重跑兩天合成交接，四個命令均通過。共核對 12 份清單、39 筆日資格及 780 筆凍結分數，十組比較的每日名額加總各為 3 席。3 席中有 2 筆成功通知，來自同一張訂單，一筆在交運前、一筆在交運後。從資料齊備到送出的中位數為 6 分鐘。另有 262 項應用與交付測試通過，公開推薦驗證核對 1,890 席商品推薦。[四項交接命令](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [通知及交運收據](docs/templates/daily_data_handoff/README.md#notification-receipts)

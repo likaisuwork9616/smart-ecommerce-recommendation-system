@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
@@ -368,9 +368,14 @@ def summarize_observations(days):
     }
 
 
+def count_repeated_dates(dates_by_id):
+    repeated = [dates for dates in dates_by_id.values() if len(dates) > 1]
+    return len(repeated), Counter(day for dates in repeated for day in dates)
+
+
 def check_notification_days(folders):
     policies, label_rules = {}, {}
-    order_days, receipt_days = Counter(), Counter()
+    order_days, receipt_days = defaultdict(list), defaultdict(list)
     approval_waits, ready_waits = [], []
     lead_days, ready_lead_days = [], []
     ready_days = 0
@@ -378,15 +383,17 @@ def check_notification_days(folders):
     def check_day(folder, day):
         nonlocal ready_days
         verified = verify_notifications(calendar_manifest(folder, NOTIFICATION_MANIFEST), expected_date=day)
-        policies[day.isoformat()] = verified.dispatch_policy_ref
+        date = day.isoformat()
+        policies[date] = verified.dispatch_policy_ref
         if verified.label_rule_ref is not None:
-            label_rules[day.isoformat()] = verified.label_rule_ref
+            label_rules[date] = verified.label_rule_ref
         if verified.handoff_leads is not None:
             lead_days.append(verified.handoff_leads)
         if verified.readiness_leads is not None:
             ready_lead_days.append(verified.readiness_leads)
-        order_days.update(verified.receipts.keys())
-        receipt_days.update(receipt.receipt_id for receipt in verified.receipts.values())
+        for order, receipt in verified.receipts.items():
+            order_days[order].append(date)
+            receipt_days[receipt.receipt_id].append(date)
         approval_waits.extend(verified.approval_waits)
         if verified.ready_waits is not None:
             ready_days += 1
@@ -405,11 +412,17 @@ def check_notification_days(folders):
             totals_status = "different_dispatch_policies"
         if totals_status == "complete":
             counts = ("daily_capacity", "successful_receipts", "selected_without_success_receipt")
+            repeated_orders, orders_by_date = count_repeated_dates(order_days)
+            repeated_receipts, receipts_by_date = count_repeated_dates(receipt_days)
             totals = {
                 **{name: sum(day[name] for day in days.values()) for name in counts},
                 "unique_notified_orders": len(order_days),
-                "orders_notified_on_multiple_days": sum(count > 1 for count in order_days.values()),
-                "receipt_ids_reported_on_multiple_days": sum(count > 1 for count in receipt_days.values()),
+                "orders_notified_on_multiple_days": repeated_orders,
+                "receipt_ids_reported_on_multiple_days": repeated_receipts,
+                "repeated_notifications_by_day": {
+                    day: {"repeated_orders": orders_by_date[day], "repeated_receipt_ids": receipts_by_date[day]}
+                    for day in sorted(orders_by_date.keys() | receipts_by_date.keys())
+                },
                 "approval_to_sent_seconds": duration_summary(approval_waits),
                 "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
                 "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),

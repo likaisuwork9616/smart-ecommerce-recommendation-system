@@ -380,6 +380,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 `receipt_ids_reported_on_multiple_days` 列出出現在兩個以上業務日的通知編號數，和跨日重核准的訂單數各自計算。成功紀錄件數仍依各日收到的紀錄加總，來源方可用私有收據查重複匯出、實際重送或編號重用。
 
+`repeated_notifications_by_day` 只列涉及跨日重複的日期，並分別提供 `repeated_orders` 和 `repeated_receipt_ids` 的件數。跨日出現的同一張訂單或通知編號在各參與日期各計一次，因此逐日相加會包含同一筆跨日重複的多次出現。摘要只公開日期和件數。
+
 在上述條件成立且每日均有可對帳的成熟結果、沿用相同晚到定義及同一設定、種子與模型時，`totals.notification_outcomes` 會以跨日總件數重算原入選與成功通知的召回、精確率、誤報及漏報。分母採逐日資格加總，跨日重核准照各日計入。摘要會列出有成熟結果與已核對通知的日數。缺成熟結果或設定、模型、晚到定義有變動時，仍可查看每日成效與跨日送出筆數。
 
 `planned` 與 `successful_receipts` 各自提供 `outcome_bounds`，分別用原入選與已有成功收據的訂單計算未知結果可能帶來的成效差異。
