@@ -277,6 +277,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(report["selected_without_success_receipt"], 1)
         self.assertEqual(report["approval_to_sent_seconds"]["median"], 78299.876544)
         self.assertEqual(report["ready_to_sent_seconds"], {"minimum": 150.0, "median": 150.0, "maximum": 150.0})
+        self.assertEqual(report["observation"], {
+            "roster_frozen_to_observation_end_seconds": 3000, "ready_to_observation_end_seconds": 2850,
+        })
         self.assertEqual(report["notification_outcomes"], {"status": "not_declared"})
         self.assertNotIn("private-", json.dumps(report))
 
@@ -602,6 +605,21 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(totals["unique_notified_orders"], 2)
         self.assertEqual(totals["orders_notified_on_multiple_days"], 0)
         self.assertEqual(totals["receipt_ids_reported_on_multiple_days"], 1)
+
+    def test_notification_calendar_keeps_observation_lengths_for_days_without_successes(self):
+        calendar = self.write_two_day_calendar(with_notifications=True)
+        self.write_notifications([], observed_through="2026-03-10T04:10:00Z", outcomes=self.path)
+        report = check_notification_calendar(calendar)
+        day = report["days"]["2026-03-09"]
+        self.assertEqual(day["selected_without_success_receipt"], 1)
+        self.assertEqual(day["observation"], {
+            "roster_frozen_to_observation_end_seconds": 0, "ready_to_observation_end_seconds": None,
+        })
+        self.assertEqual(report["totals"]["observation"], {
+            "checked_days": 2, "days_with_ready_clock": 1,
+            "roster_frozen_to_observation_end_seconds": {"minimum": 0, "median": 1500, "maximum": 3000},
+            "ready_to_observation_end_seconds": {"minimum": 2850, "median": 2850, "maximum": 2850},
+        })
 
     def test_notification_calendar_recomputes_recall_for_planned_and_successful_notifications(self):
         calendar = self.write_two_day_calendar(with_notifications=True)

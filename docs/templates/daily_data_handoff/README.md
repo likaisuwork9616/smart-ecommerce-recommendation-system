@@ -334,6 +334,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 `notification_receipts_checked` 列出每日名額、成功紀錄數，以及截至交付時點仍缺成功紀錄的入選數。`approval_to_sent_seconds` 是核准到送出的實際等待。有分數入庫時鐘時，也輸出 `ready_to_sent_seconds`，從名冊與分數皆齊備算到送出。摘要只列彙總，使用方是否已處置由交接紀錄另行覆核。
 
+`observation` 另顯示從名冊凍結或資料齊備到觀察截止的秒數，包含當日尚無成功通知的情況。缺分數可查時鐘時，從資料齊備起算的秒數留空。可加總的日曆摘要會列各日長度的最短、中位數、最長和有齊備時鐘的日數，供查看「截至匯出仍缺成功紀錄」的觀察範圍。
+
 成熟結果齊備時，可在 `files` 加上 `outcome_manifest`，填同目錄的 `outcome-manifest.json` 檔名和 SHA-256。工具會對照同一版凍結分數，並核對結果的評估截止涵蓋通知觀察範圍。`notification_outcomes` 分別列原入選與實際成功通知的召回、誤報、漏報和未知結果件數。兩者使用同一批已知晚到與準時分母。
 
 若有承運商的實際交運證據，在結果清單填 `carrier_handoff_source_ref`，並為可查的訂單列加上 `carrier_handoff_at`。它須等於或晚於核准時點，並嚴格早於結果評估截止。`carrier_handoff` 會分別統計全部成功通知及其中已知晚到訂單，列出嚴格早於交運、同時或晚於交運、缺交運時鐘的件數。提早秒數只用確實早於交運的成功通知計算。使用方的反應與介入結果另由營運覆核。

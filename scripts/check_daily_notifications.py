@@ -163,6 +163,10 @@ def verify_notifications(manifest_path, *, expected_date=None):
         "schema": SCHEMA, "status": "notification_receipts_checked", "day": approval.summary["day"],
         "approval_scope_sha256": approval.summary["approval_scope_sha256"],
         "observed_through_utc": observed_through.isoformat(), "roster_and_scores_ready_at_utc": ready_clock,
+        "observation": {
+            "roster_frozen_to_observation_end_seconds": (observed_through - freeze).total_seconds(),
+            "ready_to_observation_end_seconds": (observed_through - ready).total_seconds() if ready is not None else None,
+        },
         "approval_manifest_sha256": approval.manifest_sha256, "score_manifest_sha256": verified.manifest_sha256,
         "notification_manifest_sha256": sha256(raw).hexdigest(), "run": {"version": run[0], "seed": run[1]},
         "model_identity_sha256": model["model_identity_sha256"],
@@ -286,6 +290,18 @@ def check_notification_calendar(path):
     return check_notification_days(calendar_folders(path))
 
 
+def summarize_observations(days):
+    observations = [day["observation"] for day in days]
+    after_freeze = [row["roster_frozen_to_observation_end_seconds"] for row in observations]
+    after_ready = [row["ready_to_observation_end_seconds"] for row in observations
+                   if row["ready_to_observation_end_seconds"] is not None]
+    return {
+        "checked_days": len(observations), "days_with_ready_clock": len(after_ready),
+        "roster_frozen_to_observation_end_seconds": duration_summary(after_freeze),
+        "ready_to_observation_end_seconds": duration_summary(after_ready) if after_ready else None,
+    }
+
+
 def check_notification_days(folders):
     policies, label_rules = set(), set()
     order_days, receipt_days = Counter(), Counter()
@@ -326,6 +342,7 @@ def check_notification_days(folders):
                 "approval_to_sent_seconds": duration_summary(approval_waits),
                 "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
                 "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),
+                "observation": summarize_observations(days.values()),
                 "notification_outcomes": summarize_notification_outcomes(days.values(), label_rules, lead_days),
             }
     return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
