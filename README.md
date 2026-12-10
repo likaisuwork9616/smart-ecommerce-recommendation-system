@@ -1179,7 +1179,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 1. 驗收第一批真實業務日 | 完整核准名冊、來源日結和分區、原始可查時間、特徵與事件版本。 | 從私有日曆執行 `check_daily_handoff --inventory`，補齊後逐日對帳，保存可查時點、各份清單指紋與每日名額。重核准、重開及訂單身分映射由來源方確認。[每日交接清單](docs/templates/daily_data_handoff/README.md#handoff-calendar) |
 | 2. 重驗固定 10% 提醒 | 已對帳名冊、固定版本分數、成熟結果、成功通知和交運收據。 | 用 `verify_daily_delivery_calendar` 保存同批證據與 `evidence_sha256`。以每日名額驗算召回和誤報，查齊備、通知與交運先後。日結重開時回對已簽收版本與先前成功通知，再依模型卡和營運用途覆核。[整批簽收](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [重開後通知對照](docs/templates/daily_data_handoff/README.md#notification-revision-comparison) · [模型卡](docs/STAGE4_MODEL_APPLICABILITY.md) |
 | 3. 製作營運 Dashboard | 提醒流程、資料時效與操作用途通過驗收，來源方確認每日更新與重開方式。 | 以已簽收日曆為依據顯示核准分母、每日名額、日結時間及追蹤結果，並能查到缺件原因。[日結與重開契約](docs/STAGE4_OFFLINE_DAILY_ACCEPTANCE.md#日結完成與重開契約) |
-| 並行驗收預設推薦 | 取得獨立且獲授權的瀏覽、加購或購買名冊，附 UTC 時間窗與來源指紋。 | 用 `check_recommendation_handoff` 預檢並保存同一批名冊的指紋，獲准後用 `--score` 計分。依各場景的成對區間、兩榜命中差及既有門檻決定是否採用。九月保留測試維持封存。[批次預檢及計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan) |
+| 並行驗收預設推薦 | 取得獨立且獲授權的瀏覽、加購或購買名冊，附 UTC 時間窗與來源指紋。 | 用 `check_recommendation_handoff` 保存預檢摘要，獲准後帶入 `--expect-preflight` 和 `--score`，對回原計畫及名冊版本。依各場景的成對區間、兩榜命中差及既有門檻決定是否採用。九月保留測試維持封存。[批次預檢及計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan) |
 | 整理舊研究封存 | 取得原 K1 鎖定檔、封存指紋及原私有 API 資料。 | 在短路徑複本唯讀核對缺少的原始佐證，依各窗口原封存條件處理。[目前的封存缺件與重跑結果](tests/README.md#research-suite-dec10) |
 
 加購與購買可在載入訓練索引前用 `--check-roster` 驗名冊。兩份合成名冊各有 3 筆查詢，其中 2 筆可評分。預檢已驗過指紋不符、重複查詢和筆數有誤。34 項推薦計分相關測試通過。[加購與購買名冊預檢](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-roster-scorer)
@@ -1191,6 +1191,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 推薦收件可用同一份計畫先預檢瀏覽、加購與購買。三份合成名冊共 8 筆查詢、6 筆可評分，均通過版本核對。另一組驗證同時列出通過、缺檔及場景放錯的名冊，52 項推薦相關測試通過。[一批名冊的收件檢查](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
 同批可在預檢後用 `--score` 依已核對的指紋計分，加購與購買共用一次訓練索引載入。三份合成名冊的完整計分摘要均與分開執行的結果相同。另驗證預檢後替換清單會在載入訓練前被拒收，54 項推薦相關測試通過。[批次預檢及計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
+
+分開執行預檢和計分時，可帶入已保存的 `--expect-preflight` 摘要。三份合成名冊的 8 筆查詢、6 筆可評分結果與原摘要相符。實測單一加購名冊換版會退回該場景，其餘兩份仍可預檢，計畫檔換版則整批退回。56 項推薦相關測試通過。[保存預檢後再計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
 瀏覽可用 `python -m scripts.score_recommendation_browse_roster --check-training` 單獨核對訓練索引。實測 K1 與 C1 指紋符合原收據，K1 有 1,180,256 個訓練 session，計分用的首次瀏覽目錄涵蓋 222,776 件商品。51 項推薦相關測試通過。[瀏覽索引預檢](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
 

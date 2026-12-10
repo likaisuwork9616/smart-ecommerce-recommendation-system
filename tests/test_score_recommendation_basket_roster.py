@@ -170,6 +170,43 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertEqual(report["status"], "mismatch")
         self.assertIn("SHA-256 differs", report["score_results"]["cart"]["reason"])
 
+    def test_recommendation_plan_can_be_scored_against_a_saved_preflight(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        receipt = self.path.parent / "preflight.json"
+        approved = check_plan(plan)
+        receipt.write_text(json.dumps(approved), encoding="utf-8")
+        digest = approved["scenarios"]["cart"]["manifest_sha256"]
+
+        with patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training):
+            report = check_plan(plan, score=True, expected_preflight=receipt)
+        self.assertEqual(report["status"], "scores_completed")
+        self.assertEqual(report["expected_preflight_manifest_sha256"], {"cart": digest})
+        self.assertEqual(report["score_results"]["cart"]["manifest_sha256"], digest)
+
+        self.path.write_bytes(self.path.read_bytes() + b"\n")
+        with patch("scripts.check_recommendation_handoff.frozen_training") as loader:
+            changed = check_plan(plan, score=True, expected_preflight=receipt)
+        loader.assert_not_called()
+        self.assertEqual(changed["status"], "mismatch")
+        self.assertIn("SHA-256 differs", changed["scenarios"]["cart"]["reason"])
+        self.assertEqual(changed["scored_scenarios"], 0)
+
+    def test_recommendation_preflight_rejects_a_changed_plan(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        receipt = self.path.parent / "preflight.json"
+        receipt.write_text(json.dumps(check_plan(plan)), encoding="utf-8")
+        plan.write_bytes(plan.read_bytes() + b"\n")
+
+        run = subprocess.run([sys.executable, "-B", "-m", "scripts.check_recommendation_handoff", "--plan", str(plan),
+                              "--expect-preflight", str(receipt), "--score"],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        self.assertIn("Plan SHA-256 differs", json.loads(run.stdout)["reason"])
+
     def test_preflight_checks_digest_duplicates_and_frozen_counts_before_training(self):
         self.write()
         roster_path = self.path.parent / "roster.jsonl"

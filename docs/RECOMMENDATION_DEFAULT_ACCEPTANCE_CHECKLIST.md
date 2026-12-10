@@ -140,6 +140,20 @@ if ($LASTEXITCODE -ne 0) { throw '八月證據比對失敗' }
 
 已核准計分時，可在同一命令加 `--score`。工具先檢查所有指定名冊，將已通過的指紋交給各自的計分入口。加購與購買共用一次已驗證的訓練載入。輸出的 `score_results` 按場景保留完整計分摘要，仍可從 `scenarios` 查看缺件及預檢結果。所有指定場景都計分成功時回傳 `0` 和 `scores_completed`。正式採用仍依各場景的實際門檻及來源覆核結果判定。
 
+若預檢和計分分開執行，將整批成功的 `rosters_checked` 摘要存入私有收件目錄。後續以 `--expect-preflight` 核對同一份計畫與名冊。
+
+```powershell
+$plan = '.runtime/recommendation_handoffs/plan.json'
+$receipt = '.runtime/recommendation_handoffs/preflight-receipt.json'
+$preflight = & .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan
+if ($LASTEXITCODE -ne 0) { $preflight; throw '請先核對推薦名冊預檢結果' }
+$preflight | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
+
+& .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan --expect-preflight $receipt --score
+```
+
+計畫檔位元組有變時整批回傳 `1`。單一名冊換版時，該場景會在載入訓練前指出指紋不符，其餘符合預檢版本的場景可繼續。`expected_preflight_manifest_sha256` 會保留這次指定的各場景指紋。
+
 <a id="paired-scorer"></a>
 
 ## 成對計分入口
