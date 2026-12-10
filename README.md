@@ -1296,6 +1296,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 成對比較也可看未知結果對差距的影響。20 張合成訂單各取 2 席，兩版已知晚到各命中 1 張，3 張未知結果讓候選的淨命中可從少 1 張到多 1 張，召回差可從減少 33.33 到增加 33.33 個百分點。另獨立核對 14 天的 150 組逐日與合計比較，94 項相關測試通過。[成對比較的上下限](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
 
+另以最多 5 張訂單的合成集合驗算成效算式。逐一枚舉名單大小以及每筆未知結果為準時或晚到的可能，核對 9,331 組單一名單與 67,507 組相同名額的成對名單，上下限均相符，含空名單和沒有可能晚到訂單的情況。[召回及誤報範圍](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
+
 多日通知對帳也能直接比較原入選與成功送出的成效。兩天 38 筆合成訂單日有 5 筆晚到，原入選命中 2 筆，實際成功送出命中 1 筆，召回分別為 40% 和 20%。若換模型或晚到定義，或有日期缺成熟結果，仍可對帳送出的筆數和每日成效。[跨日通知成效](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 跨日通知摘要可查交運時點。兩天合成交接的兩筆晚到成功通知，一筆早於交運、一筆晚於交運。另一個合成案例的兩筆成功通知各早 120 秒與 300 秒，跨日中位數為 210 秒。整日缺承運商來源時，當日成功通知會計入缺交運時鐘的件數。[跨日交運統計](docs/templates/daily_data_handoff/README.md#notification-receipts)
@@ -1378,6 +1380,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 原四個時點可用 `python -m scripts.audit_daily_close_timing --handoff-budget --check` 重算。自訂時點可執行 `python -m scripts.audit_daily_close_timing --handoff-budget --minutes 0 15 30 60 120 240 360 720 1440 2880`。十個時點的合計均和原始訂單 CSV 的獨立計算相符。這三個歷史開發月中，從日結到 1 小時，交運前的已知晚到單少了 15 張，每日名額下的可涵蓋上限少了 6 張。
 
 可用 `python -m scripts.audit_daily_close_timing --check-all` 一次重算日結時序、每日名額與交運前上限。程式以同一份來源快照完成三項核對，並在計算前後驗原始檔指紋。Windows 實測逐份重算共 57.5 秒，合併執行約 19.9 秒，三份結果都與已提交的報告相符。
+
+12 月 10 日下午再從原始資料重跑 `--check-all`，23.51 秒內對回三份報告。範圍是 2017 年 12 月、2018 年 2 月與 4 月的 Olist 歷史開發資料。[日結時序](reports/mainline/olist_daily_close_timing_20261207.json) · [固定每日名額](reports/mainline/olist_daily_budget_capacity_20261207.json) · [交運前上限](reports/mainline/olist_daily_budget_before_handoff_20261208.json)
 
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 
