@@ -176,6 +176,8 @@ $digest = ($preflight | ConvertFrom-Json).manifest_sha256
 
 `--check-roster` 先查授權參照、UTC 窗、查詢鍵、目標、筆數與名冊 SHA-256。回傳 `roster_checked` 時可核對覆蓋與可評分筆數。訓練索引、商品資格及成對榜單由後續計分核對。
 
+瀏覽、加購與購買的預檢皆提供 `coverage_visitors`、`scorable_visitors` 與 `unscorable_queries`，可先確認有多少不同訪客和已知目標。全窗訪客按匿名鍵去重。`queries_by_utc_day` 依查詢時點列有資料的 UTC 日期，以當日零時的毫秒值標記。整天只有未知目標時，仍列覆蓋筆數及零筆可評分。摘要只保存計數。
+
 將預檢的 `manifest_sha256` 交給 `--expect-manifest-sha256`，可在載入索引前確認計分使用同一份清單。名冊重新匯出時，即使筆數相同，也要用更新後的清單重新預檢。既有成對榜單入口可用同一參數核對核准時保存的指紋。
 
 收到新來源後，仍應查核名冊完整性、來源交易分組、授權範圍及商品對照。入口保留相同的封存日期檢查，正式名冊尚未送入。瀏覽可走[瀏覽名冊產榜入口](#browse-roster-scorer)。
@@ -227,6 +229,6 @@ $digest = ($preflight | ConvertFrom-Json).manifest_sha256
 & .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --manifest $packet --approval-ref $approvalRef --expect-manifest-sha256 $digest
 ```
 
-瀏覽的 `--check-roster` 也會查三個檔案的 SHA-256、名冊與歷史檔的逐列對應、session 內的時間次序和補入商品的首次瀏覽時間。預檢成功後回傳查詢及補入商品筆數。既有商品的首次瀏覽證據與兩榜仍由計分入口核對。
+瀏覽的 `--check-roster` 也會查三個檔案的 SHA-256、名冊與歷史檔的逐列對應、session 內的時間次序和補入商品的首次瀏覽時間。預檢成功後回傳查詢、訪客及補入商品筆數。既有商品的首次瀏覽證據與兩榜仍由計分入口核對。
 
 兩筆合成查詢已用本機重建訓練資料跑完兩榜。10 項合成檢查涵蓋時窗、完整前綴、原首次瀏覽證據與成熟邊界。工具會擋下保留期的事件、查詢後的瀏覽和覆寫既有首次瀏覽時間的目錄。正式資料仍需由來源負責者覆核名冊、對照及授權。

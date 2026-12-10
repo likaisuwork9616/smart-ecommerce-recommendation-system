@@ -72,6 +72,10 @@ class TestBrowseRosterEvaluation(unittest.TestCase):
         result = json.loads(process.stdout)
         self.assertEqual(result["status"], "roster_checked")
         self.assertEqual((result["coverage_queries"], result["scorable_queries"]), (1, 1))
+        self.assertEqual((result["coverage_visitors"], result["scorable_visitors"]), (1, 1))
+        self.assertEqual(result["queries_by_utc_day"], [
+            {"utc_day_start_ms": START, "coverage_queries": 1, "scorable_queries": 1},
+        ])
         self.assertEqual(result["catalog_extension_items"], 1)
         self.assertNotIn("arms", result)
 

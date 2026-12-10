@@ -28,6 +28,7 @@ SOURCES = {
 }
 RECIPROCAL_SCALE = 2520  # LCM of ranks 1 through 10.
 SESSION_GAP_MS = 1_800_000
+DAY_MS = 86_400_000
 
 
 def require(condition, message):
@@ -254,14 +255,28 @@ def roster_query(row, scenario, window, locked):
 
 def roster_counts(queries, expected_counts):
     seen = set()
-    scorable = 0
-    for key, _, targets in queries:
+    visitors, scorable_visitors = set(), set()
+    coverage_days, scorable_days = Counter(), Counter()
+    for key, when, targets in queries:
         require(key not in seen, "Duplicate query key")
         seen.add(key)
-        scorable += targets is not None
+        day_start = when - when % DAY_MS
+        coverage_days[day_start] += 1
+        visitors.add(key[0])
+        if targets is not None:
+            scorable_days[day_start] += 1
+            scorable_visitors.add(key[0])
     coverage = len(seen)
+    scorable = sum(scorable_days.values())
     require((coverage, scorable) == expected_counts, "Roster counts differ from the frozen counts")
-    return {"coverage_queries": coverage, "scorable_queries": scorable}
+    return {
+        "coverage_queries": coverage, "scorable_queries": scorable, "unscorable_queries": coverage - scorable,
+        "coverage_visitors": len(visitors), "scorable_visitors": len(scorable_visitors),
+        "queries_by_utc_day": [
+            {"utc_day_start_ms": day, "coverage_queries": coverage_days[day], "scorable_queries": scorable_days[day]}
+            for day in sorted(coverage_days)
+        ],
+    }
 
 
 def paired_query(query, ranked, catalog, scenario):

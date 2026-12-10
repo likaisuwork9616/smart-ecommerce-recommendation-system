@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.evaluate_cart_recommendations import CartModel
-from scripts.score_recommendation_acceptance import FREEZE
+from scripts.score_recommendation_acceptance import DAY_MS, FREEZE
 from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, check_roster, evaluate_roster, rank_query
 
 
@@ -85,8 +85,26 @@ class TestBasketRosterEvaluation(unittest.TestCase):
                 self.assertEqual(result["status"], "roster_checked")
                 self.assertEqual(result["scenario"], scenario)
                 self.assertEqual((result["coverage_queries"], result["scorable_queries"]), (3, 2))
+                self.assertEqual((result["coverage_visitors"], result["scorable_visitors"]), (3, 2))
+                self.assertEqual(result["unscorable_queries"], 1)
                 self.assertNotIn("arms", result)
                 self.assertNotIn("training_evidence", result)
+
+    def test_preflight_counts_shared_visitors_once_and_keeps_unscorable_days(self):
+        following_day = QUERY_START + DAY_MS
+        self.manifest["coverage_queries"] = 4
+        self.manifest["window_utc_ms"][1] = following_day + 1
+        self.roster[2].update(key=[1, following_day, 88], query_ms=following_day, through_ms=following_day)
+        self.roster.append({"key": [3, following_day, 89], "query_ms": following_day,
+                            "through_ms": following_day, "targets": None})
+        self.write()
+        report = check_roster(self.path, self.policy)
+        self.assertEqual((report["coverage_visitors"], report["scorable_visitors"]), (3, 2))
+        self.assertEqual(report["unscorable_queries"], 2)
+        self.assertEqual(report["queries_by_utc_day"], [
+            {"utc_day_start_ms": QUERY_START, "coverage_queries": 2, "scorable_queries": 2},
+            {"utc_day_start_ms": following_day, "coverage_queries": 2, "scorable_queries": 0},
+        ])
 
     def test_preflight_checks_digest_duplicates_and_frozen_counts_before_training(self):
         self.write()
