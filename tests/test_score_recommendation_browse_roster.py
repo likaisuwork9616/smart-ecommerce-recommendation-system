@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from scripts.score_recommendation_acceptance import FREEZE, SESSION_GAP_MS, window_ms
-from scripts.score_recommendation_browse_roster import SCHEMA, check_roster, evaluate_roster
+from scripts.score_recommendation_browse_roster import SCHEMA, check_roster, check_training, evaluate_roster
 
 
 START = 1443657600000
@@ -61,6 +61,20 @@ class TestBrowseRosterEvaluation(unittest.TestCase):
         self.rankers.rank.assert_called_once_with(1, START, self.when, [3, 12, 91], 12)
         self.assertEqual(report["scorable_queries"], 1)
         self.assertIsNone(report["adoption_gates_met"])
+
+    def test_training_preflight_checks_frozen_fit_ids_without_a_roster_or_rankings(self):
+        self.rankers.cooccurrence.model.fit_id = "b" * 64
+        report = check_training(self.policy, load_training=self.loader)
+        self.loader.assert_called_once_with({})
+        self.rankers.rank.assert_not_called()
+        self.assertEqual(report["status"], "training_checked")
+        self.assertEqual(report["k1_fit_id"], self.policy["scenarios"]["browse"]["training_fingerprint"]["k1_fit_id"])
+        self.assertEqual(report["c1_fit_id"], "b" * 64)
+        self.assertEqual(report["catalog_items"], 12)
+        self.assertEqual(report["reserved_test"], "locked")
+
+        with self.assertRaisesRegex(ValueError, "Frozen K1 fit differs"):
+            check_training(self.policy, load_training=lambda extension: (self.rankers, {"fit_id": "a" * 64}))
 
     def test_cli_preflights_browse_history_before_scoring(self):
         self.write()

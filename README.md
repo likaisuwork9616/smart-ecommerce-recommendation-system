@@ -1188,6 +1188,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 三種推薦名冊的預檢可查全窗不重複訪客、可評分訪客與逐 UTC 日的查詢數。兩天合成名冊的 4 筆查詢涵蓋 3 位訪客，其中 2 位有可評分查詢，只有未知答案的那天也列出 2 筆覆蓋。三種入口用重建索引產出的合成計分摘要均與既有結果相符，50 項推薦相關測試通過。[名冊涵蓋統計](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-roster-scorer)
 
+瀏覽可用 `python -m scripts.score_recommendation_browse_roster --check-training` 單獨核對訓練索引。實測 K1 與 C1 指紋符合原收據，K1 有 1,180,256 個訓練 session，計分用的首次瀏覽目錄涵蓋 222,776 件商品。51 項推薦相關測試通過。[瀏覽索引預檢](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
+
 推薦名冊的預檢與計分會拒絕重複 JSON 欄位及 `NaN` 等非法值。合成案例的名冊雖與申報指紋相符，因第一列目標欄位重複或有非法數字，工具仍會指出檔案及列號。70 項推薦相關測試通過。[名冊檔案格式](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#paired-scorer)
 
 推薦計分可帶入預檢輸出的 `manifest_sha256`。瀏覽、加購與購買各用合成資料驗過同版可計分、換版會在載入訓練索引前退回。既有成對榜單也可核對核准時保存的清單指紋。91 項推薦和交付回歸通過。[從名冊預檢到計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-roster-scorer)

@@ -27,6 +27,23 @@ def frozen_rankers(catalog_extension, root=ROOT):
     return rankers, training
 
 
+def checked_fit_id(training, policy):
+    fit_id = training["fit_id"]
+    require(fit_id == policy["scenarios"]["browse"]["training_fingerprint"]["k1_fit_id"], "Frozen K1 fit differs")
+    return fit_id
+
+
+def check_training(policy, *, load_training=frozen_rankers):
+    rankers, training = load_training({})
+    return {
+        "status": "training_checked", "scenario": "browse", "reserved_test": "locked",
+        "frozen_training_commit": policy["frozen_git_commit"],
+        "training_window_utc_ms": window_ms(policy["frozen_training"]["window_utc_start_inclusive_end_exclusive"]),
+        "k1_fit_id": checked_fit_id(training, policy), "c1_fit_id": rankers.cooccurrence.model.fit_id,
+        "catalog_items": len(rankers.first_seen), "training": training,
+    }
+
+
 def observed_baskets(row, history, locked):
     require(isinstance(row, dict) and isinstance(history, dict), "Roster and history lengths differ")
     key, history_key = row.get("key"), history.get("key")
@@ -125,15 +142,14 @@ def evaluate_roster(manifest_path, policy, *, approval_ref=None, expected_manife
     locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])
     catalog_extension = read_catalog_extension(manifest_path, manifest["catalog_extension"], policy, window[1], locked[1])
     rankers, training = load_training(catalog_extension)
-    require(training["fit_id"] == policy["scenarios"]["browse"]["training_fingerprint"]["k1_fit_id"],
-            "Frozen K1 fit differs")
+    fit_id = checked_fit_id(training, policy)
     with (packet_rows(manifest_path, manifest["roster"]) as roster,
           packet_rows(manifest_path, manifest["history"]) as histories):
         result = score(ranked_rows(roster, histories, rankers, window, locked), "browse", policy,
                        (manifest["coverage_queries"], manifest["scorable_queries"]))
     return {"schema": SCHEMA, "role": manifest["role"], "scenario": "browse", "window_utc_ms": window,
             "manifest_sha256": digest, "frozen_training_commit": policy["frozen_git_commit"],
-            "k1_fit_id": training["fit_id"], "reserved_test": "locked", **result,
+            "k1_fit_id": fit_id, "reserved_test": "locked", **result,
             "adoption_gates_met": result["all_gates_pass"] if manifest["role"] == "retained" else None}
 
 
@@ -142,12 +158,17 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--manifest", type=Path, help="Approved or synthetic roster manifest")
     action.add_argument("--check-roster", type=Path, metavar="MANIFEST", help="Validate the roster before loading training")
+    action.add_argument("--check-training", action="store_true", help="Reverify only the frozen browse training")
     parser.add_argument("--approval-ref", help="Recorded scoped approval for the independent roster")
     parser.add_argument("--expect-manifest-sha256", help="Match the manifest fingerprint recorded at roster preflight")
     args = parser.parse_args()
+    if args.check_training and args.expect_manifest_sha256 is not None:
+        parser.error("--expect-manifest-sha256 requires a roster manifest")
     try:
         policy = json.loads(FREEZE.read_bytes())
-        if args.check_roster:
+        if args.check_training:
+            result = check_training(policy)
+        elif args.check_roster:
             result = check_roster(args.check_roster, policy, approval_ref=args.approval_ref,
                                   expected_manifest_sha256=args.expect_manifest_sha256)
         else:

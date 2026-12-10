@@ -220,6 +220,12 @@ $digest = ($preflight | ConvertFrom-Json).manifest_sha256
 | `history.jsonl` | 和名冊同序，每列含相同 `key` 和 `baskets`。每個 basket 為 `[UTC 毫秒, [商品 ID, ...]]`，依時間升序列完整 session 開始到查詢當下的紀錄。 |
 | `catalog-extension.jsonl` | 每列為 `[商品 ID, 首次瀏覽 UTC 毫秒]`，補入保留期結束後的新商品證據。既有商品沿用凍結目錄的首次瀏覽時間。沒有新商品時提供空檔及其 SHA-256。 |
 
+等正式名冊期間，可先獨立核對本機瀏覽索引。摘要會列凍結訓練時窗、K1 和 C1 的模型指紋、訓練 session 統計及可查目錄大小。此命令只載入凍結索引與來源收據，名冊到件後再預檢及產榜。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.score_recommendation_browse_roster --check-training
+```
+
 ```powershell
 $packet = Read-Host '輸入已核准的瀏覽 manifest.json 路徑'
 $approvalRef = Read-Host '輸入該名冊的授權紀錄識別碼'
