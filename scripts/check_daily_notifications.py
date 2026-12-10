@@ -112,11 +112,13 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         handoffs["known_late_before_handoff_recall"] = recall_before_handoff(len(outcomes.late),
                                                                             handoffs["known_late_receipts"])
     selected_late = selected & outcomes.late
+    unknown_outcomes = outcomes.summary["outcomes"]["unknown"]
     summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
-        "planned": selection_metrics(selected, outcomes.late, outcomes.on_time),
-        "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time),
+        "planned": selection_metrics(selected, outcomes.late, outcomes.on_time, unknown_outcomes=unknown_outcomes),
+        "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time,
+                                                unknown_outcomes=unknown_outcomes),
         "carrier_handoff": handoffs,
         "readiness_vs_handoff": {
             "all_known_late_orders": readiness_before_handoff(outcomes.late, ready, carrier_times),

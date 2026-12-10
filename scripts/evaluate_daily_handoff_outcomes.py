@@ -21,8 +21,8 @@ SCHEMA = "daily_handoff_outcomes_v1"
 FILES = {"score_delivery": ".json", "outcomes": ".jsonl"}
 VERSION_PAIRS = (("base08", "age08"), ("base10", "age10"))
 OUTCOME_LABELS = ("late", "on_time", "unknown")
-SELECTION_COUNTS = ("selected_orders", "selected_outcomes_unknown", "true_positives", "false_positives",
-                    "true_negatives", "false_negatives")
+SELECTION_COUNTS = ("selected_orders", "selected_outcomes_unknown", "unselected_outcomes_unknown",
+                    "true_positives", "false_positives", "true_negatives", "false_negatives")
 
 
 def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
@@ -70,16 +70,42 @@ def known_rates(counts):
             "recall_on_known": counts["true_positives"] / known_late if known_late else None}
 
 
-def selection_metrics(selected, late, on_time):
+def outcome_bounds(counts):
+    selected = counts["selected_orders"]
+    hits = counts["true_positives"]
+    false_positives = counts["false_positives"]
+    unknown_inside = counts["selected_outcomes_unknown"]
+    unknown_outside = counts["unselected_outcomes_unknown"]
+    known_late = hits + counts["false_negatives"]
+    lower_denominator = known_late + unknown_outside
+    upper_denominator = known_late + unknown_inside
+    recall = None
+    if known_late + unknown_inside + unknown_outside:
+        # A zero endpoint denominator means all possible late orders fall on the other side.
+        recall = {"minimum": hits / lower_denominator if lower_denominator else 1.0,
+                  "maximum": (hits + unknown_inside) / upper_denominator if upper_denominator else 0.0}
+    return {
+        "precision": {"minimum": hits / selected, "maximum": (hits + unknown_inside) / selected} if selected else None,
+        "recall": recall,
+        "false_positives": {"minimum": false_positives, "maximum": false_positives + unknown_inside},
+    }
+
+
+def selection_summary(counts):
+    return {**counts, **known_rates(counts), "outcome_bounds": outcome_bounds(counts)}
+
+
+def selection_metrics(selected, late, on_time, *, unknown_outcomes):
     counts = outcome_counts(selected, late, on_time)
     true_positive = counts["late"]
     false_positive = counts["on_time"]
     metrics = {
         "selected_orders": len(selected), "selected_outcomes_unknown": counts["unknown"],
+        "unselected_outcomes_unknown": unknown_outcomes - counts["unknown"],
         "true_positives": true_positive, "false_positives": false_positive,
         "true_negatives": len(on_time) - false_positive, "false_negatives": len(late) - true_positive,
     }
-    return {**metrics, **known_rates(metrics)}
+    return selection_summary(metrics)
 
 
 def compare_selections(selections, late, on_time):
@@ -137,8 +163,10 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
                                      check_handoffs=check_handoffs)
     late = {order for order, label in labels.items() if label == 1}
     on_time = {order for order, label in labels.items() if label == 0}
+    outcomes = outcome_counts(labels.keys(), late, on_time)
     runs = [{"version": row["version"], "seed": row["seed"], "model_identity_sha256": row["model_identity_sha256"],
-             **selection_metrics(verified.selections[row["version"], row["seed"]], late, on_time)}
+             **selection_metrics(verified.selections[row["version"], row["seed"]], late, on_time,
+                                 unknown_outcomes=outcomes["unknown"])}
             for row in verified.summary["runs"]]
     summary = {
         "schema": SCHEMA, "status": "outcomes_evaluated", "day": approval.summary["day"],
@@ -146,7 +174,7 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "evaluation_cutoff_utc": cutoff.isoformat(), "approval_manifest_sha256": approval.manifest_sha256,
         "score_manifest_sha256": verified.manifest_sha256, "outcome_manifest_sha256": sha256(raw).hexdigest(),
         "eligible_orders": len(labels), "daily_capacity_per_run": verified.summary["daily_capacity_per_run"],
-        "outcomes": outcome_counts(labels.keys(), late, on_time), "runs": runs,
+        "outcomes": outcomes, "runs": runs,
         "paired_comparisons": compare_selections(verified.selections, late, on_time),
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
@@ -160,7 +188,7 @@ def evaluate_outcomes(manifest_path):
 
 def summarize_selection_days(rows):
     totals = {name: sum(row[name] for row in rows) for name in SELECTION_COUNTS}
-    return {**totals, **known_rates(totals)}
+    return selection_summary(totals)
 
 
 def summarize_run_days(rows):

@@ -174,9 +174,12 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(runs["base08", 11], {
             "version": "base08", "seed": 11, "model_identity_sha256": sha256(
                 json.dumps(("fixture-fit", "a" * 64), separators=(",", ":")).encode("ascii")
-            ).hexdigest(), "selected_orders": 2, "selected_outcomes_unknown": 1,
+            ).hexdigest(), "selected_orders": 2, "selected_outcomes_unknown": 1, "unselected_outcomes_unknown": 1,
             "true_positives": 1, "false_positives": 0, "true_negatives": 16, "false_negatives": 1,
             "precision_on_known": 1, "recall_on_known": 0.5,
+            "outcome_bounds": {"precision": {"minimum": 0.5, "maximum": 1.0},
+                               "recall": {"minimum": 1 / 3, "maximum": 2 / 3},
+                               "false_positives": {"minimum": 0, "maximum": 1}},
         })
         self.assertEqual(runs["age08", 11]["false_positives"], 1)
         self.assertEqual(runs["age08", 11]["precision_on_known"], 0.5)
@@ -249,6 +252,17 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                     self.assertEqual(run["selected_outcomes_unknown"], count // 10)
                     self.assertIsNone(run["precision_on_known"])
                     self.assertIsNone(run["recall_on_known"])
+                    chance = run["outcome_bounds"]
+                    self.assertEqual(chance["precision"], {"minimum": 0.0, "maximum": 1.0} if count == 20 else None)
+                    recall = {"minimum": 0.0, "maximum": float(count == 20)} if count else None
+                    self.assertEqual(chance["recall"], recall)
+
+    def test_recall_bounds_when_every_possible_late_order_was_selected(self):
+        self.rows[0].update(delayed=None, known_at=None)
+        planned = self.evaluate()["runs"][0]
+        self.assertIsNone(planned["recall_on_known"])
+        self.assertEqual(planned["unselected_outcomes_unknown"], 0)
+        self.assertEqual(planned["outcome_bounds"]["recall"], {"minimum": 1.0, "maximum": 1.0})
 
     def test_bytes_of_the_frozen_score_manifest_and_outcomes_are_bound(self):
         self.write_outcomes()
@@ -642,15 +656,20 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
     def test_notification_calendar_recomputes_recall_for_planned_and_successful_notifications(self):
         calendar = self.write_two_day_calendar(with_notifications=True)
         self.rows[0]["delayed"] = 1
+        self.rows[1].update(delayed=None, known_at=None)
         self.write_outcomes()
         self.write_notifications([], observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
         result = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
         self.assertEqual(result["status"], "summarized")
         self.assertEqual((result["matched_days"], result["checked_days"]), (2, 2))
-        self.assertEqual(result["outcome_order_days"], {"late": 5, "on_time": 33, "unknown": 0})
+        self.assertEqual(result["outcome_order_days"], {"late": 5, "on_time": 32, "unknown": 1})
         self.assertEqual(result["planned"]["recall_on_known"], 2 / 5)
         self.assertEqual(result["successful_receipts"]["recall_on_known"], 1 / 5)
         self.assertEqual(result["successful_receipts"]["false_negatives"], 4)
+        self.assertEqual(result["planned"]["outcome_bounds"]["recall"], {"minimum": 2 / 6, "maximum": 2 / 5})
+        self.assertEqual(result["successful_receipts"]["outcome_bounds"]["recall"], {
+            "minimum": 1 / 6, "maximum": 1 / 5,
+        })
 
     def test_notification_calendar_preserves_receipt_totals_when_outcomes_cannot_be_combined(self):
         calendar = self.write_two_day_calendar(changed_model=("base08", 11), with_notifications=True)
