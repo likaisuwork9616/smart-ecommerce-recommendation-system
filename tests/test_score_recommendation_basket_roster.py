@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.basket_demo_model import BasketDemoModel
-from scripts.check_recommendation_handoff import CHECKERS, check_plan
+from scripts.check_recommendation_handoff import CHECKERS, check_plan, check_training_artifacts
 from scripts.evaluate_cart_recommendations import CartModel
 from scripts.score_recommendation_acceptance import DAY_MS, FREEZE
 from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, check_roster, evaluate_roster, rank_query
@@ -128,6 +128,29 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         entries["cart"]["manifest_sha256"] = "0" * 64
         plan.write_text(json.dumps({"rosters": {"cart": entries["cart"]}}), encoding="utf-8")
         self.assertIn("SHA-256 differs", check_plan(plan)["scenarios"]["cart"]["reason"])
+
+    def test_combined_training_loads_basket_once_for_both_scenarios(self):
+        browse = {"status": "training_checked", "scenario": "browse"}
+        with (patch("scripts.check_recommendation_handoff.check_browse_training", return_value=browse) as checked,
+              patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training) as basket):
+            report = check_training_artifacts()
+        checked.assert_called_once()
+        basket.assert_called_once()
+        self.assertEqual(report["status"], "training_checks_completed")
+        self.assertEqual(report["scenarios_checked"], ["browse", "cart", "purchase"])
+        self.assertEqual(report["training_checks"]["basket"], {"status": "training_checked", **self.training.evidence})
+        self.assertEqual(report["reserved_test"], "locked")
+
+    def test_combined_training_reports_browse_missing_but_keeps_basket_evidence(self):
+        missing = FileNotFoundError(2, "missing", str(self.path.parent / "training-receipt.json"))
+        with (patch("scripts.check_recommendation_handoff.check_browse_training", side_effect=missing),
+              patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training)):
+            report = check_training_artifacts()
+        self.assertEqual(report["status"], "pending_data")
+        self.assertEqual(report["scenarios_checked"], ["cart", "purchase"])
+        self.assertEqual(report["training_checks"]["browse"], {
+            "status": "pending_data", "reason": "Missing file for browse training: training-receipt.json",
+        })
 
     def test_recommendation_batch_scoring_reuses_basket_training_for_verified_rosters(self):
         self.write()

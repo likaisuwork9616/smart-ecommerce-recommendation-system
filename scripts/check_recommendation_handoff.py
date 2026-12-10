@@ -1,4 +1,4 @@
-"""Preflight recommendation rosters and optionally score the verified manifests."""
+"""Verify frozen recommendation training, or preflight and score approved rosters."""
 from __future__ import annotations
 
 import argparse
@@ -6,19 +6,57 @@ from functools import cache, partial
 from hashlib import sha256
 from pathlib import Path
 import re
+from sqlite3 import DatabaseError
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData, field, read_bytes, read_object, report_cli
 from scripts.check_daily_handoff import combined_status, outcome
-from scripts.score_recommendation_acceptance import FREEZE, parse_packet_json
+from scripts.score_recommendation_acceptance import FREEZE, ROOT, parse_packet_json
 from scripts.score_recommendation_basket_roster import (
-    check_roster as check_basket_roster, evaluate_roster as evaluate_basket_roster, frozen_training,
+    check_roster as check_basket_roster, checked_training as checked_basket_training,
+    evaluate_roster as evaluate_basket_roster, frozen_training,
 )
 from scripts.score_recommendation_browse_roster import (
-    check_roster as check_browse_roster, evaluate_roster as evaluate_browse_roster,
+    check_roster as check_browse_roster, check_training as check_browse_training,
+    evaluate_roster as evaluate_browse_roster, frozen_rankers,
 )
 
 
 CHECKERS = {"browse": check_browse_roster, "cart": check_basket_roster, "purchase": check_basket_roster}
+
+
+def run_checked(label, action):
+    try:
+        return action()
+    except HandoffError:
+        raise
+    except FileNotFoundError as error:
+        name = Path(error.filename).name if error.filename is not None else "input"
+        raise PendingData(f"Missing file for {label}: {name}") from None
+    except (ValueError, TypeError, KeyError, DatabaseError) as error:
+        raise HandoffError(str(error)) from None
+    except (OSError, RuntimeError):
+        raise HandoffError(f"Cannot read files for {label}") from None
+
+
+def check_training_artifacts(root=ROOT):
+    policy = read_object(root / FREEZE.relative_to(ROOT), "frozen recommendation policy")
+    browse_evidence = partial(check_browse_training, policy, load_training=partial(frozen_rankers, root=root))
+
+    def basket_evidence():
+        training = checked_basket_training(policy, load_training=partial(frozen_training, root=root))
+        return {"status": "training_checked", **training.evidence}
+
+    checks = {
+        "browse": outcome(lambda: run_checked("browse training", browse_evidence)),
+        "basket": outcome(lambda: run_checked("cart and purchase training", basket_evidence)),
+    }
+    scenarios = {"browse": ("browse",), "basket": ("cart", "purchase")}
+    return {
+        "status": combined_status(checks, "training_checks_completed"), "training_checks": checks,
+        "scenarios_checked": [scenario for key, report in checks.items() if report["status"] == "training_checked"
+                              for scenario in scenarios[key]],
+        "reserved_test": "locked",
+    }
 
 
 def read_preflight_digests(path, plan_digest, entries):
@@ -47,16 +85,9 @@ def run_entry(scenario, entry, directory, policy, action, *, checked_digest=None
         if not isinstance(declared_digest, str) or declared_digest.lower() != checked_digest:
             raise HandoffError("Plan manifest SHA-256 differs from the checked fingerprint")
     digest = checked_digest if checked_digest is not None else declared_digest
-    try:
-        result = action(directory / manifest, policy, approval_ref=entry.get("approval_ref"),
-                        expected_manifest_sha256=digest)
-    except FileNotFoundError as error:
-        name = Path(error.filename).name if error.filename is not None else "input"
-        raise PendingData(f"Missing file for {scenario} roster: {name}") from None
-    except (ValueError, TypeError, KeyError) as error:
-        raise HandoffError(str(error)) from None
-    except OSError:
-        raise HandoffError(f"Cannot read files for {scenario} roster") from None
+    result = run_checked(f"{scenario} roster", lambda: action(
+        directory / manifest, policy, approval_ref=entry.get("approval_ref"), expected_manifest_sha256=digest,
+    ))
     if result["scenario"] != scenario:
         raise HandoffError(f"Expected a {scenario} roster, received {result['scenario']}")
     return result
@@ -109,10 +140,16 @@ def check_plan(path, *, score=False, expected_preflight=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--plan", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--plan", type=Path)
+    source.add_argument("--check-training", action="store_true", help="Check frozen browse, cart and purchase training")
     parser.add_argument("--score", action="store_true", help="Score the rosters that pass preflight")
     parser.add_argument("--expect-preflight", type=Path, help="Require the plan and roster fingerprints from a saved preflight")
     args = parser.parse_args()
+    if args.check_training:
+        if args.score or args.expect_preflight is not None:
+            parser.error("--score and --expect-preflight require --plan")
+        return report_cli(check_training_artifacts, ROOT)
     return report_cli(lambda path: check_plan(path, score=args.score, expected_preflight=args.expect_preflight), args.plan)
 
 

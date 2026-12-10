@@ -154,6 +154,18 @@ $preflight | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
 
 計畫檔位元組有變時整批回傳 `1`。單一名冊換版時，該場景會在載入訓練前指出指紋不符，其餘符合預檢版本的場景可繼續。`expected_preflight_manifest_sha256` 會保留這次指定的各場景指紋。
 
+<a id="recommendation-training-check"></a>
+
+### 合併核對重建或還原後的推薦訓練
+
+本機重建或還原備份後，可在同一個入口核對瀏覽、加購與購買的凍結訓練。加購及購買共用一次索引載入。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --check-training
+```
+
+`training_checks` 分別保留瀏覽及購物兩份摘要。瀏覽會核對 K1、C1 的指紋及商品目錄，購物會核對加購與購買的訓練窗和榜單。`scenarios_checked` 列出通過的場景。兩份都通過時回傳 `0` 及 `training_checks_completed`，有缺件時回傳 `2`，指紋或訓練版本不符時回傳 `1`。另一份結果仍可查閱，九月保留測試維持封存。
+
 <a id="paired-scorer"></a>
 
 ## 成對計分入口

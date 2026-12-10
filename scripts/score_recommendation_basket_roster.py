@@ -70,6 +70,13 @@ def rank_query(model, scenario, row):
     return {"key": key, "candidate": candidate, "baseline": baseline}
 
 
+def checked_training(policy, *, load_training=frozen_training):
+    training = load_training()
+    require(tuple(training.evidence["training_window_ms"]) == window_ms(
+        policy["frozen_training"]["window_utc_start_inclusive_end_exclusive"]), "Basket training window differs")
+    return training
+
+
 def score_roster_rows(records, training, scenario, policy, window, expected_counts):
     locked = window_ms(policy["reserved_test"]["window_utc_start_inclusive_end_exclusive"])
     roster, to_rank = tee(records)
@@ -106,9 +113,7 @@ def evaluate_roster(manifest_path, policy, *, approval_ref=None, expected_manife
     manifest_path = manifest_path.resolve()
     manifest, window, digest = read_roster_manifest(manifest_path, policy, approval_ref, expected_manifest_sha256)
     scenario = manifest["scenario"]
-    training = load_training()
-    require(tuple(training.evidence["training_window_ms"]) == window_ms(
-        policy["frozen_training"]["window_utc_start_inclusive_end_exclusive"]), "Basket training window differs")
+    training = checked_training(policy, load_training=load_training)
     with packet_rows(manifest_path, manifest["roster"]) as records:
         result = score_roster_rows(records, training, scenario, policy, window,
                                   (manifest["coverage_queries"], manifest["scorable_queries"]))
