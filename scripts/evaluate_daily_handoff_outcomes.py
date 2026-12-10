@@ -208,6 +208,44 @@ def evaluate_outcomes(manifest_path):
     return verify_outcomes(manifest_path).summary
 
 
+def outcome_label_transitions(previous, updated):
+    prior = {"late": previous.late, "on_time": previous.on_time}
+    current = {"late": updated.late, "on_time": updated.on_time}
+    transitions = {}
+    for label, orders in prior.items():
+        row = {new_label: len(orders & new_orders) for new_label, new_orders in current.items()}
+        transitions[label] = {**row, "unknown": len(orders) - sum(row.values())}
+    previously_known = previous.late | previous.on_time
+    now_known = updated.late | updated.on_time
+    transitions["unknown"] = {
+        "late": len(updated.late - previously_known),
+        "on_time": len(updated.on_time - previously_known),
+        "unknown": previous.summary["eligible_orders"] - len(previously_known | now_known),
+    }
+    return transitions
+
+
+def compare_outcome_revisions(paths):
+    previous_path, updated_path = paths
+    previous, updated = verify_outcomes(previous_path), verify_outcomes(updated_path)
+    shared_fields = ("approval_manifest_sha256", "score_manifest_sha256")
+    if any(previous.summary[key] != updated.summary[key] for key in shared_fields):
+        raise HandoffError("Outcome revisions must use the same frozen scores and approval roster")
+    if previous.label_rule_ref != updated.label_rule_ref:
+        raise HandoffError("Outcome revisions must use the same label rule")
+    if updated.cutoff < previous.cutoff:
+        raise HandoffError("Updated outcome evaluation cutoff precedes the previous cutoff")
+    receipt_fields = ("evaluation_cutoff_utc", "outcome_manifest_sha256", "outcomes")
+    return {
+        "status": "outcome_revisions_compared", "day": updated.summary["day"],
+        **{key: updated.summary[key] for key in shared_fields},
+        "previous": {key: previous.summary[key] for key in receipt_fields},
+        "updated": {key: updated.summary[key] for key in receipt_fields},
+        "outcome_transitions": outcome_label_transitions(previous, updated),
+        "source_review": "required", "model_applicability": "not_checked",
+    }
+
+
 def summarize_selection_days(rows):
     totals = {name: sum(row[name] for row in rows) for name in SELECTION_COUNTS}
     return selection_summary(totals)
@@ -282,9 +320,13 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--manifest", type=Path)
     source.add_argument("--calendar", type=Path)
+    source.add_argument("--compare-revisions", type=Path, nargs=2, metavar=("PREVIOUS_OUTCOMES", "UPDATED_OUTCOMES"),
+                        help="Compare two verified outcome exports for the same frozen selection")
     args = parser.parse_args()
     if args.calendar is not None:
         return report_cli(evaluate_calendar, args.calendar)
+    if args.compare_revisions is not None:
+        return report_cli(compare_outcome_revisions, args.compare_revisions)
     return report_cli(evaluate_outcomes, args.manifest)
 
 

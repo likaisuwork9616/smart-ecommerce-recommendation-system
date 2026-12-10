@@ -15,7 +15,7 @@ from scripts.check_daily_notifications import (
     compare_notified_to_updated_scores,
 )
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
-from scripts.evaluate_daily_handoff_outcomes import SCHEMA, evaluate_calendar, evaluate_outcomes
+from scripts.evaluate_daily_handoff_outcomes import SCHEMA, compare_outcome_revisions, evaluate_calendar, evaluate_outcomes
 from tests.test_check_daily_approval_handoff import ApprovalPacket
 
 
@@ -189,6 +189,58 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.rows.pop()
         with self.assertRaisesRegex(PendingData, "1 eligible orders"):
             self.evaluate()
+
+    def test_outcome_revision_cli_counts_maturity_corrections_and_withdrawals(self):
+        for index in (0, 4, 7):
+            self.rows[index]["delayed"] = 1
+        for index in (2, 3, 6):
+            self.rows[index].update(delayed=None, known_at=None)
+        self.write_outcomes()
+        previous = self.path
+        self.folder = self.folder / "updated"
+        self.folder.mkdir()
+        self.path = self.folder / previous.name
+        self.write_day(20)
+        self.cutoff = "2026-03-13T00:00:00Z"
+        for index in (0, 1, 2):
+            self.rows[index]["delayed"] = 1
+        for index in (4, 5, 6):
+            self.rows[index].update(delayed=None, known_at=None)
+        self.write_outcomes()
+
+        run = subprocess.run([sys.executable, "-B", "-m", "scripts.evaluate_daily_handoff_outcomes",
+                              "--compare-revisions", str(previous), str(self.path)],
+                             capture_output=True, text=True, check=True)
+        result = json.loads(run.stdout)
+        self.assertEqual(result["status"], "outcome_revisions_compared")
+        self.assertEqual(result["previous"]["outcomes"], result["updated"]["outcomes"])
+        self.assertEqual(result["outcome_transitions"], {
+            "late": {"late": 1, "on_time": 1, "unknown": 1},
+            "on_time": {"late": 1, "on_time": 12, "unknown": 1},
+            "unknown": {"late": 1, "on_time": 1, "unknown": 1},
+        })
+        self.assertNotIn("private-", run.stdout)
+        with self.assertRaisesRegex(HandoffError, "cutoff precedes the previous cutoff"):
+            compare_outcome_revisions((self.path, previous))
+
+    def test_outcome_revision_rejects_a_different_frozen_selection_or_label_rule(self):
+        self.write_outcomes()
+        previous = self.path
+        self.folder = self.folder / "updated"
+        self.folder.mkdir()
+        self.path = self.folder / previous.name
+        self.write_day(20, changed_model=("base08", 11))
+        self.write_outcomes()
+        with self.assertRaisesRegex(HandoffError, "same frozen scores and approval roster"):
+            compare_outcome_revisions((previous, self.path))
+
+        self.write_day(20)
+        self.write_outcomes()
+        manifest = json.loads(self.path.read_bytes())
+        manifest["label_rule_ref"] = "different-label-rule"
+        self.path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(HandoffError, "same label rule"):
+            compare_outcome_revisions((previous, self.path))
 
     def test_same_seed_comparison_keeps_offsetting_late_gains_and_losses_visible(self):
         for index in (0, 2):

@@ -1254,6 +1254,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 結果尚有未知時，原入選與成功通知可各自查看召回、精確率和誤報的可能上下限。以 14 天合成交接的 543 筆未知結果獨立枚舉，逐日與合計共核對 330 組統計。原入選召回範圍為 5.85% 至 17.69%，成功通知為 3.84% 至 12.17%。同一批交接清單重驗指紋相符。[未知結果的成效上下限](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
 
+同一份凍結名單有新一版結果時，可用 `--compare-revisions` 對照成熟進度。184 張合成訂單的兩版總數一致，逐筆核對找出 2 張新成熟、2 張在準時與晚到互換、2 張變回未知。兩份結果須沿用相同核准名冊、分數及晚到定義。[逐筆核對結果更新](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
+
 可把成功送出的通知紀錄對回單日凍結名單。20 張合成訂單有 2 席，例中有 1 張留下成功紀錄，從資料齊備到送出為 150 秒；另一張仍缺成功紀錄。工具也驗過重複成功、通知不在原名單及超出時間窗的案例。156 項提醒與交付測試通過。[通知對帳格式](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 通知紀錄可與同一版凍結名單的成熟結果一起核對。20 張合成訂單中有 2 張晚到，原名單入選 1 張晚到與 1 張準時，只有準時那張留下成功通知。原入選召回為 1／2，成功通知的召回為 0／2，另有 1 張誤報。159 項提醒與交付測試通過。[對照原入選與成功送出](docs/templates/daily_data_handoff/README.md#notification-receipts)
