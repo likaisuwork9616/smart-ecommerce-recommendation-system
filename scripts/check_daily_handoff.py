@@ -34,6 +34,7 @@ CHECKS = {
     "frozen_score_delivery": ("score-delivery.json", check_daily_frozen_scores, check_frozen_scores),
 }
 EXIT = {"inventory_complete": 0, "checks_completed": 0, "mismatch": 1, "pending_data": 2}
+INVENTORY_PROBLEMS = {"mismatch", "pending_data"}
 
 
 def resolve_manifest(folder, name):
@@ -398,6 +399,27 @@ def check_handoff_days(folders, *, inventory=False, with_evidence=False, verify_
             "model_applicability": "not_checked", "notification_delivery": "not_checked"}
 
 
+def inventory_problems(report):
+    if "days" in report:
+        days = report["days"]
+        return {**report, "checked_days": len(days),
+                "days": {date: inventory_problems(day) for date, day in days.items()
+                         if day["status"] in INVENTORY_PROBLEMS}}
+    if "manifests" not in report:
+        return report
+    manifests = {}
+    for name, manifest in report["manifests"].items():
+        if manifest["status"] not in INVENTORY_PROBLEMS:
+            continue
+        entry = {key: value for key, value in manifest.items() if key != "files"
+                 and (not isinstance(value, dict) or value.get("status") in INVENTORY_PROBLEMS)}
+        files = {label: row for label, row in manifest.get("files", {}).items() if row["status"] in INVENTORY_PROBLEMS}
+        if files:
+            entry["files"] = files
+        manifests[name] = entry
+    return {**report, "manifests": manifests}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -409,6 +431,8 @@ def main():
                         help="Include mature outcomes and notification receipts in the inventory")
     parser.add_argument("--verify-payloads", action="store_true",
                         help="Check the SHA-256 of referenced files during inventory")
+    parser.add_argument("--problems-only", action="store_true",
+                        help="List only inventory dates, manifests and fields that need attention")
     args = parser.parse_args()
     if args.calendar and args.date is not None:
         parser.error('--calendar supplies its own dates')
@@ -416,6 +440,8 @@ def main():
         parser.error("--with-evidence requires --inventory")
     if args.verify_payloads and not args.inventory:
         parser.error("--verify-payloads requires --inventory")
+    if args.problems_only and not args.inventory:
+        parser.error("--problems-only requires --inventory")
     try:
         if args.calendar:
             report = outcome(lambda: check_calendar(args.calendar, inventory=args.inventory,
@@ -428,6 +454,8 @@ def main():
             report = check_handoff(args.directory, expected_date=args.date)
     except (OSError, RuntimeError):
         report = {"status": "mismatch", "reason": "Cannot resolve handoff directory"}
+    if args.problems_only:
+        report = inventory_problems(report)
     print(json.dumps(report, indent=2))
     return EXIT[report["status"]]
 

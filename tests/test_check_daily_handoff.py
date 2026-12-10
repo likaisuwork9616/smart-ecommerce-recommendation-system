@@ -522,6 +522,15 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(manifests["feature-versions.json"]["files"]["required_joins"]["status"], "pending_data")
         self.assertEqual(manifests["event-usage.json"]["files"]["used_events"]["status"], "present")
 
+        compact = subprocess.run([*args, "--problems-only"], capture_output=True, text=True, check=False)
+        self.assertEqual(compact.returncode, 2, compact.stderr)
+        problems = json.loads(compact.stdout)
+        self.assertEqual((problems["checked_days"], problems["days_with_all_files"]), (2, 1))
+        self.assertEqual(list(problems["days"]), ["2026-03-09"])
+        followup = problems["days"]["2026-03-09"]["manifests"]
+        self.assertEqual(set(followup), {"manifest.json", "feature-versions.json", "event-usage.json", "score-delivery.json"})
+        self.assertEqual(set(followup["feature-versions.json"]["files"]), {"approval_manifest", "required_joins"})
+
     def test_inventory_rejects_approval_documents_for_a_different_day(self):
         self.write_complete_day()
         plan = self.write_calendar([("2026-03-08", "."), ("2026-03-09", ".")])
@@ -532,6 +541,14 @@ class TestDailyHandoffChecklist(unittest.TestCase):
             "status": "mismatch", "reason": "Expected business date 2026-03-09, received 2026-03-08",
         })
         self.assertEqual(wrong_day["files"]["upstream_close"]["status"], "present")
+        compact = subprocess.run([sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--calendar", str(plan),
+                                  "--inventory", "--problems-only"], capture_output=True, text=True, check=False)
+        self.assertEqual(compact.returncode, 1, compact.stderr)
+        problems = json.loads(compact.stdout)
+        self.assertEqual(list(problems["days"]), ["2026-03-09"])
+        manifest = problems["days"]["2026-03-09"]["manifests"]["manifest.json"]
+        self.assertEqual(manifest["business_date"], wrong_day["business_date"])
+        self.assertNotIn("files", manifest)
 
         (self.folder / "required_joins.jsonl").unlink()
         args = [sys.executable, "-B", "-m", "scripts.check_daily_handoff", "--directory", str(self.folder), "--inventory",

@@ -1278,6 +1278,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 收件盤點可加 `--verify-payloads`，逐檔讀取內容並核對清單申報的 SHA-256。14 天合成交接中，252 個檔案參照都和獨立計算一致。另在合成副本改動分數檔並移開事件清單，盤點同時指出兩項問題，另外 13 天均完成盤點。[收件時核對檔案內容](docs/templates/daily_data_handoff/README.md#handoff-inventory)
 
+跨日盤點可加 `--problems-only` 取得追件清單。14 天合成演練中，摘要只列需補正的 1 天，並指出分數檔指紋不符、事件清單缺件及分數所引用的事件版本待補。追件摘要為 955 位元組，可從同一指令取得完整盤點。[多日收件追蹤](docs/templates/daily_data_handoff/README.md#handoff-calendar)
+
 多日成熟結果可加總十組同種子比較的名額變動。兩天各 19 張的合成案例中，有一組換入 1 張晚到和 1 張準時，也換出 1 張晚到和 1 張準時，報表保留四筆變動及零淨變動。換版演練中僅受影響的一組不加總，其餘九組及逐日比較均保留。[跨日成效欄位](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
 
 成對比較也可看未知結果對差距的影響。20 張合成訂單各取 2 席，兩版已知晚到各命中 1 張，3 張未知結果讓候選的淨命中可從少 1 張到多 1 張，召回差可從減少 33.33 到增加 33.33 個百分點。另獨立核對 14 天的 150 組逐日與合計比較，94 項相關測試通過。[成對比較的上下限](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
