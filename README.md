@@ -1513,6 +1513,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 12 月 10 日以乾淨 Windows 複本 `f067c6e` 與專案既有鎖定環境，從核對過的原始 ZIP 重建商品、類別、訪客及瀏覽計分輸入。K1 的 1,180,256 個訓練 session 及 K1、C1 指紋與原索引相符。加購有 18,303 件合格商品，購買有 8,957 件，37,254 張購物榜通過原公開指紋核對。[三種推薦的訓練查核](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
 
+同一份乾淨複本重算 553,237 筆八月開發事件。加購 4,266 筆可評查詢的候選與只補空榜基準分別命中 130、126 筆，購買 1,477 筆則命中 113、109 筆。名冊指紋、兩榜及配對區間完全重現公開報告。正式計分為 0 筆。[加購與購買的八月重建](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-august-rebuild)
+
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 12 月 9 日在全新 Windows 複本 `4be627b` 以相同原始 ZIP 重建，安裝與建置共約 41 分 43 秒。另開沒有原始 ZIP 的複本，還原 2 個索引檔與 12 個回放檔。重建和還原各查驗 52 筆 HTTP JSON 回應，兩份完整摘要相同，均符合已公布的 Windows／Linux 比對基準。[回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
