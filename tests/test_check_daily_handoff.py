@@ -226,6 +226,40 @@ class TestDailyHandoffChecklist(unittest.TestCase):
             "uncompared_manifests": {"2026-03-08": ["feature-versions.json"]},
         })
 
+    def test_operational_calendar_can_verify_received_payloads_while_the_roster_is_missing(self):
+        calendar, _ = self.write_operational_calendar()
+        saved_receipt = self.folder / "checked-receipt.json"
+        approved = verify_delivery_calendar(calendar)
+        saved_receipt.write_text(json.dumps(approved), encoding="utf-8")
+        approval_raw = self.approval.path.read_bytes()
+        self.approval.path.unlink()
+        score = self.folder / "score-delivery.json"
+        payload = self.folder / json.loads(score.read_bytes())["files"]["frozen_scores"]["file"]
+        score_raw = payload.read_bytes()
+        payload.write_bytes(score_raw + b"\n")
+
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(calendar),
+                "--compare-with-receipt", str(saved_receipt)]
+        pending = subprocess.run(args, capture_output=True, text=True)
+        self.assertEqual(pending.returncode, 2, pending.stderr)
+        checked = subprocess.run([*args, "--verify-payloads"], capture_output=True, text=True)
+        self.assertEqual(checked.returncode, 1, checked.stderr)
+        report = json.loads(checked.stdout)
+        day = report["checks"]["inventory"]["days"]["2026-03-08"]
+        self.assertEqual(day["manifests"][self.approval.path.name]["status"], "pending_data")
+        self.assertEqual(day["manifests"][score.name]["files"]["frozen_scores"], {
+            "status": "mismatch", "reason": "SHA-256 mismatch in frozen_scores",
+        })
+        self.assertEqual(report["receipt_comparison"]["uncompared_manifests"], {
+            "2026-03-08": [self.approval.path.name],
+        })
+        self.assertGreater(day["file_references_verified_sha256"], 0)
+
+        self.approval.path.write_bytes(approval_raw)
+        payload.write_bytes(score_raw)
+        restored = subprocess.run([*args, "--verify-payloads"], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(restored.stdout)["evidence_sha256"], approved["evidence_sha256"])
+
     def test_operational_calendar_rejects_a_valid_manifest_replaced_after_inventory(self):
         calendar, receipt = self.write_operational_calendar()
 

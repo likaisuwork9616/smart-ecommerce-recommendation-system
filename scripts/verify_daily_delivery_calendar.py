@@ -115,13 +115,13 @@ def compare_inventory_with_receipt(previous, inventory):
             "uncompared_manifests": {day: names for day, names in uncompared.items() if names}}
 
 
-def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None):
+def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None, verify_payloads=False):
     previous_manifests = None
     if previous_receipt is not None:
         expected_evidence_sha256, previous_manifests = read_saved_evidence(previous_receipt)
     folders, calendar_digest = read_handoff_calendar(path)
     reports = {
-        "inventory": check_handoff_days(folders, inventory=True, with_evidence=True),
+        "inventory": check_handoff_days(folders, inventory=True, with_evidence=True, verify_payloads=verify_payloads),
         "handoff": check_handoff_days(folders),
         "outcomes": evaluate_outcome_days(folders),
         "notifications": check_notification_days(folders),
@@ -153,6 +153,8 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calendar", type=Path, required=True)
+    parser.add_argument("--verify-payloads", action="store_true",
+                        help="Check the SHA-256 of received files even when upstream evidence is missing")
     binding = parser.add_mutually_exclusive_group()
     binding.add_argument("--expect-evidence-sha256", help="Pin the approved digest of the six manifests per business day")
     binding.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
@@ -161,7 +163,8 @@ def main():
     if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", digest):
         parser.error("--expect-evidence-sha256 requires a lowercase SHA-256 digest")
     return report_cli(lambda path: verify_delivery_calendar(path, expected_evidence_sha256=digest,
-                                                           previous_receipt=args.compare_with_receipt), args.calendar)
+                                                           previous_receipt=args.compare_with_receipt,
+                                                           verify_payloads=args.verify_payloads), args.calendar)
 
 
 if __name__ == "__main__":
