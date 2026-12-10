@@ -1194,6 +1194,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 分開執行預檢和計分時，可帶入已保存的 `--expect-preflight` 摘要。三份合成名冊的 8 筆查詢、6 筆可評分結果與原摘要相符。實測單一加購名冊換版會退回該場景，其餘兩份仍可預檢，計畫檔換版則整批退回。56 項推薦相關測試通過。[保存預檢後再計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
+推薦收件有更新時可用 `--compare-preflight` 先對照舊摘要。三場景合成演練同時找出加購名冊換版、瀏覽待補及購買從新版計畫移除。再用原預檢鎖定新版計畫時，計畫指紋檢查會退回。[推薦預檢換版對照](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
+
 瀏覽可用 `python -m scripts.score_recommendation_browse_roster --check-training` 單獨核對訓練索引。實測 K1 與 C1 指紋符合原收據，K1 有 1,180,256 個訓練 session，計分用的首次瀏覽目錄涵蓋 222,776 件商品。51 項推薦相關測試通過。[瀏覽索引預檢](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
 
 重建或還原後，可用 `python -m scripts.check_recommendation_handoff --check-training` 一次核對瀏覽、加購與購買。本機原索引、從原始檔重建的 Windows 複本和備份還原複本均產出相同摘要，核對了 37,254 張購物榜及 222,776 件瀏覽目錄商品。另驗過乾淨複本缺索引時的待補狀態，58 項推薦測試通過。[三種推薦訓練查核](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-training-check)

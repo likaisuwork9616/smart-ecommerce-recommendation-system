@@ -230,6 +230,42 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertEqual(run.returncode, 1, run.stderr)
         self.assertIn("Plan SHA-256 differs", json.loads(run.stdout)["reason"])
 
+    def test_compare_recommendation_preflight_keeps_version_changes_and_missing_scenarios(self):
+        self.write()
+        cart = self.path
+        folder = cart.parent
+        self.path = folder / "purchase" / "manifest.json"
+        self.path.parent.mkdir()
+        self.manifest["scenario"] = "purchase"
+        self.write()
+        plan = folder / "plan.json"
+        original_entries = {"cart": {"manifest": cart.name}, "purchase": {"manifest": "purchase/manifest.json"}}
+        plan.write_text(json.dumps({"rosters": original_entries}), encoding="utf-8")
+        original = check_plan(plan)
+        path = folder / "preflight.json"
+        path.write_text(json.dumps(original), encoding="utf-8")
+
+        revised = {"cart": {"manifest": cart.name}, "browse": {"manifest": "not-delivered.json"}}
+        plan.write_text(json.dumps({"rosters": revised}), encoding="utf-8")
+        cart.write_bytes(cart.read_bytes() + b"\n")
+        run = subprocess.run([sys.executable, "-B", "-m", "scripts.check_recommendation_handoff",
+                              "--plan", str(plan), "--compare-preflight", str(path)],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 2, run.stderr)
+        result = json.loads(run.stdout)
+        self.assertEqual(result["scenarios"]["browse"]["status"], "pending_data")
+        self.assertEqual(result["preflight_comparison"], {
+            "previous_plan_sha256": original["plan_sha256"], "plan_sha256_matches": False,
+            "added_scenarios": ["browse"], "removed_scenarios": ["purchase"], "uncompared_scenarios": [],
+            "changed_manifests": {"cart": {"previous_sha256": original["scenarios"]["cart"]["manifest_sha256"],
+                                           "current_sha256": sha256(cart.read_bytes()).hexdigest()}},
+        })
+        revised["cart"]["manifest"] = "waiting-for-cart.json"
+        plan.write_text(json.dumps({"rosters": revised}), encoding="utf-8")
+        compare = check_plan(plan, compare_preflight=path)["preflight_comparison"]
+        self.assertEqual(compare["uncompared_scenarios"], ["cart"])
+        self.assertEqual(compare["changed_manifests"], {})
+
     def test_preflight_checks_digest_duplicates_and_frozen_counts_before_training(self):
         self.write()
         roster_path = self.path.parent / "roster.jsonl"

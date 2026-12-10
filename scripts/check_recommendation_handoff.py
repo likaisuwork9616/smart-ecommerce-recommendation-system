@@ -59,15 +59,16 @@ def check_training_artifacts(root=ROOT):
     }
 
 
-def read_preflight_digests(path, plan_digest, entries):
+def read_preflight_receipt(path):
     receipt = read_object(path, "saved recommendation preflight")
     if receipt.get("status") != "rosters_checked":
         raise HandoffError("Expected a saved preflight with all planned rosters checked")
-    if receipt.get("plan_sha256") != plan_digest:
-        raise HandoffError("Plan SHA-256 differs from the saved preflight")
+    plan_digest = receipt.get("plan_sha256")
+    if not isinstance(plan_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", plan_digest):
+        raise HandoffError("Invalid plan SHA-256 in saved preflight")
     scenarios = field(receipt, "scenarios", "saved preflight", dict)
-    if scenarios.keys() != entries.keys():
-        raise HandoffError("Saved preflight scenarios differ from the plan")
+    if not scenarios or scenarios.keys() - CHECKERS.keys():
+        raise HandoffError("Invalid scenarios in saved preflight")
     digests = {}
     for scenario, report in scenarios.items():
         label = f"saved {scenario} preflight"
@@ -75,7 +76,21 @@ def read_preflight_digests(path, plan_digest, entries):
         if report.get("status") != "roster_checked" or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise HandoffError(f"Invalid roster status or SHA-256 in {label}")
         digests[scenario] = digest
-    return digests
+    return plan_digest, digests
+
+
+def compare_preflight_versions(plan_digest, results, previous):
+    previous_plan, previous_digests = previous
+    common = sorted(results.keys() & previous_digests.keys())
+    observed = {name: results[name]["manifest_sha256"] for name in common if results[name]["status"] == "roster_checked"}
+    return {
+        "previous_plan_sha256": previous_plan, "plan_sha256_matches": previous_plan == plan_digest,
+        "added_scenarios": sorted(results.keys() - previous_digests.keys()),
+        "removed_scenarios": sorted(previous_digests.keys() - results.keys()),
+        "changed_manifests": {name: {"previous_sha256": previous_digests[name], "current_sha256": digest}
+                              for name, digest in observed.items() if previous_digests[name] != digest},
+        "uncompared_scenarios": [name for name in common if name not in observed],
+    }
 
 
 def run_entry(scenario, entry, directory, policy, action, *, checked_digest=None):
@@ -106,7 +121,7 @@ def score_preflighted_rosters(entries, preflight, directory, policy):
             for scenario, checked in preflight.items() if checked["status"] == "roster_checked"}
 
 
-def check_plan(path, *, score=False, expected_preflight=None):
+def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=None):
     raw = read_bytes(path, "recommendation roster plan")
     try:
         plan = parse_packet_json(raw, "recommendation roster plan")
@@ -116,7 +131,14 @@ def check_plan(path, *, score=False, expected_preflight=None):
     if not entries or entries.keys() - CHECKERS.keys():
         raise HandoffError("Choose one or more supported roster scenarios: browse, cart, purchase")
     plan_digest = sha256(raw).hexdigest()
-    approved_digests = read_preflight_digests(expected_preflight, plan_digest, entries) if expected_preflight else {}
+    approved_digests = {}
+    if expected_preflight is not None:
+        previous_plan, approved_digests = read_preflight_receipt(expected_preflight)
+        if plan_digest != previous_plan:
+            raise HandoffError("Plan SHA-256 differs from the saved preflight")
+        if entries.keys() != approved_digests.keys():
+            raise HandoffError("Saved preflight scenarios differ from the plan")
+    previous = read_preflight_receipt(compare_preflight) if compare_preflight is not None else None
     policy = read_object(FREEZE, "frozen recommendation policy")
     results = {
         scenario: outcome(lambda: run_entry(scenario, entries[scenario], path.parent, policy, CHECKERS[scenario],
@@ -131,6 +153,8 @@ def check_plan(path, *, score=False, expected_preflight=None):
     }
     if approved_digests:
         report["expected_preflight_manifest_sha256"] = approved_digests
+    if previous is not None:
+        report["preflight_comparison"] = compare_preflight_versions(plan_digest, results, previous)
     if score:
         scored = score_preflighted_rosters(entries, results, path.parent, policy)
         report.update(status=combined_status({**results, **scored}, "scores_completed"), score_results=scored,
@@ -144,13 +168,18 @@ def main():
     source.add_argument("--plan", type=Path)
     source.add_argument("--check-training", action="store_true", help="Check frozen browse, cart and purchase training")
     parser.add_argument("--score", action="store_true", help="Score the rosters that pass preflight")
-    parser.add_argument("--expect-preflight", type=Path, help="Require the plan and roster fingerprints from a saved preflight")
+    receipt = parser.add_mutually_exclusive_group()
+    receipt.add_argument("--expect-preflight", type=Path, help="Require the plan and roster fingerprints from a saved preflight")
+    receipt.add_argument("--compare-preflight", type=Path, help="Report roster revisions relative to a saved preflight")
     args = parser.parse_args()
     if args.check_training:
-        if args.score or args.expect_preflight is not None:
-            parser.error("--score and --expect-preflight require --plan")
+        if args.score or args.expect_preflight is not None or args.compare_preflight is not None:
+            parser.error("Scoring and saved preflight options require --plan")
         return report_cli(check_training_artifacts, ROOT)
-    return report_cli(lambda path: check_plan(path, score=args.score, expected_preflight=args.expect_preflight), args.plan)
+    if args.score and args.compare_preflight is not None:
+        parser.error("--compare-preflight runs a preflight without scoring")
+    return report_cli(lambda path: check_plan(path, score=args.score, expected_preflight=args.expect_preflight,
+                                             compare_preflight=args.compare_preflight), args.plan)
 
 
 if __name__ == "__main__":
