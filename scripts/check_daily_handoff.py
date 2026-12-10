@@ -12,8 +12,8 @@ from stat import S_ISREG
 
 from scripts import check_daily_feature_versions, check_daily_frozen_scores, check_daily_historical_events
 from scripts.check_daily_approval_handoff import (
-    FILES as APPROVAL_FILES, SCHEMA as APPROVAL_SCHEMA, HandoffError, PendingData, duration_summary, field, file_descriptor,
-    parse_object, read_bytes, reconcile,
+    FILES as APPROVAL_FILES, SCHEMA as APPROVAL_SCHEMA, HandoffError, PendingData, combined_status, duration_summary,
+    field, file_descriptor, outcome, parse_object, read_bytes, reconcile,
 )
 
 
@@ -45,24 +45,6 @@ def resolve_manifest(folder, name):
     if path.parent != folder:
         raise HandoffError(f"{name} must stay in the handoff directory")
     return path
-
-
-def outcome(check):
-    try:
-        return check()
-    except PendingData as error:
-        return {"status": "pending_data", "reason": str(error)}
-    except HandoffError as error:
-        return {"status": "mismatch", "reason": str(error)}
-
-
-def combined_status(results, success):
-    statuses = {value["status"] for value in results.values()}
-    if "mismatch" in statuses:
-        return "mismatch"
-    if "pending_data" in statuses:
-        return "pending_data"
-    return success
 
 
 def require_regular_file(path, label):

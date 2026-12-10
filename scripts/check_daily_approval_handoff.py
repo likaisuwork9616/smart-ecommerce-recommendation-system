@@ -374,6 +374,24 @@ def compare_reconciled_revisions(previous, updated):
     }
 
 
+def outcome(check):
+    try:
+        return check()
+    except PendingData as error:
+        return {"status": "pending_data", "reason": str(error)}
+    except HandoffError as error:
+        return {"status": "mismatch", "reason": str(error)}
+
+
+def combined_status(results, success):
+    statuses = {value["status"] for value in results.values()}
+    if "mismatch" in statuses:
+        return "mismatch"
+    if "pending_data" in statuses:
+        return "pending_data"
+    return success
+
+
 def report_cli(check, manifest):
     try:
         report = check(manifest)

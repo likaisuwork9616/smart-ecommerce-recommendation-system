@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/linux-retailrocket-rebuild.yml'
+      - 'scripts/check_recommendation_handoff.py'
 
 permissions:
   contents: read

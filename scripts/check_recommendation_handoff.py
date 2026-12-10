@@ -9,8 +9,9 @@ from pathlib import Path
 import re
 from sqlite3 import DatabaseError
 
-from scripts.check_daily_approval_handoff import HandoffError, PendingData, field, read_bytes, read_object, report_cli
-from scripts.check_daily_handoff import combined_status, outcome
+from scripts.check_daily_approval_handoff import (
+    HandoffError, PendingData, combined_status, field, outcome, read_bytes, read_object, report_cli,
+)
 from scripts.score_recommendation_acceptance import FREEZE, ROOT, parse_packet_json
 from scripts.score_recommendation_basket_roster import (
     check_roster as check_basket_roster, checked_training as checked_basket_training,

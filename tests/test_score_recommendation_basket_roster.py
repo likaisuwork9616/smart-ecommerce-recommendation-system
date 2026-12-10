@@ -153,6 +153,15 @@ class TestBasketRosterEvaluation(unittest.TestCase):
             "status": "pending_data", "reason": "Missing file for browse training: training-receipt.json",
         })
 
+    def test_recommendation_training_check_can_start_without_pandas(self):
+        script = (
+            'import runpy, sys; sys.modules["pandas"] = None; '
+            'sys.argv = ["check_recommendation_handoff", "--help"]; '
+            'runpy.run_module("scripts.check_recommendation_handoff", run_name="__main__")'
+        )
+        run = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True, check=True)
+        self.assertIn("--check-training", run.stdout)
+
     def test_recommendation_batch_scoring_reuses_basket_training_for_verified_rosters(self):
         self.write()
         cart = self.path
