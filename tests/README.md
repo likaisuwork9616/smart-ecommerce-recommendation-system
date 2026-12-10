@@ -129,6 +129,8 @@ V24 和 V25 另共用 580 筆繼承來源描述，其中 209 筆有 Git 版控�
 
 較深路徑的兩個額外錯誤出在合成配對測試，Windows 在最深層的暫存檔重新命名時回報 `WinError 3`。`test_full_eof_subset_ordinals_and_complete_four_arm_checkpoint` 與 `test_nonvalidation_target_is_not_json_decoded` 在短路徑單獨執行共 2 項通過，整套重跑也均通過。短路徑留下的 45 個錯誤逐個比對用例、子案例及例外類型，均與上午 `f68a6f8` 的基準相同。[Windows 短路徑複本操作方式](#windows-clean-checkout)
 
+整合簽收與推薦驗證後，以 `c852d91` 在另一份 `core.autocrlf=true` 的乾淨短路徑複本執行同一指令。共 4,545 項，測試計時 1,169.352 秒，0 個斷言失敗及 1 項略過。逐項核對兩次短路徑紀錄，45 個錯誤的用例、子案例及例外類型完全相同。[既知舊 K1 封存問題](#archived-k1-source-dec10)
+
 V77保留全部34方法／196子案例，先封存後唯一窗口94.047秒failed；147通過／1失敗／48未執行。A09精確拒收通過，A12真程序prefix未過；窗口已用完，不做單例或完整補跑。見[本輪工具與進度](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md)。
 
 Stage 12 V39：核心40項（850向量含322內容差分）與完整整合165項全通。整合含core21／worker56／publisher18／未改snapshot18／V34 15／原oracle19＋ownership12＋時點6；98.602秒，129要求映射到成功ID。人工14帳本672次科學bytes核對、新程序pub、原late時點、失敗poison、兩root發佈、weaklease即時釋放及停態log全驗。Eligibility邊界不冒稱oracle拒絕；無真實查詢或加速比例。[核心收據](../reports/stage12/retailrocket_session_knn_v39_typed_core_acceptance_20261110.json) · [完整驗收](../reports/stage12/retailrocket_session_knn_v39_typed_acceptance_20261110.json) · [方法](../docs/STAGE12_KNN_LATE_TYPED_V39_20261110.md)
