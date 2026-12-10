@@ -5,6 +5,7 @@ import argparse
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
+from itertools import product
 from pathlib import Path
 
 from scripts.check_daily_approval_handoff import (
@@ -108,7 +109,29 @@ def selection_metrics(selected, late, on_time, *, unknown_outcomes):
     return selection_summary(metrics)
 
 
-def compare_selections(selections, late, on_time):
+def selection_change_metrics(added, removed, outcomes):
+    net = {label: added[label] - removed[label] for label in added}
+    added_unknown, removed_unknown = added["unknown"], removed["unknown"]
+    other_unknown = outcomes["unknown"] - added_unknown - removed_unknown
+    recall_differences = []
+    # The joint recall difference is a ratio of linear counts. Its extrema are at the defined corners.
+    for added_late, removed_late, other_late in product((0, added_unknown), (0, removed_unknown), (0, other_unknown)):
+        late_total = outcomes["late"] + added_late + removed_late + other_late
+        if late_total:
+            recall_differences.append((net["late"] + added_late - removed_late) / late_total)
+    recall_bounds = (
+        {"minimum": min(recall_differences), "maximum": max(recall_differences)} if recall_differences else None
+    )
+    return {
+        "net_change": net,
+        "outcome_difference_bounds": {
+            "late_hits": {"minimum": net["late"] - removed_unknown, "maximum": net["late"] + added_unknown},
+            "recall_difference": recall_bounds,
+        },
+    }
+
+
+def compare_selections(selections, late, on_time, outcomes):
     pairs = []
     for baseline, candidate in VERSION_PAIRS:
         for seed in SEEDS:
@@ -116,8 +139,7 @@ def compare_selections(selections, late, on_time):
             added = outcome_counts(after - before, late, on_time)
             removed = outcome_counts(before - after, late, on_time)
             pairs.append({"baseline": baseline, "candidate": candidate, "seed": seed, "kept": len(before & after),
-                          "added": added, "removed": removed,
-                          "net_change": {label: added[label] - removed[label] for label in added}})
+                          "added": added, "removed": removed, **selection_change_metrics(added, removed, outcomes)})
     return pairs
 
 
@@ -175,7 +197,7 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "score_manifest_sha256": verified.manifest_sha256, "outcome_manifest_sha256": sha256(raw).hexdigest(),
         "eligible_orders": len(labels), "daily_capacity_per_run": verified.summary["daily_capacity_per_run"],
         "outcomes": outcomes, "runs": runs,
-        "paired_comparisons": compare_selections(verified.selections, late, on_time),
+        "paired_comparisons": compare_selections(verified.selections, late, on_time, outcomes),
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
@@ -201,7 +223,7 @@ def summarize_run_days(rows):
             **summarize_selection_days(rows)}
 
 
-def summarize_pair_days(rows, runs):
+def summarize_pair_days(rows, runs, outcomes):
     first = rows[0]
     baseline, candidate, seed = first["baseline"], first["candidate"], first["seed"]
     key = {"baseline": baseline, "candidate": candidate, "seed": seed}
@@ -214,7 +236,7 @@ def summarize_pair_days(rows, runs):
     }
     added, removed = swaps["added"], swaps["removed"]
     return {**key, "status": "summarized", "kept": sum(row["kept"] for row in rows), **swaps,
-            "net_change": {label: added[label] - removed[label] for label in added}}
+            **selection_change_metrics(added, removed, outcomes)}
 
 
 def evaluate_calendar(path):
@@ -243,13 +265,13 @@ def evaluate_outcome_days(folders):
             runs = [summarize_run_days(rows) for rows in run_days]
             runs_by_key = {(row["version"], row["seed"]): row for row in runs}
             pair_days = zip(*(row["paired_comparisons"] for row in reports), strict=True)
+            outcomes = {label: sum(row["outcomes"][label] for row in reports) for label in OUTCOME_LABELS}
             totals = {
                 "eligible_order_days": sum(row["eligible_orders"] for row in reports),
                 "capacity_per_run": sum(row["daily_capacity_per_run"] for row in reports),
-                "outcome_order_days": {label: sum(row["outcomes"][label] for row in reports)
-                                       for label in OUTCOME_LABELS},
+                "outcome_order_days": outcomes,
                 "runs": runs,
-                "paired_comparisons": [summarize_pair_days(rows, runs_by_key) for rows in pair_days],
+                "paired_comparisons": [summarize_pair_days(rows, runs_by_key, outcomes) for rows in pair_days],
             }
     return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
             "source_review": "required", "model_applicability": "not_checked", "notification_delivery": "not_checked"}

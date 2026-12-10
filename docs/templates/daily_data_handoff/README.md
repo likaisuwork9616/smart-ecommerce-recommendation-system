@@ -313,6 +313,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 `paired_comparisons` 分別比較 `base08` 和 `age08`、`base10` 和 `age10`，各保留五個同種子的對照。每組列保留名額、換入和換出的晚到、準時及未知件數，以及各結果的淨變動。即使淨命中為零，也能看出是否救回一張晚到單又擠掉另一張。
 
+`outcome_difference_bounds` 會以候選減基準計算淨命中與召回差的可能範圍。換入、換出及其他未知結果一起使用同一個晚到分母，換入未知只有成為晚到時才增加淨命中，換出未知則會減少淨命中。沒有任何可能的晚到訂單時，召回差區間為 `null`。
+
 可沿用[多日交接日曆](#handoff-calendar)，讓每個資料夾提供該日的 `outcome-manifest.json`。
 
 ```powershell
@@ -321,7 +323,7 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 所有日期核對完成、業務日不重疊，且核准範圍與結果定義一致時才會有跨日加總。`eligible_order_days` 是逐日符合資格的筆數之和，跨日重核准的訂單在各自日期計入。`capacity_per_run` 加總每日向下取整的名額。精確率與召回用計數重算，保留各日評估截止。若某設定與種子跨日換了模型，該組列 `models_changed`，仍可查看逐日成效及其他組的加總。缺件回傳 2，對帳不符回傳 1，已核對的日期明細都會保留。
 
-`totals.paired_comparisons` 加總十組同種子比較的保留、換入、換出及各結果的淨變動。換入和換出以逐日名額計，同一訂單可在多個業務日計入。若比較任一方跨日換了模型，該組會列 `models_changed` 與 `changed_versions`，仍可查看各日的換入及換出。
+`totals.paired_comparisons` 加總十組同種子比較的保留、換入、換出及各結果的淨變動，再從跨日件數重算成對範圍。換入和換出以逐日名額計，同一訂單可在多個業務日計入。若比較任一方跨日換了模型，該組會列 `models_changed` 與 `changed_versions`，仍可查看各日的換入及換出。
 
 <a id="notification-receipts"></a>
 

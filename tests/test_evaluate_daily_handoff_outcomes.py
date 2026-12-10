@@ -201,11 +201,22 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "added": {"late": 1, "on_time": 1, "unknown": 0},
             "removed": {"late": 1, "on_time": 0, "unknown": 1},
             "net_change": {"late": 0, "on_time": 1, "unknown": -1},
+            "outcome_difference_bounds": {"late_hits": {"minimum": -1, "maximum": 0},
+                                           "recall_difference": {"minimum": -1 / 3, "maximum": 0}},
         })
         for pair in pairs[1:]:
             self.assertEqual(pair["kept"], 2)
             self.assertEqual(pair["added"], pair["removed"])
             self.assertEqual(sum(pair["added"].values()), 0)
+
+    def test_unselected_unknown_can_change_the_shared_recall_denominator(self):
+        self.rows[2]["delayed"] = 1
+        self.rows[3].update(delayed=None, known_at=None)
+        pair = self.evaluate()["paired_comparisons"][0]
+        self.assertEqual(pair["outcome_difference_bounds"], {
+            "late_hits": {"minimum": 1, "maximum": 1},
+            "recall_difference": {"minimum": 0.5, "maximum": 1.0},
+        })
 
     def test_swapped_or_duplicate_ids_fail_even_with_the_original_row_count(self):
         for order in ("other-order", self.rows[1]["order_id"]):
@@ -256,6 +267,11 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                     self.assertEqual(chance["precision"], {"minimum": 0.0, "maximum": 1.0} if count == 20 else None)
                     recall = {"minimum": 0.0, "maximum": float(count == 20)} if count else None
                     self.assertEqual(chance["recall"], recall)
+                change = report["paired_comparisons"][0]["outcome_difference_bounds"]["recall_difference"]
+                expected_change = {"minimum": -1.0, "maximum": 1.0} if count == 20 else None
+                if count == 9:
+                    expected_change = {"minimum": 0.0, "maximum": 0.0}
+                self.assertEqual(change, expected_change)
 
     def test_recall_bounds_when_every_possible_late_order_was_selected(self):
         self.rows[0].update(delayed=None, known_at=None)
@@ -579,6 +595,8 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "added": {"late": 1, "on_time": 1, "unknown": 0},
             "removed": {"late": 1, "on_time": 1, "unknown": 0},
             "net_change": {"late": 0, "on_time": 0, "unknown": 0},
+            "outcome_difference_bounds": {"late_hits": {"minimum": 0, "maximum": 0},
+                                           "recall_difference": {"minimum": 0.0, "maximum": 0.0}},
         })
         self.assertEqual(comparisons[1]["kept"], 2)
 
