@@ -121,6 +121,14 @@ def dispatch_after_early_readiness(orders, ready, handoffs, sent, observed_throu
     }
 
 
+def before_handoff_gap(capacity, selected_before_handoff, dispatch):
+    return {
+        "selection_shortfall": capacity["possible_hits_with_confirmed_clocks"] - selected_before_handoff,
+        "selected_observed_misses": dispatch["sent_at_or_after_handoff"] + dispatch["no_success_observed_through_handoff"],
+        "selected_observation_incomplete": dispatch["no_success_observation_ends_before_handoff"],
+    }
+
+
 def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through, *, ready):
     path, digest = file_descriptor(folder, descriptor, "outcome_manifest", ".json")
     outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
@@ -144,6 +152,8 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
     readiness, leads = readiness_before_handoff(outcomes.late, ready, carrier_times)
     selected_readiness, selected_leads = readiness_before_handoff(selected_late, ready, carrier_times)
     readiness_leads = dict(zip(READINESS_GROUPS, (leads, selected_leads), strict=True))
+    capacity = before_handoff_capacity_ceiling(readiness, len(selected), len(outcomes.late))
+    dispatch = dispatch_after_early_readiness(selected_late, ready, carrier_times, sent, observed_through)
     summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
@@ -151,14 +161,13 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time,
                                                 unknown_outcomes=unknown_outcomes),
         "carrier_handoff": handoffs,
-        "before_handoff_capacity_ceiling": before_handoff_capacity_ceiling(readiness, len(selected), len(outcomes.late)),
+        "before_handoff_capacity_ceiling": capacity,
+        "before_handoff_gap": before_handoff_gap(capacity, selected_readiness["ready_before_handoff"], dispatch),
         "readiness_lead_time": summarize_readiness_leads(readiness_leads),
         "readiness_vs_handoff": {
             "all_known_late_orders": readiness,
             "selected_known_late_orders": selected_readiness,
-            "dispatch_for_selected_ready_before_handoff": dispatch_after_early_readiness(
-                selected_late, ready, carrier_times, sent, observed_through,
-            ),
+            "dispatch_for_selected_ready_before_handoff": dispatch,
         },
     }
     return summary, outcomes.label_rule_ref, handoff_leads, readiness_leads
@@ -342,6 +351,8 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         "before_handoff_capacity_ceiling": capacity_ceiling_rates({
             key: sum(day["before_handoff_capacity_ceiling"][key] for day in matched) for key in CAPACITY_CEILING_COUNTS
         }),
+        "before_handoff_gap": {key: sum(day["before_handoff_gap"][key] for day in matched)
+                               for key in matched[0]["before_handoff_gap"]},
         "readiness_lead_time": summarize_readiness_leads({
             group: [seconds for day in ready_lead_days for seconds in day[group]] for group in READINESS_GROUPS
         }),

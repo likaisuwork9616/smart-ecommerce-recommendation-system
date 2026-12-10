@@ -402,6 +402,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 其中 `dispatch_for_selected_ready_before_handoff` 逐筆核對已入選、已知晚到且資料在交運前齊備的訂單。成功通知分為早於交運、與交運同時或更晚。缺成功收據時，另分觀察已涵蓋交運與觀察在交運前就結束。四項件數合計為同一批資料在交運前齊備的已知晚到入選單。
 
+`before_handoff_gap` 拆解有齊備和交運時鐘可核對的上限與該批交運前成功收據的差距。`selection_shortfall` 是逐日上限減去有交運前機會的已知晚到入選數。`selected_observed_misses` 加總已入選且送得太晚，或觀察已涵蓋交運仍無成功收據的件數。`selected_observation_incomplete` 另列觀察提早結束而尚待補證的件數。可跨日加總時沿用逐日差距。
+
 <a id="notification-revision-comparison"></a>
 
 ### 對照重開前已送通知與新版名單

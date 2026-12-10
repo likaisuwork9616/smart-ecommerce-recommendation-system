@@ -649,6 +649,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "possible_hits_if_unknown_clocks_were_early": 1,
             "recall_ceiling_with_confirmed_clocks": 0.5, "recall_ceiling_if_unknown_clocks_were_early": 0.5,
         })
+        self.assertEqual(totals["before_handoff_gap"], {
+            "selection_shortfall": 0, "selected_observed_misses": 1, "selected_observation_incomplete": 0,
+        })
         self.assertEqual(totals["readiness_lead_time"], {
             "all_known_late_orders": {"measured_orders": 2,
                                       "lead_time_seconds": {"minimum": 450, "median": 600, "maximum": 750}},
@@ -662,9 +665,14 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         handoffs = ("04:20:00Z", "04:15:00Z", "05:00:00Z", "05:00:01Z", "04:12:30Z", None)
         for row, handoff in zip(self.rows[:6], handoffs, strict=True):
             row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{handoff}" if handoff else None)
+        self.rows[6].update(delayed=1, carrier_handoff_at="2026-03-09T04:20:00Z")
         self.write_outcomes(handoffs=True)
         path = self.write_notifications([self.notification(0), self.notification(1)], outcomes=self.path)
-        readiness = check_notifications(path)["notification_outcomes"]["readiness_vs_handoff"]
+        outcomes = check_notifications(path)["notification_outcomes"]
+        self.assertEqual(outcomes["before_handoff_gap"], {
+            "selection_shortfall": 1, "selected_observed_misses": 2, "selected_observation_incomplete": 1,
+        })
+        readiness = outcomes["readiness_vs_handoff"]
         self.assertEqual(readiness["selected_known_late_orders"]["ready_before_handoff"], 4)
         self.assertEqual(readiness["dispatch_for_selected_ready_before_handoff"], {
             "sent_before_handoff": 1, "sent_at_or_after_handoff": 1,
