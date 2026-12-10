@@ -5,6 +5,7 @@ import unittest
 import pandas as pd
 
 from scripts import audit_daily_data_contract as audit
+from scripts.audit_daily_close_timing import CARRIER, PROMISE, summarize_handoff_budget
 
 
 class DailyDataContractTests(unittest.TestCase):
@@ -104,6 +105,21 @@ class DailyDataContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.verify_roster_runs(roster, pd.concat([ledger, other]), schema, selected)
 
+    def test_minute_handoff_offsets_exclude_the_cutoff_and_keep_the_daily_cap(self):
+        approval = pd.Timestamp('2018-02-01 01:00:00')
+        approvals = pd.DataFrame({'prediction_time': [approval] * 20})
+        outcomes = pd.DataFrame({
+            'prediction_time': [approval] * 3, 'delayed': [1] * 3,
+            'label_available_time': [pd.Timestamp('2018-02-03')] * 3,
+            CARRIER: ['2018-02-02 00:15:00', '2018-02-02 00:15:01', '2018-02-02 00:30:01'],
+            PROMISE: ['2018-02-02'] * 3,
+        })
+        report = summarize_handoff_budget(approvals, outcomes, minutes=(0, 15, 30))
+        self.assertEqual(report['daily_slots'], 2)
+        fields = ('minutes_after_approval_day_end', 'late_orders_before_observed_carrier_handoff',
+                  'maximum_late_orders_with_daily_slots')
+        points = [tuple(row[key] for key in fields) for row in report['cutoffs']]
+        self.assertEqual(points, [(0, 3, 2), (15, 2, 2), (30, 1, 1)])
 
 if __name__ == '__main__':
     unittest.main()

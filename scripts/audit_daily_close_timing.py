@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import contextmanager
+from functools import partial
 import json
 from pathlib import Path
 
@@ -76,17 +77,19 @@ def summarize_budgets(approvals, outcomes):
     return by_month, summarize_days(all_days)
 
 
-def summarize_handoff_budget(approvals, outcomes):
+def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
     capacity = approvals['prediction_time'].dt.normalize().value_counts() // 10
     late = late_clocks(outcomes)
     midnight = late['approval_day'] + pd.Timedelta(days=1)
+    handoff_after_close = late['carrier'] - midnight
+    offsets, unit = (HOURS, 'hours') if minutes is None else (minutes, 'minutes')
     cutoffs = []
-    for hour in HOURS:
-        before_handoff = late['carrier'].gt(midnight + pd.Timedelta(hours=hour))
+    for offset in offsets:
+        before_handoff = handoff_after_close.gt(pd.Timedelta(**{unit: offset}))
         reachable = late.loc[before_handoff, 'approval_day'].value_counts().reindex(capacity.index, fill_value=0)
         best = reachable.clip(upper=capacity)
         cutoffs.append({
-            'hours_after_approval_day_end': hour,
+            f'{unit}_after_approval_day_end': offset,
             'late_orders_before_observed_carrier_handoff': int(reachable.sum()),
             'maximum_late_orders_with_daily_slots': int(best.sum()),
             'days_with_more_reachable_late_orders_than_slots': int(reachable.gt(capacity).sum()),
@@ -127,15 +130,16 @@ def verified_snapshot(root):
     verify_sources([receipt, *sources], root)
 
 
-def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, handoff_budget=False):
+def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, handoff_budget=False, minutes=None):
     if handoff_budget:
-        by_month, totals = summarize_months(approvals, outcomes, summarize_handoff_budget)
+        by_month, totals = summarize_months(approvals, outcomes, partial(summarize_handoff_budget, minutes=minutes))
         analysis = 'olist_development_daily_budget_before_observed_carrier_handoff'
+        unit = 'hours' if minutes is None else 'minutes'
         method = {
             'approval_clock': 'Original naive Olist timestamp',
             'daily_slots': 'Floor the valid snapshot approval count divided by 10 per approval date',
             'carrier_clock': 'Approval <= observed carrier handoff <= observed delivery',
-            'review_time': 'Midnight after the original approval date plus the tested hours; carrier clock must be strictly later',
+            'review_time': f'Midnight after the original approval date plus the tested {unit}; carrier clock must be strictly later',
             'maximum': 'For each day take the lesser of slots and eventual late deliveries still before carrier handoff',
             'scope': 'Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown.',
         }
@@ -170,9 +174,9 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
     }
 
 
-def audit(root=ROOT, *, budget=False, handoff_budget=False):
+def audit(root=ROOT, *, budget=False, handoff_budget=False, minutes=None):
     with verified_snapshot(root) as snapshot:
-        return summarize_audit(*snapshot, budget=budget, handoff_budget=handoff_budget)
+        return summarize_audit(*snapshot, budget=budget, handoff_budget=handoff_budget, minutes=minutes)
 
 
 def check_all(root=ROOT):
@@ -189,17 +193,27 @@ def main():
     view = parser.add_mutually_exclusive_group()
     view.add_argument('--budget', action='store_true', help='Audit daily capacity')
     view.add_argument('--handoff-budget', action='store_true', help='Audit the daily capacity upper bound before carrier handoff')
+    parser.add_argument('--minutes', nargs='+', type=int, metavar='MIN',
+                        help='Use custom minute offsets for the read-only handoff-budget report')
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--write', action='store_true', help='Save the aggregate report')
     action.add_argument('--check', action='store_true', help='Compare against the published report')
     action.add_argument('--check-all', action='store_true', help='Verify all three published reports from one source read')
     args = parser.parse_args()
+    minutes = None
+    if args.minutes is not None:
+        if not args.handoff_budget or args.write or args.check or args.check_all:
+            parser.error('--minutes requires --handoff-budget without --write, --check or --check-all')
+        maximum = pd.Timedelta.max // pd.Timedelta(minutes=1)
+        if any(not 0 <= offset <= maximum for offset in args.minutes):
+            parser.error(f'--minutes values must be between 0 and {maximum}')
+        minutes = sorted(set(args.minutes))
     if args.check_all:
         if args.budget or args.handoff_budget:
             parser.error('--check-all already checks each report')
         print(json.dumps(check_all(), indent=2))
         return
-    result = audit(budget=args.budget, handoff_budget=args.handoff_budget)
+    result = audit(budget=args.budget, handoff_budget=args.handoff_budget, minutes=minutes)
     output = ROOT / (HANDOFF_OUTPUT if args.handoff_budget else BUDGET_OUTPUT if args.budget else OUTPUT)
     if args.write:
         immutable_write(output, result)
