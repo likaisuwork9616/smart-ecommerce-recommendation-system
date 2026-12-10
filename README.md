@@ -1256,6 +1256,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 用同一份日曆重跑兩天合成交接，四個命令均通過。共核對 12 份清單、39 筆日資格及 780 筆凍結分數，十組比較的每日名額加總各為 3 席。3 席中有 2 筆成功通知，來自同一張訂單，一筆在交運前、一筆在交運後。從資料齊備到送出的中位數為 6 分鐘。另有 262 項應用與交付測試通過，公開推薦驗證核對 1,890 席商品推薦。[四項交接命令](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [通知及交運收據](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
+12 月 10 日把合成交接擴到 14 天，核對 3,759 筆每日資格、75,180 筆凍結分數及逐日計算的每組 370 席。247 筆合成成功通知中，123 筆早於交運、94 筆於交運同時或其後、30 筆缺交運時鐘。乾淨的 Windows 短路徑複本使用原摘要重驗，14 天的清單指紋與合計均相符。[整批版本與通知核對](docs/templates/daily_data_handoff/README.md#handoff-calendar)
+
 首批營運資料收到後，可用同一份簽收範本保存名冊與分數版本、成熟結果分母、實際通知等待，以及交運前後的證據。真實資料尚待交付，各項簽收欄維持待補。[營運覆核紀錄範本](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)
 
 成熟結果與通知紀錄收到後，可加 `--inventory --with-evidence` 一起查六份清單。兩天合成交接各有六份齊備。另驗過分數清單換版且通知明細同時缺件的情況，盤點會同時指出兩項，也會發現通知引用的結果清單副本被改動。[收件盤點方式](docs/templates/daily_data_handoff/README.md#handoff-inventory)
