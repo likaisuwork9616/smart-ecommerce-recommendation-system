@@ -388,6 +388,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 `before_handoff_capacity_ceiling` 用每天的固定名額與交運前已齊備的晚到件數取較小值，估算理想選中時最多可涵蓋幾張。另一個上限把缺時鐘的已知晚到訂單都視為有機會在交運前提醒。兩者先逐日取上限，再以合計已知晚到件數重算比例。實際成功送出的召回仍可從 `known_late_before_handoff_recall` 查閱。
 
+`readiness_lead_time` 只納入資料齊備早於交運的已知晚到訂單。全部晚到與原入選晚到分別列出納入件數、可用秒數的最短值、中位數和最長值。可跨日加總時，逐筆合併可用秒數後再算中位數。
+
 其中 `dispatch_for_selected_ready_before_handoff` 逐筆核對已入選、已知晚到且資料在交運前齊備的訂單。成功通知分為早於交運、與交運同時或更晚。缺成功收據時，另分觀察已涵蓋交運與觀察在交運前就結束。四項件數合計為同一批資料在交運前齊備的已知晚到入選單。
 
 <a id="notification-revision-comparison"></a>

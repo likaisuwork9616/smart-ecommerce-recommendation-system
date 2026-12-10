@@ -585,6 +585,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "possible_hits_if_unknown_clocks_were_early": 2,
             "recall_ceiling_with_confirmed_clocks": 1 / 5, "recall_ceiling_if_unknown_clocks_were_early": 2 / 5,
         })
+        self.assertEqual(result["readiness_lead_time"], {
+            group: {"measured_orders": 1, "lead_time_seconds": {"minimum": 450, "median": 450, "maximum": 450}}
+            for group in ("all_known_late_orders", "selected_known_late_orders")
+        })
         readiness = result["readiness_vs_handoff"]
         self.assertEqual(readiness["all_known_late_orders"], {
             "ready_before_handoff": 1, "ready_at_or_after_handoff": 3, "missing_ready_clock": 0,
@@ -615,8 +619,8 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             self.write_day(19, following_day=following)
             if not following:
                 self.write_score_clock()
-                for row in self.rows[:2]:
-                    row.update(delayed=1, carrier_handoff_at="2026-03-09T04:20:00Z")
+                for row, carrier in zip(self.rows[:2], ("04:20:00Z", "04:25:00Z"), strict=True):
+                    row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{carrier}")
             self.write_outcomes(handoffs=not following)
             observed = "2026-03-10T05:00:00Z" if following else "2026-03-09T05:00:00Z"
             self.write_notifications([], observed_through=observed, outcomes=self.path)
@@ -629,6 +633,12 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "daily_slots": 2, "known_late_orders": 2, "possible_hits_with_confirmed_clocks": 1,
             "possible_hits_if_unknown_clocks_were_early": 1,
             "recall_ceiling_with_confirmed_clocks": 0.5, "recall_ceiling_if_unknown_clocks_were_early": 0.5,
+        })
+        self.assertEqual(totals["readiness_lead_time"], {
+            "all_known_late_orders": {"measured_orders": 2,
+                                      "lead_time_seconds": {"minimum": 450, "median": 600, "maximum": 750}},
+            "selected_known_late_orders": {"measured_orders": 1,
+                                           "lead_time_seconds": {"minimum": 450, "median": 450, "maximum": 450}},
         })
 
     def test_ready_selected_orders_distinguish_no_receipt_after_handoff_from_observation_ending_early(self):

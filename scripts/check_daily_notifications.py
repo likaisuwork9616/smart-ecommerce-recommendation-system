@@ -25,6 +25,7 @@ SCHEMA = "daily_notification_evidence_v1"
 FILES = {"score_delivery": ".json", "successful_notifications": ".jsonl"}
 CAPACITY_CEILING_COUNTS = ("daily_slots", "known_late_orders", "possible_hits_with_confirmed_clocks",
                            "possible_hits_if_unknown_clocks_were_early")
+READINESS_GROUPS = ("all_known_late_orders", "selected_known_late_orders")
 
 
 @dataclass(frozen=True)
@@ -75,10 +76,15 @@ def readiness_before_handoff(orders, ready, handoffs):
     if ready is None:
         return {"ready_before_handoff": 0, "ready_at_or_after_handoff": 0,
                 "missing_ready_clock": len(observed), "missing_handoff_clock": 0,
-                "missing_both_clocks": missing_handoff}
-    before = sum(ready < handoff for handoff in observed)
-    return {"ready_before_handoff": before, "ready_at_or_after_handoff": len(observed) - before,
-            "missing_ready_clock": 0, "missing_handoff_clock": missing_handoff, "missing_both_clocks": 0}
+                "missing_both_clocks": missing_handoff}, []
+    lead_times = [(handoff - ready).total_seconds() for handoff in observed if ready < handoff]
+    return {"ready_before_handoff": len(lead_times), "ready_at_or_after_handoff": len(observed) - len(lead_times),
+            "missing_ready_clock": 0, "missing_handoff_clock": missing_handoff, "missing_both_clocks": 0}, lead_times
+
+
+def summarize_readiness_leads(leads):
+    return {group: {"measured_orders": len(seconds), "lead_time_seconds": duration_summary(seconds)}
+            for group, seconds in leads.items()}
 
 
 def capacity_ceiling_rates(counts):
@@ -134,7 +140,9 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
                                                                             handoffs["known_late_receipts"])
     selected_late = selected & outcomes.late
     unknown_outcomes = outcomes.summary["outcomes"]["unknown"]
-    readiness = readiness_before_handoff(outcomes.late, ready, carrier_times)
+    readiness, leads = readiness_before_handoff(outcomes.late, ready, carrier_times)
+    selected_readiness, selected_leads = readiness_before_handoff(selected_late, ready, carrier_times)
+    readiness_leads = dict(zip(READINESS_GROUPS, (leads, selected_leads), strict=True))
     summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
@@ -143,15 +151,16 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
                                                 unknown_outcomes=unknown_outcomes),
         "carrier_handoff": handoffs,
         "before_handoff_capacity_ceiling": before_handoff_capacity_ceiling(readiness, len(selected), len(outcomes.late)),
+        "readiness_lead_time": summarize_readiness_leads(readiness_leads),
         "readiness_vs_handoff": {
             "all_known_late_orders": readiness,
-            "selected_known_late_orders": readiness_before_handoff(selected_late, ready, carrier_times),
+            "selected_known_late_orders": selected_readiness,
             "dispatch_for_selected_ready_before_handoff": dispatch_after_early_readiness(
                 selected_late, ready, carrier_times, sent, observed_through,
             ),
         },
     }
-    return summary, outcomes.label_rule_ref, handoff_leads
+    return summary, outcomes.label_rule_ref, handoff_leads, readiness_leads
 
 
 @dataclass(frozen=True)
@@ -163,6 +172,7 @@ class VerifiedNotifications:
     approval_waits: list[float]
     ready_waits: list[float] | None
     handoff_leads: dict[str, list[float]] | None
+    readiness_leads: dict[str, list[float]] | None
     delivery: VerifiedDelivery
 
 
@@ -195,10 +205,10 @@ def verify_notifications(manifest_path, *, expected_date=None):
                               selected, approval.order_clocks, earliest, observed_through)
     waits = [(receipt.sent_at - approval.order_clocks[order]).total_seconds() for order, receipt in sent.items()]
     after_ready = [(receipt.sent_at - ready).total_seconds() for receipt in sent.values()] if ready is not None else None
-    outcomes, label_rule_ref, handoff_leads = {"status": "not_declared"}, None, None
+    outcomes, label_rule_ref, handoff_leads, readiness_leads = {"status": "not_declared"}, None, None, None
     if "outcome_manifest" in files:
         descriptor = field(files, "outcome_manifest", "files", dict)
-        outcomes, label_rule_ref, handoff_leads = match_outcomes(
+        outcomes, label_rule_ref, handoff_leads, readiness_leads = match_outcomes(
             manifest_path.parent, descriptor, verified, selected, sent, observed_through, ready=ready,
         )
     model = next(row for row in verified.summary["runs"] if (row["version"], row["seed"]) == run)
@@ -220,7 +230,7 @@ def verify_notifications(manifest_path, *, expected_date=None):
         "notification_outcomes": outcomes, "source_review": "required", "model_applicability": "not_checked",
     }
     return VerifiedNotifications(summary, dispatch_policy_ref, label_rule_ref, sent, waits, after_ready,
-                                 handoff_leads, verified)
+                                 handoff_leads, readiness_leads, verified)
 
 
 def check_notifications(manifest_path):
@@ -308,7 +318,7 @@ def summarize_handoff_days(lead_days, receipt_metrics, checked_days):
     return summary
 
 
-def summarize_notification_outcomes(days, label_rules, lead_days):
+def summarize_notification_outcomes(days, label_rules, lead_days, ready_lead_days):
     matched = [day["notification_outcomes"] for day in days
                if day["notification_outcomes"]["status"] == "outcomes_matched"]
     coverage = {"matched_days": len(matched), "checked_days": len(days)}
@@ -330,6 +340,9 @@ def summarize_notification_outcomes(days, label_rules, lead_days):
         "carrier_handoff": summarize_handoff_days(lead_days, receipt_metrics, len(matched)),
         "before_handoff_capacity_ceiling": capacity_ceiling_rates({
             key: sum(day["before_handoff_capacity_ceiling"][key] for day in matched) for key in CAPACITY_CEILING_COUNTS
+        }),
+        "readiness_lead_time": summarize_readiness_leads({
+            group: [seconds for day in ready_lead_days for seconds in day[group]] for group in READINESS_GROUPS
         }),
         "readiness_vs_handoff": {
             group: {name: sum(day[group][name] for day in readiness) for name in counts}
@@ -357,7 +370,8 @@ def summarize_observations(days):
 def check_notification_days(folders):
     policies, label_rules = set(), set()
     order_days, receipt_days = Counter(), Counter()
-    approval_waits, ready_waits, lead_days = [], [], []
+    approval_waits, ready_waits = [], []
+    lead_days, ready_lead_days = [], []
     ready_days = 0
 
     def check_day(folder, day):
@@ -368,6 +382,8 @@ def check_notification_days(folders):
             label_rules.add(verified.label_rule_ref)
         if verified.handoff_leads is not None:
             lead_days.append(verified.handoff_leads)
+        if verified.readiness_leads is not None:
+            ready_lead_days.append(verified.readiness_leads)
         order_days.update(verified.receipts.keys())
         receipt_days.update(receipt.receipt_id for receipt in verified.receipts.values())
         approval_waits.extend(verified.approval_waits)
@@ -395,7 +411,8 @@ def check_notification_days(folders):
                 "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
                 "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),
                 "observation": summarize_observations(days.values()),
-                "notification_outcomes": summarize_notification_outcomes(days.values(), label_rules, lead_days),
+                "notification_outcomes": summarize_notification_outcomes(days.values(), label_rules, lead_days,
+                                                                         ready_lead_days),
             }
     return {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
             "source_review": "required", "model_applicability": "not_checked"}
