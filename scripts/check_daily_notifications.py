@@ -79,6 +79,20 @@ def readiness_before_handoff(orders, ready, handoffs):
             "missing_ready_clock": 0, "missing_handoff_clock": missing_handoff, "missing_both_clocks": 0}
 
 
+def dispatch_after_early_readiness(orders, ready, handoffs, sent, observed_through):
+    ready_orders = {order for order in orders if order in handoffs and ready < handoffs[order]} if ready else set()
+    successful = ready_orders & sent.keys()
+    before_handoff = sum(sent[order].sent_at < handoffs[order] for order in successful)
+    without_success = ready_orders - successful
+    observed_handoff = sum(handoffs[order] <= observed_through for order in without_success)
+    return {
+        "sent_before_handoff": before_handoff,
+        "sent_at_or_after_handoff": len(successful) - before_handoff,
+        "no_success_observed_through_handoff": observed_handoff,
+        "no_success_observation_ends_before_handoff": len(without_success) - observed_handoff,
+    }
+
+
 def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through, *, ready):
     path, digest = file_descriptor(folder, descriptor, "outcome_manifest", ".json")
     outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
@@ -97,6 +111,7 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
                                                            len(sent.keys() & outcomes.late))}
         handoffs["known_late_before_handoff_recall"] = recall_before_handoff(len(outcomes.late),
                                                                             handoffs["known_late_receipts"])
+    selected_late = selected & outcomes.late
     summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
@@ -105,7 +120,10 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         "carrier_handoff": handoffs,
         "readiness_vs_handoff": {
             "all_known_late_orders": readiness_before_handoff(outcomes.late, ready, carrier_times),
-            "selected_known_late_orders": readiness_before_handoff(selected & outcomes.late, ready, carrier_times),
+            "selected_known_late_orders": readiness_before_handoff(selected_late, ready, carrier_times),
+            "dispatch_for_selected_ready_before_handoff": dispatch_after_early_readiness(
+                selected_late, ready, carrier_times, sent, observed_through,
+            ),
         },
     }
     return summary, outcomes.label_rule_ref, handoff_leads

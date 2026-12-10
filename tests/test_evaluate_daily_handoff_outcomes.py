@@ -495,6 +495,21 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, "Carrier handoff falls outside"):
                     evaluate_outcomes(self.path)
 
+    def test_ready_selected_orders_distinguish_no_receipt_after_handoff_from_observation_ending_early(self):
+        self.write_day(60)
+        self.write_score_clock()
+        handoffs = ("04:20:00Z", "04:15:00Z", "05:00:00Z", "05:00:01Z", "04:12:30Z", None)
+        for row, handoff in zip(self.rows[:6], handoffs, strict=True):
+            row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{handoff}" if handoff else None)
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([self.notification(0), self.notification(1)], outcomes=self.path)
+        readiness = check_notifications(path)["notification_outcomes"]["readiness_vs_handoff"]
+        self.assertEqual(readiness["selected_known_late_orders"]["ready_before_handoff"], 4)
+        self.assertEqual(readiness["dispatch_for_selected_ready_before_handoff"], {
+            "sent_before_handoff": 1, "sent_at_or_after_handoff": 1,
+            "no_success_observed_through_handoff": 1, "no_success_observation_ends_before_handoff": 1,
+        })
+
     def write_two_day_calendar(self, *, changed_model=None, with_notifications=False, handoff_times=(None, None)):
         root = self.folder
         first_handoff, second_handoff = handoff_times
@@ -716,6 +731,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(readiness["selected_known_late_orders"], {
             "ready_before_handoff": 1, "ready_at_or_after_handoff": 0, "missing_ready_clock": 1,
             "missing_handoff_clock": 0, "missing_both_clocks": 0,
+        })
+        self.assertEqual(readiness["dispatch_for_selected_ready_before_handoff"], {
+            "sent_before_handoff": 1, "sent_at_or_after_handoff": 0,
+            "no_success_observed_through_handoff": 0, "no_success_observation_ends_before_handoff": 0,
         })
 
     def test_notification_calendar_keeps_daily_results_for_different_policies_or_missing_receipts(self):

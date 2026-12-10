@@ -360,6 +360,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 `readiness_vs_handoff` 比較資料齊備與交運時鐘，分別統計全部已知晚到及原入選的已知晚到訂單。資料齊備取名冊凍結與分數可查中較晚的一刻。摘要列出齊備早於交運、齊備與交運同時或更晚、缺齊備時鐘、缺交運時鐘，及兩種時鐘皆缺的件數。單日與可跨日加總的報表都保留這些分類，實際成功送出的比例可查看交運前通知召回。
 
+其中 `dispatch_for_selected_ready_before_handoff` 逐筆核對已入選、已知晚到且資料在交運前齊備的訂單。成功通知分為早於交運、與交運同時或更晚。缺成功收據時，另分觀察已涵蓋交運與觀察在交運前就結束。四項件數合計為同一批資料在交運前齊備的已知晚到入選單。
+
 <a id="notification-revision-comparison"></a>
 
 ### 對照重開前已送通知與新版名單
