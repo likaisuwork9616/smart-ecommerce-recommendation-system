@@ -206,6 +206,30 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertIn("Link the mature outcome manifest", result["revision_binding"]["2026-03-08"]["reason"])
         self.assertIsNone(result["evidence_sha256"])
 
+    def test_operational_calendar_cli_can_show_only_problems_after_full_checks(self):
+        calendar, notification = self.write_operational_calendar()
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(calendar),
+                "--verify-payloads", "--problems-only"]
+        full = verify_delivery_calendar(calendar)
+        good = json.loads(subprocess.run(args, capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(good["checked_days"], 1)
+        self.assertEqual(good["verified_days"], 1)
+        self.assertEqual(good["evidence_sha256"], full["evidence_sha256"])
+        self.assertEqual(good["revision_binding"], {})
+
+        manifest = json.loads(notification.read_bytes())
+        manifest["observed_through"] = "2026-03-09T04:00:00Z"
+        notification.write_text(json.dumps(manifest), encoding="utf-8")
+        failed = subprocess.run(args, capture_output=True, text=True)
+        self.assertEqual(failed.returncode, 1, failed.stderr)
+        report = json.loads(failed.stdout)
+        self.assertEqual(report["report_scope"], "problems_only")
+        self.assertEqual(report["verified_days"], 0)
+        self.assertNotIn("checks", report)
+        self.assertEqual(set(report["revision_binding"]["2026-03-08"]["check_problems"]), {"notifications"})
+        self.assertEqual(report["revision_binding"]["2026-03-08"]["check_problems"]["notifications"]["status"],
+                         "mismatch")
+
     def test_receipt_comparison_reports_observed_changes_before_all_evidence_arrives(self):
         calendar, notification = self.write_operational_calendar()
         saved_receipt = self.folder / "checked-receipt.json"

@@ -174,6 +174,8 @@ $approvedDigest = (Get-Content -Raw -Encoding utf8 -LiteralPath $receipt | Conve
 
 部分交接資料已到時，可在上述指令加 `--verify-payloads`。`checks.inventory` 會核對可讀的參照檔案指紋，即使缺少上游清單，仍可同時列出缺件和已收檔案的指紋問題。補齊原件可用同一指令重驗 `evidence_sha256`。
 
+追件時可加 `--problems-only`。指令執行同樣的查核，保留查核日數、通過日數、指紋、回傳碼和舊收據比對。`revision_binding` 只列待補或不符的日期，以及該日的問題階段和原因。簽收時保存省略此選項的完整摘要。
+
 要逐項追查時，可單獨執行下列命令。各命令的 JSON 摘要可保存到私有交接目錄，供覆核簽收時引用。
 
 ```powershell

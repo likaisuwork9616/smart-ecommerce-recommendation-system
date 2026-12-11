@@ -1324,6 +1324,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 整批對照可同時加 `--verify-payloads`。14 天合成演練中，一天缺核准清單且分數檔內容有變，摘要同時指出兩項，其他 13 天通過版本核對，244 個檔案參照符合申報指紋。補回原件後，日曆 14 天、252 個檔案參照全數通過，與原簽收指紋一致。99 項相關測試通過。[部分收件時核對內容](docs/templates/daily_data_handoff/README.md#handoff-calendar)
 
+整批簽收可加 `--problems-only` 查看需要處理的日期。14 天合成演練只列出缺事件清單、通知觀察截止太早、通知缺成熟結果連結的 3 天。11 天通過版本核對，摘要由 888,393 位元組降至 2,660 位元組，回傳碼及與舊收據比對的結果一致。[整批簽收追件](docs/templates/daily_data_handoff/README.md#handoff-calendar)
+
 重驗時可用 `--compare-with-receipt` 帶入已存的完整摘要。兩天與單天的合成日曆互比時，摘要指出增加或移除的日期。若只換通知清單，差異只列當日該份清單。也驗過舊摘要裡的清單指紋遭改動時會被拒收。[比對已存交付摘要](docs/templates/daily_data_handoff/README.md#handoff-calendar)
 
 同一業務日重開時，可把舊版成功通知對到新版的同種子名單。30 張合成訂單的舊版有 3 筆成功通知，新版中有 1 張仍入選、1 張仍符合資格但落榜，另 1 張已不在合格名冊。新版入選有 2 張未見舊版成功收據，可供來源方覆核。[重開前後的通知對帳](docs/templates/daily_data_handoff/README.md#notification-revision-comparison)

@@ -10,7 +10,7 @@ import re
 from scripts.check_daily_approval_handoff import HandoffError, field, read_object, report_cli
 from scripts.check_daily_handoff import (
     APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
-    combined_status, read_handoff_calendar,
+    combined_status, inventory_problems, read_handoff_calendar,
 )
 from scripts.check_daily_notifications import check_notification_days
 from scripts.evaluate_daily_handoff_outcomes import evaluate_outcome_days
@@ -150,11 +150,34 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
     return result
 
 
+def delivery_problems(report):
+    problems = {"mismatch", "pending_data"}
+    binding = report["revision_binding"]
+    affected = {}
+    for day, revision in binding.items():
+        if revision["status"] == "revisions_matched":
+            continue
+        failed = {name: check["days"][day] for name, check in report["checks"].items()
+                  if check["days"][day]["status"] in problems}
+        if "inventory" in failed:
+            failed["inventory"] = inventory_problems(failed["inventory"])
+        handoff = failed.get("handoff")
+        if handoff is not None and "checks" in handoff:
+            failed["handoff"] = {**handoff, "checks": {
+                name: item for name, item in handoff["checks"].items() if item["status"] in problems
+            }}
+        affected[day] = {**revision, **({"check_problems": failed} if failed else {})}
+    return {**{name: value for name, value in report.items() if name != "checks"},
+            "report_scope": "problems_only", "checked_days": len(binding), "revision_binding": affected}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calendar", type=Path, required=True)
     parser.add_argument("--verify-payloads", action="store_true",
                         help="Check the SHA-256 of received files even when upstream evidence is missing")
+    parser.add_argument("--problems-only", action="store_true",
+                        help="Show only dates with incomplete checks or conflicting revisions")
     binding = parser.add_mutually_exclusive_group()
     binding.add_argument("--expect-evidence-sha256", help="Pin the approved digest of the six manifests per business day")
     binding.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
@@ -162,9 +185,13 @@ def main():
     digest = args.expect_evidence_sha256
     if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", digest):
         parser.error("--expect-evidence-sha256 requires a lowercase SHA-256 digest")
-    return report_cli(lambda path: verify_delivery_calendar(path, expected_evidence_sha256=digest,
-                                                           previous_receipt=args.compare_with_receipt,
-                                                           verify_payloads=args.verify_payloads), args.calendar)
+    def check(path):
+        report = verify_delivery_calendar(path, expected_evidence_sha256=digest,
+                                          previous_receipt=args.compare_with_receipt,
+                                          verify_payloads=args.verify_payloads)
+        return delivery_problems(report) if args.problems_only else report
+
+    return report_cli(check, args.calendar)
 
 
 if __name__ == "__main__":
