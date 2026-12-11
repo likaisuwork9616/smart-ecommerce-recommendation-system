@@ -108,7 +108,7 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 & .\.venv\Scripts\python.exe -B -m scripts.check_daily_handoff --calendar $calendar --inventory --with-evidence --verify-payloads
 ```
 
-同一份清單若把同一個檔案填到多個證據欄位，`file_roles.conflicting_roles` 會列出重複指定的欄位。其他清單仍會繼續盤點，摘要只顯示欄位名稱。
+同一份清單若把同一個檔案填到多個證據欄位，`file_roles.conflicting_roles` 會列出重複指定的欄位。檔案系統能辨識實體檔案時，不同檔名的硬連結也會列為衝突。內容相同的獨立檔案可正常核對。其他清單仍會繼續盤點，摘要只顯示欄位名稱。
 
 `pending_data` 表示缺少檔案或必要描述，`mismatch` 表示清單格式、日期、指紋或路徑不符。同一批裡兩種情況都會逐項列出。回傳 `0` 和 `inventory_complete` 表示盤點齊備，回傳 `1` 或 `2` 時可依各項 `reason` 請提供方補正。
 

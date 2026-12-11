@@ -117,6 +117,23 @@ def file_descriptor(root, descriptor, label, suffix):
     return path, digest
 
 
+def conflicting_file_roles(manifest, paths):
+    identities = {}
+    groups = {}
+    for role, path in (("manifest", manifest), *paths.items()):
+        if path not in identities:
+            identity = path
+            try:
+                stat = path.stat()
+                if stat.st_ino:
+                    identity = (stat.st_dev, stat.st_ino)
+            except OSError:
+                pass  # Let the role-specific check report missing or unreadable files.
+            identities[path] = identity
+        groups.setdefault(identities[path], []).append(role)
+    return [roles for roles in groups.values() if len(roles) > 1]
+
+
 def packet_records(path, expected_digest, label):
     digest = sha256()
     try:
@@ -258,7 +275,7 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
         label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
         for label, suffix in FILES.items()
     }
-    if len({path for path, _ in descriptors.values()} | {manifest_path}) != len(FILES) + 1:
+    if conflicting_file_roles(manifest_path, {label: path for label, (path, _) in descriptors.items()}):
         raise HandoffError("Each handoff role must have a separate file")
     upstream, local = (
         read_object(descriptors[label][0], label, descriptors[label][1]) for label in RECEIPTS

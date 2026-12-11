@@ -12,8 +12,8 @@ from stat import S_ISREG
 
 from scripts import check_daily_feature_versions, check_daily_frozen_scores, check_daily_historical_events
 from scripts.check_daily_approval_handoff import (
-    FILES as APPROVAL_FILES, SCHEMA as APPROVAL_SCHEMA, HandoffError, PendingData, combined_status, duration_summary,
-    field, file_descriptor, outcome, parse_object, read_bytes, reconcile,
+    FILES as APPROVAL_FILES, SCHEMA as APPROVAL_SCHEMA, HandoffError, PendingData, combined_status,
+    conflicting_file_roles, duration_summary, field, file_descriptor, outcome, parse_object, read_bytes, reconcile,
 )
 
 
@@ -122,12 +122,12 @@ def inventory_manifest(folder, name, schema, file_types, *, expected_date=None, 
         for label, suffix in declared_types.items()
     }
     checks = {}
-    roles_by_path = {path: ["manifest"]}
+    paths = {}
     for label, result in results.items():
         resolved_path = result.pop("path", None)
         if resolved_path is not None:
-            roles_by_path.setdefault(resolved_path, []).append(label)
-    conflicts = [roles for roles in roles_by_path.values() if len(roles) > 1]
+            paths[label] = resolved_path
+    conflicts = conflicting_file_roles(path, paths)
     if conflicts:
         checks["file_roles"] = {"status": "mismatch", "conflicting_roles": conflicts,
                                 "reason": "Each evidence role must have a separate file"}

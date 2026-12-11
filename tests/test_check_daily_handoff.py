@@ -379,6 +379,24 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(roles["status"], "mismatch")
         self.assertEqual(roles["conflicting_roles"], [["upstream_close", "local_ingestion"]])
 
+    def test_linked_approval_files_cannot_supply_two_handoff_roles(self):
+        approval = ApprovalPacket(self.folder)
+        approval.local_rows = approval.rows.copy()
+        approval.write()
+        upstream = self.folder / "upstream_approvals.jsonl"
+        local = self.folder / "local_approvals.jsonl"
+        self.assertEqual(upstream.read_bytes(), local.read_bytes())
+        self.assertEqual(check_handoff(self.folder)["checks"]["approval_roster"]["status"], "reconciled")
+
+        local.unlink()
+        local.hardlink_to(upstream)
+        manifest = inventory_handoff(self.folder, verify_payloads=True)["manifests"]["manifest.json"]
+        self.assertEqual(manifest["status"], "mismatch")
+        self.assertEqual(manifest["file_roles"]["conflicting_roles"], [["upstream_approvals", "local_approvals"]])
+        result = check_handoff(self.folder)["checks"]["approval_roster"]
+        self.assertEqual(result["status"], "mismatch")
+        self.assertIn("separate file", result["reason"])
+
     def test_zero_orders_require_explicit_receipts_and_can_complete_checks(self):
         self.write_complete_day()
         result = check_handoff(self.folder, expected_date=date(2026, 3, 8))

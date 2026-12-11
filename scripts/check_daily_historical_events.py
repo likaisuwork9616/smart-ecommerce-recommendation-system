@@ -9,7 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from scripts.check_daily_approval_handoff import (
-    HandoffError, PendingData, field, file_descriptor, ordered_clock, packet_records, parse_object,
+    HandoffError, PendingData, conflicting_file_roles, field, file_descriptor, ordered_clock, packet_records, parse_object,
     read_bytes, reconcile_reference, report_cli, timestamp,
 )
 from scripts.check_daily_feature_versions import end_time, identity_text
@@ -94,7 +94,7 @@ def check_events(manifest_path, *, expected_digest=None, approved_day=None):
         label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
         for label, suffix in FILES.items()
     }
-    if len({path for path, _ in descriptors.values()} | {manifest_path}) != len(FILES) + 1:
+    if conflicting_file_roles(manifest_path, {label: path for label, (path, _) in descriptors.items()}):
         raise HandoffError("Each historical evidence role must have a separate file")
     roster_path, roster_digest = descriptors["approval_manifest"]
     approved = reconcile_reference(roster_path, roster_digest, approved_day)
