@@ -279,16 +279,20 @@ def summarize_model_consistency(complete):
     checked_days = len(complete)
     if checked_days < 2:
         return {"status": "insufficient_days", "checked_days": checked_days}
-    scopes = {checks["approval_roster"]["approval_scope_sha256"] for checks in complete}
+    scopes = {checks["approval_roster"]["approval_scope_sha256"] for checks in complete.values()}
     if len(scopes) != 1:
         return {"status": "different_approval_scopes", "checked_days": checked_days}
 
-    by_run = {key: set() for key in check_daily_frozen_scores.RUNS}
-    for checks in complete:
+    by_run = {key: {} for key in check_daily_frozen_scores.RUNS}
+    for day, checks in complete.items():
         for run in checks["frozen_score_delivery"]["runs"]:
-            by_run[run["version"], run["seed"]].add(run["model_identity_sha256"])
-    changes = [{"version": version, "seed": seed, "distinct_models": len(models)}
-               for (version, seed), models in by_run.items() if len(models) > 1]
+            by_run[run["version"], run["seed"]][day] = run["model_identity_sha256"]
+    changes = []
+    for (version, seed), models in by_run.items():
+        date_groups = calendar_reference_groups(models)
+        if len(date_groups) > 1:
+            changes.append({"version": version, "seed": seed, "distinct_models": len(date_groups),
+                            "model_date_groups": date_groups})
     return {"status": "models_changed" if changes else "same_models", "checked_days": checked_days,
             "changed_runs": changes}
 
@@ -368,17 +372,17 @@ def check_handoff_days(folders, *, inventory=False, with_evidence=False, verify_
         if report["status"] == "checks_completed":
             order_days.update(approval.order_clocks.keys())
     status = combined_status(days, "checks_completed")
-    complete = [report["checks"] for report in days.values() if report["status"] == "checks_completed"]
+    complete = {day: report["checks"] for day, report in days.items() if report["status"] == "checks_completed"}
     totals = None
     order_overlap = None
     totals_status = "incomplete_day_checks"
     if status == "checks_completed":
-        approvals = [checks["approval_roster"] for checks in complete]
+        approvals = [checks["approval_roster"] for checks in complete.values()]
         totals_status = calendar_scope_status(approvals)
         if totals_status == "complete":
             totals = {"eligible_orders": sum(row["eligible_orders"] for row in approvals),
                       "capacity_per_run": sum(checks["frozen_score_delivery"]["daily_capacity_per_run"]
-                                              for checks in complete)}
+                                              for checks in complete.values())}
             order_overlap = {"unique_eligible_orders": len(order_days),
                              "orders_eligible_on_multiple_days": sum(count > 1 for count in order_days.values())}
     return {"status": status, "days": days, "completed_days": len(complete), "totals_status": totals_status,

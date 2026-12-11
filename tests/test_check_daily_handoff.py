@@ -496,7 +496,8 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(report["totals"]["capacity_per_run"], 2)
         self.assertEqual(report["model_consistency"], {
             "status": "models_changed", "checked_days": 2,
-            "changed_runs": [{"version": version, "seed": seed, "distinct_models": 2} for version, seed in changes],
+            "changed_runs": [{"version": version, "seed": seed, "distinct_models": 2,
+                              "model_date_groups": [["2026-03-08"], ["2026-03-09"]]} for version, seed in changes],
         })
         self.assertNotIn("private-updated-fit", json.dumps(report))
 
