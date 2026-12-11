@@ -227,6 +227,20 @@ class TestApprovalReconciliation(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, message):
                     reconcile(self.packet.path)
 
+    def test_rejects_nonfinite_json_constants_in_manifest_and_signed_rows(self):
+        for token in ("nan", "inf", "-inf"):
+            with self.subTest(token=token):
+                self.packet.write()
+                self.packet.manifest["extra"] = float(token)
+                self.packet.write_manifest()
+                with self.assertRaisesRegex(HandoffError, "Malformed JSON in manifest"):
+                    reconcile(self.packet.path)
+
+                self.packet.rows[1]["extra"] = float(token)
+                with self.assertRaisesRegex(HandoffError, "Malformed JSON in upstream_approvals row 2"):
+                    self.check()
+                del self.packet.rows[1]["extra"]
+
     def test_cli_produces_aggregate_success_pending_failure(self):
         self.packet.write()
         args = [sys.executable, "-B", "-m", "scripts.check_daily_approval_handoff", "--manifest"]

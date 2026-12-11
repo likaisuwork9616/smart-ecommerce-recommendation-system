@@ -1290,6 +1290,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 跨日盤點可加 `--problems-only` 取得追件清單。14 天合成演練中，摘要只列需補正的 1 天，並指出分數檔指紋不符、事件清單缺件及分數所引用的事件版本待補。追件摘要為 955 位元組，可從同一指令取得完整盤點。[多日收件追蹤](docs/templates/daily_data_handoff/README.md#handoff-calendar)
 
+每日交接驗收會拒收含 `NaN` 或正負無限大的 JSON。合成驗證涵蓋清單和指紋已相符的明細，摘要能指出出錯的明細列。原有 14 天合成交接的 252 個檔案參照及整批簽收指紋重驗相符。[交接資料格式](docs/templates/daily_data_handoff/README.md#handoff-check)
+
 多日成熟結果可加總十組同種子比較的名額變動。兩天各 19 張的合成案例中，有一組換入 1 張晚到和 1 張準時，也換出 1 張晚到和 1 張準時，報表保留四筆變動及零淨變動。換版演練中僅受影響的一組不加總，其餘九組及逐日比較均保留。[跨日成效欄位](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)
 
 跨日通知或結果使用不同規則時，摘要會按版本列出可核對的日期。14 天合成演練中，有 2 天改了通知規則，另外 2 天改了晚到定義。兩份摘要各自找出對應日期，14 天的逐日明細均可查閱，並保留不同規則時的加總限制。[跨日規則分組](docs/templates/daily_data_handoff/README.md#notification-receipts)

@@ -198,6 +198,8 @@ $calendar = '.runtime/data_handoffs/calendar.json'
 
 收到交接後，將上游核准流水及日結收據、本地核准流水及入庫收據分別整理，保留對原始來源的追溯。複製[核准清冊檔案清單](approval_manifest.template.json)到 `.runtime/data_handoffs/<handoff_id>/manifest.json`。原欄名沿用交接字典，以下是供工具讀取的正規化欄位。每個日結修訂各保存一套私有檔案及原始證據。
 
+清單與逐列明細使用標準 JSON。重複欄位及 `NaN`、`Infinity`、`-Infinity` 會回報不符。逐列明細的原因會附列號。
+
 | 檔案 | 正規化欄位 |
 | --- | --- |
 | `manifest.json` | 填來源系統、範圍、schema、snapshot 或游標版本、資格規則與匿名映射版本。`day.date` 用起始當地日期，`day.timezone` 用 IANA 名稱，`day.start`／`day.end` 填來源確認的兩個實際日界，`batch`／`revision` 都用字串。四份檔案各附同目錄檔名與原始位元組的 SHA-256 小寫十六進位。 |

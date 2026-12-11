@@ -208,10 +208,13 @@ class TestFrozenDailyScoreEvidence(unittest.TestCase):
             self.check()
 
     def test_non_finite_out_of_range_and_boolean_scores_fail(self):
-        for invalid in (float("inf"), float("nan"), -0.1, 1.0001, True):
+        malformed = "Malformed JSON in frozen_scores row"
+        bad_score = "finite and within"
+        for invalid, reason in ((float("inf"), malformed), (float("nan"), malformed),
+                                (-0.1, bad_score), (1.0001, bad_score), (True, bad_score)):
             with self.subTest(invalid=invalid):
                 self.rows[0]["score"] = invalid
-                with self.assertRaisesRegex(HandoffError, "finite and within"):
+                with self.assertRaisesRegex(HandoffError, reason):
                     self.check()
 
     def test_tied_ranks_and_over_budget_alerts_fail(self):

@@ -12,7 +12,7 @@ import re
 
 import numpy as np
 
-from scripts.check_daily_approval_handoff import unique_object
+from scripts.check_daily_approval_handoff import reject_json_constant, unique_object
 from scripts.evaluate_cart_popular_fill import compare, first_hit
 from scripts.evaluate_cart_recommendations import TOP_K
 
@@ -178,11 +178,8 @@ def packet_scope(manifest, policy, approval_ref):
 
 
 def parse_packet_json(raw, label):
-    def reject_constant(_):
-        raise ValueError("Nonfinite JSON number")
-
     try:
-        return json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_constant)
+        return json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_json_constant)
     except (ValueError, RecursionError) as error:
         raise ValueError(f"Invalid JSON in {label}: {error}") from None
 

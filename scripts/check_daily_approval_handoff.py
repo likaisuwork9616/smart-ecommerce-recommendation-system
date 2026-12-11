@@ -70,9 +70,14 @@ def unique_object(pairs):
     return result
 
 
+def reject_json_constant(_):
+    raise ValueError("Nonfinite JSON number")
+
+
 def parse_object(raw, label):
     try:
-        parsed = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object)
+        parsed = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object,
+                            parse_constant=reject_json_constant)
     except (ValueError, RecursionError):
         raise HandoffError(f"Malformed JSON in {label}") from None
     if not isinstance(parsed, dict):
