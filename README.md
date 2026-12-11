@@ -1611,6 +1611,8 @@ GitHub Linux 也完成從 Retailrocket 原始 ZIP 重建及在沒有原始 ZIP �
 
 12 月 11 日以包含新版收件查核的 `01284eb` 重跑 Windows 與 Linux 應用回歸，兩平台均通過。本機同版共通過 315 項應用與交付測試。線上作品集另逐檔對回 71 份檔案、1,890 席商品排名及 12 個 HTTP 範例。[本輪雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48689604354) · [線上作品集](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
 
+同日上午在全新 Windows 複本 `ee3245e` 查到合成交接的 3 個待處理日期，重驗同批完整原件時 14 天、252 個檔案參照及原簽收指紋全部相符。複本從備份還原 12 個回放檔，三種訓練摘要與合成計分均對回原報告，52 筆 HTTP JSON 回應也符合基準。此驗證用既有 Python 環境，複本全程未放入原始 Retailrocket ZIP。[整批簽收](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [備份還原入口](scripts/backup_recommendation_replays.py)
+
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
 12 月 9 日在全新 Windows 複本 `4be627b` 以相同原始 ZIP 重建，安裝與建置共約 41 分 43 秒。另開沒有原始 ZIP 的複本，還原 2 個索引檔與 12 個回放檔。重建和還原各查驗 52 筆 HTTP JSON 回應，兩份完整摘要相同，均符合已公布的 Windows／Linux 比對基準。[回應基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
