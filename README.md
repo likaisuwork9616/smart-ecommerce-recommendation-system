@@ -1493,6 +1493,8 @@ GitHub Linux 首次執行合併訓練查核時，完成重建與還原後，在�
 
 修正版 `f37bf9b` 在 GitHub Linux 重新從原始 ZIP 建置，並從 2 個索引檔與 12 個回放檔在另一份複本還原。瀏覽、加購、購買的兩份訓練摘要逐位元組相同。兩端各 52 筆 HTTP JSON 回應也與 Windows 公布紀錄相符。從開始建置到核對完約 18 分 48 秒。[修正後的 Linux 工作流](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48488593151/job/148953575060)
 
+12 月 11 日的推薦收件版本 `dd2179a` 也在 GitHub Linux 從原始 ZIP 冷重建成功。還原的 2 個索引檔和 12 個回放檔通過核對，兩份三場景訓練摘要與當日 Windows 還原逐欄一致。Linux 重建與還原各比對 52 筆 HTTP JSON 回應，皆符合 Windows 基準。從建置到核對完約 20 分 23 秒。[本輪 Linux 工作流](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48688957908/job/149659062769)
+
 下午的 GitHub Linux 實測從建置開始至回應比對通過約 22 分 33 秒。備份內 2 個索引檔和 12 個回放檔通過校驗，重建與還原兩份複本各自比對 52 筆 HTTP JSON 回應，完整摘要都與 Windows 公布紀錄一致。[新版 Linux 驗收日誌](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/47998381323/job/147247235900)
 
 想連同八月的 16 筆展示案例及商品類別預覽一起重建，可加上 `--with-replays`。這個選項會先建置類別索引與訪客瀏覽歷史，核對兩種跨類購買對照及首看前後的訪客榜，再建立八月查詢名冊與回放。首次建立時，會每 25,000 筆回報瀏覽查詢比對進度。
