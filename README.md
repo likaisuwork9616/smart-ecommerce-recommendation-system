@@ -1397,6 +1397,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 12 月 10 日下午再從原始資料重跑 `--check-all`，23.51 秒內對回三份報告。範圍是 2017 年 12 月、2018 年 2 月與 4 月的 Olist 歷史開發資料。[日結時序](reports/mainline/olist_daily_close_timing_20261207.json) · [固定每日名額](reports/mainline/olist_daily_budget_capacity_20261207.json) · [交運前上限](reports/mainline/olist_daily_budget_before_handoff_20261208.json)
 
+12 月 11 日從同一份原始快照重驗三份報告，另用訂單 CSV 逐日重算 0、15、30、45、60 分鐘，在三個月及合計的 20 組對照均相符。日結後 45 分鐘的理想上限為 1,213 張。到一小時共少 6 個名額，分布於 5 天，三個月依序少 1、1、4 個。這些數字使用已知結果回看歷史開發快照。[交運前上限重算](scripts/audit_daily_close_timing.py)
+
 [專案進度](docs/PROJECT_PROGRESS.md) · [分階段文件索引](docs/README.md) · [完整實驗與操作紀錄](docs/PROJECT_ARCHIVE.md)
 
 ## 開啟商品推薦網頁
