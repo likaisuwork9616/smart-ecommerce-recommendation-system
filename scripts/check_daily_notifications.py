@@ -296,6 +296,9 @@ def compare_notification_revisions(paths):
     shared_orders = earlier.keys() & later.keys()
     shared_ids = prior_details.keys() & later_details.keys()
     identical = sum(prior_details[key] == later_details[key] for key in shared_ids)
+    previous_cutoff = datetime.fromisoformat(previous.summary["observed_through_utc"])
+    added_sent_times = [sent_at for receipt_id, (_, _, sent_at) in later_details.items()
+                        if receipt_id not in prior_details]
     summary_fields = ("notification_manifest_sha256", "score_manifest_sha256", "run",
                       "model_identity_sha256", "observed_through_utc", "successful_receipts")
     return {
@@ -309,6 +312,11 @@ def compare_notification_revisions(paths):
                                                 for order in shared_orders),
         "identical_receipt_records": identical,
         "shared_receipt_ids_with_conflicting_details": len(shared_ids) - identical,
+        "receipt_ids_by_revision": {
+            "previous_only": len(prior_details.keys() - later_details.keys()),
+            "updated_only": len(added_sent_times),
+            "updated_only_sent_by_previous_cutoff": sum(sent_at <= previous_cutoff for sent_at in added_sent_times),
+        },
         "source_review": "required", "dispatch_policy_review": "required",
     }
 

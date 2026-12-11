@@ -1338,6 +1338,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 兩版都有成功紀錄時，可核對兩份通知清單。合成案例的 6 列成功紀錄涉及 5 張訂單，查到 1 筆收據在兩版重複匯出及 1 個通知編號指向不同訂單。另一個合成案例查到同一張訂單有兩個通知編號。[兩版收據比對](docs/templates/daily_data_handoff/README.md#notification-revision-comparison)
 
+通知清單換版也會列出只出現在其中一版的通知編號件數。合成演練從 12 筆收據改為 9 筆，有 6 筆僅舊版可見、3 筆僅新版可見。其中 2 筆的送出時刻落在舊版觀察截止當下或之前，可交來源方覆核。[通知清單換版的送出時點](docs/templates/daily_data_handoff/README.md#notification-revision-comparison)
+
 日結紀錄和本地入庫收據若誤指向同一個檔案，收件盤點會列出兩個衝突欄位，並保留其他清單的缺件狀態。合成案例與完整對帳皆判定需補正。134 項提醒與交付測試通過。[收件時的檔案欄位檢查](docs/templates/daily_data_handoff/README.md#handoff-inventory)
 
 同日兩版凍結分數也可逐組核對入選變動。合成演練從 19 張擴為 20 張後，每組名額由 1 席變為 2 席。19 組各保留 1 張並新增 1 張，換過模型的 1 組則移除原 1 張、新增 2 張。摘要只列計數及兩版指紋。131 項提醒與交付測試通過。[重開後核對入選名單](docs/templates/daily_data_handoff/README.md#核對同一名冊的凍結分數與每日名額)

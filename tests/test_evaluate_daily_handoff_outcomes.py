@@ -511,6 +511,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(report["identical_receipt_records"], 1)
         self.assertEqual(report["shared_receipt_ids_with_conflicting_details"], 1)
         self.assertEqual(report["orders_with_distinct_receipt_ids"], 0)
+        self.assertEqual(report["receipt_ids_by_revision"], {
+            "previous_only": 1, "updated_only": 1, "updated_only_sent_by_previous_cutoff": 1,
+        })
         self.assertFalse(report["dispatch_policy_ref_matches"])
         self.assertNotIn("private-", run.stdout)
 
@@ -520,14 +523,17 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.folder.mkdir()
         self.write_day(20, revision="3")
         updated = self.write_notifications([
-            dict(self.notification(0), notification_id="private-later-receipt"),
+            dict(self.notification(0, sent_at="2026-03-09T05:01:00Z"), notification_id="private-later-receipt"),
             self.notification(1, sent_at="2026-03-09T04:17:00Z"),
-        ])
+        ], observed_through="2026-03-09T06:00:00Z")
         report = compare_notification_revisions((previous, updated))
         self.assertEqual(report["orders_reported_in_both_revisions"], 2)
         self.assertEqual(report["orders_with_distinct_receipt_ids"], 1)
         self.assertEqual(report["identical_receipt_records"], 0)
         self.assertEqual(report["shared_receipt_ids_with_conflicting_details"], 1)
+        self.assertEqual(report["receipt_ids_by_revision"], {
+            "previous_only": 1, "updated_only": 1, "updated_only_sent_by_previous_cutoff": 0,
+        })
         self.assertTrue(report["dispatch_policy_ref_matches"])
 
     def test_notification_outcomes_compare_planned_recall_with_successful_sends(self):
