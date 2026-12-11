@@ -164,6 +164,8 @@ $preflight | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
 
 `preflight_comparison` 列出原計畫與規則指紋、場景新增或移除、前後名冊指紋及尚無法比對的場景。回傳碼依新版預檢判定，缺件和不符原因仍可從 `scenarios` 查看。完成版本覆核後，可保存新版成功預檢以供 `--expect-preflight` 計分。
 
+若預檢待補或不符，且已能讀到該場景的新清單，`unverified_manifest_observations` 會列出原指紋、觀察到的指紋及是否相符。當前驗收狀態仍以 `scenarios` 為準。
+
 <a id="recommendation-training-check"></a>
 
 ### 合併核對重建或還原後的推薦訓練

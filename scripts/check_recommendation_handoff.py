@@ -86,10 +86,20 @@ def read_preflight_receipt(path):
     return plan_digest, policy_digest, digests
 
 
-def compare_preflight_versions(plan_digest, policy_digest, results, previous):
+def compare_preflight_versions(plan_digest, policy_digest, results, previous, *, entries, directory):
     previous_plan, previous_policy, previous_digests = previous
     common = sorted(results.keys() & previous_digests.keys())
     observed = {name: results[name]["manifest_sha256"] for name in common if results[name]["status"] == "roster_checked"}
+    uncompared = [name for name in common if name not in observed]
+    observations = {}
+    for name in uncompared:
+        try:
+            manifest = field(entries[name], "manifest", f"{name} roster", str)
+            digest = sha256(read_bytes(directory / manifest, f"{name} roster manifest")).hexdigest()
+        except HandoffError:
+            continue
+        earlier = previous_digests[name]
+        observations[name] = {"previous_sha256": earlier, "observed_sha256": digest, "matches": digest == earlier}
     return {
         "previous_plan_sha256": previous_plan, "plan_sha256_matches": previous_plan == plan_digest,
         "previous_policy_sha256": previous_policy,
@@ -98,7 +108,8 @@ def compare_preflight_versions(plan_digest, policy_digest, results, previous):
         "removed_scenarios": sorted(previous_digests.keys() - results.keys()),
         "changed_manifests": {name: {"previous_sha256": previous_digests[name], "current_sha256": digest}
                               for name, digest in observed.items() if previous_digests[name] != digest},
-        "uncompared_scenarios": [name for name in common if name not in observed],
+        "uncompared_scenarios": uncompared,
+        **({"unverified_manifest_observations": observations} if observations else {}),
     }
 
 
@@ -172,7 +183,9 @@ def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=
         report["expected_preflight_policy_sha256"] = approved_policy
         report["expected_preflight_manifest_sha256"] = approved_digests
     if previous is not None:
-        report["preflight_comparison"] = compare_preflight_versions(plan_digest, policy_digest, results, previous)
+        report["preflight_comparison"] = compare_preflight_versions(
+            plan_digest, policy_digest, results, previous, entries=entries, directory=path.parent,
+        )
     if score:
         scored = score_preflighted_rosters(entries, results, path.parent, policy)
         report.update(status=combined_status({**results, **scored}, "scores_completed"), score_results=scored,

@@ -309,6 +309,27 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertEqual(compare["uncompared_scenarios"], ["cart"])
         self.assertEqual(compare["changed_manifests"], {})
 
+    def test_compare_preflight_observes_changed_manifest_before_roster_rows_arrive(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        receipt = self.path.parent / "preflight.json"
+        old = check_plan(plan)
+        receipt.write_text(json.dumps(old), encoding="utf-8")
+        revised = self.path.read_bytes() + b"\n"
+        self.path.write_bytes(revised)
+        (self.path.parent / "roster.jsonl").unlink()
+
+        report = check_plan(plan, compare_preflight=receipt)
+        self.assertEqual(report["scenarios"]["cart"]["status"], "pending_data")
+        comparison = report["preflight_comparison"]
+        self.assertEqual(comparison["uncompared_scenarios"], ["cart"])
+        self.assertEqual(comparison["changed_manifests"], {})
+        self.assertEqual(comparison["unverified_manifest_observations"], {
+            "cart": {"previous_sha256": old["scenarios"]["cart"]["manifest_sha256"],
+                     "observed_sha256": sha256(revised).hexdigest(), "matches": False},
+        })
+
     def test_preflight_checks_digest_duplicates_and_frozen_counts_before_training(self):
         self.write()
         roster_path = self.path.parent / "roster.jsonl"
