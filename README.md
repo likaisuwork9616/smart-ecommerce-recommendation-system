@@ -1645,6 +1645,8 @@ Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月�
 
 12 月 10 日台灣時間 13:38:17 至 17:29:00，從 `5119872` 啟動的本機商品與回放服務共抽查 48 輪，2,496 筆 HTTP JSON 回應指紋全數相符，失敗及重啟均為 0 次。截止前用 `df65613` 另開雙服務，52 筆回應通過比對。311 項應用及交付測試、1,890 席公開商品推薦與線上作品集的 71 份檔案均通過核對。截止仍待正式營運交接及獨立推薦名冊。[雙服務核對指令](scripts/verify_rebuilt_recommendation_api.py) · [雙平台應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48489252560)
 
+12 月 11 日台灣時間 09:07:57 至 12:29:00，從 `4e745a0` 啟動的本機商品與回放服務完成 42 輪抽查。2,184 筆 HTTP JSON 回應指紋均相符，失敗與重啟均為 0 次。截止前從 `e77dfc2` 另開雙服務核對 52 筆回應，重跑 315 項應用測試、14 天合成簽收及 252 個檔案參照，均通過。正式營運交接及獨立推薦名冊截至 12:29 仍待到件。[雙服務驗證入口](scripts/verify_rebuilt_recommendation_api.py) · [雙平台應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/48689604354)
+
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
 短路徑複本的完整研究套件回報 4,429 項，含 81 個錯誤、1 個失敗與 1 個略過。其中低星研究的四組在同一複本另開程序重跑，86 項通過。另有 46 個錯誤集中在舊 K1 的鎖定收據、封存錨點或來源指紋。[完整回歸與個別重跑](tests/README.md#research-suite-dec07)
