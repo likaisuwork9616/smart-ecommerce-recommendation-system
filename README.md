@@ -1625,6 +1625,8 @@ GitHub Linux 也完成從 Retailrocket 原始 ZIP 重建及在沒有原始 ZIP �
 
 12 月 14 日的 `bdfa4dc` 通過 GitHub Windows 與 Linux 應用回歸。線上作品集另逐檔驗過 71 份檔案，並核對 1,890 席商品推薦及 12 個 HTTP 範例。[12 月 14 日雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49189947126) · [線上作品集](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
 
+同一版在乾淨 Windows 複本重驗 14 天合成簽收、252 個檔案參照及原簽收指紋。缺分數的案例仍保留 14 天已對帳名冊。在沒有原始 Retailrocket ZIP 的複本，用備份還原 12 個回放檔後，三種訓練摘要、合成計分及 52 筆 HTTP JSON 回應均與基準相符。[整批簽收](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [推薦備份還原](scripts/backup_recommendation_replays.py)
+
 同日上午在全新 Windows 複本 `ee3245e` 查到合成交接的 3 個待處理日期，重驗同批完整原件時 14 天、252 個檔案參照及原簽收指紋全部相符。複本從備份還原 12 個回放檔，三種訓練摘要與合成計分均對回原報告，52 筆 HTTP JSON 回應也符合基準。此驗證用既有 Python 環境，複本全程未放入原始 Retailrocket ZIP。[整批簽收](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [備份還原入口](scripts/backup_recommendation_replays.py)
 
 同日以沒有原始 ZIP 的乾淨複本 `64e1855` 演練還原中斷。在安裝第三個回放檔前停止，當時索引已核對且有 2 個回放檔。用同一對備份重試，保留已安裝檔案並補齊 12 個回放檔。重新啟動雙服務後，52 筆 HTTP JSON 回應全數符合基準。[雙備份還原操作](scripts/backup_recommendation_replays.py) · [回應指紋基準](reports/mainline/rebuilt_http_fingerprints_20261208.json)
