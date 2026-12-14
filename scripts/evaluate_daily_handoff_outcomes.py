@@ -29,6 +29,7 @@ SELECTION_COUNTS = ("selected_orders", "selected_outcomes_unknown", "unselected_
 
 def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
     labels = {}
+    known_times = {}
     handoffs = {} if check_handoffs else None
     for where, row in records:
         order = field(row, "order_id", where, str)
@@ -42,8 +43,10 @@ def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
         if label is not None:
             if type(label) is not int or label not in (0, 1):
                 raise HandoffError(f"Expected 0, 1 or null for {where}.delayed")
-            if not order_clocks[order] <= timestamp(row, "known_at", where) < cutoff:
+            known_at = timestamp(row, "known_at", where)
+            if not order_clocks[order] <= known_at < cutoff:
                 raise HandoffError(f"Outcome availability falls outside approval and evaluation cutoff in {where}")
+            known_times[order] = known_at
         elif row.get("known_at") is not None:
             raise HandoffError(f"Unknown outcome has a known_at timestamp in {where}")
         labels[order] = label
@@ -56,7 +59,7 @@ def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
             handoffs[order] = handoff_at
     if len(labels) != len(order_clocks):
         raise PendingData(f"Missing outcome rows for {len(order_clocks) - len(labels)} eligible orders")
-    return labels, handoffs
+    return labels, known_times, handoffs
 
 
 def outcome_counts(orders, late, on_time):
@@ -148,9 +151,11 @@ def compare_selections(selections, late, on_time, outcomes):
 class VerifiedOutcomes:
     summary: dict
     cutoff: datetime
+    outcome_source_ref: str
     label_rule_ref: str
     late: set[str]
     on_time: set[str]
+    known_times: dict[str, datetime]
     carrier_source_ref: str | None
     carrier_handoffs: dict[str, datetime] | None
     selections: dict[tuple[str, int], set[str]]
@@ -162,7 +167,7 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
     manifest = parse_object(raw, "outcome manifest")
     if field(manifest, "schema", "manifest", str) != SCHEMA:
         raise HandoffError("Unrecognized daily outcome schema")
-    field(manifest, "outcome_source_ref", "manifest", str)
+    outcome_source = field(manifest, "outcome_source_ref", "manifest", str)
     label_rule_ref = field(manifest, "label_rule_ref", "manifest", str)
     carrier_source = (field(manifest, "carrier_handoff_source_ref", "manifest", str)
                       if "carrier_handoff_source_ref" in manifest else None)
@@ -183,8 +188,9 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         raise HandoffError(f"Expected business date {expected_date.isoformat()}, received {approval.day.date.isoformat()}")
     if cutoff < approval.day.end:
         raise HandoffError("Evaluation cutoff precedes the end of the business day")
-    labels, handoffs = read_outcomes(packet_records(*descriptors["outcomes"], "outcomes"), approval.order_clocks, cutoff,
-                                     check_handoffs=carrier_source is not None)
+    records = packet_records(*descriptors["outcomes"], "outcomes")
+    labels, known_times, handoffs = read_outcomes(records, approval.order_clocks, cutoff,
+                                                  check_handoffs=carrier_source is not None)
     late = {order for order, label in labels.items() if label == 1}
     on_time = {order for order, label in labels.items() if label == 0}
     outcomes = outcome_counts(labels.keys(), late, on_time)
@@ -203,7 +209,8 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
-    return VerifiedOutcomes(summary, cutoff, label_rule_ref, late, on_time, carrier_source, handoffs, verified.selections)
+    return VerifiedOutcomes(summary, cutoff, outcome_source, label_rule_ref, late, on_time, known_times,
+                            carrier_source, handoffs, verified.selections)
 
 
 def evaluate_outcomes(manifest_path):
@@ -230,6 +237,20 @@ def outcome_label_transitions(previous, updated, *, selected=None):
         "unknown": total - len(previously_known | now_known),
     }
     return transitions
+
+
+def outcome_clock_changes(previous, updated):
+    prior, current = previous.known_times, updated.known_times
+    common_orders = prior.keys() & current.keys()
+    moved_earlier = sum(current[order] < prior[order] for order in common_orders)
+    moved_later = sum(current[order] > prior[order] for order in common_orders)
+    return {
+        "previous_clock_count": len(prior), "updated_clock_count": len(current),
+        "source_ref_matches": previous.outcome_source_ref == updated.outcome_source_ref,
+        "added": len(current) - len(common_orders), "removed": len(prior) - len(common_orders),
+        "moved_earlier": moved_earlier, "moved_later": moved_later,
+        "unchanged": len(common_orders) - moved_earlier - moved_later,
+    }
 
 
 def carrier_clock_changes(previous, updated):
@@ -265,6 +286,7 @@ def compare_outcome_revisions(paths):
         "previous": {key: previous.summary[key] for key in receipt_fields},
         "updated": {key: updated.summary[key] for key in receipt_fields},
         "outcome_transitions": outcome_label_transitions(previous, updated),
+        "outcome_clock_changes": outcome_clock_changes(previous, updated),
         "carrier_clock_changes": carrier_clock_changes(previous, updated),
         "selected_order_transitions": [
             {"version": version, "seed": seed, "selected_orders": len(selected),

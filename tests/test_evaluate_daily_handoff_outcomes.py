@@ -231,6 +231,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             self.rows[index]["delayed"] = 1
         for index in (4, 5, 6):
             self.rows[index].update(delayed=None, known_at=None)
+        self.rows[0]["known_at"] = "2026-03-10T23:59:59.999999Z"
+        self.rows[1]["known_at"] = "2026-03-11T00:00:00.000001Z"
+        self.rows[7]["known_at"] = "2026-03-10T20:00:00-04:00"
         for index, clock in ((0, "2026-03-10T12:01:00Z"), (1, "2026-03-10T08:00:00-04:00"),
                              (3, "2026-03-10T12:00:00Z")):
             self.rows[index]["carrier_handoff_at"] = clock
@@ -242,6 +245,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         result = json.loads(run.stdout)
         self.assertEqual(result["status"], "outcome_revisions_compared")
         self.assertEqual(result["previous"]["outcomes"], result["updated"]["outcomes"])
+        self.assertEqual(result["outcome_clock_changes"], {
+            "previous_clock_count": 17, "updated_clock_count": 17, "source_ref_matches": True,
+            "added": 2, "removed": 2, "moved_earlier": 1, "moved_later": 1, "unchanged": 13,
+        })
         self.assertEqual(result["carrier_clock_changes"], {
             "status": "compared", "previous_clock_count": 3, "updated_clock_count": 3,
             "source_ref_matches": True, "added": 1, "removed": 1, "changed": 1, "unchanged": 1,
@@ -273,7 +280,12 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         for row in self.rows:
             row.pop("carrier_handoff_at", None)
         self.write_outcomes()
-        self.assertEqual(compare_outcome_revisions((previous, self.path))["carrier_clock_changes"], {
+        manifest = json.loads(self.path.read_bytes())
+        manifest["outcome_source_ref"] = "private-updated-source"
+        self.path.write_text(json.dumps(manifest), encoding="utf-8")
+        comparison = compare_outcome_revisions((previous, self.path))
+        self.assertFalse(comparison["outcome_clock_changes"]["source_ref_matches"])
+        self.assertEqual(comparison["carrier_clock_changes"], {
             "status": "missing_carrier_source", "previous_clock_count": 3, "updated_clock_count": None,
         })
 
