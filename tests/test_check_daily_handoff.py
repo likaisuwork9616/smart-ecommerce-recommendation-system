@@ -535,6 +535,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         result = check_calendar(plan)
         self.assertEqual(result["score_timing"]["checked_days"], 1)
         self.assertEqual(result["score_timing"]["verified_score_days"], 2)
+        self.assertEqual(result["score_timing"]["missing_score_clock_dates"], ["2026-03-09"])
         self.assertEqual(result["score_timing"]["day_end_to_roster_and_scores_ready_seconds"]["median"], 750.5)
 
         add_receipt_date("2026-03-10", "04:08:00")
@@ -543,6 +544,9 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual((result["status"], result["completed_days"]), ("pending_data", 1))
         self.assertEqual(result["score_timing"], {
             "status": "summarized", "checked_days": 2, "verified_score_days": 2,
+            "missing_score_clock_dates": [],
+            "last_prerequisite_dates": {"roster_freeze": ["2026-03-09"], "scores_queryable": ["2026-03-08"],
+                                        "simultaneous": []},
             "last_prerequisite": {"roster_freeze": 1, "scores_queryable": 1, "simultaneous": 0},
             "day_end_to_roster_and_scores_ready_seconds": {"minimum": 600, "median": 675.25, "maximum": 750.5},
             "roster_freeze_to_ready_seconds": {"minimum": 0, "median": 75.25, "maximum": 150.5},
@@ -558,6 +562,8 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(known["daily_capacity_per_run"], 1)
         self.assertIsNone(result["totals"])
         self.assertIsNone(result["order_overlap"])
+        self.assertEqual(result["score_timing"]["verified_score_days"], 1)
+        self.assertEqual(result["score_timing"]["missing_score_clock_dates"], ["2026-03-08"])
         self.assertEqual(result["approval_timing"]["checked_days"], 1)
         self.assertEqual(result["model_consistency"], {"status": "insufficient_days", "checked_days": 1})
 

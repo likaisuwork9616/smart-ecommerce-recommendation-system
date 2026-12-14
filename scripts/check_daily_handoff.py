@@ -254,27 +254,30 @@ def summarize_approval_timing(days):
 def summarize_score_timing(days):
     timings = []
     scopes = set()
-    verified_days = 0
-    for day in days.values():
-        checks = day.get("checks", {})
+    missing_clock_dates = []
+    prerequisite_dates = {name: [] for name in ("roster_freeze", "scores_queryable", "simultaneous")}
+    for day, report in days.items():
+        checks = report.get("checks", {})
         delivery = checks.get("frozen_score_delivery", {})
         if delivery.get("status") != "delivery_verified":
             continue
-        verified_days += 1
         timing = delivery["score_timing"]
-        if timing["status"] == "receipt_clocks_checked":
-            timings.append(timing)
-            scopes.add(checks["approval_roster"]["approval_scope_sha256"])
+        if timing["status"] != "receipt_clocks_checked":
+            missing_clock_dates.append(day)
+            continue
+        timings.append(timing)
+        scopes.add(checks["approval_roster"]["approval_scope_sha256"])
+        prerequisite_dates[timing["last_prerequisite"]].append(day)
 
-    counts = {"checked_days": len(timings), "verified_score_days": verified_days}
+    coverage = {"checked_days": len(timings), "verified_score_days": len(timings) + len(missing_clock_dates),
+                "missing_score_clock_dates": missing_clock_dates, "last_prerequisite_dates": prerequisite_dates}
     if not timings:
-        return {"status": "no_score_timings", **counts}
+        return {"status": "no_score_timings", **coverage}
     if len(scopes) != 1:
-        return {"status": "different_approval_scopes", **counts}
-    limits = Counter(row["last_prerequisite"] for row in timings)
+        return {"status": "different_approval_scopes", **coverage}
     fields = ("day_end_to_roster_and_scores_ready_seconds", "roster_freeze_to_ready_seconds")
-    return {"status": "summarized", **counts,
-            "last_prerequisite": {name: limits[name] for name in ("roster_freeze", "scores_queryable", "simultaneous")},
+    return {"status": "summarized", **coverage,
+            "last_prerequisite": {name: len(dates) for name, dates in prerequisite_dates.items()},
             **{name: duration_summary([row[name] for row in timings]) for name in fields}}
 
 
