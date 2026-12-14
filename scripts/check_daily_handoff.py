@@ -227,14 +227,17 @@ def business_date(value):
 
 
 def summarize_approval_timing(days):
-    approvals = [day.get("checks", {}).get("approval_roster", {}) for day in days.values()]
-    checked = [approval for approval in approvals if approval.get("status") == "reconciled"]
+    approvals = {date: day.get("checks", {}).get("approval_roster", {}) for date, day in days.items()}
+    checked = {date: approval for date, approval in approvals.items() if approval.get("status") == "reconciled"}
     if not checked:
         return {"status": "no_reconciled_rosters", "checked_days": 0}
-    if len({approval["approval_scope_sha256"] for approval in checked}) != 1:
-        return {"status": "different_approval_scopes", "checked_days": len(checked)}
+    scope_dates = calendar_reference_groups({date: approval["approval_scope_sha256"]
+                                              for date, approval in checked.items()})
+    if len(scope_dates) > 1:
+        return {"status": "different_approval_scopes", "checked_days": len(checked),
+                "approval_scope_date_groups": scope_dates}
 
-    timings = [approval["roster_timing"] for approval in checked]
+    timings = [approval["roster_timing"] for approval in checked.values()]
     freeze_seconds = [timing["day_end_to_roster_freeze_seconds"] for timing in timings]
     limits = {"close_signal": 0, "last_partition": 0, "simultaneous": 0}
     for timing in timings:

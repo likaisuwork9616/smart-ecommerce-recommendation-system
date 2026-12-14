@@ -188,7 +188,7 @@ $calendar = '.runtime/data_handoffs/calendar.json'
 
 依序查看 `inventory_complete`、`checks_completed`、`outcomes_evaluated`、`notification_receipts_checked`。前兩份摘要用來確認缺件、名冊、分數版本及每日名額。後兩份用來對照原名單成效、成功通知及交運時點。跨日加總是否可用，另依各摘要的 `totals_status` 判定。
 
-`approval_timing` 只統計已對帳的核准名冊，列實際納入日數、日界到凍結的最短、中位數和最長秒數，以及日結訊號或最後分區何者較晚可查。分數未到時，已對帳的名冊仍可納入這份等待摘要。來源範圍不同時，各日時鐘可在 `days` 查閱。
+`approval_timing` 只統計已對帳的核准名冊，列實際納入日數、日界到凍結的最短、中位數和最長秒數，以及日結訊號或最後分區何者較晚可查。分數未到時，已對帳的名冊仍可納入這份等待摘要。來源範圍不同時，`approval_scope_date_groups` 列出同範圍的業務日，各日時鐘可在 `days` 查閱。
 
 `score_timing` 彙整已核對分數及入庫時鐘的日數，另列有分數但可能未提供時鐘的日數。摘要顯示哪一項較晚齊備，以及距日界、名冊凍結的最短、中位數和最長秒數。無時鐘的日子不納入時間統計，來源範圍不同時保留各日結果。
 

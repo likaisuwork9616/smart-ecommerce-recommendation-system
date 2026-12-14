@@ -647,7 +647,10 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(result["totals_status"], "different_approval_scopes")
         self.assertIsNone(result["totals"])
         self.assertIsNone(result["order_overlap"])
-        self.assertEqual(result["approval_timing"], {"status": "different_approval_scopes", "checked_days": 2})
+        self.assertEqual(result["approval_timing"], {
+            "status": "different_approval_scopes", "checked_days": 2,
+            "approval_scope_date_groups": [["2026-03-08"], ["2026-03-09"]],
+        })
         self.assertEqual(result["model_consistency"], {"status": "different_approval_scopes", "checked_days": 2})
 
     def test_calendar_cli_reports_a_null_character_in_the_directory(self):
