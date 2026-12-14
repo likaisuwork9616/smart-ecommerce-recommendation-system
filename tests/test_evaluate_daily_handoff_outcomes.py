@@ -218,7 +218,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             self.rows[index]["delayed"] = 1
         for index in (2, 3, 6):
             self.rows[index].update(delayed=None, known_at=None)
-        self.write_outcomes()
+        for index in (0, 1, 2):
+            self.rows[index]["carrier_handoff_at"] = "2026-03-10T12:00:00Z"
+        self.write_outcomes(handoffs=True)
         previous = self.path
         self.folder = self.folder / "updated"
         self.folder.mkdir()
@@ -229,7 +231,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             self.rows[index]["delayed"] = 1
         for index in (4, 5, 6):
             self.rows[index].update(delayed=None, known_at=None)
-        self.write_outcomes()
+        for index, clock in ((0, "2026-03-10T12:01:00Z"), (1, "2026-03-10T08:00:00-04:00"),
+                             (3, "2026-03-10T12:00:00Z")):
+            self.rows[index]["carrier_handoff_at"] = clock
+        self.write_outcomes(handoffs=True)
 
         run = subprocess.run([sys.executable, "-B", "-m", "scripts.evaluate_daily_handoff_outcomes",
                               "--compare-revisions", str(previous), str(self.path)],
@@ -237,6 +242,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         result = json.loads(run.stdout)
         self.assertEqual(result["status"], "outcome_revisions_compared")
         self.assertEqual(result["previous"]["outcomes"], result["updated"]["outcomes"])
+        self.assertEqual(result["carrier_clock_changes"], {
+            "status": "compared", "previous_clock_count": 3, "updated_clock_count": 3,
+            "source_ref_matches": True, "added": 1, "removed": 1, "changed": 1, "unchanged": 1,
+        })
         self.assertEqual(result["outcome_transitions"], {
             "late": {"late": 1, "on_time": 1, "unknown": 1},
             "on_time": {"late": 1, "on_time": 12, "unknown": 1},
@@ -260,6 +269,13 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertNotIn("private-", run.stdout)
         with self.assertRaisesRegex(HandoffError, "cutoff precedes the previous cutoff"):
             compare_outcome_revisions((self.path, previous))
+
+        for row in self.rows:
+            row.pop("carrier_handoff_at", None)
+        self.write_outcomes()
+        self.assertEqual(compare_outcome_revisions((previous, self.path))["carrier_clock_changes"], {
+            "status": "missing_carrier_source", "previous_clock_count": 3, "updated_clock_count": None,
+        })
 
     def test_outcome_revision_rejects_a_different_frozen_selection_or_label_rule(self):
         self.write_outcomes()
