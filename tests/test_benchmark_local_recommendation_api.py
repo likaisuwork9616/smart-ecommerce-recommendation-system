@@ -31,9 +31,12 @@ class BenchmarkTests(TestCase):
         correct = plan['cart_paired']
         self.assertEqual((len(correct.expected['recommendations']), correct.expected['item_id']), (10, 'pub-A'))
         missing = plan['lookup_missing_expected_404']
-        replies = [(0.7, 200, {}), (0.8, 503, {'detail': 'failed'}), (0.9, 404, {'detail': 'no card'}),
+        replies = [(0.7, 200, {}), (0.8, 503, missing.expected), (0.85, 404, {'detail': 'Not Found'}),
+                   (0.87, 404, []), (0.9, 404, missing.expected), (1.1, 404, correct.expected),
                    (1.2, 200, correct.expected), TimeoutError('test')]
         with patch.object(benchmark, 'fetch', side_effect=replies):
-            for request, failed in [(correct, 1), (missing, 1), (missing, 0), (correct, 0), (correct, 1)]:
+            cases = [(correct, 1), (missing, 1), (missing, 1), (missing, 1),
+                     (missing, 0), (correct, 1), (correct, 0), (correct, 1)]
+            for request, failed in cases:
                 self.assertEqual(benchmark.measure(0, request, samples), failed)
         self.assertEqual(samples, [0.9, 1.2])

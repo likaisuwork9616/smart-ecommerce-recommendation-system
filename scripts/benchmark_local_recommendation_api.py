@@ -33,7 +33,18 @@ AS_OF = '2015-08-01T00:00:00Z'
 @dataclass
 class Request:
     path: str
-    expected: dict | None
+    expected: dict
+    expected_status: int = 200
+
+
+def missing_product_request(mode):
+    if mode == 'public_demo':
+        item = 'pub-999999999999999'
+        detail = '這個代號沒有公開商品卡。請查詢公開名冊列出的 pub- 代號。'
+    else:
+        item = '999999999999999'
+        detail = '瀏覽訓練目錄中找不到這個 ID。'
+    return Request(f'/api/recommendations/also-viewed/{item}', {'detail': detail}, expected_status=404)
 
 
 def rebuilt_requests():
@@ -57,7 +68,7 @@ def rebuilt_requests():
                     break
             else:
                 raise ValueError(f'Could not locate a {scenario}/{case} benchmark product')
-    result['lookup_missing_expected_404'] = Request('/api/recommendations/also-viewed/999999999999999', None)
+    result['lookup_missing_expected_404'] = missing_product_request('rebuilt')
     return result
 
 
@@ -69,14 +80,12 @@ def requests_for(mode):
     if mode == 'public_demo':
         def encode(alias):
             return 'pub-' + alias
-        missing = 'pub-999999999999999'
     else:
         from scripts.export_popular_product_recommendations import ALIAS_DIGEST, SOURCE_RECEIPT
         aliases = json.loads(SOURCE_RECEIPT.read_bytes())['aliases']
         if sha256(json.dumps(aliases, sort_keys=True, separators=(',', ':')).encode('ascii')).hexdigest() != ALIAS_DIGEST:
             raise ValueError('Private case bindings differ from the published verification')
         encode = {alias: item for item, alias in aliases.items()}.__getitem__
-        missing = '999999999999999'
     result = {}
     for scenario, route in ROUTES.items():
         source = 'popularity' if scenario == 'browse' else 'popular'
@@ -92,7 +101,7 @@ def requests_for(mode):
             result[scenario + '_' + case_name] = Request(f'/api/recommendations/{route}/{seed}', {
                 'as_of': AS_OF, 'strategy': route.replace('-', '_'), 'scenario': scenario,
                 'item_id': seed, 'recommendations': rows})
-    result['lookup_missing_expected_404'] = Request('/api/recommendations/also-viewed/' + missing, None)
+    result['lookup_missing_expected_404'] = missing_product_request(mode)
     return result
 
 
@@ -154,8 +163,7 @@ def server(mode, training_indexes='auto'):
 def measure(port, request, samples):
     try:
         ms, status, body = fetch(port, request.path)
-        matched = ((status == 404 and isinstance(body.get('detail'), str)) if request.expected is None
-                   else (status == 200 and body == request.expected))
+        matched = status == request.expected_status and body == request.expected
     except (OSError, HTTPException, ValueError):
         matched = False
     if matched:
@@ -295,7 +303,7 @@ def main():
                         'in each fresh process; public snapshots are loaded during startup. A/B are paired/popularity-only products. '
                         'Warm cycles shuffle 3 popularity calls, 6 recommendation calls and 1 expected missing ID. '
                         'Elapsed time stops after the response body is read; content validation is outside the timing. '
-                        'Nearest-rank percentiles of successful requests. Cold p95 is the observed maximum for 3 rounds. '
+                        'Nearest-rank p50 and p95 are calculated from successful requests. '
                         'This is neither a concurrency/load test nor a production latency guarantee.',
               'windows_worker_priority': 'below_normal' if os.name == 'nt' else None,
               'modes': {mode: collect(mode, args.rounds, args.warm_cycles, args.training_indexes) for mode in modes}}
