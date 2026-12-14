@@ -86,6 +86,14 @@ def read_preflight_receipt(path):
     return plan_digest, policy_digest, digests
 
 
+def roster_manifest_path(directory, entry, scenario):
+    label = f"{scenario} roster"
+    manifest = field(entry, "manifest", label, str)
+    if "\x00" in manifest:
+        raise HandoffError(f"{label}.manifest must not contain a NUL character")
+    return directory / manifest
+
+
 def compare_preflight_versions(plan_digest, policy_digest, results, previous, *, entries, directory):
     previous_plan, previous_policy, previous_digests = previous
     common = sorted(results.keys() & previous_digests.keys())
@@ -94,8 +102,8 @@ def compare_preflight_versions(plan_digest, policy_digest, results, previous, *,
     observations = {}
     for name in uncompared:
         try:
-            manifest = field(entries[name], "manifest", f"{name} roster", str)
-            digest = sha256(read_bytes(directory / manifest, f"{name} roster manifest")).hexdigest()
+            manifest = roster_manifest_path(directory, entries[name], name)
+            digest = sha256(read_bytes(manifest, f"{name} roster manifest")).hexdigest()
         except HandoffError:
             continue
         earlier = previous_digests[name]
@@ -114,14 +122,14 @@ def compare_preflight_versions(plan_digest, policy_digest, results, previous, *,
 
 
 def run_entry(scenario, entry, directory, policy, action, *, checked_digest=None):
-    manifest = field(entry, "manifest", f"{scenario} roster", str)
+    manifest = roster_manifest_path(directory, entry, scenario)
     declared_digest = entry.get("manifest_sha256")
     if checked_digest is not None and declared_digest is not None:
         if not isinstance(declared_digest, str) or declared_digest.lower() != checked_digest:
             raise HandoffError("Plan manifest SHA-256 differs from the checked fingerprint")
     digest = checked_digest if checked_digest is not None else declared_digest
     result = run_checked(f"{scenario} roster", lambda: action(
-        directory / manifest, policy, approval_ref=entry.get("approval_ref"), expected_manifest_sha256=digest,
+        manifest, policy, approval_ref=entry.get("approval_ref"), expected_manifest_sha256=digest,
     ))
     if result["scenario"] != scenario:
         raise HandoffError(f"Expected a {scenario} roster, received {result['scenario']}")

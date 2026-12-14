@@ -650,6 +650,18 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(result["approval_timing"], {"status": "different_approval_scopes", "checked_days": 2})
         self.assertEqual(result["model_consistency"], {"status": "different_approval_scopes", "checked_days": 2})
 
+    def test_calendar_cli_reports_a_null_character_in_the_directory(self):
+        calendar = self.write_calendar([("2026-03-08", "unreadable\x00directory")])
+        for module in ("check_daily_handoff", "verify_daily_delivery_calendar"):
+            with self.subTest(module=module):
+                run = subprocess.run([sys.executable, "-B", "-m", f"scripts.{module}", "--calendar", str(calendar)],
+                                     capture_output=True, text=True)
+                self.assertEqual(run.returncode, 1)
+                self.assertFalse(run.stderr)
+                self.assertEqual(json.loads(run.stdout), {
+                    "status": "mismatch", "reason": "calendar entry 1.directory must not contain a NUL character",
+                })
+
     def test_calendar_rejects_duplicate_dates_before_opening_either_handoff(self):
         plan = self.write_calendar([("2026-03-08", "older"), ("2026-03-08", "updated")])
         with patch("scripts.check_daily_handoff.inspect_handoff") as check:

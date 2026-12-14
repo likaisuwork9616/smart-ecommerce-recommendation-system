@@ -330,6 +330,24 @@ class TestBasketRosterEvaluation(unittest.TestCase):
                      "observed_sha256": sha256(revised).hexdigest(), "matches": False},
         })
 
+    def test_compare_preflight_reports_null_manifest_path_without_aborting_output(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        receipt = self.path.parent / "preflight.json"
+        receipt.write_text(json.dumps(check_plan(plan)), encoding="utf-8")
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": "unreadable\x00manifest.json"}}}),
+                        encoding="utf-8")
+        run = subprocess.run([sys.executable, "-B", "-m", "scripts.check_recommendation_handoff", "--plan", str(plan),
+                              "--compare-preflight", str(receipt)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertFalse(run.stderr)
+        result = json.loads(run.stdout)
+        self.assertEqual(result["scenarios"]["cart"], {
+            "status": "mismatch", "reason": "cart roster.manifest must not contain a NUL character",
+        })
+        self.assertEqual(result["preflight_comparison"]["uncompared_scenarios"], ["cart"])
+
     def test_preflight_checks_digest_duplicates_and_frozen_counts_before_training(self):
         self.write()
         roster_path = self.path.parent / "roster.jsonl"

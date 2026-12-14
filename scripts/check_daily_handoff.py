@@ -317,7 +317,10 @@ def read_handoff_calendar(path):
             raise HandoffError(f"{label}: {error}") from None
         if day in folders:
             raise HandoffError(f"Duplicate business date {value} in the calendar")
-        folders[day] = path.parent / field(entry, "directory", label, str)
+        directory = field(entry, "directory", label, str)
+        if "\x00" in directory:
+            raise HandoffError(f"{label}.directory must not contain a NUL character")
+        folders[day] = path.parent / directory
     return folders, sha256(raw).hexdigest()
 
 
