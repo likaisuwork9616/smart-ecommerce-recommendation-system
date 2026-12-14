@@ -1292,6 +1292,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 另以夏令時間回撥的 25 小時業務日演練。兩張訂單都在當地 01:30 核准，保留 UTC 偏移後相隔一小時。一筆介於兩次核准之間才可查的歷史事件，用於後一次核准時通過，用於前一次時退回。[日界及事件可查時點](docs/templates/daily_data_handoff/README.md#handoff-check)
 
+歷史事件查核會列出申報有使用事件及明確申報未使用的訂單數。14 天合成資料逐筆對照有 14 筆使用、3,745 筆未使用。另一合成版本把全日 184 筆明確申報為未使用時可通過，漏交其中一列則回報待補。[歷史事件明細格式](docs/templates/daily_data_handoff/README.md#handoff-check)
+
 首批營運資料收到後，可用同一份簽收範本保存名冊與分數版本、成熟結果分母、實際通知等待，以及交運前後的證據。真實資料尚待交付，各項簽收欄維持待補。[營運覆核紀錄範本](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)
 
 成熟結果與通知紀錄收到後，可加 `--inventory --with-evidence` 一起查六份清單。兩天合成交接各有六份齊備。另驗過分數清單換版且通知明細同時缺件的情況，盤點會同時指出兩項，也會發現通知引用的結果清單副本被改動。[收件盤點方式](docs/templates/daily_data_handoff/README.md#handoff-inventory)

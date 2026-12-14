@@ -47,6 +47,7 @@ class TestHistoricalEventUsage(unittest.TestCase):
     def test_full_roster_includes_orders_with_no_recorded_uses(self):
         result = self.check()
         self.assertEqual((result["eligible_orders"], result["checked_uses"], result["distinct_revisions_used"]), (2, 1, 1))
+        self.assertEqual(result["reported_event_usage"], {"orders_with_events": 1, "orders_without_events": 1})
         self.assertIsNone(result["actual_event_capture_rate"])
         self.assertNotIn("private-", json.dumps(result))
 
@@ -110,6 +111,7 @@ class TestHistoricalEventUsage(unittest.TestCase):
         self.usage[1]["events"] = [["private-event", "r1"]]
         result = self.check()
         self.assertEqual((result["checked_uses"], result["distinct_revisions_used"]), (2, 1))
+        self.assertEqual(result["reported_event_usage"], {"orders_with_events": 2, "orders_without_events": 0})
         self.usage[0]["events"].append(["private-event", "r1"])
         with self.assertRaisesRegex(HandoffError, "used more than once"):
             self.check()

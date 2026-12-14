@@ -52,6 +52,7 @@ def check_usage(records, order_clocks, history):
     orders = set()
     used = set()
     checked = 0
+    orders_with_events = 0
     for where, row in records:
         order = field(row, "order_id", where, str)
         when = timestamp(row, "prediction_time", where)
@@ -59,6 +60,7 @@ def check_usage(records, order_clocks, history):
         if order in orders or order_clocks.get(order) != when:
             raise HandoffError(f"Unknown order, duplicate or different approval clock in {where}")
         orders.add(order)
+        orders_with_events += bool(keys)
         used_in_order = set()
         for key in keys:
             if not isinstance(key, list) or len(key) != 2 or not all(map(identity_text, key)):
@@ -78,7 +80,7 @@ def check_usage(records, order_clocks, history):
             used.add((event, revision))
     if orders != order_clocks.keys():
         raise PendingData("Historical event usage does not cover every reconciled order")
-    return checked, len(used)
+    return checked, len(used), orders_with_events
 
 
 def check_events(manifest_path, *, expected_digest=None, approved_day=None):
@@ -99,11 +101,14 @@ def check_events(manifest_path, *, expected_digest=None, approved_day=None):
     roster_path, roster_digest = descriptors["approval_manifest"]
     approved = reconcile_reference(roster_path, roster_digest, approved_day)
     history = read_revisions(packet_records(*descriptors["event_revisions"], "event_revisions"))
-    checked, distinct = check_usage(packet_records(*descriptors["used_events"], "used_events"), approved.order_clocks, history)
+    records = packet_records(*descriptors["used_events"], "used_events")
+    checked, distinct, orders_with_events = check_usage(records, approved.order_clocks, history)
     return {
         "schema": SCHEMA, "status": "event_uses_verified", "manifest_sha256": sha256(raw).hexdigest(),
         "approval_roster": approved.summary["status"],
         "eligible_orders": len(approved.order_clocks), "checked_uses": checked, "distinct_revisions_used": distinct,
+        "reported_event_usage": {"orders_with_events": orders_with_events,
+                                 "orders_without_events": len(approved.order_clocks) - orders_with_events},
         "source_review": "required", "actual_event_capture_rate": None,
         "history_window_completeness": "not_checked", "model_applicability": "not_checked",
     }

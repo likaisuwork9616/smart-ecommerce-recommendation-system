@@ -280,6 +280,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/event-usage.json'
 
 事件須在核准時點前發生且當時已可查，接收、持久化與可查時間依序核對。若替代修訂剛好在核准時點才可查，仍驗原先可見的修訂。`event_uses_verified` 涵蓋交付的取用紀錄。真實捕獲率保留 `null`，等權責來源提供完整回溯清冊後再核對。9 項合成檢查涵蓋晚到、同一時點、撤銷、重複與缺收據。
 
+`reported_event_usage` 以已對帳訂單為分母，分別列出有使用事件及明確填空清單的訂單件數。逐單取用紀錄缺列時回報待補。
+
 <a id="score-delivery-reconciliation"></a>
 
 ## 核對同一名冊的凍結分數與每日名額
