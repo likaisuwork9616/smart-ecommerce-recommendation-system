@@ -262,6 +262,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/feature-versions.json'
 
 回傳碼沿用日結入口。`versions_verified` 涵蓋交付的依賴、每單核准時點與版本鍵，仍需覆核依賴白名單和時鐘真實性。歷史事件回溯完整性、凍結分數交付與模型適用性仍各自待驗。15 項合成檢查可用 `python -m unittest tests.test_check_daily_feature_versions -q` 重跑。
 
+`reported_join_coverage` 按特徵依賴列出對接一個以上實體、以及明確填空清單的訂單件數。一張訂單對接多個實體時，在該依賴的訂單件數只計一次。
+
 <a id="historical-event-reconciliation"></a>
 
 ## 核對實際使用的歷史事件與原始時鐘

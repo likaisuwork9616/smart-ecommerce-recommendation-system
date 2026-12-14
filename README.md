@@ -1294,6 +1294,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 歷史事件查核會列出申報有使用事件及明確申報未使用的訂單數。14 天合成資料逐筆對照有 14 筆使用、3,745 筆未使用。另一合成版本把全日 184 筆明確申報為未使用時可通過，漏交其中一列則回報待補。[歷史事件明細格式](docs/templates/daily_data_handoff/README.md#handoff-check)
 
+特徵版本查核也會按依賴列出已有對接實體及申報為空的訂單件數。14 天合成資料的賣家特徵共對接 3,759 筆。另將單日賣家特徵改為可空，184 筆中有 8 筆明確申報為空，其餘 176 筆仍通過核對。[特徵版本與對接件數](docs/templates/daily_data_handoff/README.md#handoff-check)
+
 首批營運資料收到後，可用同一份簽收範本保存名冊與分數版本、成熟結果分母、實際通知等待，以及交運前後的證據。真實資料尚待交付，各項簽收欄維持待補。[營運覆核紀錄範本](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)
 
 成熟結果與通知紀錄收到後，可加 `--inventory --with-evidence` 一起查六份清單。兩天合成交接各有六份齊備。另驗過分數清單換版且通知明細同時缺件的情況，盤點會同時指出兩項，也會發現通知引用的結果清單副本被改動。[收件盤點方式](docs/templates/daily_data_handoff/README.md#handoff-inventory)

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
@@ -170,6 +170,8 @@ def check_versions(manifest_path, *, expected_digest=None, approved_day=None):
                        approved.order_clocks, dependencies)
     checked = check_usage(packet_records(*descriptors["used_versions"], "used_versions"),
                           approved.order_clocks, joins, histories, dependencies)
+    orders_with_entities = Counter(name for per_order in joins.values() for name, entities in per_order.items()
+                                   if entities)
     return {
         "schema": SCHEMA,
         "status": "versions_verified",
@@ -178,6 +180,11 @@ def check_versions(manifest_path, *, expected_digest=None, approved_day=None):
         "eligible_orders": len(approved.order_clocks),
         "declared_versioned_dependencies": len(dependencies),
         "verified_version_uses": checked,
+        "reported_join_coverage": {
+            name: {"orders_with_entities": orders_with_entities[name],
+                   "orders_without_entities": len(joins) - orders_with_entities[name]}
+            for name in dependencies
+        },
         "source_review": "required",
         "historical_event_coverage": "not_checked",
         "frozen_score_delivery": "not_checked",

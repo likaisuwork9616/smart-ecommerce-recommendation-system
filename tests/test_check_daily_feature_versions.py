@@ -55,6 +55,9 @@ class TestFeatureVersionEvidence(unittest.TestCase):
         self.used.reverse()
         result = self.check()
         self.assertEqual((result["eligible_orders"], result["verified_version_uses"]), (2, 2))
+        self.assertEqual(result["reported_join_coverage"], {
+            "seller_home": {"orders_with_entities": 2, "orders_without_entities": 0},
+        })
         self.assertEqual(result["status"], "versions_verified")
         self.assertEqual(result["historical_event_coverage"], "not_checked")
         self.assertNotIn("private-", json.dumps(result))
@@ -138,7 +141,11 @@ class TestFeatureVersionEvidence(unittest.TestCase):
         self.used[0]["joins"]["seller_home"]["second-seller"] = ["s2", "old"]
         self.joins[1]["joins"]["seller_home"] = []
         self.used[1]["joins"]["seller_home"] = {}
-        self.assertEqual(self.check()["verified_version_uses"], 2)
+        result = self.check()
+        self.assertEqual(result["verified_version_uses"], 2)
+        self.assertEqual(result["reported_join_coverage"], {
+            "seller_home": {"orders_with_entities": 1, "orders_without_entities": 1},
+        })
 
     def test_stale_approval_manifest_cannot_be_reused(self):
         self.write()
