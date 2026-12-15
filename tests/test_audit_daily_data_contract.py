@@ -121,5 +121,26 @@ class DailyDataContractTests(unittest.TestCase):
         points = [tuple(row[key] for key in fields) for row in report['cutoffs']]
         self.assertEqual(points, [(0, 3, 2), (15, 2, 2), (30, 1, 1)])
 
+    def test_missing_carrier_clocks_use_only_remaining_daily_slots_before_delivery(self):
+        first, second, third = pd.date_range('2018-02-01 01:00', periods=3)
+        approvals = pd.DataFrame({'prediction_time': [first] * 10 + [second] * 20 + [third] * 9})
+        outcomes = pd.DataFrame({
+            'prediction_time': [first, first, second, second, third],
+            'delayed': [1] * 5,
+            'label_available_time': pd.to_datetime(['2018-02-02 00:30:00', '2018-02-02 00:45:00',
+                                                    '2018-02-03 00:15:00', '2018-02-03 00:30:00',
+                                                    '2018-02-04 00:45:00']),
+            CARRIER: ['2018-02-02 00:14:00', None, '2018-02-01 09:00:00', '2018-02-03 01:30:00', None],
+            PROMISE: ['2018-02-01'] * 2 + ['2018-02-02'] * 2 + ['2018-02-03'],
+        })
+        points = summarize_handoff_budget(approvals, outcomes, minutes=(0, 15, 30))['cutoffs']
+        sensitivity = [point['carrier_clock_sensitivity'] for point in points]
+        self.assertEqual([row['undelivered_late_orders_without_consistent_clock'] for row in sensitivity], [4, 3, 2])
+        self.assertEqual([row['maximum_if_missing_handoffs_were_later'] for row in sensitivity], [3, 2, 1])
+        self.assertEqual([row['additional_slots_with_missing_clocks'] for row in sensitivity], [2, 2, 1])
+        self.assertEqual([row['days_with_higher_ceiling'] for row in sensitivity], [1, 2, 1])
+        published = summarize_handoff_budget(approvals, outcomes)
+        self.assertNotIn('carrier_clock_sensitivity', published['cutoffs'][0])
+
 if __name__ == '__main__':
     unittest.main()

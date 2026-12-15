@@ -88,12 +88,25 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
         before_handoff = handoff_after_close.gt(pd.Timedelta(**{unit: offset}))
         reachable = late.loc[before_handoff, 'approval_day'].value_counts().reindex(capacity.index, fill_value=0)
         best = reachable.clip(upper=capacity)
-        cutoffs.append({
+        point = {
             f'{unit}_after_approval_day_end': offset,
             'late_orders_before_observed_carrier_handoff': int(reachable.sum()),
             'maximum_late_orders_with_daily_slots': int(best.sum()),
             'days_with_more_reachable_late_orders_than_slots': int(reachable.gt(capacity).sum()),
-        })
+        }
+        if minutes is not None:
+            # Even an unrecorded handoff cannot be later than a completed delivery.
+            still_open = (late['delivery'] - midnight).gt(pd.Timedelta(minutes=offset))
+            unknown = late.loc[late['carrier'].isna() & still_open, 'approval_day'].value_counts()
+            unknown = unknown.reindex(capacity.index, fill_value=0)
+            possible = (reachable + unknown).clip(upper=capacity)
+            point['carrier_clock_sensitivity'] = {
+                'undelivered_late_orders_without_consistent_clock': int(unknown.sum()),
+                'maximum_if_missing_handoffs_were_later': int(possible.sum()),
+                'additional_slots_with_missing_clocks': int((possible - best).sum()),
+                'days_with_higher_ceiling': int(possible.gt(best).sum()),
+            }
+        cutoffs.append(point)
     return {'snapshot_approvals': len(approvals), 'daily_slots': int(capacity.sum()), 'late_orders': len(late),
             'late_orders_with_consistent_carrier_clock': int(late['carrier'].notna().sum()), 'cutoffs': cutoffs}
 
@@ -143,6 +156,11 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             'maximum': 'For each day take the lesser of slots and eventual late deliveries still before carrier handoff',
             'scope': 'Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown.',
         }
+        if minutes is not None:
+            method['carrier_clock_sensitivity'] = (
+                'Treat late orders without a consistent handoff clock as reachable only while undelivered. '
+                'Cap the additional opportunities by the remaining slots on each approval day.'
+            )
     elif budget:
         by_month, totals = summarize_budgets(approvals, outcomes)
         analysis = 'olist_development_approval_daily_budget_capacity'
