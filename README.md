@@ -1634,6 +1634,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 同日在全新 Windows 複本 `1173c8e` 執行 `setup_recommendations --archive <官方 ZIP> --with-replays`。安裝環境後，建置約 37 分 30 秒，驗過 1,885,064 筆訓練事件、1,954,889 組共同瀏覽配對，並重算 166,897 筆八月開發查詢。用這份產物啟動雙服務後，52 筆 HTTP JSON 回應的指紋及整份驗證摘要均與已公布紀錄一致。[Windows 回應指紋](reports/mainline/rebuilt_http_fingerprints_20261208.json)
 
+12 月 15 日在 Windows 乾淨複本 `9208d02` 沿用專案 Python 環境，從官方 ZIP 依序重建索引、類別、訪客資料及 8 月回放，耗時 2,484.58 秒。共核對 1,885,064 筆訓練事件、1,954,889 組共同瀏覽配對，重算 166,897 筆 8 月開發查詢。在沒有原始 ZIP 的 `c28bb41` 複本用這批備份還原 2 個索引檔及 12 個回放檔，雙服務各輪的 49 筆商品與 3 筆回放回應都與公布指紋相符。三種訓練摘要、原計畫及規則指紋相符的三組合成計分均對回前次結果。舊計畫與預檢不符時，工具會在計分前攔下。9 月保留測試維持封存。
+
 12 月 10 日以乾淨 Windows 複本 `f067c6e` 與專案既有鎖定環境，從核對過的原始 ZIP 重建商品、類別、訪客及瀏覽計分輸入。K1 的 1,180,256 個訓練 session 及 K1、C1 指紋與原索引相符。加購有 18,303 件合格商品，購買有 8,957 件，37,254 張購物榜通過原公開指紋核對。[三種推薦的訓練查核](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-roster-scorer)
 
 同一份乾淨複本重算 553,237 筆八月開發事件。加購 4,266 筆可評查詢的候選與只補空榜基準分別命中 130、126 筆，購買 1,477 筆則命中 113、109 筆。名冊指紋、兩榜及配對區間完全重現公開報告。正式計分為 0 筆。[加購與購買的八月重建](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-august-rebuild)
