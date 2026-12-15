@@ -738,6 +738,13 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                                  capture_output=True, check=True)
         result = json.loads(process.stdout)
         points = result["notification_outcomes"].pop("dispatch_delay_scenarios")
+        coverage = result["notification_outcomes"].pop("dispatch_delay_coverage")
+        self.assertEqual(coverage["all_known_late_orders"], {
+            "status": "partial", "comparable_orders": 3, "orders_missing_clocks": 1,
+        })
+        self.assertEqual(coverage["selected_known_late_orders"], {
+            "status": "partial", "comparable_orders": 2, "orders_missing_clocks": 1,
+        })
         self.assertEqual(result, check_notifications(path))
         self.assertEqual(points, [
             {"minutes_after_ready": 0, "known_late_before_handoff": 3, "daily_slot_ceiling": 3,
@@ -749,6 +756,26 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         invalid = subprocess.run([*command, "--delay-minutes", "-1"], text=True, capture_output=True)
         self.assertEqual(invalid.returncode, 2)
         self.assertIn("nonnegative", invalid.stderr)
+
+    def test_delay_coverage_distinguishes_missing_clocks_from_zero_opportunities(self):
+        self.rows[3]["delayed"] = 1
+        self.write_outcomes()
+        path = self.write_notifications([], outcomes=self.path)
+        result = check_notifications(path, delay_minutes=(0,))["notification_outcomes"]
+        coverage = result["dispatch_delay_coverage"]
+        self.assertEqual(coverage["all_known_late_orders"], {
+            "status": "no_comparable_clocks", "comparable_orders": 0, "orders_missing_clocks": 1,
+        })
+        self.assertEqual(coverage["selected_known_late_orders"]["status"], "no_known_late_orders")
+        self.write_score_clock()
+        self.rows[3]["carrier_handoff_at"] = "2026-03-09T04:12:30Z"
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([], outcomes=self.path)
+        result = check_notifications(path, delay_minutes=(0,))["notification_outcomes"]
+        self.assertEqual(result["dispatch_delay_scenarios"][0]["known_late_before_handoff"], 0)
+        self.assertEqual(result["dispatch_delay_coverage"]["all_known_late_orders"], {
+            "status": "complete", "comparable_orders": 1, "orders_missing_clocks": 0,
+        })
 
     def test_before_handoff_capacity_ceiling_applies_the_budget_within_each_day(self):
         root = self.folder
@@ -768,6 +795,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         calendar.write_text(json.dumps({"days": [{"date": "2026-03-08", "directory": "first"},
                                                  {"date": "2026-03-09", "directory": "second"}]}), encoding="utf-8")
         totals = check_notification_calendar(calendar, delay_minutes=(0, 8))["totals"]["notification_outcomes"]
+        self.assertEqual(totals["dispatch_delay_coverage"]["all_known_late_orders"], {
+            "status": "complete", "comparable_orders": 2, "orders_missing_clocks": 0,
+        })
         self.assertEqual(totals["dispatch_delay_scenarios"], [
             {"minutes_after_ready": 0, "known_late_before_handoff": 2, "daily_slot_ceiling": 1,
              "selected_before_handoff": 1, "selected_lost_since_ready": 0},

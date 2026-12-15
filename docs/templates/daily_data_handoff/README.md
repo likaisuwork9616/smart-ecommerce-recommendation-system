@@ -430,6 +430,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 若想比較不同送出時間，可在 `check_daily_notifications` 的 `--manifest` 或 `--calendar` 後加 `--delay-minutes 0 5 10 15 30`。提供非負整數分鐘，重複值會合併並由小到大排列。已對回成熟結果時，`notification_outcomes.dispatch_delay_scenarios` 會用資料齊備時間加上指定分鐘，試算當時尚未交運的已知晚到件數。時點剛好相同算已經來不及。缺齊備或交運時間的件數可從 `readiness_vs_handoff` 查閱，試算僅計入時鐘齊全的訂單。
 
+`dispatch_delay_coverage` 分開列出全部已知晚到與其中已入選的訂單。`comparable_orders` 包括齊備時已交運的訂單，`orders_missing_clocks` 按訂單計數，同時缺兩個時間也只算一次。`complete` 代表該群全部可比較，`partial` 代表只有部分可比較。`no_comparable_clocks` 表示缺時間資料而無法比較，`no_known_late_orders` 則表示該群沒有已知晚到。看到機會件數為零時，先用這些狀態判斷資料是否足夠。
+
 `daily_slot_ceiling` 按每日原名額計算理想選單上限。`selected_before_handoff` 僅計原名單中仍來得及的件數，`selected_lost_since_ready` 是從齊備到假設送出時間之間失去機會的件數。跨日可彙整時逐日相加。實際送出仍以成功通知收據核對。
 
 其中 `dispatch_for_selected_ready_before_handoff` 逐筆核對已入選、已知晚到且資料在交運前齊備的訂單。成功通知分為早於交運、與交運同時或更晚。缺成功收據時，另分觀察已涵蓋交運與觀察在交運前就結束。四項件數合計為同一批資料在交運前齊備的已知晚到入選單。

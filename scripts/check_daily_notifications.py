@@ -246,6 +246,20 @@ def verify_notifications(manifest_path, *, expected_date=None):
                                  handoff_leads, readiness_leads, verified, earliest, observed_through)
 
 
+def dispatch_delay_coverage(readiness):
+    coverage = {}
+    for group in READINESS_GROUPS:
+        counts = readiness[group]
+        measured = counts["ready_before_handoff"] + counts["ready_at_or_after_handoff"]
+        missing = counts["missing_ready_clock"] + counts["missing_handoff_clock"] + counts["missing_both_clocks"]
+        if not measured:
+            status = "no_comparable_clocks" if missing else "no_known_late_orders"
+        else:
+            status = "partial" if missing else "complete"
+        coverage[group] = {"status": status, "comparable_orders": measured, "orders_missing_clocks": missing}
+    return coverage
+
+
 def notification_report(verified, delay_minutes):
     report = verified.summary
     if not delay_minutes or verified.readiness_leads is None:
@@ -264,7 +278,9 @@ def notification_report(verified, delay_minutes):
             "selected_before_handoff": retained,
             "selected_lost_since_ready": len(selected) - retained,
         })
-    outcomes = {**report["notification_outcomes"], "dispatch_delay_scenarios": scenarios}
+    matched = report["notification_outcomes"]
+    outcomes = {**matched, "dispatch_delay_scenarios": scenarios,
+                "dispatch_delay_coverage": dispatch_delay_coverage(matched["readiness_vs_handoff"])}
     return {**report, "notification_outcomes": outcomes}
 
 
@@ -407,7 +423,12 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         return {"status": "models_changed", **coverage}
     receipt_metrics = summarize_selection_days([row["successful_receipts"] for row in matched])
     readiness = [row["readiness_vs_handoff"] for row in matched]
+    readiness_counts = {
+        group: {name: sum(day[group][name] for day in readiness) for name in counts}
+        for group, counts in readiness[0].items()
+    }
     if "dispatch_delay_scenarios" in matched[0]:
+        coverage["dispatch_delay_coverage"] = dispatch_delay_coverage(readiness_counts)
         # Keep each day's capacity limit when adding up the simulated counts.
         scenarios = []
         for group in zip(*(day["dispatch_delay_scenarios"] for day in matched), strict=True):
@@ -431,10 +452,7 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         "readiness_lead_time": summarize_readiness_leads({
             group: [seconds for day in ready_lead_days for seconds in day[group]] for group in READINESS_GROUPS
         }),
-        "readiness_vs_handoff": {
-            group: {name: sum(day[group][name] for day in readiness) for name in counts}
-            for group, counts in readiness[0].items()
-        },
+        "readiness_vs_handoff": readiness_counts,
     }
 
 
