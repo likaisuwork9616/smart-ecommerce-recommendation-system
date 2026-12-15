@@ -1214,6 +1214,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 同日另從 Retailrocket 原始 ZIP 重算 553,237 筆八月去重事件。加購 14,725 筆查詢中有 4,266 筆可評分，購買 4,613 筆中有 1,477 筆可評分。兩場景的查詢與榜單指紋、成對結果均與原開發報告一致，九月評分筆數仍為 0。[從原始資料重跑八月加購與購買](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#basket-august-rebuild)
 
+12 月 15 日在保留官方 ZIP 的 Windows 重建複本用 `verify_rebuilt_basket_august` 再核對 553,237 筆八月事件。4,266 筆可評分加購查詢，候選榜與基準榜前十名分別命中 130 與 126 筆。1,477 筆可評分購買查詢，分別命中 113 與 109 筆。查詢指紋與成對結果都符合原開發報告，兩組各多命中 4 次。這次沿用同一批歷史資料，不能據此推論實際轉單成效。
+
 以 12 月 9 日 Windows 新建索引，再逐筆重跑 166,897 筆八月瀏覽查詢。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。62,235 位訪客的成對抽樣結果與原八月開發報告一致。正式名冊與九月保留期評分仍為 0 筆。[八月瀏覽重算方式](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild)
 
 每日交接可用 `--date YYYY-MM-DD` 指定預期的業務日。日期不同便停止名冊檢查，成功對帳的摘要會附上業務日、時區、UTC 日界與名冊清單的 SHA-256。本輪 92 項每日提醒相關測試全數通過，含交接完整但日期錯誤的案例。[日期核對與回傳碼](docs/templates/daily_data_handoff/README.md#handoff-check)
