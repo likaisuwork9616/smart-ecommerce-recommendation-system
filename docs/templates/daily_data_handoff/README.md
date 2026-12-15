@@ -369,6 +369,10 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 各設定與種子分開列 `known_late_hits`、`recall_on_known`、距離研究目標尚差的件數 `shortfall_for_30_percent_on_known`，以及含未知結果的 `recall_bounds`。無已知晚到時所需件數及差額為 `null`。月內更換模型則該組僅標示 `models_changed` 與模型數。各月不得互借名額或相抵差額，這項比較不代表通過[模型適用性審查](../../STAGE4_MODEL_APPLICABILITY.md)。
 
+兩個完整月的合成演練以 4 月 30 天、5 月 31 天分組。4 月已知晚到 1,351 筆，三成至少需 406 筆，20 組各命中 138 筆。5 月已知晚到 1,401 筆，至少需 421 筆，月內沿用同一模型的 19 組各命中 144 筆。另 1 組在 5 月 15 日換模型，該月停止加總。逐筆重算原始名次與結果，得到相同件數。
+
+用 `evaluate_daily_handoff_outcomes --calendar` 另測兩個情況。漏交 4 月 12 日得到 `pending_data` 與回傳碼 2。4 月 25 日單獨換用另一套晚到定義時，逐日核對成功，回傳碼為 0，`totals_status` 為 `different_label_rules`，日期分為 1 天和 60 天兩組。兩種情況的 `totals` 都為 `null`，取用跨日結果前要先檢查 `totals_status`。
+
 已核對的日期若使用多個晚到定義，`scope_conflicts.label_rule_date_groups` 會把使用相同結果定義的業務日列在同組，供來源方確認版本。
 
 `totals.paired_comparisons` 加總十組同種子比較的保留、換入、換出及各結果的淨變動，再從跨日件數重算成對範圍。換入和換出以逐日名額計，同一訂單可在多個業務日計入。若比較任一方跨日換了模型，該組會列 `models_changed` 與 `changed_versions`，仍可查看各日的換入及換出。
