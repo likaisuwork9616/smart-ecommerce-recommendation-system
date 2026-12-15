@@ -1662,6 +1662,8 @@ GitHub Linux 也完成從 Retailrocket 原始 ZIP 重建及在沒有原始 ZIP �
 
 12 月 14 日的 `bdfa4dc` 通過 GitHub Windows 與 Linux 應用回歸。線上作品集另逐檔驗過 71 份檔案，並核對 1,890 席商品推薦及 12 個 HTTP 範例。[12 月 14 日雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49189947126) · [線上作品集](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
 
+12 月 15 日的 `9208d02` 通過 [GitHub Windows 與 Ubuntu 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49447217214)。在另一份乾淨 Windows 短路徑複本執行工作流程中的 28 組測試，另加本機 API 量測測試，共 331 項通過。線上 GitHub Pages 的 11 份 HTML、11 份 JavaScript、7 份樣式表、15 張圖片及 27 份 JSON 共 71 份檔案與專案相符，另核對 1,890 席商品推薦與 12 個 HTTP 範例。
+
 加入分數入庫日期分組、結果可知時間比較及量測回應查核後，以 `6456f99` 重跑應用與交付測試。GitHub Windows 和 Linux 均通過。乾淨 Windows 複本另通過 321 項測試，含 4 項量測測試。14 天合成簽收的 252 個檔案參照及整份摘要均符合前一版，公開作品集核對 1,890 席推薦和 12 個 HTTP 範例。[整合版雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49193774826)
 
 同一版在乾淨 Windows 複本重驗 14 天合成簽收、252 個檔案參照及原簽收指紋。缺分數的案例仍保留 14 天已對帳名冊。在沒有原始 Retailrocket ZIP 的複本，用備份還原 12 個回放檔後，三種訓練摘要、合成計分及 52 筆 HTTP JSON 回應均與基準相符。[整批簽收](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [推薦備份還原](scripts/backup_recommendation_replays.py)
