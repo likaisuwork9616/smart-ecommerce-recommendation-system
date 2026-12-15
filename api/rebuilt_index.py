@@ -217,6 +217,12 @@ def archive_manifest(package, root):
     return receipt
 
 
+def write_backup_file(package, name, source):
+    # Opening by member name streams the bytes with the ZIP epoch instead of the file's mtime.
+    with source.open('rb') as data, package.open(name, 'w', force_zip64=source.stat().st_size >= 2**31) as entry:
+        shutil.copyfileobj(data, entry, length=1024 * 1024)
+
+
 def backup(archive, root=ROOT):
     folder = root / DIRECTORY
     receipt = manifest(root, folder)
@@ -228,7 +234,7 @@ def backup(archive, root=ROOT):
         staged = Path(temporary) / archive.name
         with ZipFile(staged, 'x', compression=ZIP_DEFLATED, compresslevel=1) as package:
             for name in (RECEIPT, *FILES):
-                package.write(folder / name, name)
+                write_backup_file(package, name, folder / name)
         with ZipFile(staged) as package:
             if archive_manifest(package, root) != receipt:
                 raise ValueError('Backup manifest changed while packaging')

@@ -1591,6 +1591,10 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 同一份 Windows 空白目錄也實測並行還原同一組備份。兩次都在 7.7 秒的測試窗口內完成，還原後 2 個索引檔和 12 個回放檔的 SHA-256 均與原備份相符。
 
+**從相同檔案重新打包，怎麼確認備份一致？** `api.rebuilt_index --backup` 和 `scripts.backup_recommendation_replays --backup` 仍會驗證來源和檔案內容。新 ZIP 統一使用固定的項目時間，檔案修改日期不再影響整包指紋。打包日期請另外記錄。舊備份仍可用 `--check-pair` 檢查。
+
+12 月 15 日以相同 Windows Python 3.12 環境，分別從原始重建、備份還原兩份目錄產生新備份。索引 ZIP 各 62,613,748 位元組，回放 ZIP 各 71,228,949 位元組，各自的 SHA-256 完全相同。兩包內 16 個項目含清單的內容與舊版逐檔相符，舊版程式 `465f399` 也能還原新版備份，52 筆 HTTP 回應指紋一致。19 項相關測試通過。
+
 ```powershell
 .\.venv\Scripts\python.exe -B -m scripts.backup_recommendation_replays --check-pair 'C:\backups\retailrocket-serving-v1.zip' 'C:\backups\recommendation-replays-v1.zip'
 ```

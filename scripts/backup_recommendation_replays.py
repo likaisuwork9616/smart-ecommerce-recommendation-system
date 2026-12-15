@@ -94,8 +94,9 @@ def backup(destination, root=ROOT):
         staged = Path(temporary) / destination.name
         with ZipFile(staged, "x", compression=ZIP_DEFLATED, compresslevel=1) as archive:
             for path in files:
-                archive.write(root / path, path.as_posix())
-            archive.writestr(MANIFEST, rebuilt_index.canonical(receipt))
+                rebuilt_index.write_backup_file(archive, path.as_posix(), root / path)
+            with archive.open(MANIFEST, "w") as entry:
+                entry.write(rebuilt_index.canonical(receipt))
         with ZipFile(staged) as archive:
             require(archive_manifest(archive, root) == receipt, "Replay backup changed during writing")
         destination.hardlink_to(staged)

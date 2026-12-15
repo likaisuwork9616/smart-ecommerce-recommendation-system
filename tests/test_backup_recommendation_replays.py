@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -58,6 +59,22 @@ class TestReplayBackup(unittest.TestCase):
         training.backup(index_package, self.source)
         archive.backup(self.package, self.source)
         return index_package
+
+    def test_backup_bytes_do_not_depend_on_source_file_times(self):
+        index_package = self.backup_pair()
+        training = archive.rebuilt_index
+        other_index = index_package.with_name("second-index.zip")
+        other_replay = self.package.with_name("second-replay.zip")
+        for path in self.source.rglob("*"):
+            if path.is_file():
+                os.utime(path, (1_000_000_000, 1_000_000_000))
+        training.backup(other_index, self.source)
+        archive.backup(other_replay, self.source)
+        for first, second in ((index_package, other_index), (self.package, other_replay)):
+            with self.subTest(archive=first.name):
+                self.assertEqual(first.read_bytes(), second.read_bytes())
+                with ZipFile(second) as package:
+                    self.assertEqual({entry.date_time for entry in package.infolist()}, {(1980, 1, 1, 0, 0, 0)})
 
     def test_check_pair_verifies_both_packages_without_creating_runtime_files(self):
         index_package = self.backup_pair()
