@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 import json
+from math import isfinite
 from pathlib import Path
 import re
 from statistics import median
@@ -74,10 +75,21 @@ def reject_json_constant(_):
     raise ValueError("Nonfinite JSON number")
 
 
+def finite_float(token):
+    number = float(token)
+    if not isfinite(number):
+        reject_json_constant(token)
+    return number
+
+
+def load_handoff_json(raw):
+    return json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_json_constant,
+                      parse_float=finite_float)
+
+
 def parse_object(raw, label):
     try:
-        parsed = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object,
-                            parse_constant=reject_json_constant)
+        parsed = load_handoff_json(raw.decode("utf-8-sig"))
     except (ValueError, RecursionError):
         raise HandoffError(f"Malformed JSON in {label}") from None
     if not isinstance(parsed, dict):

@@ -1318,6 +1318,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 每日交接驗收會拒收含 `NaN` 或正負無限大的 JSON。合成驗證涵蓋清單和指紋已相符的明細，摘要能指出出錯的明細列。原有 14 天合成交接的 252 個檔案參照及整批簽收指紋重驗相符。[交接資料格式](docs/templates/daily_data_handoff/README.md#handoff-check)
 
+每日提醒和推薦名冊共用讀取規則，會攔下 `1e400`、`-1e400` 這類讀取後變成無限大的數字，即使出現在巢狀備註欄位、檔案指紋也與清單相符。有限值 `1e308` 仍能正常讀取。115 項相關測試通過，14 天合成交接的 252 個檔案參照和簽收指紋也通過複驗。
+
 交接日曆的目錄或推薦計畫的清單路徑含有 NUL 字元時，回傳 JSON 的 `mismatch` 摘要及出錯欄位。合成案例已驗過日曆盤點、整批驗收和推薦預檢比較三個入口。[交接日曆](docs/templates/daily_data_handoff/README.md#handoff-calendar) · [推薦預檢](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
 多日成熟結果可加總十組同種子比較的名額變動。兩天各 19 張的合成案例中，有一組換入 1 張晚到和 1 張準時，也換出 1 張晚到和 1 張準時，報表保留四筆變動及零淨變動。換版演練中僅受影響的一組不加總，其餘九組及逐日比較均保留。[跨日成效欄位](docs/templates/daily_data_handoff/README.md#evaluate-frozen-outcomes)

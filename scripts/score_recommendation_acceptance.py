@@ -12,7 +12,7 @@ import re
 
 import numpy as np
 
-from scripts.check_daily_approval_handoff import reject_json_constant, unique_object
+from scripts.check_daily_approval_handoff import load_handoff_json
 from scripts.evaluate_cart_popular_fill import compare, first_hit
 from scripts.evaluate_cart_recommendations import TOP_K
 
@@ -179,7 +179,7 @@ def packet_scope(manifest, policy, approval_ref):
 
 def parse_packet_json(raw, label):
     try:
-        return json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_json_constant)
+        return load_handoff_json(raw)
     except (ValueError, RecursionError) as error:
         raise ValueError(f"Invalid JSON in {label}: {error}") from None
 

@@ -202,6 +202,8 @@ $calendar = '.runtime/data_handoffs/calendar.json'
 
 清單與逐列明細使用標準 JSON。重複欄位及 `NaN`、`Infinity`、`-Infinity` 會回報不符。逐列明細的原因會附列號。
 
+指數形式的數字也必須能讀為有限值。工具會拒收含 `1e400` 或 `-1e400` 的欄位，包括陣列與巢狀物件。請來源方更正數值並重建清單及指紋。
+
 | 檔案 | 正規化欄位 |
 | --- | --- |
 | `manifest.json` | 填來源系統、範圍、schema、snapshot 或游標版本、資格規則與匿名映射版本。`day.date` 用起始當地日期，`day.timezone` 用 IANA 名稱，`day.start`／`day.end` 填來源確認的兩個實際日界，`batch`／`revision` 都用字串。四份檔案各附同目錄檔名與原始位元組的 SHA-256 小寫十六進位。 |

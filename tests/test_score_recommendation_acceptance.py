@@ -208,8 +208,10 @@ class ScoreAcceptanceTest(unittest.TestCase):
 
     def test_ambiguous_or_nonstandard_jsonl_is_refused_even_with_matching_bytes(self):
         for prefix, reason in ((b'"targets":null,', "Duplicate JSON field"),
-                               (b'"unused":NaN,', "Nonfinite JSON number")):
-            with self.subTest(reason=reason):
+                               (b'"unused":NaN,', "Nonfinite JSON number"),
+                               (b'"unused":[-1e400],', "Nonfinite JSON number"),
+                               (b'"unused":1e400,', "Nonfinite JSON number")):
+            with self.subTest(prefix=prefix):
                 self.packet()
                 roster = self.path.parent / "roster.jsonl"
                 raw = b"{" + prefix + roster.read_bytes()[1:]

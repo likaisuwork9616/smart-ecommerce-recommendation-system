@@ -241,6 +241,24 @@ class TestApprovalReconciliation(unittest.TestCase):
                     self.check()
                 del self.packet.rows[1]["extra"]
 
+    def test_overflowing_exponents_are_refused_even_in_nested_metadata(self):
+        self.packet.write()
+        manifest = self.packet.path.read_bytes()
+        self.packet.path.write_bytes(b'{"extra":[-1e308,1e308],' + manifest[1:])
+        self.assertEqual(reconcile(self.packet.path).summary["status"], "reconciled")
+        self.packet.path.write_bytes(b'{"extra":[-1e400],' + manifest[1:])
+        with self.assertRaisesRegex(HandoffError, "Malformed JSON in manifest"):
+            reconcile(self.packet.path)
+
+        entry = self.packet.manifest["files"]["upstream_approvals"]
+        path = self.root / entry["file"]
+        raw = b'{"extra":{"number":1e400},' + path.read_bytes()[1:]
+        path.write_bytes(raw)
+        entry["sha256"] = sha256(raw).hexdigest()
+        self.packet.write_manifest()
+        with self.assertRaisesRegex(HandoffError, "Malformed JSON in upstream_approvals row 1"):
+            reconcile(self.packet.path)
+
     def test_cli_produces_aggregate_success_pending_failure(self):
         self.packet.write()
         args = [sys.executable, "-B", "-m", "scripts.check_daily_approval_handoff", "--manifest"]
