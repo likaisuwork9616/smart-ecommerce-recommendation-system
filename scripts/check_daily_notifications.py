@@ -185,6 +185,8 @@ class VerifiedNotifications:
     handoff_leads: dict[str, list[float]] | None
     readiness_leads: dict[str, list[float]] | None
     delivery: VerifiedDelivery
+    window_start: datetime
+    window_end: datetime
 
 
 def verify_notifications(manifest_path, *, expected_date=None):
@@ -241,7 +243,7 @@ def verify_notifications(manifest_path, *, expected_date=None):
         "notification_outcomes": outcomes, "source_review": "required", "model_applicability": "not_checked",
     }
     return VerifiedNotifications(summary, dispatch_policy_ref, label_rule_ref, sent, waits, after_ready,
-                                 handoff_leads, readiness_leads, verified)
+                                 handoff_leads, readiness_leads, verified, earliest, observed_through)
 
 
 def notification_report(verified, delay_minutes):
@@ -309,6 +311,17 @@ def receipt_details_by_id(verified):
             for order, receipt in verified.receipts.items()}
 
 
+def compare_receipt_window(details, other_details, other_revision):
+    sent_times = [details[key][2] for key in details.keys() - other_details.keys()]
+    before = sum(sent < other_revision.window_start for sent in sent_times)
+    after = sum(sent > other_revision.window_end for sent in sent_times)
+    return {
+        "before_other_window": before,
+        "within_both_windows": len(sent_times) - before - after,
+        "after_other_window": after,
+    }
+
+
 def compare_notification_revisions(paths):
     previous_path, updated_path = paths
     previous, updated = verify_notifications(previous_path), verify_notifications(updated_path)
@@ -319,9 +332,8 @@ def compare_notification_revisions(paths):
     shared_orders = earlier.keys() & later.keys()
     shared_ids = prior_details.keys() & later_details.keys()
     identical = sum(prior_details[key] == later_details[key] for key in shared_ids)
-    previous_cutoff = datetime.fromisoformat(previous.summary["observed_through_utc"])
-    added_sent_times = [sent_at for receipt_id, (_, _, sent_at) in later_details.items()
-                        if receipt_id not in prior_details]
+    previous_only = compare_receipt_window(prior_details, later_details, updated)
+    updated_only = compare_receipt_window(later_details, prior_details, previous)
     summary_fields = ("notification_manifest_sha256", "score_manifest_sha256", "run",
                       "model_identity_sha256", "observed_through_utc", "successful_receipts")
     return {
@@ -336,9 +348,15 @@ def compare_notification_revisions(paths):
         "identical_receipt_records": identical,
         "shared_receipt_ids_with_conflicting_details": len(shared_ids) - identical,
         "receipt_ids_by_revision": {
-            "previous_only": len(prior_details.keys() - later_details.keys()),
-            "updated_only": len(added_sent_times),
-            "updated_only_sent_by_previous_cutoff": sum(sent_at <= previous_cutoff for sent_at in added_sent_times),
+            "previous_only": sum(previous_only.values()),
+            "updated_only": sum(updated_only.values()),
+            "updated_only_sent_by_previous_cutoff": updated_only["before_other_window"] + updated_only["within_both_windows"],
+        },
+        "receipt_window_comparison": {
+            "previous_start_utc": previous.window_start.isoformat(),
+            "updated_start_utc": updated.window_start.isoformat(),
+            "previous_only": previous_only,
+            "updated_only": updated_only,
         },
         "source_review": "required", "dispatch_policy_review": "required",
     }

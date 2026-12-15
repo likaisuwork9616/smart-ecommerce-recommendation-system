@@ -564,6 +564,30 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         })
         self.assertTrue(report["dispatch_policy_ref_matches"])
 
+    def test_receipt_comparison_includes_both_window_boundaries_and_keeps_outside_records(self):
+        self.write_day(50)
+        times = ("04:12:29.999999Z", "04:12:30Z", "04:14:00Z", "04:15:00Z", "04:15:00.000001Z")
+        earlier = self.write_notifications([self.notification(index, sent_at="2026-03-09T" + clock)
+                                            for index, clock in enumerate(times)])
+        self.folder = self.folder / "revised"
+        self.folder.mkdir()
+        self.write_day(50, revision="3")
+        self.write_score_clock()
+        later = self.write_notifications([dict(self.notification(0), notification_id="new-receipt")],
+                                         observed_through="2026-03-09T00:15:00-04:00")
+        result = compare_notification_revisions((earlier, later))["receipt_window_comparison"]
+        self.assertEqual(result["previous_start_utc"], "2026-03-09T04:10:00+00:00")
+        self.assertEqual(result["updated_start_utc"], "2026-03-09T04:12:30+00:00")
+        self.assertEqual(result["previous_only"], {
+            "before_other_window": 1, "within_both_windows": 3, "after_other_window": 1,
+        })
+        self.assertEqual(result["updated_only"], {
+            "before_other_window": 0, "within_both_windows": 1, "after_other_window": 0,
+        })
+        inverse = compare_notification_revisions((later, earlier))
+        self.assertEqual(inverse["receipt_window_comparison"]["updated_only"], result["previous_only"])
+        self.assertEqual(inverse["receipt_ids_by_revision"]["updated_only_sent_by_previous_cutoff"], 4)
+
     def test_notification_outcomes_compare_planned_recall_with_successful_sends(self):
         self.rows[0]["delayed"] = 1
         self.rows[2]["delayed"] = 1

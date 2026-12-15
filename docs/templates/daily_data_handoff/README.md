@@ -447,6 +447,8 @@ $updatedNotifications = '.runtime/data_handoffs/<updated>/notification-manifest.
 
 `receipt_ids_by_revision` 按通知編號計算僅舊版與僅新版的件數。僅新版的件數中，另列送出時刻在舊版觀察截止當下或之前的收據，供來源方查對匯出補登與實送時點。
 
+`receipt_window_comparison` 將只出現在一版的通知編號依送出時刻分為早於另一版起點、落在兩版共同觀察時間內、晚於另一版截止。兩端相等都算在區間內。各版從名冊與分數齊備時開始核對，缺分數入庫時鐘時沿用名冊凍結時間。兩版共用編號且明細不一致的件數另見 `shared_receipt_ids_with_conflicting_details`。
+
 ## 必須保留的界線
 
 **t為每單原核准查詢時點，T為日結後凍結名冊及交付時點。** 歷史事件沿原契約要求`occurred_at<t`且原`available_at<t`；承諾版本需原`available_at<t`、`effective_at≤t`且依t時已知修訂仍有效。提前公告、日後生效的版本不能一概當成逆序；尚未生效時也不能提前套用。當筆核准及基礎欄位的可得邊界另需證據，不能要求核准事件發生在自身t之前。在T才補到資料不會使t時變成已知，不能改prediction_time來填平缺口。
