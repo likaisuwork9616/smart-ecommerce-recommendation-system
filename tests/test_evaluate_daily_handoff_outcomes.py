@@ -659,6 +659,30 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, "Carrier handoff falls outside"):
                     evaluate_outcomes(self.path)
 
+    def test_dispatch_delay_cli_uses_confirmed_clocks_and_strict_handoff_boundary(self):
+        self.write_day(30)
+        self.write_score_clock()
+        for row, clock in zip(self.rows, ("04:17:30Z", "04:17:30.000001Z", None, "04:40:00Z")):
+            row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{clock}" if clock else None)
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([], outcomes=self.path)
+        command = [sys.executable, "-B", "-m", "scripts.check_daily_notifications", "--manifest", str(path)]
+        process = subprocess.run([*command, "--delay-minutes", "5", "0", "5"], text=True,
+                                 capture_output=True, check=True)
+        result = json.loads(process.stdout)
+        points = result["notification_outcomes"].pop("dispatch_delay_scenarios")
+        self.assertEqual(result, check_notifications(path))
+        self.assertEqual(points, [
+            {"minutes_after_ready": 0, "known_late_before_handoff": 3, "daily_slot_ceiling": 3,
+             "selected_before_handoff": 2, "selected_lost_since_ready": 0},
+            {"minutes_after_ready": 5, "known_late_before_handoff": 2, "daily_slot_ceiling": 2,
+             "selected_before_handoff": 1, "selected_lost_since_ready": 1},
+        ])
+        self.assertNotIn("private-", process.stdout)
+        invalid = subprocess.run([*command, "--delay-minutes", "-1"], text=True, capture_output=True)
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("nonnegative", invalid.stderr)
+
     def test_before_handoff_capacity_ceiling_applies_the_budget_within_each_day(self):
         root = self.folder
         for directory, following in (("first", False), ("second", True)):
@@ -676,7 +700,13 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         calendar = root / "calendar.json"
         calendar.write_text(json.dumps({"days": [{"date": "2026-03-08", "directory": "first"},
                                                  {"date": "2026-03-09", "directory": "second"}]}), encoding="utf-8")
-        totals = check_notification_calendar(calendar)["totals"]["notification_outcomes"]
+        totals = check_notification_calendar(calendar, delay_minutes=(0, 8))["totals"]["notification_outcomes"]
+        self.assertEqual(totals["dispatch_delay_scenarios"], [
+            {"minutes_after_ready": 0, "known_late_before_handoff": 2, "daily_slot_ceiling": 1,
+             "selected_before_handoff": 1, "selected_lost_since_ready": 0},
+            {"minutes_after_ready": 8, "known_late_before_handoff": 1, "daily_slot_ceiling": 1,
+             "selected_before_handoff": 0, "selected_lost_since_ready": 1},
+        ])
         self.assertEqual(totals["readiness_vs_handoff"]["all_known_late_orders"]["ready_before_handoff"], 2)
         self.assertEqual(totals["before_handoff_capacity_ceiling"], {
             "daily_slots": 2, "known_late_orders": 2, "possible_hits_with_confirmed_clocks": 1,

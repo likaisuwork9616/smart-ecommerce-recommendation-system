@@ -5,6 +5,7 @@ import argparse
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 
@@ -243,8 +244,30 @@ def verify_notifications(manifest_path, *, expected_date=None):
                                  handoff_leads, readiness_leads, verified)
 
 
-def check_notifications(manifest_path):
-    return verify_notifications(manifest_path).summary
+def notification_report(verified, delay_minutes):
+    report = verified.summary
+    if not delay_minutes or verified.readiness_leads is None:
+        return report
+    leads = verified.readiness_leads
+    selected = leads["selected_known_late_orders"]
+    scenarios = []
+    for minutes in sorted(set(delay_minutes)):
+        seconds = minutes * 60
+        reachable = sum(lead > seconds for lead in leads["all_known_late_orders"])
+        retained = sum(lead > seconds for lead in selected)
+        scenarios.append({
+            "minutes_after_ready": minutes,
+            "known_late_before_handoff": reachable,
+            "daily_slot_ceiling": min(reachable, report["daily_capacity"]),
+            "selected_before_handoff": retained,
+            "selected_lost_since_ready": len(selected) - retained,
+        })
+    outcomes = {**report["notification_outcomes"], "dispatch_delay_scenarios": scenarios}
+    return {**report, "notification_outcomes": outcomes}
+
+
+def check_notifications(manifest_path, *, delay_minutes=()):
+    return notification_report(verify_notifications(manifest_path), delay_minutes)
 
 
 def compare_notified_to_updated_scores(paths):
@@ -350,6 +373,16 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         return {"status": "models_changed", **coverage}
     receipt_metrics = summarize_selection_days([row["successful_receipts"] for row in matched])
     readiness = [row["readiness_vs_handoff"] for row in matched]
+    if "dispatch_delay_scenarios" in matched[0]:
+        # Keep each day's capacity limit when adding up the simulated counts.
+        scenarios = []
+        for group in zip(*(day["dispatch_delay_scenarios"] for day in matched), strict=True):
+            point = {"minutes_after_ready": group[0]["minutes_after_ready"]}
+            for key in ("known_late_before_handoff", "daily_slot_ceiling",
+                        "selected_before_handoff", "selected_lost_since_ready"):
+                point[key] = sum(row[key] for row in group)
+            scenarios.append(point)
+        coverage["dispatch_delay_scenarios"] = scenarios
     return {
         "status": "summarized", **coverage,
         "outcome_order_days": {name: sum(row["outcomes"][name] for row in matched) for name in OUTCOME_LABELS},
@@ -371,8 +404,8 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
     }
 
 
-def check_notification_calendar(path):
-    return check_notification_days(calendar_folders(path))
+def check_notification_calendar(path, *, delay_minutes=()):
+    return check_notification_days(calendar_folders(path), delay_minutes=delay_minutes)
 
 
 def summarize_observations(days):
@@ -392,7 +425,7 @@ def count_repeated_dates(dates_by_id):
     return len(repeated), Counter(day for dates in repeated for day in dates)
 
 
-def check_notification_days(folders):
+def check_notification_days(folders, *, delay_minutes=()):
     policies, label_rules = {}, {}
     order_days, receipt_days = defaultdict(list), defaultdict(list)
     approval_waits, ready_waits = [], []
@@ -417,7 +450,7 @@ def check_notification_days(folders):
         if verified.ready_waits is not None:
             ready_days += 1
             ready_waits.extend(verified.ready_waits)
-        return verified.summary
+        return notification_report(verified, delay_minutes)
 
     days = {day.isoformat(): outcome(lambda: check_day(folder, day))
             for day, folder in sorted(folders.items())}
@@ -469,14 +502,21 @@ def main():
     source.add_argument("--compare-revisions", type=Path, nargs=2,
                         metavar=("PREVIOUS_NOTIFICATIONS", "UPDATED_NOTIFICATIONS"),
                         help="Compare verified notification receipts from two revisions of the same business day")
+    parser.add_argument("--delay-minutes", type=int, nargs="+", metavar="MIN",
+                        help="Simulate sending after readiness, using confirmed clocks and the original daily slots")
     args = parser.parse_args()
+    delays = args.delay_minutes or []
+    if delays and (args.compare_updated_scores or args.compare_revisions):
+        parser.error("--delay-minutes requires --manifest or --calendar")
+    if any(value < 0 for value in delays):
+        parser.error("--delay-minutes requires nonnegative minutes")
     if args.calendar is not None:
-        return report_cli(check_notification_calendar, args.calendar)
+        return report_cli(partial(check_notification_calendar, delay_minutes=delays), args.calendar)
     if args.compare_updated_scores is not None:
         return report_cli(compare_notified_to_updated_scores, args.compare_updated_scores)
     if args.compare_revisions is not None:
         return report_cli(compare_notification_revisions, args.compare_revisions)
-    return report_cli(check_notifications, args.manifest)
+    return report_cli(partial(check_notifications, delay_minutes=delays), args.manifest)
 
 
 if __name__ == "__main__":

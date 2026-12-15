@@ -1282,6 +1282,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 有交運時鐘時，摘要會直接算通知是否早於交運。40 張合成訂單有 4 筆成功通知，其中 1 筆早 5 分鐘、2 筆與交運同時或更晚、1 筆缺交運時鐘。也可單獨查看已知晚到訂單的分布。161 項提醒與交付測試通過。[交運時點對帳](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
+想知道資料齊備後還能等多久，可在通知對帳指令加 `--delay-minutes 0 5 10 15 30`。14 天合成演練中，原入選且確認晚到的訂單有 66 筆在資料齊備時仍可趕上交運前通知。等 5 分鐘有 66 筆，等 10 分鐘剩 22 筆，等 15 或 30 分鐘為 0 筆。這些數字反映合成案例的時間設定。逐日與合計共 150 組試算都已從收據獨立核對。[交運前通知試算](docs/templates/daily_data_handoff/README.md#notification-receipts)
+
 多日通知可用交接日曆一起核對。兩天各 19 張的合成案例共有 2 個名額、2 筆成功通知，兩筆都指向同一張訂單。只有一天有資料齊備時鐘，該天從齊備到送出為 150 秒，摘要同步列出涵蓋 1 日、1 筆。167 項提醒與交付測試通過。[跨日通知核對](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 跨日通知摘要也會獨立計算重複出現的通知編號。兩天合成案例有 2 張不同訂單共用 1 個通知編號。14 天演練中則有 23 張訂單跨日收到成功通知，所有通知編號各自唯一。[跨日通知編號核對](docs/templates/daily_data_handoff/README.md#notification-receipts)
