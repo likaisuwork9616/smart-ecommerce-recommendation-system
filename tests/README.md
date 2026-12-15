@@ -162,6 +162,8 @@ V24 和 V25 另共用 580 筆繼承來源描述，其中 209 筆有 Git 版控�
 
 整合版 `c28bb41` 在另一份 `core.autocrlf=true` 的 Windows 乾淨短路徑複本執行相同指令。4,562 項耗時 1,280.710 秒，45 個錯誤、0 個斷言失敗、1 項略過。對照 `465f399` 與 `6456f99`，三輪錯誤清單逐項一致。另跑工作流程中的 28 組測試及本機 API 量測測試，332 項全數通過。
 
+加入備份時間戳重現測試後，`c7f0513` 在乾淨 Windows 短路徑複本以相同方式執行 4,563 項測試，耗時 1,254.260 秒。45 個錯誤、1 項略過、0 個斷言失敗。錯誤逐項比對與 `c28bb41` 及前一天 `6456f99` 相同。另以該版執行應用、交付及量測測試，共 333 項通過。
+
 V77保留全部34方法／196子案例，先封存後唯一窗口94.047秒failed；147通過／1失敗／48未執行。A09精確拒收通過，A12真程序prefix未過；窗口已用完，不做單例或完整補跑。見[本輪工具與進度](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md)。
 
 Stage 12 V39：核心40項（850向量含322內容差分）與完整整合165項全通。整合含core21／worker56／publisher18／未改snapshot18／V34 15／原oracle19＋ownership12＋時點6；98.602秒，129要求映射到成功ID。人工14帳本672次科學bytes核對、新程序pub、原late時點、失敗poison、兩root發佈、weaklease即時釋放及停態log全驗。Eligibility邊界不冒稱oracle拒絕；無真實查詢或加速比例。[核心收據](../reports/stage12/retailrocket_session_knn_v39_typed_core_acceptance_20261110.json) · [完整驗收](../reports/stage12/retailrocket_session_knn_v39_typed_acceptance_20261110.json) · [方法](../docs/STAGE12_KNN_LATE_TYPED_V39_20261110.md)

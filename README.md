@@ -1597,6 +1597,8 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 12 月 15 日以相同 Windows Python 3.12 環境，分別從原始重建、備份還原兩份目錄產生新備份。索引 ZIP 各 62,613,748 位元組，回放 ZIP 各 71,228,949 位元組，各自的 SHA-256 完全相同。兩包內 16 個項目含清單的內容與舊版逐檔相符，舊版程式 `465f399` 也能還原新版備份，52 筆 HTTP 回應指紋一致。19 項相關測試通過。
 
+新版 `c7f0513` 在沒有原始 ZIP 的乾淨複本還原新版備份，再以兩個 `--backup` 指令各自打包一次。這第三組 ZIP 與前兩組的 SHA-256 相同。再用舊備份執行 `--restore-pair` 也成功。商品及回放服務的 52 筆回應、三種訓練摘要及三組合成名冊計分都與原基準相符。[雙平台應用測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49454353840)均通過，本機另跑 333 項應用、交付與量測測試全部通過。[完整研究測試與舊錯誤](tests/README.md#research-suite-dec15)
+
 ```powershell
 .\.venv\Scripts\python.exe -B -m scripts.backup_recommendation_replays --check-pair 'C:\backups\retailrocket-serving-v1.zip' 'C:\backups\recommendation-replays-v1.zip'
 ```
