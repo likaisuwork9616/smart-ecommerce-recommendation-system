@@ -145,6 +145,21 @@ V24 和 V25 另共用 580 筆繼承來源描述，其中 209 筆有 Git 版控�
 
 整合版 `6456f99` 在另一個乾淨 Windows 短路徑複本使用相同換行設定及指令。4,551 項共用時 1,159.650 秒，45 個錯誤的用例、子案例、例外類型及出現次數皆與 `bdfa4dc` 和 12 月 11 日基準相符，另有 0 個斷言失敗及 1 項略過。[整合版雙平台應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49193774826)
 
+<a id="research-suite-dec15"></a>
+
+### 12 月 15 日完整研究回歸
+
+在 `core.autocrlf=true` 的 Windows 短路徑乾淨複本 `465f399` 執行 `python -B -m scripts.run_research_regression discover -s tests -q`。4,559 項耗時 1,262.021 秒，有 45 個錯誤、0 個斷言失敗、1 項略過。與 12 月 14 日整合版 `6456f99` 比對，錯誤用例、子案例、例外類型與出現次數均相同。整套測試仍回傳 1。
+
+| 舊 K1 封存錯誤 | 件數 | 從記錄可核對的狀況 |
+| --- | ---: | --- |
+| `FileNotFoundError` | 22 | 缺 `locked_scope.json` 13 次、`request.json` 5 次、`tests.log` 3 次、`audited_result.json` 1 次。 |
+| `SourceAuthorityError` | 15 | V75、V77、V80 來源驗證各 5 次。 |
+| `KeyError` | 6 | 三個版本分別缺方法、案例封存的 SHA-256 環境值。 |
+| `FileExistsError` | 2 | V40 和 V41 的既有請求或結果保護阻止再次量測。 |
+
+詳細條件見[舊 K1 封存來源唯讀核對](#archived-k1-source-dec10)。未重開正式量測，未填入替代封存指紋。
+
 V77保留全部34方法／196子案例，先封存後唯一窗口94.047秒failed；147通過／1失敗／48未執行。A09精確拒收通過，A12真程序prefix未過；窗口已用完，不做單例或完整補跑。見[本輪工具與進度](../docs/STAGE12_KNN_SYNTHETIC_ACCEPTANCE_V77_20261117.md)。
 
 Stage 12 V39：核心40項（850向量含322內容差分）與完整整合165項全通。整合含core21／worker56／publisher18／未改snapshot18／V34 15／原oracle19＋ownership12＋時點6；98.602秒，129要求映射到成功ID。人工14帳本672次科學bytes核對、新程序pub、原late時點、失敗poison、兩root發佈、weaklease即時釋放及停態log全驗。Eligibility邊界不冒稱oracle拒絕；無真實查詢或加速比例。[核心收據](../reports/stage12/retailrocket_session_knn_v39_typed_core_acceptance_20261110.json) · [完整驗收](../reports/stage12/retailrocket_session_knn_v39_typed_acceptance_20261110.json) · [方法](../docs/STAGE12_KNN_LATE_TYPED_V39_20261110.md)
