@@ -440,6 +440,8 @@ $updated = '.runtime/data_handoffs/<updated>/score-delivery.json'
 
 `updated_selected_without_previous_success_breakdown` 將新版入選且未見舊成功收據的訂單分成兩類。`retained_from_previous_selection` 是舊版就入選的件數，`newly_selected` 是這次新入選的件數。兩者合計等於 `updated_selected_without_previous_success`。
 
+`same_day_budget_if_prior_successes_count` 假設沿用新版每日名額，每張舊版已成功通知的訂單都占一席，即使它已不符合新版資格。`remaining_after_previous_successes` 是扣掉舊版後剩餘的名額，最低為零。若舊版已超出新版上限，差額另列在 `previous_successes_above_capacity`。`--compare-updated-scores` 以新版入選名單試算，`--compare-revisions` 只看新版成功收據。`additional_orders` 只算舊收據未出現的訂單，同張訂單換收據仍只占一席。`additional_orders_above_remaining` 是這批新增訂單超出剩餘名額的件數。實際累計及補送規則仍須由來源方確認。
+
 兩版都已收到成功通知紀錄時，可對照兩份通知清單。
 
 ```powershell

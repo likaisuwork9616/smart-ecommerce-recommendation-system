@@ -272,6 +272,19 @@ def check_notifications(manifest_path, *, delay_minutes=()):
     return notification_report(verify_notifications(manifest_path), delay_minutes)
 
 
+def same_day_budget(previous_orders, updated_orders, capacity):
+    """Count one slot per distinct order across both revisions, using the revised cap."""
+    remaining = max(0, capacity - len(previous_orders))
+    additional = len(updated_orders - previous_orders)
+    return {
+        "updated_capacity": capacity,
+        "remaining_after_previous_successes": remaining,
+        "previous_successes_above_capacity": max(0, len(previous_orders) - capacity),
+        "additional_orders": additional,
+        "additional_orders_above_remaining": max(0, additional - remaining),
+    }
+
+
 def compare_notified_to_updated_scores(paths):
     previous_path, updated_path = paths
     previous = verify_notifications(previous_path)
@@ -296,6 +309,7 @@ def compare_notified_to_updated_scores(paths):
         "previous_success_still_selected": len(sent & selected),
         "previous_success_eligible_not_selected": len((sent & eligible) - selected),
         "previous_success_no_longer_eligible": len(sent - eligible),
+        "same_day_budget_if_prior_successes_count": same_day_budget(sent, selected, len(selected)),
         "updated_selected_without_previous_success": len(selected_without_previous_success),
         "updated_selected_without_previous_success_breakdown": {
             "retained_from_previous_selection": len(selected_without_previous_success & previous_selection),
@@ -342,6 +356,8 @@ def compare_notification_revisions(paths):
         "updated": {key: updated.summary[key] for key in summary_fields},
         "dispatch_policy_ref_matches": previous.dispatch_policy_ref == updated.dispatch_policy_ref,
         "unique_notified_orders": len(earlier) + len(later) - len(shared_orders),
+        "same_day_budget_if_prior_successes_count": same_day_budget(
+            earlier.keys(), later.keys(), updated.delivery.summary["daily_capacity_per_run"]),
         "orders_reported_in_both_revisions": len(shared_orders),
         "orders_with_distinct_receipt_ids": sum(earlier[order].receipt_id != later[order].receipt_id
                                                 for order in shared_orders),

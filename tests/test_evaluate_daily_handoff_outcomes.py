@@ -518,11 +518,28 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(report["previous_success_eligible_not_selected"], 1)
         self.assertEqual(report["previous_success_no_longer_eligible"], 1)
         self.assertEqual(report["updated_selected_without_previous_success"], 3)
+        self.assertEqual(report["same_day_budget_if_prior_successes_count"], {
+            "updated_capacity": 4, "remaining_after_previous_successes": 1,
+            "previous_successes_above_capacity": 0, "additional_orders": 3,
+            "additional_orders_above_remaining": 2,
+        })
         self.assertEqual(report["updated_selected_without_previous_success_breakdown"], {
             "retained_from_previous_selection": 1, "newly_selected": 2,
         })
         self.assertEqual(report["dispatch_policy_review"], "required")
         self.assertNotIn("private-", result.stdout)
+
+    def test_reopened_day_can_shrink_to_zero_capacity_with_prior_successes(self):
+        previous = self.write_notifications([self.notification(0), self.notification(1)])
+        self.folder = self.folder / "updated"
+        self.folder.mkdir()
+        self.write_day(9, revision="3")
+        report = compare_notified_to_updated_scores((previous, self.scores))
+        self.assertEqual(report["same_day_budget_if_prior_successes_count"], {
+            "updated_capacity": 0, "remaining_after_previous_successes": 0,
+            "previous_successes_above_capacity": 2, "additional_orders": 0,
+            "additional_orders_above_remaining": 0,
+        })
 
     def test_compare_previous_notifications_reuses_the_approval_day_and_revision_guards(self):
         previous = self.write_notifications([self.notification(0)])
@@ -554,6 +571,11 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(report["previous"]["successful_receipts"], 3)
         self.assertEqual(report["updated"]["successful_receipts"], 3)
         self.assertEqual(report["unique_notified_orders"], 5)
+        self.assertEqual(report["same_day_budget_if_prior_successes_count"], {
+            "updated_capacity": 3, "remaining_after_previous_successes": 0,
+            "previous_successes_above_capacity": 0, "additional_orders": 2,
+            "additional_orders_above_remaining": 2,
+        })
         self.assertEqual(report["orders_reported_in_both_revisions"], 1)
         self.assertEqual(report["identical_receipt_records"], 1)
         self.assertEqual(report["shared_receipt_ids_with_conflicting_details"], 1)
