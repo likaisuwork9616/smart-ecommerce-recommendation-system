@@ -4,6 +4,23 @@
 
 填寫時先複製[驗收紀錄範本](acceptance_record.template.md)，將已填紀錄、原始匯出、匿名映射及逐ID對帳證據保留在Git忽略的`.runtime/data_handoffs/<handoff_id>/`。公開版本只保存本清單與空白範本；填表、計數或產生檔案hash都不會自動使驗收通過。
 
+<a id="daily-results-review"></a>
+
+## 收到日曆後，先查哪些數字？
+
+先用[整批簽收指令](#handoff-calendar)加上 `--verify-payloads --problems-only` 查缺件。正式留存時用完整摘要，將結果填進[營運覆核紀錄](acceptance_record.template.md#operational-outcomes-receipt)。下表的欄位從完整摘要的 `checks` 開始讀取。
+
+| 順序 | 要回答的問題 | 查核方式 |
+| --- | --- | --- |
+| 1 | 哪一天缺資料或版本不一致？ | 先看摘要最外層的 `revision_binding`。回傳碼 2 要補件，1 要查差異。精簡摘要若有 `aggregation_limits`，即使回傳 0 也要另查不能合併的範圍。 |
+| 2 | 每天能選幾張？ | 查看 `handoff.days` 中每天的 `checks.frozen_score_delivery.daily_capacity_per_run`。逐日取核准數的十分之一無條件捨去，各組分開核對，名額不跨日挪用。 |
+| 3 | 哪個月距離三成召回最遠？ | 確認 `outcomes.totals_status` 為 `complete`，再看 `outcomes.totals.monthly_recall`。先比涵蓋天數與已知晚到分母，再比各組的召回及差額。[逐月計算](#evaluate-frozen-outcomes) |
+| 4 | 同分或未知結果會改變判讀嗎？ | 在 `outcomes.totals.runs` 逐組看 `known_late_hits_by_tie_break` 和 `outcome_bounds`。前者只改同分順序，後者只改未知結果假設。`models_changed` 的組別改看逐日明細。 |
+| 5 | 入選後有沒有趕上交運？ | 先看 `notifications.totals_status`，再看 `notifications.totals.notification_outcomes.status`。只有 `summarized` 才用合併成效。另跑[等待時間試算](#notification-receipts)，先查 `dispatch_delay_coverage` 再讀件數。 |
+| 6 | 重開後還有名額嗎？ | 用[重開前後比對](#notification-revision-comparison)核對舊成功收據、兩版觀察時段及剩餘名額。確認通知政策前不依試算補送。 |
+
+**遇到缺值時保留原狀。** 未知結果不能填成準時，缺少時鐘不能填成零分鐘。資料對帳成功後，仍須由使用方另行確認模型適用範圍與通知規則。
+
 ## 交接順序與填寫方式
 
 1. 資料提供方填交接封面、來源範圍、欄位映射、檔案清單及證據位置；未提供或未確認的值填`null`／待填。
@@ -156,13 +173,18 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 ```powershell
 $calendar = '.runtime/data_handoffs/calendar.json'
 $receipt = '.runtime/data_handoffs/acceptance-receipt.json'
-$report = & .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar
-if ($LASTEXITCODE -ne 0) { $report; throw '請先核對日曆驗收摘要' }
-$report | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
+$report = & .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar --verify-payloads
+if ($LASTEXITCODE -ne 0) {
+    $report
+    throw '請先核對日曆驗收摘要'
+}
+$report | Out-File -LiteralPath $receipt -Encoding utf8NoBOM -NoClobber -ErrorAction Stop
 
 $approvedDigest = (Get-Content -Raw -Encoding utf8 -LiteralPath $receipt | ConvertFrom-Json).evidence_sha256
 & .\.venv\Scripts\python.exe -B -m scripts.verify_daily_delivery_calendar --calendar $calendar --expect-evidence-sha256 $approvedDigest
 ```
+
+上例使用 PowerShell 7。若收據路徑已有檔案，寫入會停止並保留原件。驗收新版本時另選檔名，保留每次覆核依據。
 
 也可直接帶入已簽收的完整摘要。工具先核對舊摘要中的清單指紋，再用 `receipt_comparison` 列出新增、移除的日期，以及同一日期哪些清單換版。新版整批核對通過後，新舊資料一致時三項為空，日期或版本有變時回傳 `1` 並保留新版的查核明細。
 
