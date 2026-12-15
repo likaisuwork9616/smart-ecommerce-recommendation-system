@@ -15,7 +15,9 @@ from scripts.check_daily_notifications import (
     compare_notified_to_updated_scores,
 )
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
-from scripts.evaluate_daily_handoff_outcomes import SCHEMA, compare_outcome_revisions, evaluate_calendar, evaluate_outcomes
+from scripts.evaluate_daily_handoff_outcomes import (
+    SCHEMA, compare_outcome_revisions, evaluate_calendar, evaluate_outcomes, monthly_recall,
+)
 from tests.test_check_daily_approval_handoff import ApprovalPacket
 
 
@@ -846,6 +848,14 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         runs = {(row["version"], row["seed"]): row for row in report["totals"]["runs"]}
         self.assertEqual(runs["base08", 11]["true_positives"], 1)
         self.assertEqual(runs["base08", 11]["recall_on_known"], 0.25)
+        month = report["totals"]["monthly_recall"]["2026-03"]
+        self.assertEqual((month["checked_days"], month["calendar_days"]), (2, 31))
+        self.assertEqual(month["hits_needed_for_30_percent_on_known"], 2)
+        self.assertEqual(month["daily_slot_ceiling_on_known"], 2)
+        by_run = {(row["version"], row["seed"]): row for row in month["runs"]}
+        self.assertEqual(by_run["base08", 11]["shortfall_for_30_percent_on_known"], 1)
+        self.assertEqual(by_run["base08", 11]["recall_bounds"], {"minimum": 0.25, "maximum": 0.25})
+        self.assertEqual(by_run["age08", 11], runs["age08", 11])
         self.assertEqual(runs["age08", 11], {"version": "age08", "seed": 11, "status": "models_changed",
                                             "distinct_models": 2})
         comparisons = report["totals"]["paired_comparisons"]
@@ -853,6 +863,32 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                                           "status": "models_changed", "changed_versions": ["age08"]})
         self.assertTrue(all(pair["status"] == "summarized" for pair in comparisons[1:]))
         self.assertEqual(report["days"]["2026-03-09"]["paired_comparisons"][0]["added"]["late"], 1)
+
+    def test_monthly_recall_keeps_days_separate_and_never_borrows_slots(self):
+        self.write_day(9)
+        for row in self.rows:
+            row["delayed"] = 1
+        below_capacity = self.evaluate()
+        self.write_day(30)
+        self.rows[0].update(delayed=None, known_at=None)
+        no_known_late = self.evaluate()
+        self.write_day(20, changed_model=("base08", 11))
+        for row in self.rows[:10]:
+            row["delayed"] = 1
+        next_month = self.evaluate()
+        months = monthly_recall({"2024-02-28": below_capacity, "2024-02-29": no_known_late,
+                                 "2024-03-01": next_month, "2024-04-01": no_known_late})
+        feb = months["2024-02"]
+        self.assertEqual(feb["calendar_days"], 29)
+        self.assertEqual(feb["daily_slot_ceiling_on_known"], 0)
+        self.assertEqual(feb["hits_needed_for_30_percent_on_known"], 3)
+        self.assertEqual(feb["unknown_outcomes"], 1)
+        march = months["2024-03"]
+        self.assertEqual(march["hits_needed_for_30_percent_on_known"], 3)
+        self.assertTrue(all(run["shortfall_for_30_percent_on_known"] == 1 for run in march["runs"]))
+        april = months["2024-04"]
+        self.assertIsNone(april["hits_needed_for_30_percent_on_known"])
+        self.assertTrue(all(run["shortfall_for_30_percent_on_known"] is None for run in april["runs"]))
 
     def test_calendar_keeps_paired_swaps_even_when_the_net_change_is_zero(self):
         report = evaluate_calendar(self.write_two_day_calendar())

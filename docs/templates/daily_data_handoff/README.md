@@ -365,6 +365,10 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 所有日期核對完成、業務日不重疊，且核准範圍與結果定義一致時才會有跨日加總。`eligible_order_days` 是逐日符合資格的筆數之和，跨日重核准的訂單在各自日期計入。`capacity_per_run` 加總每日向下取整的名額。精確率與召回用計數重算，保留各日評估截止。若某設定與種子跨日換了模型，該組列 `models_changed`，仍可查看逐日成效及其他組的加總。缺件回傳 2，對帳不符回傳 1，已核對的日期明細都會保留。
 
+`totals.monthly_recall` 依業務日期的年月分組。`checked_days` 是交付且核對完成的天數，`calendar_days` 是該月日曆天數，兩者不同時只解讀已交付日期。`hits_needed_for_30_percent_on_known` 取當月已知晚到件數的 30% 無條件進位。`daily_slot_ceiling_on_known` 逐日取名額與已知晚到件數的較小值，再跨日加總。若上限仍低於所需件數，光靠重排無法補足。
+
+各設定與種子分開列 `known_late_hits`、`recall_on_known`、距離研究目標尚差的件數 `shortfall_for_30_percent_on_known`，以及含未知結果的 `recall_bounds`。無已知晚到時所需件數及差額為 `null`。月內更換模型則該組僅標示 `models_changed` 與模型數。各月不得互借名額或相抵差額，這項比較不代表通過[模型適用性審查](../../STAGE4_MODEL_APPLICABILITY.md)。
+
 已核對的日期若使用多個晚到定義，`scope_conflicts.label_rule_date_groups` 會把使用相同結果定義的業務日列在同組，供來源方確認版本。
 
 `totals.paired_comparisons` 加總十組同種子比較的保留、換入、換出及各結果的淨變動，再從跨日件數重算成對範圍。換入和換出以逐日名額計，同一訂單可在多個業務日計入。若比較任一方跨日換了模型，該組會列 `models_changed` 與 `changed_versions`，仍可查看各日的換入及換出。

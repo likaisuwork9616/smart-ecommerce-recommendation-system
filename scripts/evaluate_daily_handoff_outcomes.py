@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
@@ -347,6 +348,40 @@ def summarize_pair_days(rows, runs, outcomes):
             **selection_change_metrics(added, removed, outcomes)}
 
 
+def monthly_recall(days):
+    """Compare each run with the research target on the supplied business dates only."""
+    months = {}
+    for date, report in days.items():
+        months.setdefault(date[:7], []).append(report)
+    summaries = {}
+    for month, reports in months.items():
+        late = sum(row["outcomes"]["late"] for row in reports)
+        required = (3 * late + 9) // 10 if late else None
+        runs = []
+        for rows in zip(*(row["runs"] for row in reports), strict=True):
+            run = summarize_run_days(rows)
+            if run["status"] == "models_changed":
+                runs.append(run)
+                continue
+            hits = run["true_positives"]
+            runs.append({
+                "version": run["version"], "seed": run["seed"], "status": run["status"],
+                "model_identity_sha256": run["model_identity_sha256"],
+                "known_late_hits": hits, "recall_on_known": run["recall_on_known"],
+                "recall_bounds": run["outcome_bounds"]["recall"],
+                "shortfall_for_30_percent_on_known": max(0, required - hits) if late else None,
+            })
+        summaries[month] = {
+            "checked_days": len(reports), "calendar_days": monthrange(*map(int, month.split("-")))[1],
+            "known_late": late, "unknown_outcomes": sum(row["outcomes"]["unknown"] for row in reports),
+            "hits_needed_for_30_percent_on_known": required,
+            "daily_slot_ceiling_on_known": sum(min(row["daily_capacity_per_run"], row["outcomes"]["late"])
+                                               for row in reports),
+            "runs": runs,
+        }
+    return summaries
+
+
 def evaluate_calendar(path):
     return evaluate_outcome_days(calendar_folders(path))
 
@@ -379,6 +414,7 @@ def evaluate_outcome_days(folders):
                 "eligible_order_days": sum(row["eligible_orders"] for row in reports),
                 "capacity_per_run": sum(row["daily_capacity_per_run"] for row in reports),
                 "outcome_order_days": outcomes,
+                "monthly_recall": monthly_recall(days),
                 "runs": runs,
                 "paired_comparisons": [summarize_pair_days(rows, runs_by_key, outcomes) for rows in pair_days],
             }
