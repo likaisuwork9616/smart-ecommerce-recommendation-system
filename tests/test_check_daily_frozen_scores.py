@@ -64,9 +64,29 @@ class TestFrozenDailyScoreEvidence(unittest.TestCase):
         self.assertEqual((report["eligible_orders"], report["daily_capacity_per_run"], report["score_rows"]), (10, 1, 200))
         self.assertEqual(report["run_count"], 20)
         self.assertTrue(all(row["tie_at_budget_boundary"] and row["research_selections"] == 1 for row in report["runs"]))
+        self.assertTrue(all(row["boundary_tie"] == {"selected": 1, "unselected": 9} for row in report["runs"]))
         self.assertNotIn("private-order", json.dumps(report))
         self.assertEqual(report["model_applicability"], "not_checked")
         self.assertEqual(report["score_timing"], {"status": "not_declared"})
+
+    def test_boundary_tie_only_counts_the_group_split_by_the_last_slot(self):
+        self.make_delivery(30)
+        for row in self.rows:
+            if row["rank"] == 1:
+                row["score"] = 1.0
+            elif row["rank"] > 5:
+                row["score"] = 0.5
+        report = self.check()
+        for run in report["runs"]:
+            self.assertEqual(run["boundary_tie"], {"selected": 2, "unselected": 2})
+        for row in self.rows:
+            if row["rank"] in (4, 5):
+                row["score"] = 0.5
+        for run in self.check()["runs"]:
+            self.assertFalse(run["tie_at_budget_boundary"])
+            self.assertNotIn("boundary_tie", run)
+        self.make_delivery(9)
+        self.assertNotIn("boundary_tie", self.check()["runs"][0])
 
     def test_score_receipt_uses_the_later_of_roster_freeze_and_queryable_scores(self):
         self.write()

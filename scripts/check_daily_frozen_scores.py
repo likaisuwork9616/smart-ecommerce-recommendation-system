@@ -100,6 +100,11 @@ def verify_ranking(scores, order_clocks, *, check_saved_ranks, ready_at=None):
             "research_selections": capacity,
             "tie_at_budget_boundary": 0 < capacity < count and ranked[capacity - 1][1].score == ranked[capacity][1].score,
         }
+        if result["tie_at_budget_boundary"]:
+            cutoff = ranked[capacity - 1][1].score
+            tied = [row for row in group.values() if row.score == cutoff]
+            selected = sum(row.alert for row in tied)
+            result["boundary_tie"] = {"selected": selected, "unselected": len(tied) - selected}
         if ready_at is not None:
             waits = [(ready_at - order_clocks[order]).total_seconds() for order, _ in ranked[:capacity]]
             result["selected_approval_to_ready_seconds"] = {"selected_orders": len(waits), **duration_summary(waits)}

@@ -308,6 +308,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/score-delivery.json'
 
 回傳碼沿用日結入口。`delivery_verified` 摘要列出每組的分數列數、核對的名次與旗標數、預算邊界是否同分。每組都用原名冊，分數降冪、同分依 `order_id` 升冪，取 `floor(N/10)`。答案及路線不影響名額。驗收者仍需覆核來源及模型收據。此流程只讀既有分數及回傳彙總。15 項合成檢查含 0、9、10、19、20 張的預算邊界，並與既有離線交付驗收對照排序結果。
 
+最後一席與下一名同分時，`tie_at_budget_boundary` 為 `true`，並在 `boundary_tie` 列出該分數的 `selected` 與 `unselected` 件數。若同分者全數入選、全數落榜或當日零席，摘要會將 `tie_at_budget_boundary` 標為 `false`。
+
 兩版都有凍結分數時，可以比較每種設定與種子的入選變動。
 
 ```powershell
