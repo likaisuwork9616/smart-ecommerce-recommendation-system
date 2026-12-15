@@ -83,7 +83,7 @@ def read_scores(records, order_clocks, models, check_saved_ranks):
     return scores
 
 
-def verify_ranking(scores, order_clocks, *, check_saved_ranks, ready_at=None):
+def verify_ranking(scores, order_clocks, *, check_saved_ranks, ready_at=None, boundary_orders=None):
     count = len(order_clocks)
     capacity = count // 10
     results = []
@@ -102,8 +102,10 @@ def verify_ranking(scores, order_clocks, *, check_saved_ranks, ready_at=None):
         }
         if result["tie_at_budget_boundary"]:
             cutoff = ranked[capacity - 1][1].score
-            tied = [row for row in group.values() if row.score == cutoff]
-            selected = sum(row.alert for row in tied)
+            tied = {order for order, row in group.items() if row.score == cutoff}
+            selected = sum(group[order].alert for order in tied)
+            if boundary_orders is not None:
+                boundary_orders[version, seed] = tied
             result["boundary_tie"] = {"selected": selected, "unselected": len(tied) - selected}
         if ready_at is not None:
             waits = [(ready_at - order_clocks[order]).total_seconds() for order, _ in ranked[:capacity]]
@@ -157,6 +159,7 @@ class VerifiedDelivery:
     manifest_sha256: str
     models: dict
     selections: dict | None
+    boundary_orders: dict | None
 
 
 def verify_delivery(manifest_path, *, expected_digest=None, approved_day=None, verified_inputs=None,
@@ -183,7 +186,9 @@ def verify_delivery(manifest_path, *, expected_digest=None, approved_day=None, v
     ready_at = datetime.fromisoformat(ready_clock) if ready_clock is not None else None
     scores = read_scores(packet_records(*descriptors["frozen_scores"], "frozen_scores"),
                          approved.order_clocks, models, check_saved_ranks)
-    runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks, ready_at=ready_at)
+    boundary_orders = {} if include_selections else None
+    runs = verify_ranking(scores, approved.order_clocks, check_saved_ranks=check_saved_ranks, ready_at=ready_at,
+                          boundary_orders=boundary_orders)
     for run in runs:
         identity = models[run["version"], run["seed"]]
         fingerprint = json.dumps(identity, separators=(",", ":")).encode("ascii")
@@ -199,7 +204,7 @@ def verify_delivery(manifest_path, *, expected_digest=None, approved_day=None, v
     selections = None
     if include_selections:
         selections = {key: {order for order, score in group.items() if score.alert} for key, group in scores.items()}
-    return VerifiedDelivery(summary, approved, sha256(raw).hexdigest(), models, selections)
+    return VerifiedDelivery(summary, approved, sha256(raw).hexdigest(), models, selections, boundary_orders)
 
 
 def check_delivery(manifest_path, *, expected_digest=None, approved_day=None, verified_inputs=None):

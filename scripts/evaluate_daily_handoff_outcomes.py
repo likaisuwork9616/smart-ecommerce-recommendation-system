@@ -113,6 +113,15 @@ def selection_metrics(selected, late, on_time, *, unknown_outcomes):
     return selection_summary(metrics)
 
 
+def known_late_hits_by_tie_break(selected, tied, late):
+    """Vary only the order of the boundary tie, keeping the day's capacity fixed."""
+    fixed_hits = len((selected - tied) & late)
+    slots = len(selected & tied)
+    late_in_tie = len(tied & late)
+    return {"minimum": fixed_hits + max(0, slots - (len(tied) - late_in_tie)),
+            "maximum": fixed_hits + min(slots, late_in_tie)}
+
+
 def selection_change_metrics(added, removed, outcomes):
     net = {label: added[label] - removed[label] for label in added}
     added_unknown, removed_unknown = added["unknown"], removed["unknown"]
@@ -194,10 +203,16 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
     late = {order for order, label in labels.items() if label == 1}
     on_time = {order for order, label in labels.items() if label == 0}
     outcomes = outcome_counts(labels.keys(), late, on_time)
-    runs = [{"version": row["version"], "seed": row["seed"], "model_identity_sha256": row["model_identity_sha256"],
-             **selection_metrics(verified.selections[row["version"], row["seed"]], late, on_time,
-                                 unknown_outcomes=outcomes["unknown"])}
-            for row in verified.summary["runs"]]
+    runs = []
+    for row in verified.summary["runs"]:
+        key = row["version"], row["seed"]
+        selected = verified.selections[key]
+        tied = verified.boundary_orders.get(key, set())
+        runs.append({
+            "version": row["version"], "seed": row["seed"], "model_identity_sha256": row["model_identity_sha256"],
+            **selection_metrics(selected, late, on_time, unknown_outcomes=outcomes["unknown"]),
+            "known_late_hits_by_tie_break": known_late_hits_by_tie_break(selected, tied, late),
+        })
     summary = {
         "schema": SCHEMA, "status": "outcomes_evaluated", "day": approval.summary["day"],
         "approval_scope_sha256": approval.summary["approval_scope_sha256"],
@@ -309,6 +324,10 @@ def summarize_run_days(rows):
     if len(identities) > 1:
         return {**key, "status": "models_changed", "distinct_models": len(identities)}
     return {**key, "status": "summarized", "model_identity_sha256": first["model_identity_sha256"],
+            "known_late_hits_by_tie_break": {
+                bound: sum(row["known_late_hits_by_tie_break"][bound] for row in rows)
+                for bound in ("minimum", "maximum")
+            },
             **summarize_selection_days(rows)}
 
 

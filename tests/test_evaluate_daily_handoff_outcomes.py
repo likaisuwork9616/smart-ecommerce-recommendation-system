@@ -199,6 +199,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 json.dumps(("fixture-fit", "a" * 64), separators=(",", ":")).encode("ascii")
             ).hexdigest(), "selected_orders": 2, "selected_outcomes_unknown": 1, "unselected_outcomes_unknown": 1,
             "true_positives": 1, "false_positives": 0, "true_negatives": 16, "false_negatives": 1,
+            "known_late_hits_by_tie_break": {"minimum": 1, "maximum": 1},
             "precision_on_known": 1, "recall_on_known": 0.5,
             "outcome_bounds": {"precision": {"minimum": 0.5, "maximum": 1.0},
                                "recall": {"minimum": 1 / 3, "maximum": 2 / 3},
@@ -206,6 +207,24 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         })
         self.assertEqual(runs["age08", 11]["false_positives"], 1)
         self.assertEqual(runs["age08", 11]["precision_on_known"], 0.5)
+        self.assertNotIn("private-", json.dumps(report))
+
+    def test_only_tied_slots_can_change_known_late_hits(self):
+        self.write_day(40)
+        scores = [json.loads(line) for line in (self.folder / "scores.jsonl").read_bytes().splitlines()]
+        for row in scores:
+            if (row["version"], row["seed"]) == ("base08", 11) and 2 <= row["rank"] <= 6:
+                row["score"] = 0.5
+        manifest = json.loads(self.scores.read_bytes())
+        manifest["files"]["frozen_scores"] = self.write_rows("scores.jsonl", scores)
+        self.scores.write_text(json.dumps(manifest), encoding="utf-8")
+        for index in (0, 1, 2, 4):
+            self.rows[index]["delayed"] = 1
+        self.rows[5].update(delayed=None, known_at=None)
+        report = self.evaluate()
+        run = next(r for r in report["runs"] if (r["version"], r["seed"]) == ("base08", 11))
+        self.assertEqual(run["true_positives"], 3)
+        self.assertEqual(run["known_late_hits_by_tie_break"], {"minimum": 2, "maximum": 4})
         self.assertNotIn("private-", json.dumps(report))
 
     def test_missing_outcomes_do_not_become_unknown_rows(self):
