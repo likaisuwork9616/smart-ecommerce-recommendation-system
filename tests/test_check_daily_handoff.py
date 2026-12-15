@@ -108,8 +108,8 @@ class TestDailyHandoffChecklist(unittest.TestCase):
                         encoding="utf-8")
         return path
 
-    def write_operational_calendar(self, *, link_outcomes=True):
-        self.write_complete_day(10)
+    def write_operational_calendar(self, *, link_outcomes=True, following_day=False, rule="fixture-label"):
+        self.write_complete_day(10, following_day=following_day)
         score = self.descriptor(self.score)
         outcomes = self.folder / "outcomes.jsonl"
         rows = [{"order_id": row["order_id"], "prediction_time": row["occurred_at"], "delayed": 0,
@@ -117,7 +117,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         outcomes.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         outcome_manifest = self.folder / "outcome-manifest.json"
         outcome_manifest.write_text(json.dumps({
-            "schema": OUTCOME_SCHEMA, "outcome_source_ref": "fixture-results", "label_rule_ref": "fixture-label",
+            "schema": OUTCOME_SCHEMA, "outcome_source_ref": "fixture-results", "label_rule_ref": rule,
             "evaluation_cutoff": "2026-03-11T12:00:00Z",
             "files": {"score_delivery": score, "outcomes": self.descriptor(outcomes)},
         }), encoding="utf-8")
@@ -129,10 +129,11 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         receipt = self.folder / "notification-manifest.json"
         receipt.write_text(json.dumps({
             "schema": NOTIFICATION_SCHEMA, "notification_source_ref": "fixture-receipts",
-            "dispatch_policy_ref": "fixture-policy", "observed_through": "2026-03-09T05:00:00Z",
+            "dispatch_policy_ref": "fixture-policy",
+            "observed_through": "2026-03-10T05:00:00Z" if following_day else "2026-03-09T05:00:00Z",
             "run": {"version": "base08", "seed": 11}, "files": files,
         }), encoding="utf-8")
-        return self.write_calendar([("2026-03-08", ".")]), receipt
+        return self.write_calendar([(self.approval.day["date"], ".")]), receipt
 
     def test_operational_calendar_cli_binds_the_four_reports(self):
         calendar, _ = self.write_operational_calendar()
@@ -216,6 +217,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(good["verified_days"], 1)
         self.assertEqual(good["evidence_sha256"], full["evidence_sha256"])
         self.assertEqual(good["revision_binding"], {})
+        self.assertNotIn("aggregation_limits", good)
 
         manifest = json.loads(notification.read_bytes())
         manifest["observed_through"] = "2026-03-09T04:00:00Z"
@@ -229,6 +231,28 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(set(report["revision_binding"]["2026-03-08"]["check_problems"]), {"notifications"})
         self.assertEqual(report["revision_binding"]["2026-03-08"]["check_problems"]["notifications"]["status"],
                          "mismatch")
+
+    def test_problems_only_exposes_conflicting_label_rules_despite_verified_days(self):
+        root = self.folder
+        self.write_operational_calendar()
+        self.folder = root / "second"
+        self.folder.mkdir()
+        self.write_operational_calendar(following_day=True, rule="private-revised-definition")
+        self.folder = root
+        calendar = self.write_calendar([("2026-03-08", "."), ("2026-03-09", "second")])
+        run = subprocess.run([sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar",
+                              "--calendar", str(calendar), "--problems-only"], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        summary = json.loads(run.stdout)
+        self.assertEqual(summary["status"], "revisions_verified")
+        self.assertEqual(summary["revision_binding"], {})
+        groups = [["2026-03-08"], ["2026-03-09"]]
+        self.assertEqual(summary["aggregation_limits"], {
+            "outcomes": {"totals_status": "different_label_rules", "label_rule_date_groups": groups},
+            "notifications": {"totals_status": "complete", "label_rule_date_groups": groups},
+            "notification_outcomes": "different_label_rules",
+        })
+        self.assertNotIn("private-", run.stdout)
 
     def test_receipt_comparison_reports_observed_changes_before_all_evidence_arrives(self):
         calendar, notification = self.write_operational_calendar()

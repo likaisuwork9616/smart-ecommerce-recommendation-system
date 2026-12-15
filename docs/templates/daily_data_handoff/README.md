@@ -176,6 +176,8 @@ $approvedDigest = (Get-Content -Raw -Encoding utf8 -LiteralPath $receipt | Conve
 
 追件時可加 `--problems-only`。指令執行同樣的查核，保留查核日數、通過日數、指紋、回傳碼和舊收據比對。`revision_binding` 只列待補或不符的日期，以及該日的問題階段和原因。簽收時保存省略此選項的完整摘要。
 
+精簡摘要遇到跨日限制時會附 `aggregation_limits`。`handoff`、`outcomes`、`notifications` 保留各項加總狀態及相關日期分組。`changed_runs` 列出換過模型的設定、種子與模型數，`notification_outcomes` 說明通知成效無法合併的原因。即使 `revision_binding` 為空、單日版本全數相符，仍可能有跨日限制。這些提示不會改變整批證據指紋或回傳碼。
+
 要逐項追查時，可單獨執行下列命令。各命令的 JSON 摘要可保存到私有交接目錄，供覆核簽收時引用。
 
 ```powershell

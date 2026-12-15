@@ -150,6 +150,24 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
     return result
 
 
+def aggregation_limits(checks):
+    """Keep cross-day restrictions visible even when every individual revision matches."""
+    limits = {}
+    for name in ("handoff", "outcomes", "notifications"):
+        report = checks[name]
+        if report["totals_status"] != "complete" or report.get("scope_conflicts"):
+            limits[name] = {"totals_status": report["totals_status"], **report.get("scope_conflicts", {})}
+    changed = checks["handoff"]["model_consistency"].get("changed_runs", [])
+    if changed:
+        limits["changed_runs"] = [
+            {key: row[key] for key in ("version", "seed", "distinct_models")} for row in changed
+        ]
+    totals = checks["notifications"]["totals"]
+    if totals is not None and totals["notification_outcomes"]["status"] != "summarized":
+        limits["notification_outcomes"] = totals["notification_outcomes"]["status"]
+    return limits
+
+
 def delivery_problems(report):
     problems = {"mismatch", "pending_data"}
     binding = report["revision_binding"]
@@ -167,7 +185,9 @@ def delivery_problems(report):
                 name: item for name, item in handoff["checks"].items() if item["status"] in problems
             }}
         affected[day] = {**revision, **({"check_problems": failed} if failed else {})}
+    limits = aggregation_limits(report["checks"])
     return {**{name: value for name, value in report.items() if name != "checks"},
+            **({"aggregation_limits": limits} if limits else {}),
             "report_scope": "problems_only", "checked_days": len(binding), "revision_binding": affected}
 
 
@@ -177,7 +197,7 @@ def main():
     parser.add_argument("--verify-payloads", action="store_true",
                         help="Check the SHA-256 of received files even when upstream evidence is missing")
     parser.add_argument("--problems-only", action="store_true",
-                        help="Show only dates with incomplete checks or conflicting revisions")
+                        help="Show dates with incomplete or conflicting revisions and limits on cross-day totals")
     binding = parser.add_mutually_exclusive_group()
     binding.add_argument("--expect-evidence-sha256", help="Pin the approved digest of the six manifests per business day")
     binding.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
