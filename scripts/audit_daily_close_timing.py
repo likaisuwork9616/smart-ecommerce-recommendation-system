@@ -77,6 +77,27 @@ def summarize_budgets(approvals, outcomes):
     return by_month, summarize_days(all_days)
 
 
+def ceiling_loss_times(days, handoff_after_close, capacity):
+    """Find when the daily capped total falls below each share of its midnight value."""
+    # For a day with K slots, only the K latest handoffs can lower its ceiling.
+    rank = handoff_after_close.groupby(days).rank(method='first', ascending=False)
+    relevant = handoff_after_close.gt(pd.Timedelta(0)) & rank.le(days.map(capacity))
+    expiries = handoff_after_close[relevant].sort_values()
+    start = len(expiries)
+    thresholds = []
+    if start:
+        for percent in (100, 99, 95, 90, 75, 50):
+            # At equality the target is still met. The next expiry crosses it.
+            t = expiries.iloc[start * (100 - percent) // 100]
+            thresholds.append({
+                'percent_of_midnight_ceiling': percent,
+                'first_below_after_seconds': t.total_seconds(),
+                'immediately_before': int(start - expiries.searchsorted(t, side='left')),
+                'at_handoff': int(start - expiries.searchsorted(t, side='right')),
+            })
+    return {'midnight_ceiling': start, 'thresholds': thresholds}
+
+
 def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
     capacity = approvals['prediction_time'].dt.normalize().value_counts() // 10
     late = late_clocks(outcomes)
@@ -107,8 +128,11 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
                 'days_with_higher_ceiling': int(possible.gt(best).sum()),
             }
         cutoffs.append(point)
-    return {'snapshot_approvals': len(approvals), 'daily_slots': int(capacity.sum()), 'late_orders': len(late),
-            'late_orders_with_consistent_carrier_clock': int(late['carrier'].notna().sum()), 'cutoffs': cutoffs}
+    result = {'snapshot_approvals': len(approvals), 'daily_slots': int(capacity.sum()), 'late_orders': len(late),
+              'late_orders_with_consistent_carrier_clock': int(late['carrier'].notna().sum()), 'cutoffs': cutoffs}
+    if minutes is not None:
+        result['ceiling_loss_times'] = ceiling_loss_times(late['approval_day'], handoff_after_close, capacity)
+    return result
 
 
 def summarize_months(approvals, outcomes, summarize_scope):
@@ -157,6 +181,10 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             'scope': 'Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown.',
         }
         if minutes is not None:
+            method['ceiling_loss_times'] = (
+                'First observed handoff time when the daily capped total is strictly below each share of its '
+                'midnight value. Use consistent clocks only. No thresholds when the initial ceiling is zero.'
+            )
             method['carrier_clock_sensitivity'] = (
                 'Treat late orders without a consistent handoff clock as reachable only while undelivered. '
                 'Cap the additional opportunities by the remaining slots on each approval day.'

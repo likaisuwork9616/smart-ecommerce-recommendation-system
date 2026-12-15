@@ -120,6 +120,32 @@ class DailyDataContractTests(unittest.TestCase):
                   'maximum_late_orders_with_daily_slots')
         points = [tuple(row[key] for key in fields) for row in report['cutoffs']]
         self.assertEqual(points, [(0, 3, 2), (15, 2, 2), (30, 1, 1)])
+        timing = report['ceiling_loss_times']
+        self.assertEqual(timing['midnight_ceiling'], 2)
+        self.assertEqual(timing['thresholds'][0], {
+            'percent_of_midnight_ceiling': 100, 'first_below_after_seconds': 901,
+            'immediately_before': 2, 'at_handoff': 1,
+        })
+        self.assertEqual(timing['thresholds'][-1]['first_below_after_seconds'], 1801)
+
+    def test_simultaneous_ceiling_losses_and_zero_initial_capacity(self):
+        first, second = pd.date_range('2018-02-01 01:00', periods=2)
+        approvals = pd.DataFrame({'prediction_time': [first] * 10 + [second] * 20})
+        outcomes = pd.DataFrame({
+            'prediction_time': [first, first, second, second, second], 'delayed': [1] * 5,
+            'label_available_time': [pd.Timestamp('2018-02-04')] * 5,
+            CARRIER: ['2018-02-02 00:00:00', '2018-02-02 00:01:00', None,
+                      '2018-02-03 00:01:00', '2018-02-03 00:02:00'],
+            PROMISE: ['2018-02-02'] * 5,
+        })
+        timing = summarize_handoff_budget(approvals, outcomes, minutes=(15,))['ceiling_loss_times']
+        self.assertEqual(timing['midnight_ceiling'], 3)
+        for threshold in timing['thresholds']:
+            self.assertEqual(threshold['first_below_after_seconds'], 60)
+            self.assertEqual((threshold['immediately_before'], threshold['at_handoff']), (3, 1))
+        tiny = approvals.iloc[[0, -1]]
+        empty = summarize_handoff_budget(tiny, outcomes, minutes=(0,))['ceiling_loss_times']
+        self.assertEqual(empty, {'midnight_ceiling': 0, 'thresholds': []})
 
     def test_missing_carrier_clocks_use_only_remaining_daily_slots_before_delivery(self):
         first, second, third = pd.date_range('2018-02-01 01:00', periods=3)
@@ -140,6 +166,7 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual([row['additional_slots_with_missing_clocks'] for row in sensitivity], [2, 2, 1])
         self.assertEqual([row['days_with_higher_ceiling'] for row in sensitivity], [1, 2, 1])
         published = summarize_handoff_budget(approvals, outcomes)
+        self.assertNotIn('ceiling_loss_times', published)
         self.assertNotIn('carrier_clock_sensitivity', published['cutoffs'][0])
 
 if __name__ == '__main__':
