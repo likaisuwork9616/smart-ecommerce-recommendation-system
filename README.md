@@ -1871,6 +1871,8 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 12 月 7 日以完整重建索引重測六個程序，618 筆回應再次全部相符。每個程序首筆榜單查詢的中位數為 995.2 毫秒，範圍為 894.9–1,358.7 毫秒。索引載入後，十種請求各 60 次，各路由中位數為 2.7–13.3 毫秒，p95 為 20.0–27.7 毫秒。量測使用本機單一循序用戶端，回放服務同時開啟。[各路由樣本數與統計](reports/mainline/rebuilt_recommendation_api_latency_20261207.json)
 
+12 月 16 日將新建的兩份備份還原到沒有原始 ZIP 的乾淨複本 `c97edc2`，356 項應用與交接測試、訓練摘要、合成名冊計分和 52 筆 HTTP 回應均通過。公開展示和重建模式各啟動 6 個新程序，每種模式的 618 筆量測都符合預期。重建模式首次榜單請求的 p50 為 940.7 毫秒。載入後十種請求各量測 60 次，公開展示與重建模式的各路由 p95 分別為 16.2 至 26.7 及 18.3 至 26.9 毫秒。這是本機單一用戶端的循序量測，不能推估多人同時使用的延遲。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json
