@@ -7,7 +7,7 @@ import unittest
 
 from scripts.rehearse_daily_handoff import rehearse
 from scripts.check_daily_approval_handoff import HandoffError
-from scripts.verify_daily_delivery_calendar import verify_delivery_calendar
+from scripts.verify_daily_delivery_calendar import delivery_summary, verify_delivery_calendar
 
 
 EXAMPLE_DIGEST = "ad406350cfe12a201c732de6ce31ec0cd34b17270c664b62a9d8b99560228776"
@@ -41,6 +41,46 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(totals["monthly_before_handoff"]["2024-03"]["receipts_before_handoff"], 0)
         self.assertEqual(totals["notification_outcomes"]["before_handoff_gap"]["selected_observed_misses"], 2)
         self.assertEqual(result["model_applicability"], "not_checked")
+
+    def test_compact_months_use_daily_caps_and_only_pre_handoff_receipts(self):
+        rehearse(self.folder)
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--summary",
+                "--calendar", str(self.folder / "calendar.json"), "--expect-evidence-sha256", EXAMPLE_DIGEST,
+                "--compare-with-receipt", str(self.folder / "receipt.json")]
+        run = subprocess.run(args, text=True, capture_output=True, check=True)
+        report = json.loads(run.stdout)
+        self.assertEqual(report["report_scope"], "summary")
+        self.assertNotIn("checks", report)
+        self.assertEqual(report["evidence_sha256"], EXAMPLE_DIGEST)
+        stats = report["notification_summary"]
+        self.assertEqual(stats["unique_notified_orders"], 2)
+        feb, march = stats["months"].values()
+        self.assertEqual((feb["eligible_order_days"], feb["daily_slots_total"]), (39, 3))
+        self.assertEqual((feb["successful_receipts"], feb["receipts_before_handoff"]), (2, 1))
+        self.assertEqual((feb["selected_shortfall"], feb["receipt_shortfall"]), (1, 2))
+        self.assertEqual((march["selected_shortfall"], march["receipt_shortfall"]), (1, 2))
+        self.assertEqual(march["successful_receipts"], 0)
+        bad = subprocess.run([*args, "--expect-date-range", "2024-02-29", "2024-03-01"],
+                             text=True, capture_output=True)
+        self.assertEqual(bad.returncode, 1)
+        self.assertIsNone(json.loads(bad.stdout)["notification_summary"])
+        self.assertEqual(json.loads(bad.stdout)["expected_date_range"]["unexpected_days"], 1)
+
+    def test_compact_summary_retains_scope_restrictions_and_unavailable_targets(self):
+        rehearse(self.folder)
+        report = json.loads((self.folder / "receipt.json").read_bytes())
+        notifications = report["checks"]["notifications"]
+        months = notifications["totals"]["monthly_before_handoff"]
+        months["2024-02"] = {"status": "models_changed", "checked_days": 2}
+        months["2024-03"]["hits_needed_for_30_percent_on_known"] = None
+        brief = delivery_summary(report)["notification_summary"]["months"]
+        self.assertEqual(brief["2024-02"], months["2024-02"])
+        self.assertIsNone(brief["2024-03"]["receipt_shortfall"])
+        self.assertNotIn("receipt_shortfall", months["2024-03"])
+        notifications.update(totals=None, totals_status="different_dispatch_policies")
+        refused = delivery_summary(report)
+        self.assertIsNone(refused["notification_summary"])
+        self.assertEqual(refused["aggregation_limits"]["notifications"]["totals_status"], "different_dispatch_policies")
 
     def test_cli_refuses_to_replace_existing_files_or_directories(self):
         self.folder.mkdir()
@@ -92,6 +132,9 @@ class RehearsalTests(unittest.TestCase):
             self.assertEqual(report["status"], status)
             self.assertEqual(report["verified_days"], 2)
             self.assertIsNone(report["evidence_sha256"])
+            brief = delivery_summary(report)
+            self.assertIsNone(brief["notification_summary"])
+            self.assertEqual(list(brief["revision_binding"]), ["2024-02-29"])
             if status == "pending_data":
                 rows.write_bytes(b"{}\n")
 

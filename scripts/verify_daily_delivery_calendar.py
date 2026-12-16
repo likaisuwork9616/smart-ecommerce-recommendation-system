@@ -202,6 +202,37 @@ def delivery_problems(report):
             "report_scope": "problems_only", "checked_days": len(binding), "revision_binding": affected}
 
 
+def delivery_summary(report):
+    """Keep all warnings, but only show operational counts for verified evidence."""
+    result = {**delivery_problems(report), "report_scope": "summary", "notification_summary": None}
+    notifications = report["checks"]["notifications"]
+    totals = notifications["totals"]
+    if report["status"] != "revisions_verified" or totals is None:
+        return result
+
+    months = {}
+    for month, observed in totals["monthly_before_handoff"].items():
+        row = months[month] = dict(observed)
+        if row["status"] != "summarized":
+            continue
+        target = row["hits_needed_for_30_percent_on_known"]
+        row["selected_shortfall"] = max(0, target - row["selected_known_late"]) if target is not None else None
+        row["receipt_shortfall"] = max(0, target - row["receipts_before_handoff"]) if target is not None else None
+        row.update(eligible_order_days=0, daily_slots_total=0, successful_receipts=0)
+    for date, day in notifications["days"].items():
+        row = months[date[:7]]
+        if row["status"] == "summarized":
+            row["eligible_order_days"] += day["eligible_orders"]
+            row["daily_slots_total"] += day["daily_capacity"]
+            row["successful_receipts"] += day["successful_receipts"]
+    result["notification_summary"] = {
+        "months": months,
+        **{name: totals[name] for name in ("unique_notified_orders", "orders_notified_on_multiple_days",
+                                          "receipt_ids_reported_on_multiple_days")},
+    }
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calendar", type=Path, required=True)
@@ -209,8 +240,11 @@ def main():
                         help="Require exactly the inclusive range of consecutive dates (YYYY-MM-DD)")
     parser.add_argument("--verify-payloads", action="store_true",
                         help="Check the SHA-256 of received files even when upstream evidence is missing")
-    parser.add_argument("--problems-only", action="store_true",
-                        help="Show dates with incomplete or conflicting revisions and limits on cross-day totals")
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument("--problems-only", action="store_true",
+                      help="Show dates with incomplete or conflicting revisions and limits on cross-day totals")
+    view.add_argument("--summary", action="store_true",
+                      help="Show the same warnings and a monthly breakdown of verified notification results")
     parser.add_argument("--expect-evidence-sha256",
                         help="Require the approved digest for the delivery and any comparison receipt")
     parser.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
@@ -224,6 +258,8 @@ def main():
         report = verify_delivery_calendar(path, expected_evidence_sha256=digest,
                                           previous_receipt=args.compare_with_receipt,
                                           verify_payloads=args.verify_payloads, expected_range=args.expect_date_range)
+        if args.summary:
+            return delivery_summary(report)
         return delivery_problems(report) if args.problems_only else report
 
     return report_cli(check, args.calendar)

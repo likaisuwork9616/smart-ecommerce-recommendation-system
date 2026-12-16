@@ -32,6 +32,12 @@ python -m scripts.check_daily_notifications --calendar .runtime/examples/daily-h
 
 先用[整批簽收指令](#handoff-calendar)加上 `--verify-payloads --problems-only` 查缺件。正式留存時用完整摘要，將結果填進[營運覆核紀錄](acceptance_record.template.md#operational-outcomes-receipt)。下表的欄位從完整摘要的 `checks` 開始讀取。
 
+想快速看通知結果時，可將 `--problems-only` 換成 `--summary`。兩者執行相同的完整檢查。`--summary` 保留追件資訊、指紋、跨日限制和 `notification_summary.months`，不會列出每張訂單。需要保存比對收據時，請省略這兩個選項。
+
+- `eligible_order_days` 按日累計核准訂單，同一訂單若跨日出現，會按出現日數計入。`daily_slots_total` 加總逐日名額。
+- `selected_shortfall` 以入選的已知晚到單計算距三成還缺幾張，`receipt_shortfall` 則只計入已確認在交運前成功送出的晚到單。這兩個差額用相同門檻，不能相加。`successful_receipts` 含準時、結果未知或已錯過交運時間的收據。
+- 整批核對未過或通知範圍無法合併，`notification_summary` 為 `null`。月內模型換版等限制會顯示在該月 `status`。若尚無已知晚到單，兩個差額都留空。
+
 | 順序 | 要回答的問題 | 查核方式 |
 | --- | --- | --- |
 | 1 | 哪一天缺資料或版本不一致？ | 先看摘要最外層的 `revision_binding`。回傳碼 2 要補件，1 要查差異。精簡摘要若有 `aggregation_limits`，即使回傳 0 也要另查不能合併的範圍。 |
