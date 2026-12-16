@@ -1,11 +1,14 @@
-from contextlib import closing
+from contextlib import closing, redirect_stderr, redirect_stdout
 import csv
 from io import BytesIO, StringIO
+import json
 import sqlite3
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from api.rebuilt_index import EVENT_HEADER
+from scripts import verify_rebuilt_basket_august, verify_rebuilt_browse_august
 from scripts.evaluate_cart_recommendations import GAP_MS, WINDOWS
 from scripts.verify_rebuilt_basket_august import cart_queries, load_august, purchase_queries
 
@@ -64,6 +67,54 @@ class TestRebuiltAugustBasketEvents(unittest.TestCase):
             {"key": [1, 9, 10], "query_ms": START + 2, "through_ms": START + 9, "targets": [2]},
             {"key": [2, 9, 8], "query_ms": START + 5, "through_ms": START + 5, "targets": None},
         ])
+
+
+class TestAugustVerificationCLI(unittest.TestCase):
+    commands = (verify_rebuilt_basket_august, verify_rebuilt_browse_august)
+
+    def test_help_and_bad_flags_do_not_start_the_full_replay(self):
+        for command in self.commands:
+            for flag, code in (("--help", 0), ("--sum", 2), ("--unknown", 2)):
+                with self.subTest(script=command.__name__, flag=flag), patch.object(command, "verify") as verify:
+                    with redirect_stdout(StringIO()), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as stop:
+                        command.main([flag])
+                    self.assertEqual(stop.exception.code, code)
+                    verify.assert_not_called()
+
+    def test_summary_preserves_scope_and_paired_counts_after_full_verification(self):
+        scope = dict(role="development", window_utc_ms=[START, END], formal_scored_queries=0, reserved_test="locked",
+                     reserved_test_ranked_queries=0, published_results_match=True)
+        row = dict(coverage_queries=23, scorable_queries=21, all_gates_pass=False,
+                   arms={"candidate": {"hit_queries": 10}, "baseline": {"hit_queries": 12}},
+                   paired_first_hit_changes={"gain": 1, "loss": 3})
+        for command in self.commands:
+            if command is verify_rebuilt_basket_august:
+                full = dict(scope, canonical_august_events=42, published_query_signatures_match=True,
+                            scenarios={"cart": row, "purchase": row})
+            else:
+                full = dict(scope, scenario="browse", frozen_training_commit="demo", **row)
+            for flags in ([], ["--summary"]):
+                with patch.object(command, "verify", return_value=full) as verify, redirect_stdout(StringIO()) as out:
+                    command.main(flags)
+                verify.assert_called_once()
+                result = json.loads(out.getvalue())
+                if not flags:
+                    self.assertEqual(result, full)
+                    continue
+                self.assertEqual({k: result[k] for k in scope}, scope)
+                self.assertEqual(set(result["scenarios"]), set(full.get("scenarios", {"browse"})))
+                for scenario in result["scenarios"].values():
+                    self.assertEqual(scenario, {
+                        "coverage_queries": 23, "scorable_queries": 21, "candidate_hits": 10, "baseline_hits": 12,
+                        "net_hits": -2, "gained_hits": 1, "lost_hits": 3, "all_gates_pass": False,
+                    })
+
+    def test_summary_does_not_mask_verification_errors(self):
+        for command in self.commands:
+            with patch.object(command, "verify", side_effect=ValueError("mismatch")), redirect_stdout(StringIO()) as out:
+                with self.assertRaisesRegex(ValueError, "mismatch"):
+                    command.main(["--summary"])
+                self.assertEqual(out.getvalue(), "")
 
 
 if __name__ == "__main__":

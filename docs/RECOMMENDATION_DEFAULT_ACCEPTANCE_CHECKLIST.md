@@ -252,6 +252,8 @@ $digest = ($preflight | ConvertFrom-Json).manifest_sha256
 
 備妥官方 Retailrocket v2 ZIP 及本機訓練索引，直接執行 `python -m scripts.verify_rebuilt_basket_august`。工具從 ZIP 載入 553,237 筆八月去重事件。加購核對 14,725 筆覆蓋查詢及 4,266 筆可評查詢，購買核對 4,613 筆與 1,477 筆。兩個場景的查詢、目標、原榜指紋與彙總都和[已發布的八月報告](../reports/mainline/recommendation_default_paired_august_20261123.json)相同，包括逐名次命中與訪客抽樣區間。八月屬開發驗證，正式計分 0 筆，九月繼續封存。
 
+只需查看命中差時，在本節及下方瀏覽重算指令加上 `--summary`。工具仍會執行完整查核，成功後才精簡輸出。`scenarios` 依場景列出覆蓋與可評分筆數、兩榜命中數和成對增減。`net_hits` 應同時等於 `candidate_hits` 減 `baseline_hits` 及 `gained_hits` 減 `lost_hits`。`all_gates_pass` 只描述八月開發資料。精簡版仍保留正式計分、保留期狀態與排名筆數。只查用法可用 `--help`，不會啟動重算。
+
 <a id="browse-acceptance-inputs"></a>
 
 ## 從已驗證的原始事件重建瀏覽名冊與 K1 訓練段落

@@ -1,6 +1,7 @@
 """Reproduce the August cart and purchase evidence from the official Retailrocket archive."""
 from __future__ import annotations
 
+import argparse
 from contextlib import closing, contextmanager
 from hashlib import sha256
 from itertools import groupby
@@ -131,5 +132,40 @@ def verify(root=ROOT):
     }
 
 
+def summarize_verification(report):
+    """Reduce output only after the full comparison with the published report."""
+    summary = {key: report[key] for key in (
+        "role", "window_utc_ms", "published_results_match", "published_query_signatures_match",
+        "formal_scored_queries", "reserved_test", "reserved_test_ranked_queries",
+        "canonical_august_events", "frozen_training_commit",
+    ) if key in report}
+    scenarios = report["scenarios"] if "scenarios" in report else {report["scenario"]: report}
+    summary["scenarios"] = {}
+    for name, result in scenarios.items():
+        candidate = result["arms"]["candidate"]["hit_queries"]
+        baseline = result["arms"]["baseline"]["hit_queries"]
+        summary["scenarios"][name] = {
+            "coverage_queries": result["coverage_queries"], "scorable_queries": result["scorable_queries"],
+            "candidate_hits": candidate, "baseline_hits": baseline, "net_hits": candidate - baseline,
+            "gained_hits": result["paired_first_hit_changes"]["gain"],
+            "lost_hits": result["paired_first_hit_changes"]["loss"],
+            "all_gates_pass": result["all_gates_pass"],
+        }
+    return summary
+
+
+def verification_cli(description, run, argv):
+    parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
+    parser.add_argument("--summary", action="store_true",
+                        help="Run the complete August development verification and print only key counts and scope")
+    args = parser.parse_args(argv)
+    report = run()
+    print(json.dumps(summarize_verification(report) if args.summary else report, indent=2, allow_nan=False))
+
+
+def main(argv=None):
+    verification_cli(__doc__, verify, argv)
+
+
 if __name__ == "__main__":
-    print(json.dumps(verify(), indent=2, allow_nan=False))
+    main()

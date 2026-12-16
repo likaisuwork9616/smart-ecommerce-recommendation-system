@@ -12,7 +12,7 @@ from scripts.retailrocket_cooccurrence import Model as Cooccurrence, Ranker, ide
 from scripts.retailrocket_popularity import Catalog
 from scripts.score_recommendation_acceptance import FREEZE, require, score
 from scripts.verify_k1_predictions_v1 import Model as Neighbors
-from scripts.verify_rebuilt_basket_august import PUBLISHED
+from scripts.verify_rebuilt_basket_august import PUBLISHED, verification_cli
 from scripts.verify_recommendation_acceptance_august import browse_slots
 
 
@@ -117,5 +117,9 @@ def progress_log(count):
         print(f"Recomputed {count:,} August browse query pairs", file=sys.stderr, flush=True)
 
 
+def main(argv=None):
+    verification_cli(__doc__, lambda: verify(progress=progress_log), argv)
+
+
 if __name__ == "__main__":
-    print(json.dumps(verify(progress=progress_log), indent=2, allow_nan=False))
+    main()
