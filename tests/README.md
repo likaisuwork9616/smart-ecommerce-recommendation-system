@@ -1,5 +1,15 @@
 # 測試與驗證
 
+<a id="compare-research-logs"></a>
+
+## 核對兩份完整研究測試紀錄
+
+在同樣的測試環境，分別保存 `python -B -m scripts.run_research_regression discover -s tests -q` 的標準輸出與錯誤輸出到同一個本機檔案，每次另存新檔。比對時執行 `python -m scripts.compare_research_regression previous.log current.log`。
+
+- `same_problems` 逐項比對 `ERROR`、`FAIL`、用例名稱、子案例、例外類型和出現次數。`added` 和 `removed` 分列增減。檔案路徑、堆疊行號及例外訊息不作為比較依據。子案例可能含本機資訊，紀錄和比對結果都請留在私有目錄。
+- `test_count_change` 和 `skip_count_change` 顯示總項數和略過數的增減。精簡紀錄無法證明每個通過或略過的用例名稱相同。
+- 本次測試成功回傳 `0`，失敗回傳 `1`，即使失敗項目不變也一樣。缺尾段、合併多次執行、錯誤明細數與摘要不合、空測試或含意外成功的紀錄均拒絕比較，回傳 `2`。
+
 <a id="archived-k1-source-dec10"></a>
 
 ## 2026-12-10 舊 K1 封存來源唯讀核對

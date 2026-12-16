@@ -1774,6 +1774,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 12 月 15 日在乾淨 Windows 複本 `465f399` 跑完 4,559 項研究測試，仍有 45 個錯誤、1 項略過、0 個斷言失敗。和 12 月 14 日整合版逐項核對，沒有新增或消失的錯誤。[錯誤類型與封存限制](tests/README.md#research-suite-dec15)
 
+可用 `python -m scripts.compare_research_regression previous.log current.log` 逐項核對研究測試。以 12 月 15 日兩份完整紀錄試跑，測試從 4,562 增至 4,563 項，45 個錯誤的用例、子案例、例外類型和出現次數均相同。兩輪都略過 1 項。比對指令保留本次測試失敗的回傳碼。[紀錄格式與判讀](tests/README.md#compare-research-logs)
+
 整合版 `c28bb41` 的 332 項應用、交付與量測測試全部通過，另通過 [Windows 與 Ubuntu 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49448999964)。乾淨複本分別對回兩份合成日曆的 14 天、252 個檔案參照及 61 天、1,098 個檔案參照，四項查核的詳細結果與原簽收指紋均相同。完整研究測試增加到 4,562 項，仍有相同的 45 個舊錯誤與 1 項略過。
 
 完成後續的量測回應、分數收件日期及結果可知時間查核後，以整合版 `6456f99` 再跑 4,551 項研究測試。45 個舊封存錯誤和前兩次的用例、子案例及例外類型相同，另有 1 項略過及 0 個斷言失敗。[整合版完整研究回歸](tests/README.md#research-suite-dec14)
