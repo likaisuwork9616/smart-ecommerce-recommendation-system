@@ -10,6 +10,8 @@
 - `test_count_change` 和 `skip_count_change` 顯示總項數和略過數的增減。精簡紀錄無法證明每個通過或略過的用例名稱相同。
 - 本次測試成功回傳 `0`，失敗回傳 `1`，即使失敗項目不變也一樣。缺尾段、合併多次執行、錯誤明細數與摘要不合、空測試或含意外成功的紀錄均拒絕比較，回傳 `2`。
 
+2026 年 12 月 16 日以 `core.autocrlf=true` 的短路徑 Windows 複本 `1898f15` 執行，測試計時 1,439.550 秒。與 12 月 15 日的 4,563 項紀錄比較，測試數增至 4,571 項，略過數仍為 1，`added` 與 `removed` 均空。45 個錯誤包含 22 個 `FileNotFoundError`、15 個 `SourceAuthorityError`、6 個 `KeyError`、2 個 `FileExistsError`。測試與比對指令均回傳 `1`。未重開封存窗口。[歷史來源與缺件](#archived-k1-source-dec10)
+
 <a id="archived-k1-source-dec10"></a>
 
 ## 2026-12-10 舊 K1 封存來源唯讀核對
