@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from scripts.rehearse_daily_handoff import rehearse
+from scripts.check_daily_approval_handoff import HandoffError
 from scripts.verify_daily_delivery_calendar import verify_delivery_calendar
 
 
@@ -52,6 +53,32 @@ class RehearsalTests(unittest.TestCase):
             self.assertIn("already exists", run.stderr)
         self.assertEqual(list(self.folder.iterdir()), [example])
         self.assertEqual(example.read_text(encoding="utf-8"), "keep")
+
+    def test_separately_pinned_digest_identifies_a_different_internally_consistent_receipt(self):
+        rehearse(self.folder)
+        path = self.folder / "calendar.json"
+        receipt = self.folder / "receipt.json"
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(path),
+                "--expect-evidence-sha256", EXAMPLE_DIGEST, "--verify-payloads", "--problems-only",
+                "--expect-date-range", "2024-02-28", "2024-03-01", "--compare-with-receipt"]
+        original = subprocess.run([*args, str(receipt)], text=True, capture_output=True, check=True)
+        self.assertEqual(json.loads(original.stdout)["status"], "revisions_verified")
+
+        manifest = self.folder / "2024-02-29" / "notification-manifest.json"
+        manifest.write_bytes(manifest.read_bytes() + b"\n")
+        changed = subprocess.run([*args, str(receipt)], text=True, capture_output=True)
+        self.assertEqual(changed.returncode, 1)
+        comparison = json.loads(changed.stdout)["receipt_comparison"]
+        self.assertEqual(comparison["changed_manifests"], {"2024-02-29": [manifest.name]})
+
+        replacement = self.folder / "replacement.json"
+        replacement.write_text(json.dumps(verify_delivery_calendar(path)), encoding="utf-8")
+        self.assertEqual(verify_delivery_calendar(path, previous_receipt=replacement)["status"], "revisions_verified")
+        with self.assertRaisesRegex(HandoffError, "Saved delivery receipt differs"):
+            verify_delivery_calendar(path, previous_receipt=replacement, expected_evidence_sha256=EXAMPLE_DIGEST)
+        rejected = subprocess.run([*args, str(replacement)], text=True, capture_output=True)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn("Saved delivery receipt differs", json.loads(rejected.stdout)["reason"])
 
     def test_missing_or_changed_evidence_fails_even_with_the_example_receipt(self):
         result = rehearse(self.folder)

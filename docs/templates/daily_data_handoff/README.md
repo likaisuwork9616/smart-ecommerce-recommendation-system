@@ -12,7 +12,7 @@
 
 ```sh
 python -m scripts.rehearse_daily_handoff
-python -m scripts.verify_daily_delivery_calendar --calendar .runtime/examples/daily-handoff-v1/calendar.json --verify-payloads --expect-date-range 2024-02-28 2024-03-01 --expect-evidence-sha256 ad406350cfe12a201c732de6ce31ec0cd34b17270c664b62a9d8b99560228776 --problems-only
+python -m scripts.verify_daily_delivery_calendar --calendar .runtime/examples/daily-handoff-v1/calendar.json --verify-payloads --expect-date-range 2024-02-28 2024-03-01 --compare-with-receipt .runtime/examples/daily-handoff-v1/receipt.json --expect-evidence-sha256 ad406350cfe12a201c732de6ce31ec0cd34b17270c664b62a9d8b99560228776 --problems-only
 python -m scripts.check_daily_notifications --calendar .runtime/examples/daily-handoff-v1/calendar.json --delay-minutes 0 10 12
 ```
 
@@ -215,6 +215,8 @@ $approvedDigest = (Get-Content -Raw -Encoding utf8 -LiteralPath $receipt | Conve
 上例使用 PowerShell 7。若收據路徑已有檔案，寫入會停止並保留原件。驗收新版本時另選檔名，保留每次覆核依據。
 
 也可直接帶入已簽收的完整摘要。工具先核對舊摘要中的清單指紋，再用 `receipt_comparison` 列出新增、移除的日期，以及同一日期哪些清單換版。新版整批核對通過後，新舊資料一致時三項為空，日期或版本有變時回傳 `1` 並保留新版的查核明細。
+
+若核准時另存了 `evidence_sha256`，可同時傳入 `--compare-with-receipt` 和 `--expect-evidence-sha256`。請由獨立保存的核准紀錄取得指紋，重新從待驗收據讀取無法發現整份收據遭換版。工具先核對收據內部，再和核准指紋比對，不符時直接回傳 `1`。若收據正確、當次檔案變動，請同時看 `revision_binding` 和 `receipt_comparison.changed_manifests`。例如只在通知清單尾端加一個空白，當日引用仍相符，但和舊收據的清單比對會指出日期及檔名。
 
 新版交接尚未通過時也可先對照。`scope: inventory_only` 代表用盤點當時已讀到的清單指紋比對，`uncompared_manifests` 列出共同日期中哪些清單尚無法比對。回傳碼仍依缺件或核對錯誤判定，整批指紋會保留空值。
 

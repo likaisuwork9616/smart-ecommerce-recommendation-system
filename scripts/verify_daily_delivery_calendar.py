@@ -119,7 +119,10 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
                              expected_range=None):
     previous_manifests = None
     if previous_receipt is not None:
-        expected_evidence_sha256, previous_manifests = read_saved_evidence(previous_receipt)
+        receipt_digest, previous_manifests = read_saved_evidence(previous_receipt)
+        if expected_evidence_sha256 is not None and expected_evidence_sha256 != receipt_digest:
+            raise HandoffError("Saved delivery receipt differs from the approved evidence SHA-256")
+        expected_evidence_sha256 = receipt_digest
     folders, calendar_digest = read_handoff_calendar(path)
     window = calendar_coverage(folders, expected_range=expected_range) if expected_range is not None else None
     reports = {
@@ -208,9 +211,9 @@ def main():
                         help="Check the SHA-256 of received files even when upstream evidence is missing")
     parser.add_argument("--problems-only", action="store_true",
                         help="Show dates with incomplete or conflicting revisions and limits on cross-day totals")
-    binding = parser.add_mutually_exclusive_group()
-    binding.add_argument("--expect-evidence-sha256", help="Pin the approved digest of the six manifests per business day")
-    binding.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
+    parser.add_argument("--expect-evidence-sha256",
+                        help="Require the approved digest for the delivery and any comparison receipt")
+    parser.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
     args = parser.parse_args()
     if args.expect_date_range and args.expect_date_range[0] > args.expect_date_range[1]:
         parser.error("--expect-date-range requires START on or before END")
