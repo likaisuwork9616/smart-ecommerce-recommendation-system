@@ -143,9 +143,21 @@ class DailyDataContractTests(unittest.TestCase):
         for threshold in timing['thresholds']:
             self.assertEqual(threshold['first_below_after_seconds'], 60)
             self.assertEqual((threshold['immediately_before'], threshold['at_handoff']), (3, 1))
+        target = summarize_handoff_budget(approvals, outcomes, minutes=(15,))['target_30_percent_window']
+        self.assertEqual(target['required_hits'], 2)
+        self.assertEqual(target['consistent_clocks'], {
+            'status': 'possible_at_midnight', 'midnight_ceiling': 3,
+            'first_below_after_seconds': 60, 'immediately_before': 3, 'at_handoff': 1,
+        })
+        self.assertEqual(target['missing_clocks_at_delivery']['first_below_after_seconds'], 120)
         tiny = approvals.iloc[[0, -1]]
         empty = summarize_handoff_budget(tiny, outcomes, minutes=(0,))['ceiling_loss_times']
         self.assertEqual(empty, {'midnight_ceiling': 0, 'thresholds': []})
+        for case in ('consistent_clocks', 'missing_clocks_at_delivery'):
+            short = summarize_handoff_budget(tiny, outcomes, minutes=(0,))['target_30_percent_window'][case]
+            self.assertEqual(short, {'status': 'below_at_midnight', 'midnight_ceiling': 0, 'shortfall': 2})
+            none = summarize_handoff_budget(approvals, outcomes.assign(delayed=0), minutes=(0,))
+            self.assertEqual(none['target_30_percent_window'][case], {'status': 'no_late_orders', 'midnight_ceiling': 0})
 
     def test_missing_carrier_clocks_use_only_remaining_daily_slots_before_delivery(self):
         first, second, third = pd.date_range('2018-02-01 01:00', periods=3)
@@ -166,6 +178,15 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual([row['additional_slots_with_missing_clocks'] for row in sensitivity], [2, 2, 1])
         self.assertEqual([row['days_with_higher_ceiling'] for row in sensitivity], [1, 2, 1])
         published = summarize_handoff_budget(approvals, outcomes)
+        self.assertNotIn('target_30_percent_window', published)
+        target = summarize_handoff_budget(approvals, outcomes, minutes=(0,))['target_30_percent_window']
+        self.assertEqual(target['consistent_clocks'], {
+            'status': 'below_at_midnight', 'midnight_ceiling': 1, 'shortfall': 1,
+        })
+        self.assertEqual(target['missing_clocks_at_delivery'], {
+            'status': 'possible_at_midnight', 'midnight_ceiling': 3,
+            'first_below_after_seconds': 1800, 'immediately_before': 2, 'at_handoff': 1,
+        })
         self.assertNotIn('ceiling_loss_times', published)
         self.assertNotIn('carrier_clock_sensitivity', published['cutoffs'][0])
 

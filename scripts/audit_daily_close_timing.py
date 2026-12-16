@@ -77,25 +77,44 @@ def summarize_budgets(approvals, outcomes):
     return by_month, summarize_days(all_days)
 
 
-def ceiling_loss_times(days, handoff_after_close, capacity):
-    """Find when the daily capped total falls below each share of its midnight value."""
+def capped_expiries(days, handoff_after_close, capacity):
     # For a day with K slots, only the K latest handoffs can lower its ceiling.
     rank = handoff_after_close.groupby(days).rank(method='first', ascending=False)
     relevant = handoff_after_close.gt(pd.Timedelta(0)) & rank.le(days.map(capacity))
-    expiries = handoff_after_close[relevant].sort_values()
+    return handoff_after_close[relevant].sort_values()
+
+
+def first_below(expiries, required):
+    """At equality the target is still met. The next expiry crosses it, including ties."""
+    start = len(expiries)
+    t = expiries.iloc[start - required]
+    return {
+        'first_below_after_seconds': t.total_seconds(),
+        'immediately_before': int(start - expiries.searchsorted(t, side='left')),
+        'at_handoff': int(start - expiries.searchsorted(t, side='right')),
+    }
+
+
+def ceiling_loss_times(expiries):
+    """Find when the daily capped total falls below each share of its midnight value."""
     start = len(expiries)
     thresholds = []
     if start:
         for percent in (100, 99, 95, 90, 75, 50):
-            # At equality the target is still met. The next expiry crosses it.
-            t = expiries.iloc[start * (100 - percent) // 100]
             thresholds.append({
                 'percent_of_midnight_ceiling': percent,
-                'first_below_after_seconds': t.total_seconds(),
-                'immediately_before': int(start - expiries.searchsorted(t, side='left')),
-                'at_handoff': int(start - expiries.searchsorted(t, side='right')),
+                **first_below(expiries, (start * percent + 99) // 100),
             })
     return {'midnight_ceiling': start, 'thresholds': thresholds}
+
+
+def recall_target_window(expiries, required):
+    start = len(expiries)
+    if not required:
+        return {'status': 'no_late_orders', 'midnight_ceiling': start}
+    if start < required:
+        return {'status': 'below_at_midnight', 'midnight_ceiling': start, 'shortfall': required - start}
+    return {'status': 'possible_at_midnight', 'midnight_ceiling': start, **first_below(expiries, required)}
 
 
 def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
@@ -131,7 +150,16 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
     result = {'snapshot_approvals': len(approvals), 'daily_slots': int(capacity.sum()), 'late_orders': len(late),
               'late_orders_with_consistent_carrier_clock': int(late['carrier'].notna().sum()), 'cutoffs': cutoffs}
     if minutes is not None:
-        result['ceiling_loss_times'] = ceiling_loss_times(late['approval_day'], handoff_after_close, capacity)
+        confirmed = capped_expiries(late['approval_day'], handoff_after_close, capacity)
+        latest = handoff_after_close.fillna(late['delivery'] - midnight)
+        optimistic = capped_expiries(late['approval_day'], latest, capacity)
+        result['ceiling_loss_times'] = ceiling_loss_times(confirmed)
+        required = (3 * len(late) + 9) // 10
+        result['target_30_percent_window'] = {
+            'required_hits': required,
+            'consistent_clocks': recall_target_window(confirmed, required),
+            'missing_clocks_at_delivery': recall_target_window(optimistic, required),
+        }
     return result
 
 
@@ -188,6 +216,11 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             method['carrier_clock_sensitivity'] = (
                 'Treat late orders without a consistent handoff clock as reachable only while undelivered. '
                 'Cap the additional opportunities by the remaining slots on each approval day.'
+            )
+            method['target_30_percent_window'] = (
+                'Require at least 30% of all known late orders, rounded up. The end is exclusive. '
+                'For the optimistic bound only, substitute delivery time for missing or inconsistent handoffs. '
+                'Aggregate thresholds do not imply that every month meets the target.'
             )
     elif budget:
         by_month, totals = summarize_budgets(approvals, outcomes)
