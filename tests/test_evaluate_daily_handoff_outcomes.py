@@ -12,7 +12,7 @@ from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
 from scripts.check_daily_handoff import inventory_handoff
 from scripts.check_daily_notifications import (
     SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications, compare_notification_revisions,
-    compare_notified_to_updated_scores,
+    compare_notified_to_updated_scores, monthly_before_handoff,
 )
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import (
@@ -1086,6 +1086,32 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "ready_to_observation_end_seconds": {"minimum": 2850, "median": 2850, "maximum": 2850},
         })
 
+    def test_monthly_target_diagnoses_capacity_selection_timing_and_observed_receipts(self):
+        calendar = self.folder / "calendar.json"
+        calendar.write_text(json.dumps({"days": [{"date": "2026-03-08", "directory": "."}]}), encoding="utf-8")
+        self.write_score_clock()
+
+        def diagnostic(late, *, selected_clock=None, sent=False, declared=True):
+            for i, row in enumerate(self.rows):
+                clock = selected_clock if i == 0 else "2026-03-09T04:20:00Z"
+                row.update(delayed=int(i in late), carrier_handoff_at=clock if declared else None)
+            self.write_outcomes(handoffs=declared)
+            self.write_notifications([self.notification(0)] if sent else [], outcomes=self.path)
+            result = check_notification_calendar(calendar)["totals"]["monthly_before_handoff"]["2026-03"]
+            self.assertEqual((result["checked_days"], result["calendar_days"]), (1, 31))
+            return result["target_30_percent_on_known"]
+
+        self.assertEqual(diagnostic([]), "no_known_late")
+        self.assertEqual(diagnostic(range(7)), "insufficient_daily_capacity_before_handoff")
+        self.assertEqual(diagnostic([2, 3]), "insufficient_selected_late_orders")
+        self.assertEqual(diagnostic([0, 2], selected_clock="2026-03-09T04:12:30Z"),
+                         "insufficient_selected_before_handoff")
+        self.assertEqual(diagnostic([0], selected_clock="2026-03-09T04:15:00Z", sent=True),
+                         "insufficient_observed_receipts")
+        self.assertEqual(diagnostic([0], sent=True, declared=False), "depends_on_missing_handoff_clocks")
+        self.assertEqual(diagnostic([0], selected_clock="2026-03-09T04:15:00.000001Z", sent=True),
+                         "met_on_observed_receipts")
+
     def test_notification_calendar_recomputes_recall_for_planned_and_successful_notifications(self):
         calendar = self.write_two_day_calendar(with_notifications=True)
         self.rows[0]["delayed"] = 1
@@ -1109,6 +1135,14 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         reports = check_notification_calendar(calendar)
         totals = reports["totals"]
         self.assertEqual(totals["notification_outcomes"]["status"], "models_changed")
+        month = totals["monthly_before_handoff"]["2026-03"]
+        self.assertEqual(month["status"], "models_changed")
+        self.assertNotIn("target_30_percent_on_known", month)
+        first, second = reports["days"].values()
+        split = monthly_before_handoff({"2024-02-29": first, "2024-03-01": second}, {})
+        self.assertEqual(split["2024-02"]["calendar_days"], 29)
+        self.assertEqual(split["2024-03"]["status"], "summarized")
+        self.assertNotEqual(split["2024-02"]["model_identity_sha256"], split["2024-03"]["model_identity_sha256"])
         self.assertEqual(totals["successful_receipts"], 2)
         self.assertEqual(reports["days"]["2026-03-08"]["notification_outcomes"]["status"], "outcomes_matched")
 
@@ -1123,6 +1157,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         report = check_notification_calendar(calendar)
         outcome_totals = report["totals"]["notification_outcomes"]
         self.assertEqual(outcome_totals["status"], "different_label_rules")
+        self.assertEqual(report["totals"]["monthly_before_handoff"]["2026-03"]["status"], "different_label_rules")
         self.assertEqual(report["scope_conflicts"], {"label_rule_date_groups": [["2026-03-08"], ["2026-03-09"]]})
 
         self.write_notifications([], observed_through="2026-03-10T05:00:00Z")

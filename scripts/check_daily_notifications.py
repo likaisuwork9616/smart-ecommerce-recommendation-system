@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from calendar import monthrange
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
@@ -102,14 +103,17 @@ def capacity_ceiling_rates(counts):
     }
 
 
+def possible_before_handoff(counts):
+    # With no score clock, roster freeze is still a hard lower bound on readiness.
+    return counts["after_ready"] + counts["after_freeze_missing_ready"] + counts["missing_handoff"]
+
+
 def before_handoff_capacity_ceiling(stages, slots):
     counts = stages["all_known_late_orders"]
-    # With no score clock, roster freeze is still a hard lower bound on readiness.
-    possible = counts["after_ready"] + counts["after_freeze_missing_ready"] + counts["missing_handoff"]
     return capacity_ceiling_rates({
         "daily_slots": slots, "known_late_orders": sum(counts.values()),
         "possible_hits_with_confirmed_clocks": min(slots, counts["after_ready"]),
-        "possible_hits_if_unknown_clocks_were_early": min(slots, possible),
+        "possible_hits_if_unknown_clocks_were_early": min(slots, possible_before_handoff(counts)),
     })
 
 
@@ -451,11 +455,10 @@ def summarize_handoff_days(lead_days, receipt_metrics, checked_days):
     return summary
 
 
-def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_days):
-    matched = [day["notification_outcomes"] for day in days
-               if day["notification_outcomes"]["status"] == "outcomes_matched"]
-    coverage = {"matched_days": len(matched), "checked_days": len(days)}
-    if len(matched) != len(days):
+def notification_scope(days, label_groups):
+    matched = sum(day["notification_outcomes"]["status"] == "outcomes_matched" for day in days)
+    coverage = {"matched_days": matched, "checked_days": len(days)}
+    if matched != len(days):
         return {"status": "missing_outcome_evidence", **coverage}
     if len(label_groups) > 1:
         return {"status": "different_label_rules", **coverage}
@@ -463,6 +466,68 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         return {"status": "different_runs", **coverage}
     if len({day["model_identity_sha256"] for day in days}) > 1:
         return {"status": "models_changed", **coverage}
+    return {"status": "summarized", **coverage}
+
+
+def monthly_before_handoff(days, label_rules):
+    """Keep the 30% diagnostic local to each month, even when model versions change between months."""
+    months = defaultdict(dict)
+    for date, day in days.items():
+        months[date[:7]][date] = day
+    results = {}
+    for month, group in months.items():
+        rules = {label_rules[date] for date in group if date in label_rules}
+        scope = notification_scope(group.values(), rules)
+        scope["calendar_days"] = monthrange(*map(int, month.split("-")))[1]
+        results[month] = scope
+        if scope["status"] != "summarized":
+            continue
+        first = next(iter(group.values()))
+        rows = [day["notification_outcomes"] for day in group.values()]
+        late = sum(row["outcomes"]["late"] for row in rows)
+        required = (3 * late + 9) // 10 if late else None
+        capacity = sum(row["before_handoff_capacity_ceiling"]["possible_hits_if_unknown_clocks_were_early"]
+                       for row in rows)
+        selected = sum(row["planned"]["true_positives"] for row in rows)
+        possible = sum(possible_before_handoff(row["handoff_by_stage"]["selected_known_late_orders"]) for row in rows)
+        early = unknown = 0
+        for row in rows:
+            receipt = row["carrier_handoff"].get("known_late_receipts")
+            if receipt is None:
+                unknown += row["successful_receipts"]["true_positives"]
+            else:
+                early += receipt["before_handoff"]
+                unknown += receipt["handoff_unknown"]
+        if not late:
+            outcome = "no_known_late"
+        elif capacity < required:
+            outcome = "insufficient_daily_capacity_before_handoff"
+        elif selected < required:
+            outcome = "insufficient_selected_late_orders"
+        elif possible < required:
+            outcome = "insufficient_selected_before_handoff"
+        elif early >= required:
+            outcome = "met_on_observed_receipts"
+        elif early + unknown >= required:
+            outcome = "depends_on_missing_handoff_clocks"
+        else:
+            outcome = "insufficient_observed_receipts"
+        scope.update(
+            run=first["run"], model_identity_sha256=first["model_identity_sha256"],
+            known_late=late, unknown_outcomes=sum(row["outcomes"]["unknown"] for row in rows),
+            hits_needed_for_30_percent_on_known=required, optimistic_daily_slot_ceiling=capacity,
+            selected_known_late=selected, optimistic_selected_before_handoff=possible,
+            receipts_before_handoff=early, receipts_missing_handoff_clock=unknown,
+            target_30_percent_on_known=outcome,
+        )
+    return results
+
+
+def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_days):
+    coverage = notification_scope(days, label_groups)
+    if coverage["status"] != "summarized":
+        return coverage
+    matched = [day["notification_outcomes"] for day in days]
     receipt_metrics = summarize_selection_days([row["successful_receipts"] for row in matched])
     readiness = [row["readiness_vs_handoff"] for row in matched]
     readiness_counts = {
@@ -481,7 +546,7 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
             scenarios.append(point)
         coverage["dispatch_delay_scenarios"] = scenarios
     return {
-        "status": "summarized", **coverage,
+        **coverage,
         "outcome_order_days": {name: sum(row["outcomes"][name] for row in matched) for name in OUTCOME_LABELS},
         "planned": summarize_selection_days([row["planned"] for row in matched]),
         "successful_receipts": receipt_metrics,
@@ -579,6 +644,7 @@ def check_notification_days(folders, *, delay_minutes=()):
                 "ready_to_sent_seconds": duration_summary(ready_waits) if ready_days else None,
                 "ready_to_sent_days": ready_days, "ready_to_sent_receipts": len(ready_waits),
                 "observation": summarize_observations(days.values()),
+                "monthly_before_handoff": monthly_before_handoff(days, label_rules),
                 "notification_outcomes": summarize_notification_outcomes(days.values(), label_groups, lead_days,
                                                                          ready_lead_days),
             }

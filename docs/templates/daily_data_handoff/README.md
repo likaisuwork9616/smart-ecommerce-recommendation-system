@@ -464,6 +464,10 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 `daily_slot_ceiling_changes` 先算當日結束時已知尚未交運的晚到單與當日名額兩者的較小值，逐段重算並列出各段減少量。若仍有其他符合條件的晚到單可填滿名額，該段減少量就是零。缺齊備時間時，凍結時剩下的上限列入 `missing_ready_clock`。跨日只加總各日的結果，名額不能跨日挪用。
 
+使用 `python -m scripts.check_daily_notifications --calendar calendar.json`，在 `totals.monthly_before_handoff` 逐月對照 `checked_days` 和 `calendar_days`。只統計有列入的日期，分母為已知晚到件數，未知結果另列。跨月換模型時整批仍拒絕混算，各月分開核對。月內模型、設定、標籤規則不同或缺結果證據時，列出原因並保留單日結果。
+
+`target_30_percent_on_known` 依序核對每日名額的樂觀上限、名單中已知晚到件數、其中仍可能在交運前提醒的件數，以及觀察期間內成功送出的收據。前三項哪一項最早低於三成所需件數，就先列出該限制。收據已足夠時列 `met_on_observed_receipts`，缺交運時點可能改變判定時列 `depends_on_missing_handoff_clocks`，其餘列 `insufficient_observed_receipts`。後者只描述目前的收據，仍應核對觀察截止時間。沒有已知晚到單時列 `no_known_late`。
+
 若想比較不同送出時間，可在 `check_daily_notifications` 的 `--manifest` 或 `--calendar` 後加 `--delay-minutes 0 5 10 15 30`。提供非負整數分鐘，重複值會合併並由小到大排列。已對回成熟結果時，`notification_outcomes.dispatch_delay_scenarios` 會用資料齊備時間加上指定分鐘，試算當時尚未交運的已知晚到件數。時點剛好相同算已經來不及。缺齊備或交運時間的件數可從 `readiness_vs_handoff` 查閱，試算僅計入時鐘齊全的訂單。
 
 `dispatch_delay_coverage` 分開列出全部已知晚到與其中已入選的訂單。`comparable_orders` 包括齊備時已交運的訂單，`orders_missing_clocks` 按訂單計數，同時缺兩個時間也只算一次。`complete` 代表該群全部可比較，`partial` 代表只有部分可比較。`no_comparable_clocks` 表示缺時間資料而無法比較，`no_known_late_orders` 則表示該群沒有已知晚到。看到機會件數為零時，先用這些狀態判斷資料是否足夠。
