@@ -2,6 +2,8 @@
 
 一位訪客看完一件商品，接下來會點哪一件？現在可以在公開商品頁查瀏覽、加購和購買推薦，再用歷史交易對照模型猜中了什麼。專案最初只有十二階段規劃；目前推薦服務、Olist 商業 SQL 和 UCI 顧客分群都可重現。推薦正式採用仍等獨立名冊，每日延遲提醒則等營運對帳資料。[最初規劃與目前十二階段對照](docs/PORTFOLIO_GUIDE.md)
 
+**試跑每日 10% 延遲提醒**　啟用專案環境後，在根目錄執行 `python -m scripts.rehearse_daily_handoff`，會從六份範本產生三天合成資料並完成對帳。共 69 張訂單，每組每日名額依次是 2、1、3 張。兩張模擬成功收據中，只有一張早於交運。整個流程不需下載原始資料，也不會對外發送通知。[三天演練、驗收指令與預期數字](docs/templates/daily_data_handoff/README.md#synthetic-rehearsal)
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |

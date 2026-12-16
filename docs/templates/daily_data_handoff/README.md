@@ -4,6 +4,28 @@
 
 填寫時先複製[驗收紀錄範本](acceptance_record.template.md)，將已填紀錄、原始匯出、匿名映射及逐ID對帳證據保留在Git忽略的`.runtime/data_handoffs/<handoff_id>/`。公開版本只保存本清單與空白範本；填表、計數或產生檔案hash都不會自動使驗收通過。
 
+<a id="synthetic-rehearsal"></a>
+
+## 先用三天合成資料試跑
+
+啟用已安裝相依套件的專案環境，在專案根目錄執行以下指令。第一行從這裡的六份空白範本建立範例並驗收。第二行用預先記錄的指紋及起訖日重驗。第三行看等待時間的影響。
+
+```sh
+python -m scripts.rehearse_daily_handoff
+python -m scripts.verify_daily_delivery_calendar --calendar .runtime/examples/daily-handoff-v1/calendar.json --verify-payloads --expect-date-range 2024-02-28 2024-03-01 --expect-evidence-sha256 ad406350cfe12a201c732de6ce31ec0cd34b17270c664b62a9d8b99560228776 --problems-only
+python -m scripts.check_daily_notifications --calendar .runtime/examples/daily-handoff-v1/calendar.json --delay-minutes 0 10 12
+```
+
+輸出在 `.runtime/examples/daily-handoff-v1/`，含 `calendar.json`、完整驗收紀錄 `receipt.json` 和按日期分開的資料夾。資料夾已存在時，第一行會停止以保留原檔。可直接重跑後兩行，或用 `--output .runtime/examples/second` 建立新副本並替換後兩行的日曆路徑。
+
+| 驗收項目 | 預期結果 |
+| --- | --- |
+| 交付日期 | 台北時間 2024 年 2 月 28 日至 3 月 1 日，包含閏日。`expected_date_range` 相符。`calendar_coverage` 另外列出這兩個月未涵蓋的 57 天。 |
+| 檔案與名額 | 3 天共 54 處檔案引用。每日 20、19、30 張訂單，每組可選 2、1、3 張，20 組分開計算。 |
+| 交運與通知 | 每天第一張都晚到，資料齊備後 12 分鐘交運。第一天提前 10 分鐘送出，第二天剛好在交運時送出，第三天無成功收據。等待滿 12 分鐘才送出時，這 3 張都已趕不上。 |
+
+範例使用虛構識別碼、模型指紋和分數。`notifications_sent` 固定為 0，模擬收據只寫入本機。正式來源仍要另外驗收。
+
 <a id="daily-results-review"></a>
 
 ## 收到日曆後，先查哪些數字？

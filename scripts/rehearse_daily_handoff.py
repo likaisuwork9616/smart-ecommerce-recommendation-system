@@ -1,0 +1,161 @@
+"""Build a deterministic offline handoff example from the six public templates and verify it."""
+
+import argparse
+from datetime import date, datetime, time, timedelta, timezone
+from hashlib import sha256
+import json
+from pathlib import Path
+
+from scripts.check_daily_frozen_scores import RUNS
+from scripts.check_daily_handoff import APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST
+from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
+from scripts.verify_daily_delivery_calendar import verify_delivery_calendar
+
+
+TEMPLATES = Path(__file__).resolve().parents[1] / "docs/templates/daily_data_handoff"
+FIRST = date(2024, 2, 28)
+SIZES = (20, 19, 30)
+SOURCE = {name: f"synthetic-{name}" for name in (
+    "system", "scope", "schema_version", "snapshot", "eligibility_rule", "identity_mapping",
+)}
+
+
+def write_json(path, value):
+    def line(obj):
+        return json.dumps(obj, sort_keys=True, allow_nan=False) + "\n"
+
+    with path.open("xb") as stream:
+        text = "".join(map(line, value)) if path.suffix == ".jsonl" else line(value)
+        stream.write(text.encode("utf-8"))
+
+
+def digest(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def manifest(folder, template, filename, payloads, **fields):
+    data = json.loads((TEMPLATES / f"{template}_manifest.template.json").read_bytes())
+    for name in data:
+        if name.endswith("_ref"):
+            data[name] = f"synthetic-{name}"
+    data.update(fields)
+    if template == "notification":
+        data["files"]["outcome_manifest"] = {"file": OUTCOME_MANIFEST}
+    for name, descriptor in data["files"].items():
+        path = folder / descriptor["file"]
+        if path.parent != folder:
+            raise ValueError("Expected a local template file name")
+        if name in payloads:
+            write_json(path, payloads[name])
+        descriptor["sha256"] = digest(path)
+    write_json(folder / filename, data)
+    return digest(folder / filename)
+
+
+def example_scores(orders):
+    # Fictional model identities and a tie spanning the last slot. No model is loaded.
+    slots = len(orders) // 10
+    runs, scores = [], []
+    for version, seed in RUNS:
+        colsample, candidate = VERSION_SOURCE[version]
+        model = f"synthetic-{version}-{seed}"
+        identity = dict(version=version, seed=seed, model_version=model,
+                        model_sha256=sha256(model.encode()).hexdigest())
+        runs.append(dict(identity, candidate=candidate, colsample_bytree=colsample))
+        for rank, order in enumerate(orders, 1):
+            score = (100 - (slots if rank == slots + 1 else rank)) / 100
+            scores.append(dict(identity, **order, rank=rank, score=score, alert=rank <= slots))
+    return runs, scores
+
+
+def build_day(folder, day, count, index):
+    folder.mkdir()
+    start = datetime.combine(day, time(), timezone(timedelta(hours=8)))
+    end = start + timedelta(days=1)
+
+    def after(minutes):
+        return (end + timedelta(minutes=minutes)).isoformat()
+
+    window = dict(date=str(day), timezone="Asia/Taipei", start=start.isoformat(), end=end.isoformat(),
+                  batch=f"synthetic-{day}", revision="1")
+    orders = [dict(order_id=f"synthetic-{day}-{i:02}",
+                   prediction_time=(start + timedelta(hours=9, minutes=i)).isoformat()) for i in range(count)]
+    approvals = [dict(partition="demo", order_id=row["order_id"], approval_event_id="event-" + row["order_id"],
+                      approval_revision="1", occurred_at=row["prediction_time"], disposition="eligible")
+                 for row in orders]
+    part = dict(partition="demo", checkpoint=f"synthetic-{day}", event_revisions=count, eligible_orders=count)
+    manifest(folder, "approval", APPROVAL_MANIFEST, {
+        "upstream_approvals": approvals,
+        "local_approvals": approvals[::-1],
+        "upstream_close": dict(day=window, source=SOURCE, closed_at=after(2), status="closed", partitions=[part]),
+        "local_ingestion": dict(day=window, source=SOURCE, frozen_at=after(10), close_received_at=after(3),
+                                close_persisted_at=after(4), close_queryable_at=after(5),
+                                partitions=[dict(part, received_at=after(-3), persisted_at=after(-2),
+                                                 queryable_at=after(-1))]),
+    }, source=SOURCE, day=window)
+    features = manifest(folder, "feature_versions", CHECKS["feature_versions"][0], {
+        "version_history": [dict(entity_type="seller", entity_key="demo", record_id="seller-demo", version_id="v1",
+                                 effective_from="2024-02-01T00:00:00Z", available_from="2024-02-01T00:01:00Z",
+                                 effective_to="open", available_to="open", state="active")],
+        "required_joins": [dict(order_id=row["order_id"], joins={"seller": ["demo"]}) for row in orders],
+        "used_versions": [dict(row, joins={"seller": {"demo": ["seller-demo", "v1"]}}) for row in orders],
+    }, dependencies={"seller": dict(entity_type="seller", min_entities=1, max_entities=1)})
+    events = manifest(folder, "historical_event", CHECKS["historical_event_usage"][0], {
+        "event_revisions": [dict(event_id="synthetic-event", revision="r1", state="active",
+                                 occurred_at="2024-02-02T03:00:00Z", source_committed_at="2024-02-02T03:01:00Z",
+                                 received_at="2024-02-02T03:02:00Z", persisted_at="2024-02-02T03:03:00Z",
+                                 queryable_at="2024-02-02T03:04:00Z", available_to="open")],
+        "used_events": [dict(row, events=[["synthetic-event", "r1"]]) for row in orders],
+    })
+    runs, scores = example_scores(orders)
+    manifest(folder, "score_delivery", CHECKS["frozen_score_delivery"][0], {"frozen_scores": scores},
+             runs=runs, check_saved_ranks=True,
+             input_manifest_sha256=dict(feature_versions=features, historical_event_usage=events),
+             score_ingestion=dict(receipt_ref="synthetic-score", received_at=after(11),
+                                  persisted_at=after(12), queryable_at=after(13)))
+    outcomes = [dict(row, delayed=None if i == 1 else int(i in (0, 3, 4, 5)),
+                     known_at=None if i == 1 else after(1440),
+                     carrier_handoff_at=None if i == 1 else after(25 if i == 0 else 30))
+                for i, row in enumerate(orders)]
+    manifest(folder, "outcome", OUTCOME_MANIFEST, {"outcomes": outcomes},
+             carrier_handoff_source_ref="synthetic-handoff", evaluation_cutoff=after(2880))
+    # One early receipt, one exactly at handoff and a third day with no receipt.
+    sent = [dict(orders[0], notification_id=f"synthetic-notice-{day}", sent_at=after(15 + 10 * index))] if index < 2 else []
+    manifest(folder, "notification", NOTIFICATION_MANIFEST, {"successful_notifications": sent},
+             run=dict(version="base08", seed=11), observed_through=after(60))
+
+
+def rehearse(output):
+    output.mkdir(parents=True, exist_ok=False)
+    dates = [FIRST + timedelta(days=i) for i in range(len(SIZES))]
+    for index, (day, count) in enumerate(zip(dates, SIZES, strict=True)):
+        build_day(output / str(day), day, count, index)
+    path = output / "calendar.json"
+    write_json(path, {"days": [{"date": str(day), "directory": str(day)} for day in dates]})
+    receipt = verify_delivery_calendar(path, verify_payloads=True, expected_range=(dates[0], dates[-1]))
+    if receipt["status"] != "revisions_verified":
+        raise ValueError(f"Example did not verify. Inspect the calendar at {path}")
+    write_json(output / "receipt.json", receipt)
+    return {
+        "purpose": "synthetic_rehearsal", "calendar": str(path), "receipt": str(output / "receipt.json"),
+        "verified_days": receipt["verified_days"], "evidence_sha256": receipt["evidence_sha256"],
+        "orders": sum(SIZES), "slots_per_run": sum(n // 10 for n in SIZES),
+        "model_applicability": "not_checked", "notifications_sent": 0,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=Path(".runtime/examples/daily-handoff-v1"),
+                        help="New directory for synthetic data. Existing directories are never overwritten.")
+    args = parser.parse_args()
+    try:
+        print(json.dumps(rehearse(args.output), indent=2))
+    except FileExistsError:
+        parser.error("Output already exists. Choose a new folder with --output")
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
