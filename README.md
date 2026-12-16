@@ -1780,6 +1780,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 12 月 16 日以 `1898f15` 的乾淨 Windows 複本跑完 4,571 項研究測試。比前次新增 8 項，45 個舊 K1 封存錯誤逐項相同，另有 1 項略過、0 個斷言失敗。完整回歸仍為 `FAILED`。[逐項比對方式與結果](tests/README.md#compare-research-logs)
 
+整合版 `d7a6f90` 在另一份乾淨 Windows 複本通過 347 項應用、交接與量測測試。用 `--verify-payloads` 同時指定完整日期及原證據指紋，14 天與 61 天合成日曆的 252、1,098 處檔案引用都通過。61 天的盤點、交付、結果和通知四份報告也與工作目錄核對相同。另比對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個公開檔案，本機可重現 1,890 個商品推薦席位及 12 組 HTTP 範例。
+
 整合版 `c28bb41` 的 332 項應用、交付與量測測試全部通過，另通過 [Windows 與 Ubuntu 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49448999964)。乾淨複本分別對回兩份合成日曆的 14 天、252 個檔案參照及 61 天、1,098 個檔案參照，四項查核的詳細結果與原簽收指紋均相同。完整研究測試增加到 4,562 項，仍有相同的 45 個舊錯誤與 1 項略過。
 
 完成後續的量測回應、分數收件日期及結果可知時間查核後，以整合版 `6456f99` 再跑 4,551 項研究測試。45 個舊封存錯誤和前兩次的用例、子案例及例外類型相同，另有 1 項略過及 0 個斷言失敗。[整合版完整研究回歸](tests/README.md#research-suite-dec14)
