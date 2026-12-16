@@ -726,6 +726,37 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, "Carrier handoff falls outside"):
                     evaluate_outcomes(self.path)
 
+    def test_handoffs_at_each_boundary_do_not_always_reduce_the_daily_ceiling(self):
+        self.write_day(30)
+        self.write_score_clock()
+        for row, clock in zip(self.rows, ("04:00:00", "04:02:00", "04:05:00", "04:10:00",
+                                          "04:12:30", "04:12:30.000001", None)):
+            row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{clock}Z" if clock else None)
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([], outcomes=self.path)
+        stage = check_notifications(path)["notification_outcomes"]["handoff_by_stage"]
+        self.assertEqual(stage["all_known_late_orders"], {
+            "by_day_end": 1, "waiting_for_close": 1, "waiting_for_approval_evidence": 1,
+            "waiting_for_freeze": 1, "waiting_for_scores": 1, "after_ready": 1,
+            "after_freeze_missing_ready": 0, "missing_handoff": 1,
+        })
+        self.assertEqual(sum(stage["selected_known_late_orders"].values()), 3)
+        self.assertEqual(stage["daily_slot_ceiling_changes"], {
+            "at_day_end": 3, "waiting_for_close": 0, "waiting_for_approval_evidence": 0,
+            "waiting_for_freeze": 1, "waiting_for_scores": 1, "at_ready": 1, "missing_ready_clock": 0,
+        })
+
+    def test_missing_score_clock_does_not_hide_handoffs_before_freeze(self):
+        for row, clock in zip(self.rows, ("04:07:00", "04:12:31", "04:14:00", "04:20:00")):
+            row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{clock}Z")
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([], outcomes=self.path)
+        stage = check_notifications(path)["notification_outcomes"]["handoff_by_stage"]
+        self.assertEqual(stage["all_known_late_orders"]["waiting_for_freeze"], 1)
+        self.assertEqual(stage["all_known_late_orders"]["after_freeze_missing_ready"], 3)
+        self.assertEqual(stage["daily_slot_ceiling_changes"]["missing_ready_clock"], 2)
+        self.assertEqual(stage["daily_slot_ceiling_changes"]["at_ready"], 0)
+
     def test_dispatch_delay_cli_uses_confirmed_clocks_and_strict_handoff_boundary(self):
         self.write_day(30)
         self.write_score_clock()
@@ -805,6 +836,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
              "selected_before_handoff": 0, "selected_lost_since_ready": 1},
         ])
         self.assertEqual(totals["readiness_vs_handoff"]["all_known_late_orders"]["ready_before_handoff"], 2)
+        self.assertEqual(totals["handoff_by_stage"]["daily_slot_ceiling_changes"]["at_ready"], 1)
         self.assertEqual(totals["before_handoff_capacity_ceiling"], {
             "daily_slots": 2, "known_late_orders": 2, "possible_hits_with_confirmed_clocks": 1,
             "possible_hits_if_unknown_clocks_were_early": 1,

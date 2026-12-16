@@ -29,6 +29,7 @@ FILES = {"score_delivery": ".json", "successful_notifications": ".jsonl"}
 CAPACITY_CEILING_COUNTS = ("daily_slots", "known_late_orders", "possible_hits_with_confirmed_clocks",
                            "possible_hits_if_unknown_clocks_were_early")
 READINESS_GROUPS = ("all_known_late_orders", "selected_known_late_orders")
+WAIT_STAGES = ("waiting_for_close", "waiting_for_approval_evidence", "waiting_for_freeze", "waiting_for_scores")
 
 
 @dataclass(frozen=True)
@@ -131,6 +132,41 @@ def before_handoff_gap(capacity, selected_before_handoff, dispatch):
     }
 
 
+def handoff_by_stage(approval, ready, handoffs, late, selected):
+    """Assign each known late order to one interval, preserving the day's slot limit."""
+    timing = approval.summary["roster_timing"]
+    limits = (approval.day.end, datetime.fromisoformat(timing["upstream_closed_at_utc"]),
+              datetime.fromisoformat(timing["approval_evidence_queryable_at_utc"]),
+              datetime.fromisoformat(timing["roster_frozen_at_utc"]), ready)
+    stages = ("by_day_end", *WAIT_STAGES, "after_ready", "after_freeze_missing_ready", "missing_handoff")
+    groups = {key: dict.fromkeys(stages, 0) for key in READINESS_GROUPS}
+    for order in late:
+        clock = handoffs.get(order)
+        if clock is None:
+            stage = "missing_handoff"
+        else:
+            stage = "after_ready" if ready is not None else "after_freeze_missing_ready"
+            for name, end in zip(stages, limits):
+                if end is not None and clock <= end:
+                    stage = name
+                    break
+        groups["all_known_late_orders"][stage] += 1
+        if order in selected:
+            groups["selected_known_late_orders"][stage] += 1
+
+    counts = groups["all_known_late_orders"]
+    remaining = len(late) - counts["missing_handoff"] - counts["by_day_end"]
+    slots = len(selected)
+    ceiling = {"at_day_end": min(slots, remaining)}
+    for name in WAIT_STAGES:
+        # A handoff reduces the ceiling only if no other eligible late order can fill its slot.
+        ceiling[name] = min(slots, remaining) - min(slots, remaining - counts[name])
+        remaining -= counts[name]
+    ceiling["at_ready"] = min(slots, counts["after_ready"])
+    ceiling["missing_ready_clock"] = min(slots, counts["after_freeze_missing_ready"])
+    return {**groups, "daily_slot_ceiling_changes": ceiling}
+
+
 def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through, *, ready):
     path, digest = file_descriptor(folder, descriptor, "outcome_manifest", ".json")
     outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
@@ -163,6 +199,7 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time,
                                                 unknown_outcomes=unknown_outcomes),
         "carrier_handoff": handoffs,
+        "handoff_by_stage": handoff_by_stage(delivery.approval, ready, carrier_times, outcomes.late, selected),
         "before_handoff_capacity_ceiling": capacity,
         "before_handoff_gap": before_handoff_gap(capacity, selected_readiness["ready_before_handoff"], dispatch),
         "readiness_lead_time": summarize_readiness_leads(readiness_leads),
@@ -445,6 +482,10 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         "planned": summarize_selection_days([row["planned"] for row in matched]),
         "successful_receipts": receipt_metrics,
         "carrier_handoff": summarize_handoff_days(lead_days, receipt_metrics, len(matched)),
+        "handoff_by_stage": {
+            group: {key: sum(day["handoff_by_stage"][group][key] for day in matched) for key in counts}
+            for group, counts in matched[0]["handoff_by_stage"].items()
+        },
         "before_handoff_capacity_ceiling": capacity_ceiling_rates({
             key: sum(day["before_handoff_capacity_ceiling"][key] for day in matched) for key in CAPACITY_CEILING_COUNTS
         }),

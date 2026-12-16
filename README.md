@@ -1362,6 +1362,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 同一份 14 天合成資料也拆開交運前上限與成功通知的差距。370 個可核對的理想名額中，304 個未用於入選有機會的晚到訂單，34 張入選單觀察已涵蓋交運且無交運前成功收據，32 張在交運前送出。各日件數均以原始合成明細獨立核過。[名單及送出階段的差距](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
+`handoff_by_stage` 分別計算各階段已交運的晚到單和每日 10% 名額可命中的上限變化。另取 14 天合成副本，把交運時間放在各個交界及其後一秒。等待關帳時雖有 118 張晚到單交運，上限仍為 370。接著等待核准證據、凍結名單與取得分數時，上限各減 79、118、116，最後剩 57。已逐日從明細重算，95 項相關測試通過。[交運階段與名額](docs/templates/daily_data_handoff/README.md#notification-receipts)
+
 同一份 14 天合成交接另逐筆核對資料齊備到交運的可用時間。582 筆可量測的晚到單中位數為 9 分鐘，原入選的 66 筆中位數為 10 分鐘。跨日數字由各日逐筆秒數合併後重算。[交運前的可用時間](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 整批簽收可用 `python -m scripts.verify_daily_delivery_calendar --calendar <日曆檔>` 保存四份摘要和逐日版本核對。兩天合成交接均確認六份清單版本一致。若盤點後替換通知清單，即使新清單單獨通過，合併驗收仍會指出版本衝突。缺通知引用的成熟結果時會列待補。[整批版本核對](docs/templates/daily_data_handoff/README.md#handoff-calendar)

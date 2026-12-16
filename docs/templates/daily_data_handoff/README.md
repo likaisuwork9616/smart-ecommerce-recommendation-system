@@ -458,6 +458,10 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 `readiness_lead_time` 只納入資料齊備早於交運的已知晚到訂單。全部晚到與原入選晚到分別列出納入件數、可用秒數的最短值、中位數和最長值。可跨日加總時，逐筆合併可用秒數後再算中位數。
 
+`handoff_by_stage` 把全部已知晚到單和其中原本入選的訂單分開列出。從當日結束、上游關帳、核准證據可查、名單凍結到名單與分數都齊備，交運剛好在交界時算在剛結束的階段。另列齊備後交運、凍結後交運但缺齊備時間，以及缺交運時間的件數。
+
+`daily_slot_ceiling_changes` 先算當日結束時已知尚未交運的晚到單與當日名額兩者的較小值，逐段重算並列出各段減少量。若仍有其他符合條件的晚到單可填滿名額，該段減少量就是零。缺齊備時間時，凍結時剩下的上限列入 `missing_ready_clock`。跨日只加總各日的結果，名額不能跨日挪用。
+
 若想比較不同送出時間，可在 `check_daily_notifications` 的 `--manifest` 或 `--calendar` 後加 `--delay-minutes 0 5 10 15 30`。提供非負整數分鐘，重複值會合併並由小到大排列。已對回成熟結果時，`notification_outcomes.dispatch_delay_scenarios` 會用資料齊備時間加上指定分鐘，試算當時尚未交運的已知晚到件數。時點剛好相同算已經來不及。缺齊備或交運時間的件數可從 `readiness_vs_handoff` 查閱，試算僅計入時鐘齊全的訂單。
 
 `dispatch_delay_coverage` 分開列出全部已知晚到與其中已入選的訂單。`comparable_orders` 包括齊備時已交運的訂單，`orders_missing_clocks` 按訂單計數，同時缺兩個時間也只算一次。`complete` 代表該群全部可比較，`partial` 代表只有部分可比較。`no_comparable_clocks` 表示缺時間資料而無法比較，`no_known_late_orders` 則表示該群沒有已知晚到。看到機會件數為零時，先用這些狀態判斷資料是否足夠。
