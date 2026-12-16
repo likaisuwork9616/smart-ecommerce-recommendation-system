@@ -137,6 +137,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 例如 3 月 9 日至 22 日全部核對成功，摘要仍會列出 3 月 1 至 8 日、23 至 31 日共 17 天未列入。請對照原始交付計畫及營業日曆，確認是否應補件。工具無法從已列日期推知前後還有沒有整月漏交。這項提示也保留在 `--problems-only`，不改動回傳碼、每日名額或整批證據指紋。
 
+若來源方約定每天交付，執行 `python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --expect-date-range 2026-04-01 2026-05-31 --problems-only`。起訖日均含在內。`expected_date_range` 的 `listed_days` 只計範圍內列出的日期，`unlisted_ranges` 列出應交卻未列入的區間，`unexpected_ranges` 列出範圍外多交的區間。少一天或多一天均回傳 `1`，即使指定的證據指紋相符也會攔下。這項檢查可搭配 `--verify-payloads` 及既有的指紋或收據比對。若約定排除休業日，請省略日期範圍並依約核對。
+
 在交接目錄內儲存 `calendar.json`，填入每個要核對的業務日及其交接資料夾。`directory` 若使用相對路徑，以 `calendar.json` 所在目錄為準。同一日期只填要核對的那一版名冊。
 
 ```json

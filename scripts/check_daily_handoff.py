@@ -6,7 +6,7 @@ from calendar import monthrange
 from collections import Counter
 from datetime import date, datetime
 from hashlib import file_digest, sha256
-from itertools import pairwise
+from itertools import groupby, pairwise
 import json
 from pathlib import Path
 from stat import S_ISREG
@@ -356,17 +356,32 @@ def calendar_reference_groups(references):
     return list(by_reference.values())
 
 
-def calendar_coverage(folders):
-    """Show dates absent from the calendar, without assuming they are business days."""
+def calendar_coverage(folders, *, expected_range=None):
+    """Compare listed dates with their calendar months or an explicit inclusive window."""
     dates = sorted(folders)
-    start = dates[0].replace(day=1)
-    end = dates[-1].replace(day=monthrange(dates[-1].year, dates[-1].month)[1])
+    if expected_range is None:
+        start = dates[0].replace(day=1)
+        end = dates[-1].replace(day=monthrange(dates[-1].year, dates[-1].month)[1])
+    else:
+        start, end = expected_range
+        if start > end:
+            raise HandoffError("The expected date range must start on or before its end")
+        outside = [day for day in dates if not start <= day <= end]
+        dates = [day for day in dates if start <= day <= end]
     # Ordinal sentinels keep this bounded even for sparse calendars and date.min/date.max.
     points = [start.toordinal() - 1, *(day.toordinal() for day in dates), end.toordinal() + 1]
     gaps = [{"start": date.fromordinal(a + 1).isoformat(), "end": date.fromordinal(b - 1).isoformat(),
              "days": b - a - 1} for a, b in pairwise(points) if b > a + 1]
-    return {"start": start.isoformat(), "end": end.isoformat(), "listed_days": len(dates),
-            "unlisted_days": sum(row["days"] for row in gaps), "unlisted_ranges": gaps}
+    result = {"start": start.isoformat(), "end": end.isoformat(), "listed_days": len(dates),
+              "unlisted_days": sum(row["days"] for row in gaps), "unlisted_ranges": gaps}
+    if expected_range is not None:
+        extra = []
+        for _, group in groupby(enumerate(outside), key=lambda item: item[1].toordinal() - item[0]):
+            days = [day for _, day in group]
+            extra.append({"start": days[0].isoformat(), "end": days[-1].isoformat(), "days": len(days)})
+        result.update(unexpected_days=len(outside), unexpected_ranges=extra,
+                      status="mismatch" if gaps or outside else "matched")
+    return result
 
 
 def check_calendar(path, *, inventory=False, with_evidence=False, verify_payloads=False):

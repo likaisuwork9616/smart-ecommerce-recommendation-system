@@ -207,6 +207,43 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertIn("Link the mature outcome manifest", result["revision_binding"]["2026-03-08"]["reason"])
         self.assertIsNone(result["evidence_sha256"])
 
+    def test_required_date_range_is_independent_of_digest_and_month_boundaries(self):
+        calendar, _ = self.write_operational_calendar()
+        baseline = verify_delivery_calendar(calendar)
+        self.assertNotIn("expected_date_range", baseline)
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(calendar),
+                "--problems-only", "--expect-evidence-sha256", baseline["evidence_sha256"], "--expect-date-range"]
+        matching = subprocess.run([*args, "2026-03-08", "2026-03-08"], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(matching.stdout)["expected_date_range"]["status"], "matched")
+        run = subprocess.run([*args, "2026-02-01", "2026-03-07"], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        report = json.loads(run.stdout)
+        self.assertEqual(report["status"], "mismatch")
+        self.assertEqual(report["verified_days"], 1)
+        self.assertEqual(report["evidence_sha256"], baseline["evidence_sha256"])
+        self.assertEqual(report["expected_date_range"], {
+            "status": "mismatch", "start": "2026-02-01", "end": "2026-03-07",
+            "listed_days": 0, "unlisted_days": 35, "unexpected_days": 1,
+            "unlisted_ranges": [{"start": "2026-02-01", "end": "2026-03-07", "days": 35}],
+            "unexpected_ranges": [{"start": "2026-03-08", "end": "2026-03-08", "days": 1}],
+        })
+        for dates in (["2026-03-09", "2026-03-08"], ["2026-02-29", "2026-03-08"]):
+            bad = subprocess.run([*args, *dates], capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 2, bad.stderr)
+            self.assertIn("--expect-date-range", bad.stderr)
+
+    def test_required_window_groups_unexpected_dates_and_finds_only_the_missing_leap_day(self):
+        dates = [date(2024, 2, day) for day in (25, 26, 28)] + [date(2024, 3, day) for day in (1, 2)]
+        window = calendar_coverage(reversed(dates), expected_range=(date(2024, 2, 28), date(2024, 3, 1)))
+        self.assertEqual(window["listed_days"], 2)
+        self.assertEqual(window["unlisted_ranges"], [{"start": "2024-02-29", "end": "2024-02-29", "days": 1}])
+        self.assertEqual(window["unexpected_ranges"], [
+            {"start": "2024-02-25", "end": "2024-02-26", "days": 2},
+            {"start": "2024-03-02", "end": "2024-03-02", "days": 1},
+        ])
+        extreme = calendar_coverage([date.min, date.max], expected_range=(date.min, date.max))
+        self.assertEqual(extreme["unlisted_days"], date.max.toordinal() - 2)
+
     def test_operational_calendar_cli_can_show_only_problems_after_full_checks(self):
         calendar, notification = self.write_operational_calendar()
         args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(calendar),

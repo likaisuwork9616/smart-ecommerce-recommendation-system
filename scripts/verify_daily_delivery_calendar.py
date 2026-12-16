@@ -115,11 +115,13 @@ def compare_inventory_with_receipt(previous, inventory):
             "uncompared_manifests": {day: names for day, names in uncompared.items() if names}}
 
 
-def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None, verify_payloads=False):
+def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None, verify_payloads=False,
+                             expected_range=None):
     previous_manifests = None
     if previous_receipt is not None:
         expected_evidence_sha256, previous_manifests = read_saved_evidence(previous_receipt)
     folders, calendar_digest = read_handoff_calendar(path)
+    window = calendar_coverage(folders, expected_range=expected_range) if expected_range is not None else None
     reports = {
         "inventory": check_handoff_days(folders, inventory=True, with_evidence=True, verify_payloads=verify_payloads),
         "handoff": check_handoff_days(folders),
@@ -143,6 +145,11 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
         result["expected_evidence_sha256"] = expected_evidence_sha256
         if evidence_digest is not None and evidence_digest != expected_evidence_sha256:
             result.update(status="mismatch", reason="Verified evidence SHA-256 differs from the approved evidence")
+    if window is not None:
+        result["expected_date_range"] = window
+        if window["status"] == "mismatch":
+            result["status"] = "mismatch"
+            result.setdefault("reason", "Listed business dates differ from the required date range")
     if previous_manifests is not None:
         result["receipt_comparison"] = (
             compare_inventory_with_receipt(previous_manifests, reports["inventory"]) if manifests is None
@@ -195,6 +202,8 @@ def delivery_problems(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calendar", type=Path, required=True)
+    parser.add_argument("--expect-date-range", nargs=2, type=business_date, metavar=("START", "END"),
+                        help="Require exactly the inclusive range of consecutive dates (YYYY-MM-DD)")
     parser.add_argument("--verify-payloads", action="store_true",
                         help="Check the SHA-256 of received files even when upstream evidence is missing")
     parser.add_argument("--problems-only", action="store_true",
@@ -203,13 +212,15 @@ def main():
     binding.add_argument("--expect-evidence-sha256", help="Pin the approved digest of the six manifests per business day")
     binding.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
     args = parser.parse_args()
+    if args.expect_date_range and args.expect_date_range[0] > args.expect_date_range[1]:
+        parser.error("--expect-date-range requires START on or before END")
     digest = args.expect_evidence_sha256
     if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", digest):
         parser.error("--expect-evidence-sha256 requires a lowercase SHA-256 digest")
     def check(path):
         report = verify_delivery_calendar(path, expected_evidence_sha256=digest,
                                           previous_receipt=args.compare_with_receipt,
-                                          verify_payloads=args.verify_payloads)
+                                          verify_payloads=args.verify_payloads, expected_range=args.expect_date_range)
         return delivery_problems(report) if args.problems_only else report
 
     return report_cli(check, args.calendar)
