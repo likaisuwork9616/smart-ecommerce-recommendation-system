@@ -1782,7 +1782,7 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 可用 `python -m scripts.compare_research_regression previous.log current.log` 逐項核對研究測試。以 12 月 15 日兩份完整紀錄試跑，測試從 4,562 增至 4,563 項，45 個錯誤的用例、子案例、例外類型和出現次數均相同。兩輪都略過 1 項。比對指令保留本次測試失敗的回傳碼。[紀錄格式與判讀](tests/README.md#compare-research-logs)
 
-12 月 16 日以 `1898f15` 的乾淨 Windows 複本跑完 4,571 項研究測試。比前次新增 8 項，45 個舊 K1 封存錯誤逐項相同，另有 1 項略過、0 個斷言失敗。完整回歸仍為 `FAILED`。[逐項比對方式與結果](tests/README.md#compare-research-logs)
+12 月 16 日用兩份乾淨 Windows 複本執行完整回歸，`1898f15` 跑完 4,571 項，整合版 `a3d52be` 跑完 4,583 項。兩次均有相同的 45 個舊 K1 封存錯誤、1 項略過、0 個斷言失敗。完整回歸仍為 `FAILED`。另行驗證的 [Windows 與 Ubuntu 應用測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49746450136)均通過。[逐項比對方式與結果](tests/README.md#compare-research-logs)
 
 整合版 `d7a6f90` 在另一份乾淨 Windows 複本通過 347 項應用、交接與量測測試。用 `--verify-payloads` 同時指定完整日期及原證據指紋，14 天與 61 天合成日曆的 252、1,098 處檔案引用都通過。61 天的盤點、交付、結果和通知四份報告也與工作目錄核對相同。另比對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個公開檔案，本機可重現 1,890 個商品推薦席位及 12 組 HTTP 範例。
 

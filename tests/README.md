@@ -12,6 +12,8 @@
 
 2026 年 12 月 16 日以 `core.autocrlf=true` 的短路徑 Windows 複本 `1898f15` 執行，測試計時 1,439.550 秒。與 12 月 15 日的 4,563 項紀錄比較，測試數增至 4,571 項，略過數仍為 1，`added` 與 `removed` 均空。45 個錯誤包含 22 個 `FileNotFoundError`、15 個 `SourceAuthorityError`、6 個 `KeyError`、2 個 `FileExistsError`。測試與比對指令均回傳 `1`。未重開封存窗口。[歷史來源與缺件](#archived-k1-source-dec10)
 
+整合版 `a3d52be` 用相同設定另跑 4,583 項，測試計時 1,197.751 秒。與 `1898f15` 相比新增 12 項，45 個錯誤的用例、子案例、例外類型和次數均相同，仍略過 1 項。22 個缺檔錯誤按檔名分成 `locked_scope.json` 13 個、`request.json` 5 個、`tests.log` 3 個、`audited_result.json` 1 個，與 12 月 15 日的紀錄一致。
+
 <a id="archived-k1-source-dec10"></a>
 
 ## 2026-12-10 舊 K1 封存來源唯讀核對
