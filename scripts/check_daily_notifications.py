@@ -102,11 +102,14 @@ def capacity_ceiling_rates(counts):
     }
 
 
-def before_handoff_capacity_ceiling(readiness, slots, late):
+def before_handoff_capacity_ceiling(stages, slots):
+    counts = stages["all_known_late_orders"]
+    # With no score clock, roster freeze is still a hard lower bound on readiness.
+    possible = counts["after_ready"] + counts["after_freeze_missing_ready"] + counts["missing_handoff"]
     return capacity_ceiling_rates({
-        "daily_slots": slots, "known_late_orders": late,
-        "possible_hits_with_confirmed_clocks": min(slots, readiness["ready_before_handoff"]),
-        "possible_hits_if_unknown_clocks_were_early": min(slots, late - readiness["ready_at_or_after_handoff"]),
+        "daily_slots": slots, "known_late_orders": sum(counts.values()),
+        "possible_hits_with_confirmed_clocks": min(slots, counts["after_ready"]),
+        "possible_hits_if_unknown_clocks_were_early": min(slots, possible),
     })
 
 
@@ -190,7 +193,8 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
     readiness, leads = readiness_before_handoff(outcomes.late, ready, carrier_times)
     selected_readiness, selected_leads = readiness_before_handoff(selected_late, ready, carrier_times)
     readiness_leads = dict(zip(READINESS_GROUPS, (leads, selected_leads), strict=True))
-    capacity = before_handoff_capacity_ceiling(readiness, len(selected), len(outcomes.late))
+    stages = handoff_by_stage(delivery.approval, ready, carrier_times, outcomes.late, selected)
+    capacity = before_handoff_capacity_ceiling(stages, len(selected))
     dispatch = dispatch_after_early_readiness(selected_late, ready, carrier_times, sent, observed_through)
     summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
@@ -199,7 +203,7 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time,
                                                 unknown_outcomes=unknown_outcomes),
         "carrier_handoff": handoffs,
-        "handoff_by_stage": handoff_by_stage(delivery.approval, ready, carrier_times, outcomes.late, selected),
+        "handoff_by_stage": stages,
         "before_handoff_capacity_ceiling": capacity,
         "before_handoff_gap": before_handoff_gap(capacity, selected_readiness["ready_before_handoff"], dispatch),
         "readiness_lead_time": summarize_readiness_leads(readiness_leads),

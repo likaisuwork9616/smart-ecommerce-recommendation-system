@@ -757,6 +757,20 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(stage["daily_slot_ceiling_changes"]["missing_ready_clock"], 2)
         self.assertEqual(stage["daily_slot_ceiling_changes"]["at_ready"], 0)
 
+    def test_missing_scores_cannot_restore_capacity_for_handoffs_at_or_before_freeze(self):
+        self.write_day(50)
+        clocks = ("04:07:00", "04:10:00", "04:10:00.000001", None)
+        for row, clock in zip(self.rows, clocks):
+            row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{clock}Z" if clock else None)
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([], outcomes=self.path)
+        result = check_notifications(path)["notification_outcomes"]
+        capacity = result["before_handoff_capacity_ceiling"]
+        self.assertEqual(capacity["possible_hits_with_confirmed_clocks"], 0)
+        self.assertEqual(capacity["possible_hits_if_unknown_clocks_were_early"], 2)
+        self.assertEqual(capacity["recall_ceiling_if_unknown_clocks_were_early"], 0.5)
+        self.assertEqual(result["readiness_vs_handoff"]["all_known_late_orders"]["missing_ready_clock"], 3)
+
     def test_dispatch_delay_cli_uses_confirmed_clocks_and_strict_handoff_boundary(self):
         self.write_day(30)
         self.write_score_clock()
