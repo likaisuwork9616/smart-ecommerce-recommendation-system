@@ -123,6 +123,36 @@ def known_late_hits_by_tie_break(selected, tied, late):
             "maximum": fixed_hits + min(slots, late_in_tie)}
 
 
+def joint_recall_bounds(hits, late, unknown, inside_min, inside_max):
+    """The endpoint counts are additive across days, unlike the recall ratios."""
+    low_total = late + unknown - inside_min
+    high_total = late + inside_max
+    return {
+        "selected_unknown_for_minimum": inside_min,
+        "selected_unknown_for_maximum": inside_max,
+        "minimum": hits["minimum"] / low_total if low_total else (1.0 if unknown else None),
+        "maximum": (hits["maximum"] + inside_max) / high_total if high_total else (0.0 if unknown else None),
+    }
+
+
+def tie_sensitivity(selected, tied, late, on_time, unknown):
+    hits = known_late_hits_by_tie_break(selected, tied, late)
+    fixed = selected - tied
+    fixed_unknown = len(fixed) - len(fixed & late) - len(fixed & on_time)
+    slots = len(selected & tied)
+    tied_late = len(tied & late)
+    tied_on_time = len(tied & on_time)
+    tied_unknown = len(tied) - tied_late - tied_on_time
+    # For the lower bound fill tied slots on-time first, then unknown, then late.
+    # Reversing this order maximizes recall without awarding more than one hit per slot.
+    inside_min = fixed_unknown + min(tied_unknown, max(0, slots - tied_on_time))
+    inside_max = fixed_unknown + min(tied_unknown, max(0, slots - tied_late))
+    return {
+        "known_late_hits_by_tie_break": hits,
+        "recall_bounds_with_ties_and_unknowns": joint_recall_bounds(hits, len(late), unknown, inside_min, inside_max),
+    }
+
+
 def selection_change_metrics(added, removed, outcomes):
     net = {label: added[label] - removed[label] for label in added}
     added_unknown, removed_unknown = added["unknown"], removed["unknown"]
@@ -212,7 +242,7 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         runs.append({
             "version": row["version"], "seed": row["seed"], "model_identity_sha256": row["model_identity_sha256"],
             **selection_metrics(selected, late, on_time, unknown_outcomes=outcomes["unknown"]),
-            "known_late_hits_by_tie_break": known_late_hits_by_tie_break(selected, tied, late),
+            **tie_sensitivity(selected, tied, late, on_time, outcomes["unknown"]),
         })
     summary = {
         "schema": SCHEMA, "status": "outcomes_evaluated", "day": approval.summary["day"],
@@ -324,12 +354,18 @@ def summarize_run_days(rows):
     identities = {row["model_identity_sha256"] for row in rows}
     if len(identities) > 1:
         return {**key, "status": "models_changed", "distinct_models": len(identities)}
+    metrics = summarize_selection_days(rows)
+    hits = {bound: sum(row["known_late_hits_by_tie_break"][bound] for row in rows)
+            for bound in ("minimum", "maximum")}
+    bounds = [row["recall_bounds_with_ties_and_unknowns"] for row in rows]
+    joint = joint_recall_bounds(
+        hits, metrics["true_positives"] + metrics["false_negatives"],
+        metrics["selected_outcomes_unknown"] + metrics["unselected_outcomes_unknown"],
+        sum(row["selected_unknown_for_minimum"] for row in bounds),
+        sum(row["selected_unknown_for_maximum"] for row in bounds),
+    )
     return {**key, "status": "summarized", "model_identity_sha256": first["model_identity_sha256"],
-            "known_late_hits_by_tie_break": {
-                bound: sum(row["known_late_hits_by_tie_break"][bound] for row in rows)
-                for bound in ("minimum", "maximum")
-            },
-            **summarize_selection_days(rows)}
+            "known_late_hits_by_tie_break": hits, "recall_bounds_with_ties_and_unknowns": joint, **metrics}
 
 
 def summarize_pair_days(rows, runs, outcomes):
@@ -400,6 +436,7 @@ def monthly_recall(days):
                 "model_identity_sha256": run["model_identity_sha256"],
                 "known_late_hits": hits, "recall_on_known": run["recall_on_known"],
                 "recall_bounds": run["outcome_bounds"]["recall"],
+                "recall_bounds_with_ties_and_unknowns": run["recall_bounds_with_ties_and_unknowns"],
                 "shortfall_for_30_percent_on_known": max(0, required - hits) if late else None,
                 "target_30_percent_sensitivity": recall_target_sensitivity(run),
             })

@@ -202,6 +202,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             ).hexdigest(), "selected_orders": 2, "selected_outcomes_unknown": 1, "unselected_outcomes_unknown": 1,
             "true_positives": 1, "false_positives": 0, "true_negatives": 16, "false_negatives": 1,
             "known_late_hits_by_tie_break": {"minimum": 1, "maximum": 1},
+            "recall_bounds_with_ties_and_unknowns": {
+                "minimum": 1 / 3, "maximum": 2 / 3,
+                "selected_unknown_for_minimum": 1, "selected_unknown_for_maximum": 1,
+            },
             "precision_on_known": 1, "recall_on_known": 0.5,
             "outcome_bounds": {"precision": {"minimum": 0.5, "maximum": 1.0},
                                "recall": {"minimum": 1 / 3, "maximum": 2 / 3},
@@ -227,7 +231,35 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         run = next(r for r in report["runs"] if (r["version"], r["seed"]) == ("base08", 11))
         self.assertEqual(run["true_positives"], 3)
         self.assertEqual(run["known_late_hits_by_tie_break"], {"minimum": 2, "maximum": 4})
+        self.assertEqual(run["recall_bounds_with_ties_and_unknowns"], {
+            "minimum": 2 / 4, "maximum": 4 / 4,
+            "selected_unknown_for_minimum": 1, "selected_unknown_for_maximum": 0,
+        })
+        # The unknown cannot simultaneously be selected and enlarge the minimum's denominator.
+        self.assertNotEqual(run["recall_bounds_with_ties_and_unknowns"]["minimum"], 2 / 5)
         self.assertNotIn("private-", json.dumps(report))
+
+    def test_joint_bounds_recompute_after_combining_days_even_with_no_known_late_orders(self):
+        no_late = self.evaluate()
+        self.rows[0].update(delayed=None, known_at=None)
+        inside = self.evaluate()
+        self.rows[0].update(delayed=0, known_at="2026-03-11T00:00:00Z")
+        self.rows[2].update(delayed=None, known_at=None)
+        outside = self.evaluate()
+        self.rows[0].update(delayed=1)
+        known = self.evaluate()
+
+        def bounds(*days):
+            month = monthly_recall({f"2026-03-{i:02}": day for i, day in enumerate(days, 1)})["2026-03"]
+            run = next(row for row in month["runs"] if (row["version"], row["seed"]) == ("base08", 11))
+            result = run["recall_bounds_with_ties_and_unknowns"]
+            return result["minimum"], result["maximum"]
+
+        self.assertEqual(bounds(no_late), (None, None))
+        self.assertEqual(bounds(inside), (1, 1))
+        self.assertEqual(bounds(outside), (0, 0))
+        self.assertEqual(bounds(inside, outside), (0, 1))
+        self.assertEqual(bounds(inside, outside, known), (1 / 3, 1))
 
     def test_missing_outcomes_do_not_become_unknown_rows(self):
         self.rows.pop()

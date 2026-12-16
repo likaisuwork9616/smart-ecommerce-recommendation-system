@@ -369,6 +369,10 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 `known_late_hits_by_tie_break` 固定每日 10% 名額，只在最後一席同分的訂單中改變入選順序。`minimum` 先選準時或結果未知的訂單，`maximum` 先選已知晚到的訂單，兩者都加回分數更高的已知晚到命中數。沒有跨越名額的同分時，兩端都等於 `true_positives`。跨日只加總同一模型逐日算出的上下限，不挪用別天的名額。這是事後敏感度分析，不能把結果標籤用來決定發送順序。
 
+`recall_bounds_with_ties_and_unknowns` 同時變動最後一席同分順序與未知結果，分別在每天、跨日同一模型及逐月的 `runs` 顯示。最低召回先把同分名額給準時、未知、晚到，再假設只有名單外的未知訂單晚到。最高召回依晚到、未知、準時順序，再假設只有名單內的未知訂單晚到。`selected_unknown_for_minimum` 和 `selected_unknown_for_maximum` 列出該情境占用名額的未知訂單數，避免把互相衝突的假設拼在一起。
+
+逐日固定名額，合計各情境的命中數與晚到數後重算召回。只考慮至少有一張晚到單的情境。若所有訂單都已知準時，上下限均為 `null`。原本凍結名單的 `outcome_bounds` 仍保留。
+
 有兩次結果匯出時，可用同一份核准名冊、凍結分數及晚到定義做逐筆對帳。新版評估截止須等於或晚於前版。
 
 ```powershell
