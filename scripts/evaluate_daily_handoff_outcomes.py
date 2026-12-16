@@ -14,7 +14,7 @@ from scripts.check_daily_approval_handoff import (
 )
 from scripts.check_daily_frozen_scores import verify_delivery
 from scripts.check_daily_handoff import (
-    OUTCOME_MANIFEST, calendar_folders, calendar_manifest, calendar_reference_groups, calendar_scope_status,
+    OUTCOME_MANIFEST, calendar_coverage, calendar_folders, calendar_manifest, calendar_reference_groups, calendar_scope_status,
     combined_status, outcome,
 )
 from scripts.delay_daily_delivery_acceptance import SEEDS
@@ -383,7 +383,8 @@ def monthly_recall(days):
 
 
 def evaluate_calendar(path):
-    return evaluate_outcome_days(calendar_folders(path))
+    folders = calendar_folders(path)
+    return {**evaluate_outcome_days(folders), "calendar_coverage": calendar_coverage(folders)}
 
 
 def evaluate_outcome_days(folders):

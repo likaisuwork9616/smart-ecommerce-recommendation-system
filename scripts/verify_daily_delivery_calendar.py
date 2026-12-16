@@ -10,7 +10,7 @@ import re
 from scripts.check_daily_approval_handoff import HandoffError, field, read_object, report_cli
 from scripts.check_daily_handoff import (
     APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
-    combined_status, inventory_problems, read_handoff_calendar,
+    calendar_coverage, combined_status, inventory_problems, read_handoff_calendar,
 )
 from scripts.check_daily_notifications import check_notification_days
 from scripts.evaluate_daily_handoff_outcomes import evaluate_outcome_days
@@ -133,6 +133,7 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
     evidence_digest = evidence_fingerprint(manifests) if manifests is not None else None
     result = {
         "status": status, "calendar_sha256": calendar_digest,
+        "calendar_coverage": calendar_coverage(folders),
         "evidence_schema": EVIDENCE_SCHEMA, "evidence_sha256": evidence_digest,
         "verified_days": sum(day["status"] == "revisions_matched" for day in binding.values()),
         "revision_binding": binding, "checks": reports,

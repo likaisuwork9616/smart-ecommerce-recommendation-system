@@ -11,7 +11,7 @@ from unittest.mock import patch
 from scripts import check_daily_approval_handoff
 from scripts.check_daily_feature_versions import SCHEMA as FEATURE_SCHEMA
 from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA, check_delivery
-from scripts.check_daily_handoff import check_calendar, check_handoff, inventory_handoff
+from scripts.check_daily_handoff import calendar_coverage, check_calendar, check_handoff, inventory_handoff
 from scripts.check_daily_historical_events import SCHEMA as EVENT_SCHEMA
 from scripts.check_daily_notifications import SCHEMA as NOTIFICATION_SCHEMA, check_notification_days
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
@@ -217,6 +217,7 @@ class TestDailyHandoffChecklist(unittest.TestCase):
         self.assertEqual(good["verified_days"], 1)
         self.assertEqual(good["evidence_sha256"], full["evidence_sha256"])
         self.assertEqual(good["revision_binding"], {})
+        self.assertEqual(good["calendar_coverage"]["unlisted_days"], 30)
         self.assertNotIn("aggregation_limits", good)
 
         manifest = json.loads(notification.read_bytes())
@@ -694,6 +695,26 @@ class TestDailyHandoffChecklist(unittest.TestCase):
                 self.assertEqual(json.loads(run.stdout), {
                     "status": "mismatch", "reason": "calendar entry 1.directory must not contain a NUL character",
                 })
+
+    def test_unlisted_dates_are_separate_from_listed_days_with_missing_files(self):
+        plan = self.write_calendar([("2024-03-01", "missing"), ("2024-01-31", "missing")])
+        report = check_calendar(plan, inventory=True)
+        self.assertEqual(report["status"], "pending_data")
+        self.assertEqual(report["calendar_coverage"], {
+            "start": "2024-01-01", "end": "2024-03-31", "listed_days": 2, "unlisted_days": 89,
+            "unlisted_ranges": [
+                {"start": "2024-01-01", "end": "2024-01-30", "days": 30},
+                {"start": "2024-02-01", "end": "2024-02-29", "days": 29},
+                {"start": "2024-03-02", "end": "2024-03-31", "days": 30},
+            ],
+        })
+
+    def test_calendar_coverage_handles_sparse_dates_and_full_months(self):
+        result = calendar_coverage([date.max, date.min])
+        self.assertEqual(result["unlisted_days"], (date.max - date.min).days - 1)
+        self.assertEqual(len(result["unlisted_ranges"]), 1)
+        full = calendar_coverage([date(2024, 2, day) for day in range(1, 30)])
+        self.assertEqual(full["unlisted_ranges"], [])
 
     def test_calendar_rejects_duplicate_dates_before_opening_either_handoff(self):
         plan = self.write_calendar([("2026-03-08", "older"), ("2026-03-08", "updated")])

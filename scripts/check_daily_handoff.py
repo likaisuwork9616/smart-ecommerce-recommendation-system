@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from calendar import monthrange
 from collections import Counter
 from datetime import date, datetime
 from hashlib import file_digest, sha256
@@ -355,9 +356,24 @@ def calendar_reference_groups(references):
     return list(by_reference.values())
 
 
+def calendar_coverage(folders):
+    """Show dates absent from the calendar, without assuming they are business days."""
+    dates = sorted(folders)
+    start = dates[0].replace(day=1)
+    end = dates[-1].replace(day=monthrange(dates[-1].year, dates[-1].month)[1])
+    # Ordinal sentinels keep this bounded even for sparse calendars and date.min/date.max.
+    points = [start.toordinal() - 1, *(day.toordinal() for day in dates), end.toordinal() + 1]
+    gaps = [{"start": date.fromordinal(a + 1).isoformat(), "end": date.fromordinal(b - 1).isoformat(),
+             "days": b - a - 1} for a, b in pairwise(points) if b > a + 1]
+    return {"start": start.isoformat(), "end": end.isoformat(), "listed_days": len(dates),
+            "unlisted_days": sum(row["days"] for row in gaps), "unlisted_ranges": gaps}
+
+
 def check_calendar(path, *, inventory=False, with_evidence=False, verify_payloads=False):
-    return check_handoff_days(calendar_folders(path), inventory=inventory, with_evidence=with_evidence,
-                              verify_payloads=verify_payloads)
+    folders = calendar_folders(path)
+    report = check_handoff_days(folders, inventory=inventory, with_evidence=with_evidence,
+                                verify_payloads=verify_payloads)
+    return {**report, "calendar_coverage": calendar_coverage(folders)}
 
 
 def check_handoff_days(folders, *, inventory=False, with_evidence=False, verify_payloads=False):

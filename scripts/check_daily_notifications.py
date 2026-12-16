@@ -15,7 +15,8 @@ from scripts.check_daily_approval_handoff import (
 )
 from scripts.check_daily_frozen_scores import VerifiedDelivery, run_key, verify_delivery
 from scripts.check_daily_handoff import (
-    NOTIFICATION_MANIFEST, calendar_folders, calendar_manifest, calendar_reference_groups, calendar_scope_status,
+    NOTIFICATION_MANIFEST, calendar_coverage, calendar_folders, calendar_manifest, calendar_reference_groups,
+    calendar_scope_status,
     combined_status, outcome,
 )
 from scripts.evaluate_daily_handoff_outcomes import (
@@ -457,7 +458,9 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
 
 
 def check_notification_calendar(path, *, delay_minutes=()):
-    return check_notification_days(calendar_folders(path), delay_minutes=delay_minutes)
+    folders = calendar_folders(path)
+    report = check_notification_days(folders, delay_minutes=delay_minutes)
+    return {**report, "calendar_coverage": calendar_coverage(folders)}
 
 
 def summarize_observations(days):
