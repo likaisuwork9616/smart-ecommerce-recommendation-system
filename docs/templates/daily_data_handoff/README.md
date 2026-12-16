@@ -397,6 +397,10 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 各設定與種子分開列 `known_late_hits`、`recall_on_known`、距離研究目標尚差的件數 `shortfall_for_30_percent_on_known`，以及含未知結果的 `recall_bounds`。無已知晚到時所需件數及差額為 `null`。月內更換模型則該組僅標示 `models_changed` 與模型數。各月不得互借名額或相抵差額，這項比較不代表通過[模型適用性審查](../../STAGE4_MODEL_APPLICABILITY.md)。
 
+`target_30_percent_sensitivity` 固定已入選的訂單，只讓未知結果變為準時或晚到。`selected_unknown` 與 `unselected_unknown` 是兩邊未知的件數。`new_hits_needed_if_unselected_unknowns_on_time` 假設未入選者的未知結果全為準時，`new_hits_needed_if_unselected_unknowns_late` 則假設全為晚到。各欄是達到 30% 召回還需要幾筆入選訂單確認晚到，需求量可以大於現有的入選未知件數。
+
+若目前命中 H 筆、已知晚到 L 筆，另有 Y 筆未入選的訂單確認晚到，最少需新增的命中數 X 滿足 `10 × (H + X) ≥ 3 × (L + Y + X)`。狀態 `below_even_best_case` 表示最有利時仍不足，`meets_even_worst_case` 表示最不利時仍可達到，`depends_on_unknowns` 則須等待結果。`no_known_late` 表示沒有已知晚到，暫不計算需求量。這項試算只涵蓋已核對的日期，不補計未列日或推定模型適用。
+
 兩個完整月的合成演練以 4 月 30 天、5 月 31 天分組。4 月已知晚到 1,351 筆，三成至少需 406 筆，20 組各命中 138 筆。5 月已知晚到 1,401 筆，至少需 421 筆，月內沿用同一模型的 19 組各命中 144 筆。另 1 組在 5 月 15 日換模型，該月停止加總。逐筆重算原始名次與結果，得到相同件數。
 
 用 `evaluate_daily_handoff_outcomes --calendar` 另測兩個情況。漏交 4 月 12 日得到 `pending_data` 與回傳碼 2。4 月 25 日單獨換用另一套晚到定義時，逐日核對成功，回傳碼為 0，`totals_status` 為 `different_label_rules`，日期分為 1 天和 60 天兩組。兩種情況的 `totals` 都為 `null`，取用跨日結果前要先檢查 `totals_status`。

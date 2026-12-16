@@ -348,6 +348,37 @@ def summarize_pair_days(rows, runs, outcomes):
             **selection_change_metrics(added, removed, outcomes)}
 
 
+def recall_target_sensitivity(run):
+    """Keep the selection fixed and vary only outcomes that have not matured."""
+    hits = run["true_positives"]
+    late = hits + run["false_negatives"]
+    inside = run["selected_outcomes_unknown"]
+    outside = run["unselected_outcomes_unknown"]
+    counts = {"selected_unknown": inside, "unselected_unknown": outside}
+    if not late:
+        return {**counts, "status": "no_known_late"}
+
+    def needed(extra_misses):
+        # Each newly confirmed hit also increases the recall denominator.
+        # 10 * (hits + x) >= 3 * (late + extra_misses + x).
+        deficit = 3 * (late + extra_misses) - 10 * hits
+        return max(0, (deficit + 6) // 7)
+
+    best = needed(0)
+    worst = needed(outside)
+    if best > inside:
+        status = "below_even_best_case"
+    elif worst == 0:
+        status = "meets_even_worst_case"
+    else:
+        status = "depends_on_unknowns"
+    return {
+        **counts, "status": status,
+        "new_hits_needed_if_unselected_unknowns_on_time": best,
+        "new_hits_needed_if_unselected_unknowns_late": worst,
+    }
+
+
 def monthly_recall(days):
     """Compare each run with the research target on the supplied business dates only."""
     months = {}
@@ -370,6 +401,7 @@ def monthly_recall(days):
                 "known_late_hits": hits, "recall_on_known": run["recall_on_known"],
                 "recall_bounds": run["outcome_bounds"]["recall"],
                 "shortfall_for_30_percent_on_known": max(0, required - hits) if late else None,
+                "target_30_percent_sensitivity": recall_target_sensitivity(run),
             })
         summaries[month] = {
             "checked_days": len(reports), "calendar_days": monthrange(*map(int, month.split("-")))[1],

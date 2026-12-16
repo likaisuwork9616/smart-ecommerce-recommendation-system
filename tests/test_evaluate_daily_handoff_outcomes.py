@@ -16,7 +16,7 @@ from scripts.check_daily_notifications import (
 )
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import (
-    SCHEMA, compare_outcome_revisions, evaluate_calendar, evaluate_outcomes, monthly_recall,
+    SCHEMA, compare_outcome_revisions, evaluate_calendar, evaluate_outcomes, monthly_recall, recall_target_sensitivity,
 )
 from tests.test_check_daily_approval_handoff import ApprovalPacket
 
@@ -884,6 +884,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(month["daily_slot_ceiling_on_known"], 2)
         by_run = {(row["version"], row["seed"]): row for row in month["runs"]}
         self.assertEqual(by_run["base08", 11]["shortfall_for_30_percent_on_known"], 1)
+        self.assertEqual(by_run["base08", 11]["target_30_percent_sensitivity"]["status"], "below_even_best_case")
         self.assertEqual(by_run["base08", 11]["recall_bounds"], {"minimum": 0.25, "maximum": 0.25})
         self.assertEqual(by_run["age08", 11], runs["age08", 11])
         self.assertEqual(runs["age08", 11], {"version": "age08", "seed": 11, "status": "models_changed",
@@ -919,6 +920,27 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         april = months["2024-04"]
         self.assertIsNone(april["hits_needed_for_30_percent_on_known"])
         self.assertTrue(all(run["shortfall_for_30_percent_on_known"] is None for run in april["runs"]))
+
+        self.assertTrue(all(run["target_30_percent_sensitivity"]["status"] == "no_known_late"
+                            for run in april["runs"]))
+
+    def test_thirty_percent_target_counts_new_hits_in_the_denominator(self):
+        for hits, late, inside, outside, best, worst, status in (
+                (2, 10, 1, 0, 2, 2, "below_even_best_case"),
+                (2, 10, 2, 2, 2, 3, "depends_on_unknowns"),
+                (3, 10, 0, 1, 0, 1, "depends_on_unknowns"),
+                (3, 9, 2, 1, 0, 0, "meets_even_worst_case"),
+                (0, 7, 3, 0, 3, 3, "depends_on_unknowns")):
+            with self.subTest(hits=hits, late=late, inside=inside, outside=outside):
+                result = recall_target_sensitivity({
+                    "true_positives": hits, "false_negatives": late - hits,
+                    "selected_outcomes_unknown": inside, "unselected_outcomes_unknown": outside,
+                })
+                self.assertEqual(result, {
+                    "selected_unknown": inside, "unselected_unknown": outside, "status": status,
+                    "new_hits_needed_if_unselected_unknowns_on_time": best,
+                    "new_hits_needed_if_unselected_unknowns_late": worst,
+                })
 
     def test_calendar_keeps_paired_swaps_even_when_the_net_change_is_zero(self):
         report = evaluate_calendar(self.write_two_day_calendar())
