@@ -164,6 +164,42 @@ def sum_selected_late_delivery(rows):
     return {key: sum(row["selected_late_delivery"][key] for row in rows) for key in rows[0]["selected_late_delivery"]}
 
 
+def observed_receipt_recall_bounds(late, early, missing, unknown, unknown_early, unknown_missing):
+    """Keep the observed receipts fixed, varying outcome labels and missing handoff clocks together."""
+    # In the lower case, unknown outcomes with confirmed early receipts cannot add misses.
+    low_total = late + unknown - unknown_early
+    # In the upper case, a new hit must also enter the denominator.
+    high_total = late + unknown_early + unknown_missing
+    high_hits = early + missing + unknown_early + unknown_missing
+    if not late:
+        status = "no_known_late"
+    elif high_hits * 10 < 3 * high_total:
+        status = "below_even_best_case"
+    elif early * 10 >= 3 * low_total:
+        status = "meets_even_worst_case"
+    else:
+        status = "depends_on_unknowns"
+    return {
+        "unknown_outcomes_sent_before_handoff": unknown_early,
+        "unknown_outcomes_sent_missing_handoff": unknown_missing,
+        "unknown_outcomes_without_possible_early_receipt": unknown - unknown_early - unknown_missing,
+        "minimum": early / low_total if low_total else (1.0 if unknown else None),
+        "maximum": high_hits / high_total if high_total else (0.0 if unknown else None),
+        "target_30_percent": status,
+    }
+
+
+def combined_receipt_bounds(rows, delivery):
+    parts = [row["observed_receipt_recall_bounds"] for row in rows]
+    return observed_receipt_recall_bounds(
+        sum(row["outcomes"]["late"] for row in rows),
+        delivery["sent_before_handoff"], delivery["sent_missing_handoff"],
+        sum(row["outcomes"]["unknown"] for row in rows),
+        sum(part["unknown_outcomes_sent_before_handoff"] for part in parts),
+        sum(part["unknown_outcomes_sent_missing_handoff"] for part in parts),
+    )
+
+
 def handoff_by_stage(approval, ready, handoffs, late, selected):
     """Assign each known late order to one interval, preserving the day's slot limit."""
     timing = approval.summary["roster_timing"]
@@ -225,6 +261,9 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
     stages = handoff_by_stage(delivery.approval, ready, carrier_times, outcomes.late, selected)
     capacity = before_handoff_capacity_ceiling(stages, len(selected))
     dispatch = dispatch_after_early_readiness(selected_late, ready, carrier_times, sent, observed_through)
+    delivered = selected_late_delivery(selected_late, carrier_times, sent, observed_through)
+    sent_unknown = sent.keys() - outcomes.late - outcomes.on_time
+    early_unknown = sum(sent[order].sent_at < carrier_times[order] for order in sent_unknown & carrier_times.keys())
     summary = {
         "status": "outcomes_matched", "outcome_manifest_sha256": outcomes.summary["outcome_manifest_sha256"],
         "evaluation_cutoff_utc": outcomes.cutoff.isoformat(), "outcomes": outcomes.summary["outcomes"],
@@ -232,7 +271,11 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time,
                                                 unknown_outcomes=unknown_outcomes),
         "carrier_handoff": handoffs,
-        "selected_late_delivery": selected_late_delivery(selected_late, carrier_times, sent, observed_through),
+        "selected_late_delivery": delivered,
+        "observed_receipt_recall_bounds": observed_receipt_recall_bounds(
+            len(outcomes.late), delivered["sent_before_handoff"], delivered["sent_missing_handoff"],
+            unknown_outcomes, early_unknown, len(sent_unknown - carrier_times.keys()),
+        ),
         "handoff_by_stage": stages,
         "before_handoff_capacity_ceiling": capacity,
         "before_handoff_gap": before_handoff_gap(capacity, selected_readiness["ready_before_handoff"], dispatch),
@@ -539,6 +582,7 @@ def monthly_before_handoff(days, label_rules):
             hits_needed_for_30_percent_on_known=required, optimistic_daily_slot_ceiling=capacity,
             selected_known_late=selected, optimistic_selected_before_handoff=possible,
             unselected_known_late=late - selected, selected_late_delivery=delivery,
+            observed_receipt_recall_bounds=combined_receipt_bounds(rows, delivery),
             receipts_before_handoff=early, receipts_missing_handoff_clock=unknown,
             target_30_percent_on_known=outcome,
         )
@@ -550,6 +594,7 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
     if coverage["status"] != "summarized":
         return coverage
     matched = [day["notification_outcomes"] for day in days]
+    delivery = sum_selected_late_delivery(matched)
     receipt_metrics = summarize_selection_days([row["successful_receipts"] for row in matched])
     readiness = [row["readiness_vs_handoff"] for row in matched]
     readiness_counts = {
@@ -573,7 +618,8 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         "planned": summarize_selection_days([row["planned"] for row in matched]),
         "successful_receipts": receipt_metrics,
         "carrier_handoff": summarize_handoff_days(lead_days, receipt_metrics, len(matched)),
-        "selected_late_delivery": sum_selected_late_delivery(matched),
+        "selected_late_delivery": delivery,
+        "observed_receipt_recall_bounds": combined_receipt_bounds(matched, delivery),
         "handoff_by_stage": {
             group: {key: sum(day["handoff_by_stage"][group][key] for day in matched) for key in counts}
             for group, counts in matched[0]["handoff_by_stage"].items()

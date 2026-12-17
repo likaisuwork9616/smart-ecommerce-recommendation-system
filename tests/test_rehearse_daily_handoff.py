@@ -176,6 +176,9 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual((feb["eligible_order_days"], feb["daily_slots_total"]), (39, 3))
         self.assertEqual((feb["successful_receipts"], feb["receipts_before_handoff"]), (2, 1))
         self.assertEqual((feb["selected_shortfall"], feb["receipt_shortfall"]), (1, 2))
+        bounds = feb["observed_receipt_recall_bounds"]
+        self.assertEqual((bounds["minimum"], bounds["maximum"]), (1 / 10, 1 / 8))
+        self.assertEqual(bounds["target_30_percent"], "below_even_best_case")
         self.assertEqual(feb["unselected_known_late"], 6)
         self.assertEqual(feb["selected_late_delivery"]["sent_before_handoff"], 1)
         self.assertEqual(feb["selected_late_delivery"]["sent_at_or_after_handoff"], 1)

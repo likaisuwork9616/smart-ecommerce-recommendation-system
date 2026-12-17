@@ -12,7 +12,7 @@ from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
 from scripts.check_daily_handoff import inventory_handoff
 from scripts.check_daily_notifications import (
     SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications, compare_notification_revisions,
-    compare_notified_to_updated_scores, monthly_before_handoff,
+    compare_notified_to_updated_scores, monthly_before_handoff, observed_receipt_recall_bounds,
 )
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import (
@@ -922,6 +922,37 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "no_success_observed_through_handoff": 2, "no_success_observation_ends_before_handoff": 1,
             "no_success_missing_handoff": 1,
         })
+
+    def test_observed_recall_varies_both_unknown_labels_and_missing_clocks_without_inventing_receipts(self):
+        self.write_day(60)
+        clocks = ("04:15:01", None, "04:15:01", None, "04:15:00", "04:30:00")
+        for i, clock in enumerate(clocks):
+            row = self.rows[i]
+            row["carrier_handoff_at"] = f"2026-03-09T{clock}Z" if clock else None
+            if i < 2:
+                row["delayed"] = 1
+            else:
+                row.update(delayed=None, known_at=None)
+        self.rows[9]["delayed"] = 1
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([self.notification(i) for i in range(5)], outcomes=self.path)
+        result = check_notifications(path)["notification_outcomes"]["observed_receipt_recall_bounds"]
+        self.assertEqual(result, {
+            "unknown_outcomes_sent_before_handoff": 1, "unknown_outcomes_sent_missing_handoff": 1,
+            "unknown_outcomes_without_possible_early_receipt": 2, "minimum": 1 / 6, "maximum": 4 / 5,
+            "target_30_percent": "depends_on_unknowns",
+        })
+
+    def test_receipt_bounds_use_exact_threshold_and_skip_zero_denominators(self):
+        for unknown, early, missing, bounds in ((0, 0, 0, (None, None)), (2, 0, 0, (0, 0)),
+                                                 (2, 2, 0, (1, 1)), (2, 0, 2, (0, 1))):
+            result = observed_receipt_recall_bounds(0, 0, 0, unknown, early, missing)
+            self.assertEqual((result["minimum"], result["maximum"]), bounds)
+            self.assertEqual(result["target_30_percent"], "no_known_late")
+        for args, status in (((10, 3, 0, 1, 1, 0), "meets_even_worst_case"),
+                             ((9, 1, 1, 2, 0, 1), "depends_on_unknowns"),
+                             ((10, 1, 1, 1, 0, 1), "below_even_best_case")):
+            self.assertEqual(observed_receipt_recall_bounds(*args)["target_30_percent"], status)
 
     def test_selected_late_receipts_do_not_require_score_clocks_or_carrier_source(self):
         self.rows[0]["delayed"] = self.rows[1]["delayed"] = 1
