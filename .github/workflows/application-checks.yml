@@ -60,6 +60,7 @@ jobs:
           tests.test_rebuilt_index
           tests.test_verify_rebuilt_recommendation_api
           tests.test_local_recommendation_api.LocalApiTests
+          tests.test_benchmark_local_recommendation_api
           tests.test_cart_preview
           tests.test_visitor_explorer
           tests.test_visitor_history_api

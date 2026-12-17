@@ -1,4 +1,7 @@
+from contextlib import nullcontext
+from copy import deepcopy
 import json
+from threading import Barrier, get_ident
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -15,6 +18,56 @@ class BenchmarkTests(TestCase):
                          {'n': 3, 'min_ms': 10, 'p50_ms': 20, 'p95_ms': 30, 'max_ms': 30})
         self.assertEqual(benchmark.distribution(range(1, 21))['p95_ms'], 19)
         self.assertIsNone(benchmark.distribution([])['p50_ms'])
+
+    def test_each_warm_client_runs_the_whole_plan_with_independent_errors(self):
+        plan = benchmark.requests_for("public_demo")
+        by_path = {request.path: request for request in plan.values()}
+        clients = set()
+        first_fetch = Barrier(3, timeout=5)
+
+        def fetch(port, path):
+            if get_ident() not in clients:
+                clients.add(get_ident())
+                if first_fetch.wait() == 0:
+                    raise TimeoutError("one failed request")
+            expected = by_path[path]
+            return 1.5, expected.expected_status, expected.expected
+
+        with patch.object(benchmark, "fetch", side_effect=fetch):
+            batches = benchmark.warm_samples(0, plan, cycles=2, index=1, clients=3)
+        self.assertEqual(len(clients), 3)
+        self.assertEqual(sum(sum(missed.values()) for _, missed in batches), 1)
+        for values, missed in batches:
+            for name in plan:
+                self.assertEqual(len(values[name]) + missed[name], 2)
+
+    def test_warm_counts_scale_but_cold_samples_and_old_reports_are_unchanged(self):
+        def measure(port, request, samples):
+            samples.append(3.5)
+            return 0
+
+        with (patch.object(benchmark, "server", side_effect=lambda *_: nullcontext((0, 15.0))),
+              patch.object(benchmark, "measure", side_effect=measure), patch("builtins.print")):
+            data = benchmark.collect("public_demo", 3, 2, warm_clients=4)
+        report = {"rounds_per_mode": 3, "warm_cycles_per_round": 2, "warm_clients": 4, "modes": {"public_demo": data}}
+        benchmark.verify(report)
+        self.assertEqual({row["n"] for row in data["warm"].values()}, {24})
+        self.assertEqual({row["n"] for row in data["cold"].values()}, {3})
+        legacy = deepcopy(report)
+        del legacy["warm_clients"]
+        with self.assertRaisesRegex(ValueError, "incomplete measurements"):
+            benchmark.verify(legacy)
+        for row in legacy["modes"]["public_demo"]["warm"].values():
+            row["n"] = 6
+        benchmark.verify(legacy)
+        with self.assertRaisesRegex(ValueError, "client counts"):
+            benchmark.compare(legacy, report)
+        for invalid in (0, 9, 1.5, True):
+            with self.assertRaisesRegex(ValueError, "warm clients"):
+                benchmark.verify(dict(report, warm_clients=invalid))
+        data["warm"]["popular_browse"]["unexpected_failures"] = 1
+        with self.assertRaisesRegex(ValueError, "failed checks"):
+            benchmark.verify(report)
 
     def test_joint_cold_latency_pairs_the_first_requests_within_each_process(self):
         report = json.loads((benchmark.ROOT / 'reports/mainline/local_recommendation_api_latency_20261201.json').read_bytes())

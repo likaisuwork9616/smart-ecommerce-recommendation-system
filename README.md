@@ -1928,6 +1928,12 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 12 月 17 日在 `b303ed6` 的乾淨 Windows 複本還原本日兩份備份，開始與結束都確認沒有原始 ZIP。三類訓練摘要與雙服務 52 筆回應的核對紀錄均與原始重建複本相同。重新保存三場景合成預檢後，檔案 SHA-256 與原工作目錄相同。指定完整摘要指紋再計分，8 筆合成查詢、6 筆可評分的完整輸出也相同，沒有正式名冊計分。
 
+**同時查詢的量測方式**
+
+`python -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 3 --warm-cycles 5 --warm-clients 3 --output .runtime/benchmarks/rebuilt-3-clients.json` 會依序開 3 個新服務程序。每個程序先循序測 3 筆首次請求，再讓 3 個本機用戶端同時起跑。每個用戶端獨立打亂順序，跑 5 輪各 10 種請求，一次只送一筆。`--warm-clients` 可用 1 至 8，舊報告和預設值都是 1。比較前後報告時，用戶端數必須相同。
+
+把 `--mode` 換成 `public_demo` 並另取輸出檔名可測公開展示。兩種模式實測各 459 筆，含 9 筆首次請求與 450 筆暖機後請求。用 `--check --output <報告路徑>` 核對筆數、回應和百分位數，兩份報告均通過。這是本機回環量測，無法據此估算正式網站的可容納人數。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json

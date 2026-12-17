@@ -1,6 +1,7 @@
 """Measure fresh-process and steady-state loopback HTTP for public and training catalogs."""
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -16,6 +17,7 @@ import random
 import socket
 import subprocess
 import sys
+from threading import Barrier
 import time
 
 
@@ -179,7 +181,29 @@ def distribution(samples):
             'min_ms': round(ordered[0], 3) if ordered else None, 'max_ms': round(ordered[-1], 3) if ordered else None}
 
 
-def collect(mode, rounds, cycles, training_indexes='auto'):
+def warm_samples(port, requests, cycles, index, clients):
+    """Start each client's independent sequence together after the cold calls have finished."""
+    start = Barrier(clients, timeout=30) if clients > 1 else None
+
+    def run(client):
+        rng = random.Random(72341 + index + 1000003 * client)
+        values, failures = defaultdict(list), defaultdict(int)
+        if start is not None:
+            start.wait()
+        for _ in range(cycles):
+            sequence = list(requests)
+            rng.shuffle(sequence)
+            for key in sequence:
+                failures[key] += measure(port, requests[key], values[key])
+        return values, failures
+
+    if clients == 1:
+        return [run(0)]
+    with ThreadPoolExecutor(max_workers=clients) as pool:
+        return list(pool.map(run, range(clients)))
+
+
+def collect(mode, rounds, cycles, training_indexes='auto', *, warm_clients=1):
     requests = requests_for(mode)
     cold, warm = defaultdict(list), defaultdict(list)
     failures = {'cold': defaultdict(int), 'warm': defaultdict(int)}
@@ -188,7 +212,6 @@ def collect(mode, rounds, cycles, training_indexes='auto'):
     for index in range(rounds):
         rotate = index % len(COLD)
         cold_order = COLD[rotate:] + COLD[:rotate]
-        rng = random.Random(72341 + index)
         with server(mode, training_indexes) as (port, ready_ms):
             startup.append(ready_ms)
             cold_ms = {}
@@ -196,11 +219,10 @@ def collect(mode, rounds, cycles, training_indexes='auto'):
                 failure = measure(port, requests[key], cold[key])
                 failures['cold'][key] += failure
                 cold_ms[key] = None if failure else round(cold[key][-1], 3)
-            for _ in range(cycles):
-                sequence = list(requests)
-                rng.shuffle(sequence)
-                for key in sequence:
-                    failures['warm'][key] += measure(port, requests[key], warm[key])
+            for values, missed in warm_samples(port, requests, cycles, index, warm_clients):
+                for key in requests:
+                    warm[key].extend(values[key])
+                    failures['warm'][key] += missed[key]
         per_round.append({'ready_ms': round(ready_ms, 3), 'cold_order': list(cold_order), 'cold_ms': cold_ms})
         print(f'{mode} round {index + 1}/{rounds} complete: cold ms {cold_ms}', flush=True)
     return {'readiness': distribution(startup), 'cold_rounds': per_round,
@@ -210,6 +232,9 @@ def collect(mode, rounds, cycles, training_indexes='auto'):
 
 def verify(report):
     rounds, cycles = report['rounds_per_mode'], report['warm_cycles_per_round']
+    clients = report.get('warm_clients', 1)
+    if type(clients) is not int or clients not in range(1, 9):
+        raise ValueError('Expected 1 to 8 warm clients')
     if rounds < 3 or cycles < 1 or not report['modes']:
         raise ValueError('At least three fresh processes and one warm cycle are required')
     warm_keys = {'lookup_missing_expected_404', *('popular_' + s for s in ROUTES),
@@ -229,7 +254,7 @@ def verify(report):
             observed = distribution([row['cold_ms'][key] for row in data['cold_rounds'] if row['cold_ms'][key] is not None])
             if any(data['cold'][key][field] != value for field, value in observed.items()):
                 raise ValueError('Cold summary differs from the per-process timings')
-        for phase, expected in [('cold', rounds), ('warm', rounds * cycles)]:
+        for phase, expected in [('cold', rounds), ('warm', rounds * cycles * clients)]:
             for summary in data[phase].values():
                 if (summary['unexpected_failures'] or summary['n'] != expected
                         or not 0 <= summary['min_ms'] <= summary['p50_ms'] <= summary['p95_ms'] <= summary['max_ms']):
@@ -239,6 +264,8 @@ def verify(report):
 def compare(base, current):
     verify(base)
     verify(current)
+    if base.get('warm_clients', 1) != current.get('warm_clients', 1):
+        raise ValueError('Before/after measurements use different warm client counts')
     for field in ('rounds_per_mode', 'warm_cycles_per_round'):
         if base[field] != current[field]:
             raise ValueError('Before/after measurements use different sample sizes')
@@ -264,6 +291,8 @@ def main():
     parser.add_argument('--baseline', type=Path, help='Compare to an earlier measured report with the same cases and sample sizes.')
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--warm-cycles', type=int, default=20)
+    parser.add_argument('--warm-clients', type=int, choices=range(1, 9), default=1,
+                        help='Concurrent local clients after startup. Each runs all warm cycles independently.')
     parser.add_argument('--concurrent-work', required=False, help='Describe overlapping workload without machine identifiers.')
     parser.add_argument('--output', type=Path, default=DEFAULT)
     parser.add_argument('--check', action='store_true', help='Verify the counts, zero failures and percentile bounds in the saved run.')
@@ -293,20 +322,22 @@ def main():
     report = {'started_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'platform': platform.system(),
               'python': platform.python_version(), 'packages': {p: version(p) for p in ('fastapi', 'uvicorn')},
               'logical_processors': os.cpu_count(), 'rounds_per_mode': args.rounds,
-              'warm_cycles_per_round': args.warm_cycles, 'source_sha256': hashes,
+              'warm_cycles_per_round': args.warm_cycles, 'warm_clients': args.warm_clients, 'source_sha256': hashes,
               'training_indexes': args.training_indexes if 'training' in modes else None,
               'private_artifact_identity': artifact,
               'concurrent_work_reported': args.concurrent_work or 'unspecified',
-              'method': 'Single loopback client, one fresh TCP connection per request, sequential subprocesses, OS caches untouched. '
+              'method': 'One fresh TCP connection per loopback request, sequential subprocesses, OS caches untouched. '
                         'Startup includes interpreter, imports and first successful readiness response. Rebuilt readiness uses OpenAPI, so '
                         'the first ranked request loads the shared index. Other modes use catalog-info. Cold is first HTTP call per index group '
                         'in each fresh process; public snapshots are loaded during startup. A/B are paired/popularity-only products. '
-                        'Warm cycles shuffle 3 popularity calls, 6 recommendation calls and 1 expected missing ID. '
-                        'Elapsed time stops after the response body is read; content validation is outside the timing. '
+                        'After sequential cold calls, warm clients start together. Each client runs the full set of cycles '
+                        'with one request in flight at a time. Each cycle shuffles 3 popularity calls, 6 recommendation '
+                        'calls and 1 expected missing ID. Timing stops when the body is read, before content validation. '
                         'Nearest-rank p50 and p95 are calculated from successful requests. '
-                        'This is neither a concurrency/load test nor a production latency guarantee.',
+                        'Local results depend on machine load and do not establish production capacity.',
               'windows_worker_priority': 'below_normal' if os.name == 'nt' else None,
-              'modes': {mode: collect(mode, args.rounds, args.warm_cycles, args.training_indexes) for mode in modes}}
+              'modes': {mode: collect(mode, args.rounds, args.warm_cycles, args.training_indexes,
+                                      warm_clients=args.warm_clients) for mode in modes}}
     if any(sha256((ROOT / p).read_bytes()).hexdigest() != digest for p, digest in hashes.items()):
         raise ValueError('API source changed during the run')
     if artifact is not None and identity((ROOT / CACHE).read_bytes()) != artifact:
