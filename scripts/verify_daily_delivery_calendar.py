@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from scripts.check_daily_approval_handoff import HandoffError, field, parse_object, read_bytes, read_object, report_cli
+from scripts.check_daily_approval_handoff import HandoffError, field, parse_object, read_bytes, report_cli
 from scripts.check_daily_handoff import (
     APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
     calendar_coverage, combined_status, date_ranges, inventory_problems, read_handoff_calendar,
@@ -82,8 +82,11 @@ def evidence_fingerprint(manifests_by_day):
     return sha256(payload).hexdigest()
 
 
-def read_saved_evidence(path):
-    receipt = read_object(path, "saved delivery receipt")
+def read_saved_evidence(path, *, expected_receipt_sha256=None):
+    raw = read_bytes(path, "saved delivery receipt")
+    if expected_receipt_sha256 is not None and sha256(raw).hexdigest() != expected_receipt_sha256:
+        raise HandoffError("Saved delivery receipt file differs from the approved receipt SHA-256")
+    receipt = parse_object(raw, "saved delivery receipt")
     if receipt.get("status") != "revisions_verified" or receipt.get("evidence_schema") != EVIDENCE_SCHEMA:
         raise HandoffError("Expected a verified delivery receipt with a supported evidence schema")
     digest = field(receipt, "evidence_sha256", "saved delivery receipt", str)
@@ -92,6 +95,19 @@ def read_saved_evidence(path):
     if evidence_fingerprint(manifests) != digest:
         raise HandoffError("Saved delivery receipt SHA-256 does not match its manifest inventory")
     return digest, manifests
+
+
+def check_receipt(path, receipt_digest, evidence_digest=None):
+    """Verify only the archived bytes and embedded manifest inventory."""
+    digest, manifests = read_saved_evidence(path, expected_receipt_sha256=receipt_digest)
+    if evidence_digest is not None and evidence_digest != digest:
+        raise HandoffError("Saved delivery receipt differs from the approved evidence SHA-256")
+    return {
+        "status": "saved_receipt_checked", "report_scope": "receipt_only",
+        "receipt_sha256": receipt_digest, "evidence_sha256": digest,
+        "inventory_days": len(manifests), "inventory_manifests": sum(map(len, manifests.values())),
+        "payloads_rechecked": False, "model_applicability": "not_checked", "source_review": "required",
+    }
 
 
 def compare_evidence_manifests(previous, current):
@@ -145,12 +161,16 @@ def compare_business_dates(folders, path):
 
 
 def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None, verify_payloads=False,
-                             expected_range=None, expected_dates=None):
+                             expected_range=None, expected_dates=None, expected_receipt_sha256=None):
     if expected_range is not None and expected_dates is not None:
         raise HandoffError("Use a date range or scheduled business dates, not both")
     previous_manifests = None
+    if expected_receipt_sha256 is not None and previous_receipt is None:
+        raise HandoffError("A receipt file is required to check its SHA-256")
     if previous_receipt is not None:
-        receipt_digest, previous_manifests = read_saved_evidence(previous_receipt)
+        receipt_digest, previous_manifests = read_saved_evidence(
+            previous_receipt, expected_receipt_sha256=expected_receipt_sha256,
+        )
         if expected_evidence_sha256 is not None and expected_evidence_sha256 != receipt_digest:
             raise HandoffError("Saved delivery receipt differs from the approved evidence SHA-256")
         expected_evidence_sha256 = receipt_digest
@@ -191,6 +211,8 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
             result["status"] = "mismatch"
             result.setdefault("reason", "Listed business dates differ from the expected business schedule")
     if previous_manifests is not None:
+        if expected_receipt_sha256 is not None:
+            result["previous_receipt_sha256"] = expected_receipt_sha256
         result["receipt_comparison"] = (
             compare_inventory_with_receipt(previous_manifests, reports["inventory"]) if manifests is None
             else compare_evidence_manifests(previous_manifests, manifests)
@@ -294,7 +316,10 @@ def save_receipt(path, report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--calendar", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--calendar", type=Path)
+    source.add_argument("--check-receipt", type=Path, metavar="FILE",
+                        help="Verify an archived receipt only, without reading any live handoff files")
     dates = parser.add_mutually_exclusive_group()
     dates.add_argument("--expect-date-range", nargs=2, type=business_date, metavar=("START", "END"),
                        help="Require exactly the inclusive range of consecutive dates (YYYY-MM-DD)")
@@ -310,6 +335,7 @@ def main():
     parser.add_argument("--expect-evidence-sha256",
                         help="Require the approved digest for the delivery and any comparison receipt")
     parser.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
+    parser.add_argument("--expect-receipt-sha256", help="Pin the full receipt file, including its summaries")
     parser.add_argument("--save-receipt", type=Path, metavar="FILE",
                         help="Verify payloads and save a complete verified receipt without overwriting an existing file")
     args = parser.parse_args()
@@ -318,12 +344,25 @@ def main():
     digest = args.expect_evidence_sha256
     if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", digest):
         parser.error("--expect-evidence-sha256 requires a lowercase SHA-256 digest")
+    receipt_digest = args.expect_receipt_sha256
+    if receipt_digest is not None and not re.fullmatch(r"[0-9a-f]{64}", receipt_digest):
+        parser.error("--expect-receipt-sha256 requires a lowercase SHA-256 digest")
+    if args.check_receipt is not None:
+        if receipt_digest is None:
+            parser.error("--check-receipt requires --expect-receipt-sha256")
+        if any((args.verify_payloads, args.save_receipt, args.compare_with_receipt, args.summary,
+                args.problems_only, args.expect_date_range, args.expect_business_dates)):
+            parser.error("--check-receipt only accepts receipt and evidence digests")
+        return report_cli(lambda path: check_receipt(path, receipt_digest, digest), args.check_receipt)
+    if receipt_digest is not None and args.compare_with_receipt is None:
+        parser.error("--expect-receipt-sha256 requires --compare-with-receipt or --check-receipt")
     save_failed = False
 
     def check(path):
         nonlocal save_failed
         report = verify_delivery_calendar(path, expected_evidence_sha256=digest,
                                           previous_receipt=args.compare_with_receipt,
+                                          expected_receipt_sha256=receipt_digest,
                                           verify_payloads=args.verify_payloads or args.save_receipt is not None,
                                           expected_range=args.expect_date_range,
                                           expected_dates=args.expect_business_dates)

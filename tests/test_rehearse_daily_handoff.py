@@ -126,6 +126,40 @@ class RehearsalTests(unittest.TestCase):
             self.assertEqual(save_receipt(receipt, full)["status"], "failed")
         self.assertFalse(list(receipt.parent.iterdir()))
 
+    def test_receipt_file_pin_checks_report_details_even_if_manifest_digests_are_identical(self):
+        rehearse(self.folder)
+        path = self.folder / "receipt.json"
+        calendar = self.folder / "calendar.json"
+        digest = sha256(path.read_bytes()).hexdigest()
+        linked = verify_delivery_calendar(calendar, previous_receipt=path, expected_receipt_sha256=digest)
+        self.assertEqual(linked["previous_receipt_sha256"], digest)
+        changed = json.loads(path.read_bytes())
+        changed["checks"]["handoff"]["totals"]["eligible_orders"] = 1
+        path.write_bytes(json.dumps(changed).encode())
+        with self.assertRaisesRegex(HandoffError, "receipt file differs"):
+            verify_delivery_calendar(calendar, previous_receipt=path, expected_receipt_sha256=digest)
+
+    def test_offline_receipt_requires_a_file_pin_and_never_claims_to_verify_source_files(self):
+        rehearse(self.folder)
+        copy = self.folder.parent / "saved.json"
+        copy.write_bytes((self.folder / "receipt.json").read_bytes())
+        self.folder.rename(self.folder.with_name("offline"))
+        command = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--check-receipt", str(copy)]
+        pin = ["--expect-receipt-sha256", sha256(copy.read_bytes()).hexdigest()]
+        valid = subprocess.run([*command, *pin, "--expect-evidence-sha256", EXAMPLE_DIGEST],
+                               text=True, capture_output=True, check=True)
+        report = json.loads(valid.stdout)
+        self.assertEqual(report["status"], "saved_receipt_checked")
+        self.assertFalse(report["payloads_rechecked"])
+        self.assertEqual((report["inventory_days"], report["inventory_manifests"]), (3, 18))
+        for options, code in (([], 2), ([*pin, "--verify-payloads"], 2), (["--expect-receipt-sha256", "bad"], 2),
+                              ([*pin, "--expect-evidence-sha256", "0" * 64], 1)):
+            with self.subTest(options=options):
+                run = subprocess.run([*command, *options], text=True, capture_output=True)
+                self.assertEqual(run.returncode, code)
+        copy.write_bytes(copy.read_bytes() + b" ")
+        self.assertEqual(subprocess.run([*command, *pin], capture_output=True).returncode, 1)
+
     def test_compact_months_use_daily_caps_and_only_pre_handoff_receipts(self):
         rehearse(self.folder)
         args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--summary",

@@ -221,7 +221,15 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 可執行 `python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --summary --save-receipt .runtime/review/receipt.json`。程式自動啟用 `--verify-payloads`，在同一目錄暫存並確認完整收據可重讀，再用硬連結建立指定檔案。檔案系統須支援硬連結，已有同名檔案時不會覆寫。
 
-畫面顯示的 `receipt_save.status` 為 `saved` 時才完成保存。`receipt_save.sha256` 核對整份檔案，`evidence_sha256` 則是重驗業務日期及清單版本用的指紋。若檔案無法保存，`status` 仍可為 `revisions_verified`，但 `receipt_save.status` 為 `failed` 並回傳 `1`。整批缺件或版本不符時不建立收據，沿用原本的回傳碼。以下是手動保存完整輸出的做法。
+畫面顯示的 `receipt_save.status` 為 `saved` 時才完成保存。`receipt_save.sha256` 核對整份檔案，`evidence_sha256` 則是重驗業務日期及清單版本用的指紋。若檔案無法保存，`status` 仍可為 `revisions_verified`，但 `receipt_save.status` 為 `failed` 並回傳 `1`。整批缺件或版本不符時不建立收據，沿用原本的回傳碼。
+
+<a id="offline-receipt"></a>
+
+### 核對已保存的收據
+
+在另一處保留簽收時的 `receipt_save.sha256`。日後不需取用原始訂單即可執行 `python -m scripts.verify_daily_delivery_calendar --check-receipt receipt.json --expect-receipt-sha256 <收據檔案指紋>`。若另存了業務日期與清單指紋，還可加 `--expect-evidence-sha256 <整批證據指紋>`。整份收據連同空白和換行都要保持原樣。通過時顯示 `saved_receipt_checked`，`inventory_manifests` 是記載於收據中的清單數。`payloads_rechecked` 固定為 `false`，此步無法確認當前原始檔內容或資料來源。
+
+要驗現有資料，請改用 `--calendar calendar.json --verify-payloads --compare-with-receipt receipt.json --expect-receipt-sha256 <收據檔案指紋>`。這會先檢查保存的收據，再核對現在的檔案。以下示範手動保存完整輸出。
 
 ```powershell
 $calendar = '.runtime/data_handoffs/calendar.json'
