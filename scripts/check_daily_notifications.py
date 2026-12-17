@@ -538,6 +538,27 @@ def notification_scope(days, label_groups):
     return {"status": "summarized", **coverage}
 
 
+def sum_readiness(rows):
+    readiness = [row["readiness_vs_handoff"] for row in rows]
+    return {
+        group: {name: sum(day[group][name] for day in readiness) for name in counts}
+        for group, counts in readiness[0].items()
+    }
+
+
+def summarize_dispatch_delays(rows, readiness):
+    # Each day has already applied its own capacity. Unused slots cannot cross dates.
+    scenarios = []
+    for group in zip(*(row["dispatch_delay_scenarios"] for row in rows), strict=True):
+        point = {"minutes_after_ready": group[0]["minutes_after_ready"]}
+        for key in ("known_late_before_handoff", "daily_slot_ceiling",
+                    "selected_before_handoff", "selected_lost_since_ready"):
+            point[key] = sum(row[key] for row in group)
+        scenarios.append(point)
+    return {"dispatch_delay_coverage": dispatch_delay_coverage(readiness),
+            "dispatch_delay_scenarios": scenarios}
+
+
 def monthly_before_handoff(days, label_rules):
     """Keep the 30% diagnostic local to each month, even when model versions change between months."""
     months = defaultdict(dict)
@@ -553,6 +574,8 @@ def monthly_before_handoff(days, label_rules):
             continue
         first = next(iter(group.values()))
         rows = [day["notification_outcomes"] for day in group.values()]
+        if "dispatch_delay_scenarios" in rows[0]:
+            scope.update(summarize_dispatch_delays(rows, sum_readiness(rows)))
         late = sum(row["outcomes"]["late"] for row in rows)
         required = (3 * late + 9) // 10 if late else None
         capacity = sum(row["before_handoff_capacity_ceiling"]["possible_hits_if_unknown_clocks_were_early"]
@@ -596,22 +619,9 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
     matched = [day["notification_outcomes"] for day in days]
     delivery = sum_selected_late_delivery(matched)
     receipt_metrics = summarize_selection_days([row["successful_receipts"] for row in matched])
-    readiness = [row["readiness_vs_handoff"] for row in matched]
-    readiness_counts = {
-        group: {name: sum(day[group][name] for day in readiness) for name in counts}
-        for group, counts in readiness[0].items()
-    }
+    readiness_counts = sum_readiness(matched)
     if "dispatch_delay_scenarios" in matched[0]:
-        coverage["dispatch_delay_coverage"] = dispatch_delay_coverage(readiness_counts)
-        # Keep each day's capacity limit when adding up the simulated counts.
-        scenarios = []
-        for group in zip(*(day["dispatch_delay_scenarios"] for day in matched), strict=True):
-            point = {"minutes_after_ready": group[0]["minutes_after_ready"]}
-            for key in ("known_late_before_handoff", "daily_slot_ceiling",
-                        "selected_before_handoff", "selected_lost_since_ready"):
-                point[key] = sum(row[key] for row in group)
-            scenarios.append(point)
-        coverage["dispatch_delay_scenarios"] = scenarios
+        coverage.update(summarize_dispatch_delays(matched, readiness_counts))
     return {
         **coverage,
         "outcome_order_days": {name: sum(row["outcomes"][name] for row in matched) for name in OUTCOME_LABELS},

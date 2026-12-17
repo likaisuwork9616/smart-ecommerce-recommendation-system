@@ -83,6 +83,37 @@ class RehearsalTests(unittest.TestCase):
         with self.assertRaisesRegex(HandoffError, "date range"):
             verify_delivery_calendar(calendar, expected_dates=dates, expected_range=())
 
+    def test_delay_scenarios_are_monthly_and_saved_without_changing_source_fingerprints(self):
+        rehearse(self.folder)
+        receipt = self.folder / "delay.json"
+        command = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar",
+                   "--calendar", str(self.folder / "calendar.json"), "--summary", "--save-receipt", str(receipt),
+                   "--delay-minutes", "12", "0", "10", "12"]
+        result = json.loads(subprocess.run(command, capture_output=True, check=True).stdout)
+        self.assertEqual(result["delay_minutes"], [0, 10, 12])
+        self.assertEqual(result["evidence_sha256"], EXAMPLE_DIGEST)
+        saved = json.loads(receipt.read_bytes())
+        self.assertEqual(saved["delay_minutes"], result["delay_minutes"])
+        totals = saved["checks"]["notifications"]["totals"]
+        for month, count in (("2024-02", 2), ("2024-03", 1)):
+            row = result["notification_summary"]["months"][month]
+            points = row["dispatch_delay_scenarios"]
+            self.assertEqual(points, totals["monthly_before_handoff"][month]["dispatch_delay_scenarios"])
+            self.assertEqual([p["selected_before_handoff"] for p in points], [count, count, 0])
+            self.assertEqual([p["selected_lost_since_ready"] for p in points], [0, 0, count])
+            self.assertEqual(row["dispatch_delay_coverage"]["selected_known_late_orders"]["comparable_orders"], count)
+            self.assertEqual(row["receipts_before_handoff"], 1 if month == "2024-02" else 0)
+        self.assertNotIn("delay_minutes", json.loads((self.folder / "receipt.json").read_bytes()))
+
+    def test_delay_scenarios_require_a_calendar_and_nonnegative_minutes(self):
+        for invalid in (-1, 1.5, True):
+            with self.assertRaisesRegex(HandoffError, "nonnegative integer minutes"):
+                verify_delivery_calendar(self.folder / "calendar.json", delay_minutes=[invalid])
+        check = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--check-receipt",
+                 "missing.json", "--expect-receipt-sha256", EXAMPLE_DIGEST, "--delay-minutes", "0"]
+        run = subprocess.run(check, text=True, capture_output=True)
+        self.assertIn("--check-receipt only accepts", run.stderr)
+
     def test_save_receipt_keeps_all_details_and_refuses_overwrite(self):
         rehearse(self.folder)
         calendar = self.folder / "calendar.json"

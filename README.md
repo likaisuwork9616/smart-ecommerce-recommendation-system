@@ -1178,6 +1178,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 收到每日資料後，先按[日曆結果判讀順序](docs/templates/daily_data_handoff/README.md#daily-results-review)查缺件、名額、逐月召回、同分影響、交運時效及同日重開。把實測值與尚未確認的限制分開填入[營運覆核紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)。
 
+簽收時用 `--summary --delay-minutes 0 5 10 15` 可以逐月比較等待的影響。75 個合成業務日另從原始列重算 750 組逐日試算，均與輸出相符。合成 4 月入選的已知晚到單有 138 張，資料齊備後等 5、10、15 分鐘還趕得上交運的分別有 138、46、0 張。這些是模擬機會，當月實際在合成收據中查到交運前成功的有 68 張。[等待試算與時鐘缺件](docs/templates/daily_data_handoff/README.md#notification-receipts)
+
 | 順序 | 開始前所需資料 | 完成時可核對的成果 |
 | --- | --- | --- |
 | 1. 驗收第一批真實業務日 | 完整核准名冊、來源日結和分區、原始可查時間、特徵與事件版本。 | 從私有日曆執行 `check_daily_handoff --inventory`，補齊後逐日對帳，保存可查時點、各份清單指紋與每日名額。重核准、重開及訂單身分映射由來源方確認。[每日交接清單](docs/templates/daily_data_handoff/README.md#handoff-calendar) |

@@ -349,14 +349,14 @@ class TestDailyHandoffChecklist(unittest.TestCase):
     def test_operational_calendar_rejects_a_valid_manifest_replaced_after_inventory(self):
         calendar, receipt = self.write_operational_calendar()
 
-        def replace_receipt(folders):
+        def replace_receipt(folders, *, delay_minutes):
             manifest = json.loads(receipt.read_bytes())
             manifest["notification_source_ref"] = "fixture-later-receipt"
             receipt.write_text(json.dumps(manifest), encoding="utf-8")
-            return check_notification_days(folders)
+            return check_notification_days(folders, delay_minutes=delay_minutes)
 
         with patch("scripts.verify_daily_delivery_calendar.check_notification_days", side_effect=replace_receipt):
-            result = verify_delivery_calendar(calendar)
+            result = verify_delivery_calendar(calendar, delay_minutes=(0, 10))
         self.assertEqual(result["status"], "mismatch")
         self.assertEqual(result["checks"]["notifications"]["status"], "notification_receipts_checked")
         self.assertEqual(result["revision_binding"]["2026-03-08"]["conflicting_manifests"], [receipt.name])

@@ -55,7 +55,7 @@ python -m scripts.check_daily_notifications --calendar .runtime/examples/daily-h
 | 2 | 每天能選幾張？ | 查看 `handoff.days` 中每天的 `checks.frozen_score_delivery.daily_capacity_per_run`。逐日取核准數的十分之一無條件捨去，各組分開核對，名額不跨日挪用。 |
 | 3 | 哪個月距離三成召回最遠？ | 確認 `outcomes.totals_status` 為 `complete`，再看 `outcomes.totals.monthly_recall`。先比涵蓋天數與已知晚到分母，再比各組的召回及差額。[逐月計算](#evaluate-frozen-outcomes) |
 | 4 | 同分或未知結果會改變判讀嗎？ | 在 `outcomes.totals.runs` 逐組看 `known_late_hits_by_tie_break` 和 `outcome_bounds`。前者只改同分順序，後者只改未知結果假設。`models_changed` 的組別改看逐日明細。 |
-| 5 | 入選後有沒有趕上交運？ | 先看 `notifications.totals_status`，再看 `notifications.totals.notification_outcomes.status`。只有 `summarized` 才用合併成效。另跑[等待時間試算](#notification-receipts)，先查 `dispatch_delay_coverage` 再讀件數。 |
+| 5 | 入選後有沒有趕上交運？ | 先看 `notifications.totals_status`，再看 `notifications.totals.notification_outcomes.status`。只有 `summarized` 才用合併成效。簽收時可以一併做[等待時間試算](#notification-receipts)，先查 `dispatch_delay_coverage` 再讀件數。 |
 | 6 | 重開後還有名額嗎？ | 用[重開前後比對](#notification-revision-comparison)核對舊成功收據、兩版觀察時段及剩餘名額。確認通知政策前不依試算補送。 |
 
 **遇到缺值時保留原狀。** 未知結果不能填成準時，缺少時鐘不能填成零分鐘。資料對帳成功後，仍須由使用方另行確認模型適用範圍與通知規則。
@@ -535,7 +535,15 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 - 最高值假設缺交運時間的收據都趕得上，未知結果中只有已確認或可能在交運前送出的訂單晚到。每增加一張命中，晚到分母也增加一張。
 - 僅計算至少有一張晚到單的情境。全數已知準時時上下限均為 `null`。沒有已知晚到單時，`target_30_percent` 保留 `no_known_late`。跨日用件數重算，各月依模型和標籤範圍分開判定。
 
-若想比較不同送出時間，可在 `check_daily_notifications` 的 `--manifest` 或 `--calendar` 後加 `--delay-minutes 0 5 10 15 30`。提供非負整數分鐘，重複值會合併並由小到大排列。已對回成熟結果時，`notification_outcomes.dispatch_delay_scenarios` 會用資料齊備時間加上指定分鐘，試算當時尚未交運的已知晚到件數。時點剛好相同算已經來不及。缺齊備或交運時間的件數可從 `readiness_vs_handoff` 查閱，試算僅計入時鐘齊全的訂單。
+簽收時加上 `--delay-minutes` 可在同一批資料上比較不同的等待時間。例如以下指令會核對檔案內容、顯示逐月摘要並另存完整收據。
+
+```powershell
+python -m scripts.verify_daily_delivery_calendar --calendar .runtime/data_handoffs/calendar.json --delay-minutes 0 5 10 15 30 --summary --save-receipt .runtime/data_handoffs/receipt-with-delays.json
+```
+
+看 `notification_summary.months` 中每個可彙整月份的 `dispatch_delay_coverage` 和 `dispatch_delay_scenarios`。例如 `selected_before_handoff` 從 0 分鐘的 12 張降至 10 分鐘的 8 張，表示這段等待會錯過 4 張原本來得及的入選晚到單。這是試算，實際交運前成功通知仍看 `receipts_before_handoff`。各天名額分開計算後才加總，未用名額不能跨日調度。等待分鐘列在 `delay_minutes`，改變試算會改變收據檔案指紋，原始交接證據的指紋不變。
+
+也可在 `check_daily_notifications` 的 `--manifest` 或 `--calendar` 後加 `--delay-minutes 0 5 10 15 30`。提供非負整數分鐘，重複值會合併並由小到大排列。已對回成熟結果時，`notification_outcomes.dispatch_delay_scenarios` 會用資料齊備時間加上指定分鐘，試算當時尚未交運的已知晚到件數。時點剛好相同算已經來不及。缺齊備或交運時間的件數可從 `readiness_vs_handoff` 查閱，試算僅計入時鐘齊全的訂單。
 
 `dispatch_delay_coverage` 分開列出全部已知晚到與其中已入選的訂單。`comparable_orders` 包括齊備時已交運的訂單，`orders_missing_clocks` 按訂單計數，同時缺兩個時間也只算一次。`complete` 代表該群全部可比較，`partial` 代表只有部分可比較。`no_comparable_clocks` 表示缺時間資料而無法比較，`no_known_late_orders` 則表示該群沒有已知晚到。看到機會件數為零時，先用這些狀態判斷資料是否足夠。
 

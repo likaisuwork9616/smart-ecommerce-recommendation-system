@@ -871,7 +871,11 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         calendar = root / "calendar.json"
         calendar.write_text(json.dumps({"days": [{"date": "2026-03-08", "directory": "first"},
                                                  {"date": "2026-03-09", "directory": "second"}]}), encoding="utf-8")
-        totals = check_notification_calendar(calendar, delay_minutes=(0, 8))["totals"]["notification_outcomes"]
+        summary = check_notification_calendar(calendar, delay_minutes=(0, 8))["totals"]
+        totals = summary["notification_outcomes"]
+        monthly = summary["monthly_before_handoff"]["2026-03"]
+        self.assertEqual(monthly["dispatch_delay_coverage"], totals["dispatch_delay_coverage"])
+        self.assertEqual(monthly["dispatch_delay_scenarios"], totals["dispatch_delay_scenarios"])
         self.assertEqual(totals["dispatch_delay_coverage"]["all_known_late_orders"], {
             "status": "complete", "comparable_orders": 2, "orders_missing_clocks": 0,
         })

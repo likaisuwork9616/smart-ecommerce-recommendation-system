@@ -160,7 +160,11 @@ def compare_business_dates(folders, path):
 
 
 def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None, verify_payloads=False,
-                             expected_range=None, expected_dates=None, expected_receipt_sha256=None):
+                             expected_range=None, expected_dates=None, expected_receipt_sha256=None, delay_minutes=()):
+    delay_minutes = tuple(delay_minutes)
+    if any(type(minutes) is not int or minutes < 0 for minutes in delay_minutes):
+        raise HandoffError("Dispatch delays require nonnegative integer minutes")
+    delays = sorted(set(delay_minutes))
     if expected_range is not None and expected_dates is not None:
         raise HandoffError("Use a date range or scheduled business dates, not both")
     previous_manifests = None
@@ -180,7 +184,7 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
         "inventory": check_handoff_days(folders, inventory=True, with_evidence=True, verify_payloads=verify_payloads),
         "handoff": check_handoff_days(folders),
         "outcomes": evaluate_outcome_days(folders),
-        "notifications": check_notification_days(folders),
+        "notifications": check_notification_days(folders, delay_minutes=delays),
     }
     binding = {day: bind_day_reports({name: report["days"][day] for name, report in reports.items()})
                for day in reports["inventory"]["days"]}
@@ -195,6 +199,8 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
         "revision_binding": binding, "checks": reports,
         "source_review": "required", "model_applicability": "not_checked",
     }
+    if delays:
+        result["delay_minutes"] = delays
     if expected_evidence_sha256 is not None:
         result["expected_evidence_sha256"] = expected_evidence_sha256
         if evidence_digest is not None and evidence_digest != expected_evidence_sha256:
@@ -324,7 +330,11 @@ def main():
     parser.add_argument("--expect-receipt-sha256", help="Pin the full receipt file, including its summaries")
     parser.add_argument("--save-receipt", type=Path, metavar="FILE",
                         help="Verify payloads and save a complete verified receipt without overwriting an existing file")
+    parser.add_argument("--delay-minutes", type=int, nargs="+", metavar="MIN", default=(),
+                        help="Simulate dispatch delays by month using the original daily slot limits")
     args = parser.parse_args()
+    if any(minutes < 0 for minutes in args.delay_minutes):
+        parser.error("--delay-minutes requires nonnegative minutes")
     if args.expect_date_range and args.expect_date_range[0] > args.expect_date_range[1]:
         parser.error("--expect-date-range requires START on or before END")
     digest = args.expect_evidence_sha256
@@ -337,7 +347,7 @@ def main():
         if receipt_digest is None:
             parser.error("--check-receipt requires --expect-receipt-sha256")
         if any((args.verify_payloads, args.save_receipt, args.compare_with_receipt, args.summary,
-                args.problems_only, args.expect_date_range, args.expect_business_dates)):
+                args.problems_only, args.expect_date_range, args.expect_business_dates, args.delay_minutes)):
             parser.error("--check-receipt only accepts receipt and evidence digests")
         return report_cli(lambda path: check_receipt(path, receipt_digest, digest), args.check_receipt)
     if receipt_digest is not None and args.compare_with_receipt is None:
@@ -351,7 +361,7 @@ def main():
                                           expected_receipt_sha256=receipt_digest,
                                           verify_payloads=args.verify_payloads or args.save_receipt is not None,
                                           expected_range=args.expect_date_range,
-                                          expected_dates=args.expect_business_dates)
+                                          expected_dates=args.expect_business_dates, delay_minutes=args.delay_minutes)
         if args.save_receipt is not None:
             report["receipt_save"] = save_receipt(args.save_receipt, report)
             save_failed = report["receipt_save"]["status"] == "failed"
