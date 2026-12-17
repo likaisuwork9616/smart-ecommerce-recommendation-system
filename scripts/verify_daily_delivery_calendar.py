@@ -81,7 +81,7 @@ def evidence_fingerprint(manifests_by_day):
     return sha256(payload).hexdigest()
 
 
-def read_saved_evidence(path, *, expected_receipt_sha256=None):
+def read_saved_receipt(path, *, expected_receipt_sha256=None):
     raw = read_bytes(path, "saved delivery receipt")
     if expected_receipt_sha256 is not None and sha256(raw).hexdigest() != expected_receipt_sha256:
         raise HandoffError("Saved delivery receipt file differs from the approved receipt SHA-256")
@@ -93,20 +93,49 @@ def read_saved_evidence(path, *, expected_receipt_sha256=None):
     manifests = evidence_manifests(field(checks, "inventory", "checks", dict))
     if evidence_fingerprint(manifests) != digest:
         raise HandoffError("Saved delivery receipt SHA-256 does not match its manifest inventory")
-    return digest, manifests
+    return receipt, manifests
 
 
-def check_receipt(path, receipt_digest, evidence_digest=None):
+def read_saved_evidence(path, *, expected_receipt_sha256=None):
+    receipt, manifests = read_saved_receipt(path, expected_receipt_sha256=expected_receipt_sha256)
+    return receipt["evidence_sha256"], manifests
+
+
+def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
     """Verify only the archived bytes and embedded manifest inventory."""
-    digest, manifests = read_saved_evidence(path, expected_receipt_sha256=receipt_digest)
+    if receipt_digest is None:
+        raise HandoffError("Checking an archived receipt requires its SHA-256")
+    receipt, manifests = read_saved_receipt(path, expected_receipt_sha256=receipt_digest)
+    digest = receipt["evidence_sha256"]
     if evidence_digest is not None and evidence_digest != digest:
         raise HandoffError("Saved delivery receipt differs from the approved evidence SHA-256")
-    return {
+    result = {
         "status": "saved_receipt_checked", "report_scope": "receipt_only",
         "receipt_sha256": receipt_digest, "evidence_sha256": digest,
         "inventory_days": len(manifests), "inventory_manifests": sum(map(len, manifests.values())),
         "payloads_rechecked": False, "model_applicability": "not_checked", "source_review": "required",
     }
+    if summary:
+        # Project only the pinned receipt. Never read the live calendar or reinterpret its dates.
+        try:
+            if receipt["verified_days"] != len(manifests) or receipt["revision_binding"].keys() != manifests.keys():
+                raise HandoffError("Saved receipt dates do not match the verified inventory")
+            for name in ("handoff", "outcomes", "notifications"):
+                if receipt["checks"][name]["days"].keys() != manifests.keys():
+                    raise HandoffError(f"Saved {name} dates differ from the verified inventory")
+            brief = delivery_summary(receipt)
+            months = brief["notification_summary"]
+            if months is not None and months["months"].keys() != {date[:7] for date in manifests}:
+                raise HandoffError("Saved notification months differ from the verified inventory")
+        except HandoffError:
+            raise
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise HandoffError("Saved receipt lacks a supported delivery summary") from None
+        result["report_scope"] = "receipt_summary"
+        for key in ("calendar_coverage", "verified_days", "delay_minutes", "aggregation_limits", "notification_summary"):
+            if key in brief:
+                result[key] = brief[key]
+    return result
 
 
 def compare_evidence_manifests(previous, current):
@@ -346,10 +375,11 @@ def main():
     if args.check_receipt is not None:
         if receipt_digest is None:
             parser.error("--check-receipt requires --expect-receipt-sha256")
-        if any((args.verify_payloads, args.save_receipt, args.compare_with_receipt, args.summary,
+        if any((args.verify_payloads, args.save_receipt, args.compare_with_receipt,
                 args.problems_only, args.expect_date_range, args.expect_business_dates, args.delay_minutes)):
-            parser.error("--check-receipt only accepts receipt and evidence digests")
-        return report_cli(lambda path: check_receipt(path, receipt_digest, digest), args.check_receipt)
+            parser.error("--check-receipt only accepts receipt and evidence digests and --summary")
+        return report_cli(lambda path: check_receipt(path, receipt_digest, digest, summary=args.summary),
+                          args.check_receipt)
     if receipt_digest is not None and args.compare_with_receipt is None:
         parser.error("--expect-receipt-sha256 requires --compare-with-receipt or --check-receipt")
     save_failed = False

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from scripts.rehearse_daily_handoff import rehearse
 from scripts.check_daily_approval_handoff import HandoffError
-from scripts.verify_daily_delivery_calendar import delivery_summary, save_receipt, verify_delivery_calendar
+from scripts.verify_daily_delivery_calendar import check_receipt, delivery_summary, save_receipt, verify_delivery_calendar
 
 
 EXAMPLE_DIGEST = "ad406350cfe12a201c732de6ce31ec0cd34b17270c664b62a9d8b99560228776"
@@ -190,6 +190,51 @@ class RehearsalTests(unittest.TestCase):
                 self.assertEqual(run.returncode, code)
         copy.write_bytes(copy.read_bytes() + b" ")
         self.assertEqual(subprocess.run([*command, *pin], capture_output=True).returncode, 1)
+
+    def test_archived_summary_uses_only_the_pinned_bytes_including_delay_settings(self):
+        rehearse(self.folder)
+        calendar = self.folder / "calendar.json"
+        report = verify_delivery_calendar(calendar, delay_minutes=(0, 10, 12))
+        path = self.folder.parent / "saved.json"
+        pin = save_receipt(path, report)["sha256"]
+        self.folder.rename(self.folder.with_name("moved"))
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--summary",
+                "--check-receipt", str(path), "--expect-receipt-sha256", pin]
+        run = subprocess.run(args, capture_output=True, check=True)
+        checked = json.loads(run.stdout)
+        self.assertEqual(checked["status"], "saved_receipt_checked")
+        self.assertEqual(checked["report_scope"], "receipt_summary")
+        self.assertEqual(checked["notification_summary"], delivery_summary(report)["notification_summary"])
+        self.assertEqual(checked["delay_minutes"], [0, 10, 12])
+        self.assertFalse(checked["payloads_rechecked"])
+        self.assertNotIn("checks", checked)
+        self.assertNotIn("revision_binding", checked)
+        path.write_bytes(path.read_bytes() + b" ")
+        failure = subprocess.run(args, capture_output=True)
+        self.assertEqual(failure.returncode, 1)
+        self.assertNotIn("notification_summary", json.loads(failure.stdout))
+
+    def test_archived_summary_does_not_fill_missing_rows_or_hide_scope_conflicts(self):
+        rehearse(self.folder)
+        path = self.folder / "receipt.json"
+        report = json.loads(path.read_bytes())
+        notifications = report["checks"]["notifications"]
+        notifications.update(totals_status="different_dispatch_policies", totals=None)
+
+        def inspect():
+            path.write_bytes(json.dumps(report).encode())
+            return check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+        brief = inspect()
+        self.assertIsNone(brief["notification_summary"])
+        self.assertEqual(brief["aggregation_limits"]["notifications"]["totals_status"], "different_dispatch_policies")
+        notifications["days"].popitem()
+        with self.assertRaisesRegex(HandoffError, "dates differ"):
+            inspect()
+        del notifications["days"]
+        with self.assertRaisesRegex(HandoffError, "lacks a supported delivery summary"):
+            inspect()
+        self.assertEqual(check_receipt(path, sha256(path.read_bytes()).hexdigest())["report_scope"], "receipt_only")
 
     def test_compact_months_use_daily_caps_and_only_pre_handoff_receipts(self):
         rehearse(self.folder)
