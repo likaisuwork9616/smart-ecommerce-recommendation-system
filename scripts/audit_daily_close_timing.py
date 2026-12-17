@@ -117,12 +117,31 @@ def recall_target_window(expiries, required):
     return {'status': 'possible_at_midnight', 'midnight_ceiling': start, **first_below(expiries, required)}
 
 
+def fixed_midnight_selection(initial, selected, reachable):
+    """Bound retention across all daily selections attaining the confirmed midnight ceiling."""
+    # First spend the original slots on the earliest or latest handoffs, independently for each day.
+    earliest = (selected - (initial - reachable)).clip(lower=0)
+    latest = reachable.clip(upper=selected)
+    return {
+        'selected_at_midnight': int(selected.sum()),
+        'minimum_still_before_handoff': int(earliest.sum()),
+        'maximum_still_before_handoff': int(latest.sum()),
+        'minimum_lost': int((selected - latest).sum()),
+        'maximum_lost': int((selected - earliest).sum()),
+        'days_where_selection_matters': int(earliest.ne(latest).sum()),
+    }
+
+
 def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
     capacity = approvals['prediction_time'].dt.normalize().value_counts() // 10
     late = late_clocks(outcomes)
     midnight = late['approval_day'] + pd.Timedelta(days=1)
     handoff_after_close = late['carrier'] - midnight
     offsets, unit = (HOURS, 'hours') if minutes is None else (minutes, 'minutes')
+    if minutes is not None:
+        open_at_midnight = handoff_after_close.gt(pd.Timedelta(0))
+        initial = late.loc[open_at_midnight, 'approval_day'].value_counts().reindex(capacity.index, fill_value=0)
+        selected = initial.clip(upper=capacity)
     cutoffs = []
     for offset in offsets:
         before_handoff = handoff_after_close.gt(pd.Timedelta(**{unit: offset}))
@@ -135,6 +154,7 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
             'days_with_more_reachable_late_orders_than_slots': int(reachable.gt(capacity).sum()),
         }
         if minutes is not None:
+            point['fixed_midnight_selection'] = fixed_midnight_selection(initial, selected, reachable)
             # Even an unrecorded handoff cannot be later than a completed delivery.
             still_open = (late['delivery'] - midnight).gt(pd.Timedelta(minutes=offset))
             unknown = late.loc[late['carrier'].isna() & still_open, 'approval_day'].value_counts()
@@ -209,6 +229,11 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             'scope': 'Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown.',
         }
         if minutes is not None:
+            method['fixed_midnight_selection'] = (
+                'Assume each approval day selected the maximum possible known late orders with confirmed '
+                'handoffs after midnight. Keep those IDs fixed. The earliest handoffs retain the fewest '
+                'opportunities, and the latest retain the most. No replacements or transfers across dates.'
+            )
             method['ceiling_loss_times'] = (
                 'First observed handoff time when the daily capped total is strictly below each share of its '
                 'midnight value. Use consistent clocks only. No thresholds when the initial ceiling is zero.'

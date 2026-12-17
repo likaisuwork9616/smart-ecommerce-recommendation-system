@@ -105,6 +105,28 @@ class DailyDataContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.verify_roster_runs(roster, pd.concat([ledger, other]), schema, selected)
 
+    def test_fixed_midnight_lists_cannot_replace_orders_on_another_day(self):
+        first, second, third = pd.to_datetime(['2018-02-01', '2018-02-02', '2018-02-03'])
+        approvals = pd.DataFrame({'prediction_time': [first] * 10 + [second] * 20 + [third] * 9})
+        outcomes = pd.DataFrame({
+            'prediction_time': [first] * 3 + [second] * 2 + [third],
+            'delayed': [1] * 6,
+            'label_available_time': [pd.Timestamp('2018-02-05')] * 6,
+            CARRIER: ['2018-02-02 01:00:00', '2018-02-02 02:00:00', '2018-02-02 03:00:00',
+                      '2018-02-03 00:05:00', None, '2018-02-04 03:00:00'],
+            PROMISE: ['2018-02-04'] * 6,
+        })
+        # No zero-minute sample requested. Day two's single confirmed selection has expired.
+        result = summarize_handoff_budget(approvals, outcomes, minutes=(60,))
+        point = result['cutoffs'][0]
+        self.assertEqual(point['fixed_midnight_selection'], {
+            'selected_at_midnight': 2, 'minimum_still_before_handoff': 0, 'maximum_still_before_handoff': 1,
+            'minimum_lost': 1, 'maximum_lost': 2, 'days_where_selection_matters': 1,
+        })
+        self.assertEqual(point['carrier_clock_sensitivity']['additional_slots_with_missing_clocks'], 1)
+        no_late = summarize_handoff_budget(approvals, outcomes.assign(delayed=0), minutes=(60,))
+        self.assertEqual(set(no_late['cutoffs'][0]['fixed_midnight_selection'].values()), {0})
+
     def test_minute_handoff_offsets_exclude_the_cutoff_and_keep_the_daily_cap(self):
         approval = pd.Timestamp('2018-02-01 01:00:00')
         approvals = pd.DataFrame({'prediction_time': [approval] * 20})
@@ -120,6 +142,10 @@ class DailyDataContractTests(unittest.TestCase):
                   'maximum_late_orders_with_daily_slots')
         points = [tuple(row[key] for key in fields) for row in report['cutoffs']]
         self.assertEqual(points, [(0, 3, 2), (15, 2, 2), (30, 1, 1)])
+        fixed = [row['fixed_midnight_selection'] for row in report['cutoffs']]
+        self.assertEqual([row['minimum_still_before_handoff'] for row in fixed], [2, 1, 0])
+        self.assertEqual([row['maximum_still_before_handoff'] for row in fixed], [2, 2, 1])
+        self.assertEqual([row['days_where_selection_matters'] for row in fixed], [0, 1, 1])
         timing = report['ceiling_loss_times']
         self.assertEqual(timing['midnight_ceiling'], 2)
         self.assertEqual(timing['thresholds'][0], {
@@ -189,6 +215,7 @@ class DailyDataContractTests(unittest.TestCase):
         })
         self.assertNotIn('ceiling_loss_times', published)
         self.assertNotIn('carrier_clock_sensitivity', published['cutoffs'][0])
+        self.assertNotIn('fixed_midnight_selection', published['cutoffs'][0])
 
 if __name__ == '__main__':
     unittest.main()

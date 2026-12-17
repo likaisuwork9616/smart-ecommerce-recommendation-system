@@ -1477,6 +1477,17 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 原四個時點可用 `python -m scripts.audit_daily_close_timing --handoff-budget --check` 重算。自訂時點可執行 `python -m scripts.audit_daily_close_timing --handoff-budget --minutes 0 15 30 60 120 240 360 720 1440 2880`。十個時點的合計均和原始訂單 CSV 的獨立計算相符。這三個歷史開發月中，從日結到 1 小時，交運前的已知晚到單少了 15 張，每日名額下的可涵蓋上限少了 6 張。
 
+**日結時就固定名單，晚一點送會錯過幾張？** 在這三個開發月，假設事後知道哪些訂單會晚到，每天都能用原本的 10% 名額，挑到最多有可靠交運時間且日結時尚未交運的晚到單。共可挑 1,218 張。選定後不換單、不跨日借名額。即使起點一樣，挑中較早交運的訂單會比挑中較晚交運的更容易錯過。
+
+| 日結後等待 | 固定名單仍來得及 | 已錯過 | 選哪張會影響結果的天數 |
+| --- | ---: | ---: | ---: |
+| 15 分鐘 | 1,217 至 1,218 | 0 至 1 | 1 |
+| 1 小時 | 1,203 至 1,212 | 6 至 15 | 6 |
+| 12 小時 | 1,179 至 1,201 | 17 至 39 | 10 |
+| 24 小時 | 871 至 1,028 | 190 至 347 | 18 |
+
+執行 `python -m scripts.audit_daily_close_timing --handoff-budget --minutes 0 15 60 720 1440` 後看 `fixed_midnight_selection`。每一天分別選最早、最晚交運的一組，剛好在送出時交運也算錯過。另從訂單 CSV 排序核對 31 個時點，逐月與合計共 124 組都相符。這是理想名單的兩個極端，無法推論模型實際會挑哪一組。
+
 可用 `python -m scripts.audit_daily_close_timing --check-all` 一次重算日結時序、每日名額與交運前上限。程式以同一份來源快照完成三項核對，並在計算前後驗原始檔指紋。Windows 實測逐份重算共 57.5 秒，合併執行約 19.9 秒，三份結果都與已提交的報告相符。
 
 12 月 10 日下午再從原始資料重跑 `--check-all`，23.51 秒內對回三份報告。範圍是 2017 年 12 月、2018 年 2 月與 4 月的 Olist 歷史開發資料。[日結時序](reports/mainline/olist_daily_close_timing_20261207.json) · [固定每日名額](reports/mainline/olist_daily_budget_capacity_20261207.json) · [交運前上限](reports/mainline/olist_daily_budget_before_handoff_20261208.json)
