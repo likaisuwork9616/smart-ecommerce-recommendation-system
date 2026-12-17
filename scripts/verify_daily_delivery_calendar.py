@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 
 from scripts.check_daily_approval_handoff import HandoffError, field, parse_object, read_bytes, read_object, report_cli
 from scripts.check_daily_handoff import (
@@ -269,6 +270,28 @@ def delivery_summary(report):
     return result
 
 
+def save_receipt(path, report):
+    """Publish the full verified receipt once, independent of the selected console view."""
+    if report["status"] != "revisions_verified":
+        return {"status": "skipped_unverified"}
+    if "checks" not in report:
+        raise HandoffError("A receipt requires the full verification report")
+    data = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=path.parent, prefix=".receipt-") as folder:
+            staged = Path(folder) / "receipt.json"
+            staged.write_bytes(data)
+            read_saved_evidence(staged)
+            # An exclusive link exposes only a complete file and never replaces a concurrent writer.
+            path.hardlink_to(staged)
+    except FileExistsError:
+        return {"status": "failed", "reason": "Receipt already exists. Choose a new path"}
+    except OSError:
+        return {"status": "failed", "reason": "Cannot publish receipt. Check directory access and hard-link support"}
+    return {"status": "saved", "bytes": len(data), "sha256": sha256(data).hexdigest()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calendar", type=Path, required=True)
@@ -287,22 +310,31 @@ def main():
     parser.add_argument("--expect-evidence-sha256",
                         help="Require the approved digest for the delivery and any comparison receipt")
     parser.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
+    parser.add_argument("--save-receipt", type=Path, metavar="FILE",
+                        help="Verify payloads and save a complete verified receipt without overwriting an existing file")
     args = parser.parse_args()
     if args.expect_date_range and args.expect_date_range[0] > args.expect_date_range[1]:
         parser.error("--expect-date-range requires START on or before END")
     digest = args.expect_evidence_sha256
     if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", digest):
         parser.error("--expect-evidence-sha256 requires a lowercase SHA-256 digest")
+    save_failed = False
+
     def check(path):
+        nonlocal save_failed
         report = verify_delivery_calendar(path, expected_evidence_sha256=digest,
                                           previous_receipt=args.compare_with_receipt,
-                                          verify_payloads=args.verify_payloads, expected_range=args.expect_date_range,
+                                          verify_payloads=args.verify_payloads or args.save_receipt is not None,
+                                          expected_range=args.expect_date_range,
                                           expected_dates=args.expect_business_dates)
+        if args.save_receipt is not None:
+            report["receipt_save"] = save_receipt(args.save_receipt, report)
+            save_failed = report["receipt_save"]["status"] == "failed"
         if args.summary:
             return delivery_summary(report)
         return delivery_problems(report) if args.problems_only else report
 
-    return report_cli(check, args.calendar)
+    return report_cli(check, args.calendar) or int(save_failed)
 
 
 if __name__ == "__main__":

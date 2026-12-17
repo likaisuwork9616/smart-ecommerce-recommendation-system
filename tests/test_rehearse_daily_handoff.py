@@ -5,10 +5,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts.rehearse_daily_handoff import rehearse
 from scripts.check_daily_approval_handoff import HandoffError
-from scripts.verify_daily_delivery_calendar import delivery_summary, verify_delivery_calendar
+from scripts.verify_daily_delivery_calendar import delivery_summary, save_receipt, verify_delivery_calendar
 
 
 EXAMPLE_DIGEST = "ad406350cfe12a201c732de6ce31ec0cd34b17270c664b62a9d8b99560228776"
@@ -81,6 +82,49 @@ class RehearsalTests(unittest.TestCase):
                 verify_delivery_calendar(calendar, expected_dates=dates)
         with self.assertRaisesRegex(HandoffError, "date range"):
             verify_delivery_calendar(calendar, expected_dates=dates, expected_range=())
+
+    def test_save_receipt_keeps_all_details_and_refuses_overwrite(self):
+        rehearse(self.folder)
+        calendar = self.folder / "calendar.json"
+        receipt = self.folder / "review" / "verified.json"
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(calendar),
+                "--expect-evidence-sha256", EXAMPLE_DIGEST, "--save-receipt", str(receipt)]
+        run = subprocess.run([*args, "--summary"], text=True, capture_output=True, check=True)
+        report = json.loads(run.stdout)
+        raw = receipt.read_bytes()
+        full = json.loads(raw)
+        self.assertNotIn("checks", report)
+        self.assertNotIn("receipt_save", full)
+        self.assertEqual(report["receipt_save"], {
+            "status": "saved", "bytes": len(raw), "sha256": sha256(raw).hexdigest(),
+        })
+        self.assertEqual(full["checks"]["inventory"]["file_references_verified_sha256"], 54)
+        self.assertEqual(verify_delivery_calendar(calendar, previous_receipt=receipt)["status"], "revisions_verified")
+        rejected = subprocess.run([*args, "--problems-only"], text=True, capture_output=True)
+        self.assertEqual(rejected.returncode, 1)
+        result = json.loads(rejected.stdout)
+        self.assertEqual(result["status"], "revisions_verified")
+        self.assertEqual(result["receipt_save"]["status"], "failed")
+        self.assertEqual(receipt.read_bytes(), raw)
+        self.assertEqual(list(receipt.parent.iterdir()), [receipt])
+
+    def test_no_file_on_unverified_or_failed_publication(self):
+        rehearse(self.folder)
+        calendar = self.folder / "calendar.json"
+        receipt = self.folder / "review" / "verified.json"
+        run = subprocess.run([sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar",
+                              "--calendar", str(calendar), "--save-receipt", str(receipt),
+                              "--expect-evidence-sha256", "0" * 64, "--problems-only"],
+                             text=True, capture_output=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(json.loads(run.stdout)["receipt_save"]["status"], "skipped_unverified")
+        self.assertFalse(receipt.parent.exists())
+        full = verify_delivery_calendar(calendar)
+        with self.assertRaises(HandoffError):
+            save_receipt(receipt, delivery_summary(full))
+        with patch.object(Path, "hardlink_to", side_effect=PermissionError):
+            self.assertEqual(save_receipt(receipt, full)["status"], "failed")
+        self.assertFalse(list(receipt.parent.iterdir()))
 
     def test_compact_months_use_daily_caps_and_only_pre_handoff_receipts(self):
         rehearse(self.folder)

@@ -30,9 +30,9 @@ python -m scripts.check_daily_notifications --calendar .runtime/examples/daily-h
 
 ## 收到日曆後，先查哪些數字？
 
-先用[整批簽收指令](#handoff-calendar)加上 `--verify-payloads --problems-only` 查缺件。正式留存時用完整摘要，將結果填進[營運覆核紀錄](acceptance_record.template.md#operational-outcomes-receipt)。下表的欄位從完整摘要的 `checks` 開始讀取。
+先用[整批簽收指令](#handoff-calendar)加上 `--verify-payloads --problems-only` 查缺件。正式留存時用 `--save-receipt` 保存完整摘要，將結果填進[營運覆核紀錄](acceptance_record.template.md#operational-outcomes-receipt)。下表的欄位從完整摘要的 `checks` 開始讀取。
 
-想快速看通知結果時，可將 `--problems-only` 換成 `--summary`。兩者執行相同的完整檢查。`--summary` 保留追件資訊、指紋、跨日限制和 `notification_summary.months`，不會列出每張訂單。需要保存比對收據時，請省略這兩個選項。
+想快速看通知結果時，可將 `--problems-only` 換成 `--summary`。兩者執行相同的完整檢查。`--summary` 保留追件資訊、指紋、跨日限制和 `notification_summary.months`，不會列出每張訂單。兩種畫面都可搭配 `--save-receipt` 另存完整收據。
 
 - `eligible_order_days` 按日累計核准訂單，同一訂單若跨日出現，會按出現日數計入。`daily_slots_total` 加總逐日名額。
 - `selected_shortfall` 以入選的已知晚到單計算距三成還缺幾張，`receipt_shortfall` 則只計入已確認在交運前成功送出的晚到單。這兩個差額用相同門檻，不能相加。`successful_receipts` 含準時、結果未知或已錯過交運時間的收據。
@@ -218,6 +218,10 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 `checks` 保留四項檢查的完整摘要。`revision_binding` 逐日核對六份清單的指紋，並確認通知引用相同的結果版本。四項檢查及版本核對均過關時回傳 `0` 與 `revisions_verified`。若驗收期間文件換版，回傳 `1` 並列出衝突項目。缺件或缺通知引用的結果清單時回傳 `2`。跨日加總是否可用，依各項檢查的 `totals_status` 判定。
 
 摘要的 `calendar_sha256` 記錄日曆檔的原始位元組。整批通過時，`evidence_sha256` 固定業務日與六份清單的版本，資料搬移或日曆重新排版時仍可比對。可將摘要存入私有目錄，簽收時保存該指紋。重驗可指定已簽收的值，任一版清單有變就回傳 `1`。
+
+可執行 `python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --summary --save-receipt .runtime/review/receipt.json`。程式自動啟用 `--verify-payloads`，在同一目錄暫存並確認完整收據可重讀，再用硬連結建立指定檔案。檔案系統須支援硬連結，已有同名檔案時不會覆寫。
+
+畫面顯示的 `receipt_save.status` 為 `saved` 時才完成保存。`receipt_save.sha256` 核對整份檔案，`evidence_sha256` 則是重驗業務日期及清單版本用的指紋。若檔案無法保存，`status` 仍可為 `revisions_verified`，但 `receipt_save.status` 為 `failed` 並回傳 `1`。整批缺件或版本不符時不建立收據，沿用原本的回傳碼。以下是手動保存完整輸出的做法。
 
 ```powershell
 $calendar = '.runtime/data_handoffs/calendar.json'
