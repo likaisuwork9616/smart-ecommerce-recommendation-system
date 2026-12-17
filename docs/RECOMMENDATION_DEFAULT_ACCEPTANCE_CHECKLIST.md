@@ -120,6 +120,27 @@ if ($LASTEXITCODE -ne 0) { throw '八月證據比對失敗' }
 
 ### 一次檢查收到的推薦名冊
 
+<a id="synthetic-recommendation-handoff"></a>
+
+**還沒有名冊時先用合成範例**
+
+```powershell
+$demo = & .\.venv\Scripts\python.exe -B -m scripts.rehearse_recommendation_handoff
+if ($LASTEXITCODE -ne 0) { throw '請確認輸出目錄尚未存在' }
+$example = $demo | ConvertFrom-Json
+$example
+```
+
+演練會建立 `.runtime/examples/recommendation-handoff-v1`，可用 `--output` 指定其他新目錄。瀏覽含 2 筆有後續行為的查詢和歷史前綴，加購、購買各 3 筆，各有 1 筆僅計入覆蓋。三份名冊都標示 `synthetic`。每次執行都會核對計畫、名冊與預檢檔案指紋，不使用正式收件、原始事件或訓練索引。
+
+若本機已具備完整推薦訓練，可另外試跑以下指令。此處使用剛產生的指紋來演練流程。虛構商品與訪客的命中率不供採用決策。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $example.plan --expect-preflight $example.receipt --expect-preflight-sha256 $example.preflight_save.sha256 --score
+```
+
+**收到正式授權名冊後**
+
 在私有收件目錄建立 `plan.json`，用 `rosters` 填預計檢查的場景。可填其中一種或多種，路徑相對於計畫檔。正式名冊填各自的授權參照。手上已有已核對的清單指紋時，可另填 `manifest_sha256`。
 
 ```json

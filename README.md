@@ -1204,6 +1204,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 分開執行預檢和計分時，可帶入已保存的 `--expect-preflight` 摘要。三份合成名冊的 8 筆查詢、6 筆可評分結果與原摘要相符。實測單一加購名冊換版會退回該場景，其餘兩份仍可預檢，計畫檔換版則整批退回。56 項推薦相關測試通過。[保存預檢後再計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
+沒有推薦名冊時，可先跑 `python -m scripts.rehearse_recommendation_handoff`。工具在 `.runtime/examples/recommendation-handoff-v1` 產生虛構的瀏覽、加購和購買名冊，保存預檢摘要後再核對一次。只放程式和凍結規則、沒有原始檔和索引的目錄也能跑通。共 8 筆合成查詢，6 筆可評分，演練本身不計分。[重現預檢與選擇性試算](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#synthetic-recommendation-handoff)
+
 `--plan $plan --save-preflight $receipt` 會在所有指定場景通過後直接存一份預檢摘要，並列出檔案大小與 SHA-256。三份合成名冊實測，8 個程序同時存到同一路徑，只有 1 份成功寫入，另外 7 次均保留原檔。重新讀取後三個場景都通過預檢。若有缺件，先補齊再存。[推薦名冊交接指令](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
 要核對保存的預檢摘要本身，可在 `--expect-preflight` 或 `--compare-preflight` 加 `--expect-preflight-sha256`，帶入交接時另存的指紋。實測只改加購的查詢筆數，兩種模式都會退回。使用原檔則與先前還原複本的三場景計分結果逐項相符（合成 8 筆、6 筆可評分）。這項核對不代表已取得正式名冊或採用核准。

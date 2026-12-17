@@ -7,11 +7,51 @@ import unittest
 
 import numpy as np
 
+from scripts.check_recommendation_handoff import check_plan
+from scripts.rehearse_recommendation_handoff import rehearse
 from scripts.score_recommendation_acceptance import FREEZE, SCHEMA, evaluate_packet, visitor_interval
 
 
 START = 1443657600000  # October 1, 2015 UTC, using synthetic records only.
 TRAIN = 1430697600000
+
+
+class RecommendationRehearsalTests(unittest.TestCase):
+    def test_rehearsal_is_reproducible_without_formal_inputs_or_scoring(self):
+        with TemporaryDirectory() as directory:
+            first = rehearse(Path(directory) / "first")
+            second = rehearse(Path(directory) / "second")
+            self.assertEqual(first["preflight_save"], second["preflight_save"])
+            self.assertEqual(first["checked_scenarios"], 3)
+            self.assertEqual((first["coverage_queries"], first["scorable_queries"]), (8, 6))
+            self.assertEqual(first["scored_scenarios"], 0)
+            self.assertEqual(first["reserved_test"], "locked")
+            pin = Path(first["receipt"]).read_bytes()
+            self.assertEqual(sha256(pin).hexdigest(), first["preflight_save"]["sha256"])
+            report = json.loads(pin)
+            self.assertEqual(set(report["scenarios"]), {"browse", "cart", "purchase"})
+            for name, row in report["scenarios"].items():
+                self.assertEqual(row["role"], "synthetic")
+                self.assertEqual(row["window_utc_ms"][0], START)
+                self.assertEqual(row["scorable_queries"], 2)
+                self.assertEqual(row["unscorable_queries"], 0 if name == "browse" else 1)
+            self.assertNotIn("score_results", report)
+
+    def test_rehearsal_preserves_previous_output_and_flags_changed_payload(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory) / "handoff"
+            demo = rehearse(folder)
+            history = folder / "browse" / "history.jsonl"
+            changed = history.read_bytes() + b" "
+            history.write_bytes(changed)
+            with self.assertRaises(FileExistsError):
+                rehearse(folder)
+            self.assertEqual(history.read_bytes(), changed)
+            report = check_plan(Path(demo["plan"]), expected_preflight=Path(demo["receipt"]),
+                                expected_preflight_sha256=demo["preflight_save"]["sha256"])
+            self.assertEqual(report["status"], "mismatch")
+            self.assertEqual(report["checked_scenarios"], 2)
+            self.assertEqual(report["scenarios"]["browse"]["status"], "mismatch")
 
 
 class ScoreAcceptanceTest(unittest.TestCase):
