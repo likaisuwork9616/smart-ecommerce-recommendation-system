@@ -1,3 +1,4 @@
+from datetime import date
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -58,6 +59,10 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(actual["status"], "revisions_verified")
         self.assertEqual(actual["expected_business_dates"]["schedule_sha256"], sha256(dates.read_bytes()).hexdigest())
         self.assertEqual(actual["expected_business_dates"]["unlisted_days"], 0)
+        for month in ("2024-02", "2024-03"):
+            self.assertEqual(actual["expected_business_dates"]["months"][month], {
+                "status": "matched", "expected_days": 1, "listed_days": 1, "unlisted_days": 0, "unexpected_days": 0,
+            })
         self.assertEqual(actual["calendar_coverage"]["unlisted_days"], 58)
         self.assertEqual(actual["evidence_sha256"], verify_delivery_calendar(calendar)["evidence_sha256"])
 
@@ -82,6 +87,42 @@ class RehearsalTests(unittest.TestCase):
                 verify_delivery_calendar(calendar, expected_dates=dates)
         with self.assertRaisesRegex(HandoffError, "date range"):
             verify_delivery_calendar(calendar, expected_dates=dates, expected_range=())
+
+    def test_schedule_keeps_wholly_missing_and_unexpected_months(self):
+        rehearse(self.folder)
+        path = self.folder / "calendar.json"
+        dates = self.folder / "schedule.json"
+        dates.write_text(json.dumps({"dates": ["2024-01-31", "2024-02-28", "2024-02-29"]}), encoding="utf-8")
+        report = verify_delivery_calendar(path, expected_dates=dates)
+        self.assertEqual(report["status"], "mismatch")
+        months = report["expected_business_dates"]["months"]
+        self.assertEqual(list(months), ["2024-01", "2024-02", "2024-03"])
+        self.assertEqual(months["2024-01"], {
+            "status": "mismatch", "expected_days": 1, "listed_days": 0, "unlisted_days": 1, "unexpected_days": 0,
+        })
+        self.assertEqual(months["2024-02"]["status"], "matched")
+        self.assertEqual(months["2024-03"], {
+            "status": "mismatch", "expected_days": 0, "listed_days": 0, "unlisted_days": 0, "unexpected_days": 1,
+        })
+        self.assertIsNone(delivery_summary(report)["notification_summary"])
+
+    def test_archived_summary_keeps_the_original_delivery_schedule_or_date_range(self):
+        rehearse(self.folder)
+        calendar = self.folder / "calendar.json"
+        dates = self.folder / "schedule.json"
+        days = [entry["date"] for entry in json.loads(calendar.read_bytes())["days"]]
+        dates.write_text(json.dumps({"dates": days}), encoding="utf-8")
+        for key, options in (
+            ("expected_business_dates", {"expected_dates": dates}),
+            ("expected_date_range", {"expected_range": (date.fromisoformat(days[0]), date.fromisoformat(days[-1]))}),
+        ):
+            report = verify_delivery_calendar(calendar, **options)
+            path = self.folder / (key + ".json")
+            pin = save_receipt(path, report)["sha256"]
+            dates.write_text("{}", encoding="utf-8")
+            brief = check_receipt(path, pin, summary=True)
+            self.assertEqual(brief[key], report[key])
+            self.assertFalse(brief["payloads_rechecked"])
 
     def test_delay_scenarios_are_monthly_and_saved_without_changing_source_fingerprints(self):
         rehearse(self.folder)

@@ -182,6 +182,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 `expected_business_dates` 列出日期表的 `schedule_sha256`、應交及已列入的日數、缺漏和多列的連續區間。`listed_days` 只計入約定日期與實交日曆的交集。少交或多交都回傳 `1`，即使兩者總天數相同也會攔下。日期表不改變原本的整批證據指紋。`--expect-business-dates` 與 `--expect-date-range` 擇一使用，都可搭配收據及指紋比對。
 
+用 `expected_business_dates.months` 看每月應交、已對上、漏列及額外列入的天數。只在約定或實交一方出現的月份也會列出。即使其他月份符合，任何一天不符都會退回整批，且不顯示成效摘要。通過後若有保存收據，用 `--check-receipt` 搭配檔案指紋及 `--summary` 可讀回簽收當時的約定營業日核對結果或連續日期範圍。舊收據沒有的欄位不會另行推算。
+
 在交接目錄內儲存 `calendar.json`，填入每個要核對的業務日及其交接資料夾。`directory` 若使用相對路徑，以 `calendar.json` 所在目錄為準。同一日期只填要核對的那一版名冊。
 
 ```json

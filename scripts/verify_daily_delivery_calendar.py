@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -132,7 +133,8 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
         except (AttributeError, KeyError, TypeError, ValueError):
             raise HandoffError("Saved receipt lacks a supported delivery summary") from None
         result["report_scope"] = "receipt_summary"
-        for key in ("calendar_coverage", "verified_days", "delay_minutes", "aggregation_limits", "notification_summary"):
+        for key in ("calendar_coverage", "expected_business_dates", "expected_date_range", "verified_days",
+                    "delay_minutes", "aggregation_limits", "notification_summary"):
             if key in brief:
                 result[key] = brief[key]
     return result
@@ -180,8 +182,22 @@ def compare_business_dates(folders, path):
         expected.add(day)
     missing = expected - folders.keys()
     extra = folders.keys() - expected
+
+    def by_month(dates):
+        return Counter(day.isoformat()[:7] for day in dates)
+
+    scheduled, absent, outside = map(by_month, (expected, missing, extra))
+    months = {
+        month: {
+            "status": "mismatch" if absent[month] or outside[month] else "matched",
+            "expected_days": scheduled[month], "listed_days": scheduled[month] - absent[month],
+            "unlisted_days": absent[month], "unexpected_days": outside[month],
+        }
+        for month in sorted(scheduled.keys() | outside.keys())
+    }
     return {
         "status": "mismatch" if missing or extra else "matched", "schedule_sha256": sha256(raw).hexdigest(),
+        "months": months,
         "expected_days": len(expected), "listed_days": len(expected) - len(missing),
         "unlisted_days": len(missing), "unlisted_ranges": date_ranges(missing),
         "unexpected_days": len(extra), "unexpected_ranges": date_ranges(extra),
