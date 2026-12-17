@@ -1,3 +1,4 @@
+from collections import Counter
 from contextlib import nullcontext
 from copy import deepcopy
 import json
@@ -36,13 +37,13 @@ class BenchmarkTests(TestCase):
         with patch.object(benchmark, "fetch", side_effect=fetch):
             batches = benchmark.warm_samples(0, plan, cycles=2, index=1, clients=3)
         self.assertEqual(len(clients), 3)
-        self.assertEqual(sum(sum(missed.values()) for _, missed in batches), 1)
+        self.assertEqual(sum((counts for _, missed in batches for counts in missed.values()), Counter()), {"timeout": 1})
         for values, missed in batches:
             for name in plan:
-                self.assertEqual(len(values[name]) + missed[name], 2)
+                self.assertEqual(len(values[name]) + missed[name].total(), 2)
 
     def test_warm_counts_scale_but_cold_samples_and_old_reports_are_unchanged(self):
-        def measure(port, request, samples):
+        def measure(port, request, samples, reasons):
             samples.append(3.5)
             return 0
 
@@ -93,3 +94,30 @@ class BenchmarkTests(TestCase):
             for request, failed in cases:
                 self.assertEqual(benchmark.measure(0, request, samples), failed)
         self.assertEqual(samples, [0.9, 1.2])
+
+    def test_diagnostic_counts_omit_payloads_and_local_error_messages(self):
+        samples, reasons = [], Counter()
+        request = benchmark.requests_for("public_demo")["cart_paired"]
+        replies = [OSError(10048, "local path"), TimeoutError("local path"),
+                   benchmark.HTTPException("local path"), ValueError("sensitive JSON"),
+                   (8.0, 503, {}), (9.0, 200, {"private": "unexpected"})]
+        with patch.object(benchmark, "fetch", side_effect=replies):
+            for _ in replies:
+                self.assertEqual(benchmark.measure(0, request, samples, reasons), 1)
+        self.assertEqual(samples, [])
+        self.assertEqual(reasons, {"connection_error_10048": 1, "timeout": 1, "http_protocol": 1,
+                                   "invalid_json": 1, "unexpected_status_503": 1, "unexpected_content": 1})
+
+    def test_saved_failures_distinguish_cold_and_concurrent_warm_errors(self):
+        with (patch.object(benchmark, "server", side_effect=lambda *_: nullcontext((0, 15.0))),
+              patch.object(benchmark, "fetch", side_effect=TimeoutError), patch("builtins.print")):
+            data = benchmark.collect("public_demo", 3, 2, warm_clients=4)
+        for phase, expected in (("cold", 3), ("warm", 24)):
+            for row in data[phase].values():
+                self.assertEqual(row["failure_reasons"], {"timeout": expected})
+                self.assertEqual(row["unexpected_failures"], expected)
+                self.assertEqual(row["n"], 0)
+                self.assertIsNone(row["p95_ms"])
+        with self.assertRaisesRegex(ValueError, "failed checks"):
+            benchmark.verify({"rounds_per_mode": 3, "warm_cycles_per_round": 2, "warm_clients": 4,
+                              "modes": {"public_demo": data}})

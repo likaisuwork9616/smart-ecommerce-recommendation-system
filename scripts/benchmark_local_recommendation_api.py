@@ -1,6 +1,6 @@
 """Measure fresh-process and steady-state loopback HTTP for public and training catalogs."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -162,15 +162,29 @@ def server(mode, training_indexes='auto'):
         process.stdout.close()
 
 
-def measure(port, request, samples):
+def measure(port, request, samples, reasons=None):
     try:
         ms, status, body = fetch(port, request.path)
-        matched = status == request.expected_status and body == request.expected
-    except (OSError, HTTPException, ValueError):
-        matched = False
-    if matched:
-        samples.append(ms)
-    return int(not matched)
+    except TimeoutError:
+        reason = 'timeout'
+    except HTTPException:
+        reason = 'http_protocol'
+    except OSError as error:
+        code = getattr(error, 'winerror', None) or error.errno
+        reason = f'connection_error_{code}' if isinstance(code, int) else 'connection_error'
+    except ValueError:
+        reason = 'invalid_json'
+    else:
+        if status != request.expected_status:
+            reason = f'unexpected_status_{status}'
+        elif body != request.expected:
+            reason = 'unexpected_content'
+        else:
+            samples.append(ms)
+            return 0
+    if reasons is not None:
+        reasons[reason] += 1
+    return 1
 
 
 def distribution(samples):
@@ -187,14 +201,14 @@ def warm_samples(port, requests, cycles, index, clients):
 
     def run(client):
         rng = random.Random(72341 + index + 1000003 * client)
-        values, failures = defaultdict(list), defaultdict(int)
+        values, failures = defaultdict(list), defaultdict(Counter)
         if start is not None:
             start.wait()
         for _ in range(cycles):
             sequence = list(requests)
             rng.shuffle(sequence)
             for key in sequence:
-                failures[key] += measure(port, requests[key], values[key])
+                measure(port, requests[key], values[key], failures[key])
         return values, failures
 
     if clients == 1:
@@ -206,7 +220,7 @@ def warm_samples(port, requests, cycles, index, clients):
 def collect(mode, rounds, cycles, training_indexes='auto', *, warm_clients=1):
     requests = requests_for(mode)
     cold, warm = defaultdict(list), defaultdict(list)
-    failures = {'cold': defaultdict(int), 'warm': defaultdict(int)}
+    failures = {'cold': defaultdict(Counter), 'warm': defaultdict(Counter)}
     startup = []
     per_round = []
     for index in range(rounds):
@@ -216,17 +230,17 @@ def collect(mode, rounds, cycles, training_indexes='auto', *, warm_clients=1):
             startup.append(ready_ms)
             cold_ms = {}
             for key in cold_order:
-                failure = measure(port, requests[key], cold[key])
-                failures['cold'][key] += failure
+                failure = measure(port, requests[key], cold[key], failures['cold'][key])
                 cold_ms[key] = None if failure else round(cold[key][-1], 3)
             for values, missed in warm_samples(port, requests, cycles, index, warm_clients):
                 for key in requests:
                     warm[key].extend(values[key])
-                    failures['warm'][key] += missed[key]
+                    failures['warm'][key].update(missed[key])
         per_round.append({'ready_ms': round(ready_ms, 3), 'cold_order': list(cold_order), 'cold_ms': cold_ms})
         print(f'{mode} round {index + 1}/{rounds} complete: cold ms {cold_ms}', flush=True)
     return {'readiness': distribution(startup), 'cold_rounds': per_round,
-            **{phase: {key: {**distribution(values), 'unexpected_failures': failures[phase][key]}
+            **{phase: {key: {**distribution(values), 'unexpected_failures': failures[phase][key].total(),
+                             'failure_reasons': dict(failures[phase][key])}
                        for key, values in samples.items()} for phase, samples in [('cold', cold), ('warm', warm)]}}
 
 
@@ -256,7 +270,7 @@ def verify(report):
                 raise ValueError('Cold summary differs from the per-process timings')
         for phase, expected in [('cold', rounds), ('warm', rounds * cycles * clients)]:
             for summary in data[phase].values():
-                if (summary['unexpected_failures'] or summary['n'] != expected
+                if (summary['unexpected_failures'] or summary.get('failure_reasons') or summary['n'] != expected
                         or not 0 <= summary['min_ms'] <= summary['p50_ms'] <= summary['p95_ms'] <= summary['max_ms']):
                     raise ValueError(f'{mode} {phase} has failed checks or incomplete measurements')
 

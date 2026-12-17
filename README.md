@@ -1936,6 +1936,10 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 把 `--mode` 換成 `public_demo` 並另取輸出檔名可測公開展示。兩種模式實測各 459 筆，含 9 筆首次請求與 450 筆暖機後請求。用 `--check --output <報告路徑>` 核對筆數、回應和百分位數，兩份報告均通過。這是本機回環量測，無法據此估算正式網站的可容納人數。
 
+若量測沒有通過，先查看報告各路由的 `cold`、`warm` 和 `failure_reasons`。可區分逾時、連線錯誤代碼、HTTP 協定、JSON 解析、非預期狀態及內容不符，分類不寫入回應內容或例外原文。失敗樣本不計入延遲，整份報告仍會被 `--check` 退回。
+
+12 月 17 日連續量測時，1、2 個用戶端在公開展示和重建模式共 14,472 筆均符合預期。第一次測公開展示 4 個用戶端、6 個程序各 40 輪時，9,618 筆中有 6 筆首次和 2,745 筆暖機後請求未通過。當時尚未記錄失敗類型，無法從這份紀錄追溯原因，該輪不採用延遲數字。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json
