@@ -7,6 +7,48 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from scripts import benchmark_local_recommendation_api as benchmark
+from scripts import benchmark_rebuilt_browse_cache as browse_cache
+
+
+class BrowseWorkloadTests(TestCase):
+    def test_pattern_counts_and_order_are_reproducible(self):
+        items = [str(i) for i in range(1022)]
+        patterns = browse_cache.schedules(items, 0)
+        self.assertEqual(patterns, browse_cache.schedules(items, 0))
+        self.assertNotEqual(patterns, browse_cache.schedules(items, 1))
+        self.assertCountEqual(patterns["distinct"], items)
+        self.assertEqual(patterns["twice"], patterns["distinct"] * 2)
+        mixed = patterns["concentrated"]
+        self.assertEqual(len(mixed), 4950)
+        self.assertCountEqual([item for item in mixed if int(item) >= 32], items[32:])
+
+    def test_direct_reference_deduplicates_items_and_drops_extra_model_fields(self):
+        model = Mock()
+        model.search.return_value = [{"item_id": str(i), "views": i} for i in range(40)]
+        model.recommend.return_value = {"recommendations": [
+            {"item_id": "7", "rank": 1, "source": "popularity", "views": 999},
+        ]}
+        expected = browse_cache.reference(model)
+        self.assertEqual(len(expected), 40)
+        self.assertEqual(next(iter(expected)), "39")
+        self.assertEqual(model.recommend.call_count, 40)
+        self.assertEqual(expected["1"]["recommendations"], [{"item_id": "7", "rank": 1, "source": "popularity"}])
+
+    def test_workload_rejects_changed_responses_and_reconnects(self):
+        with (patch.object(browse_cache, "server", side_effect=lambda *_: nullcontext((0, 1))),
+              patch.object(browse_cache, "fetch", return_value=(1.0, 200, {})),
+              patch.object(browse_cache, "WarmConnection") as connection,
+              patch.object(browse_cache, "fetch_on") as fetch):
+            sequence, expected = ["7"] * 12, {"7": {"ok": True}}
+            connection.side_effect = lambda *_args, **_kwargs: Mock(opened=1)
+            fetch.return_value = (1.25, 200, expected["7"])
+            self.assertEqual(browse_cache.run_schedule(sequence, expected), [1.25] * len(sequence))
+            connection.side_effect = lambda *_args, **_kwargs: Mock(opened=2)
+            with self.assertRaisesRegex(ValueError, "uninterrupted connection"):
+                browse_cache.run_schedule(sequence, expected)
+            fetch.return_value = (1.25, 200, {"different": True})
+            with self.assertRaisesRegex(ValueError, "differs from the frozen model"):
+                browse_cache.run_schedule(sequence, expected)
 
 
 class BenchmarkTests(TestCase):

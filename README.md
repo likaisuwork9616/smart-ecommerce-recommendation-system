@@ -1984,6 +1984,10 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 只有反覆查詢少數商品的情境出現明顯差距。若大多數請求都查不同商品，或輪到同一商品前已經查過超過 512 件其他商品，這組量測顯示改善有限。實際流量分布尚未取得。
 
+重現目前程式的三種測法，請先備妥重建索引，再執行 `python -m scripts.benchmark_rebuilt_browse_cache --rounds 4`。程式從熱門清單和編號開頭為 1、2、7 的商品各取前 256 件，去重後依瀏覽數排序。四個本機用戶端分攤查詢，每個用戶端只開一條連線。每一席都會和直接呼叫凍結模型的結果比對。報告保留 API 程式指紋、樣本數和延遲統計，不列商品 ID。
+
+獨立再跑一次目前版本的 4 輪，32,064 筆都相符。各查一次、清單查兩遍和八成集中在 32 件的 p95 分別為 52.7、49.6、10.9 毫秒。數值會隨本機負載變動。這個指令只執行目前版本，不會下載或切換舊程式。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json
