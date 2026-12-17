@@ -77,11 +77,11 @@ def summarize_budgets(approvals, outcomes):
     return by_month, summarize_days(all_days)
 
 
-def capped_expiries(days, handoff_after_close, capacity):
-    # For a day with K slots, only the K latest handoffs can lower its ceiling.
-    rank = handoff_after_close.groupby(days).rank(method='first', ascending=False)
-    relevant = handoff_after_close.gt(pd.Timedelta(0)) & rank.le(days.map(capacity))
-    return handoff_after_close[relevant].sort_values()
+def capped_expiries(days, handoff_after_close, capacity, *, earliest=False):
+    # Filter first: handoffs at or before midnight cannot occupy any of a day's K slots.
+    available = handoff_after_close.where(handoff_after_close.gt(pd.Timedelta(0)))
+    rank = available.groupby(days).rank(method='first', ascending=earliest)
+    return available[rank.le(days.map(capacity))].sort_values()
 
 
 def first_below(expiries, required):
@@ -171,6 +171,7 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
               'late_orders_with_consistent_carrier_clock': int(late['carrier'].notna().sum()), 'cutoffs': cutoffs}
     if minutes is not None:
         confirmed = capped_expiries(late['approval_day'], handoff_after_close, capacity)
+        earliest = capped_expiries(late['approval_day'], handoff_after_close, capacity, earliest=True)
         latest = handoff_after_close.fillna(late['delivery'] - midnight)
         optimistic = capped_expiries(late['approval_day'], latest, capacity)
         result['ceiling_loss_times'] = ceiling_loss_times(confirmed)
@@ -178,6 +179,7 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
         result['target_30_percent_window'] = {
             'required_hits': required,
             'consistent_clocks': recall_target_window(confirmed, required),
+            'earliest_fixed_selection': recall_target_window(earliest, required),
             'missing_clocks_at_delivery': recall_target_window(optimistic, required),
         }
     return result
@@ -244,6 +246,7 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             )
             method['target_30_percent_window'] = (
                 'Require at least 30% of all known late orders, rounded up. The end is exclusive. '
+                'Compare the earliest and latest confirmed handoffs selected up to each daily limit at midnight. '
                 'For the optimistic bound only, substitute delivery time for missing or inconsistent handoffs. '
                 'Aggregate thresholds do not imply that every month meets the target.'
             )

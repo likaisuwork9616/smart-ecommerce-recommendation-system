@@ -124,6 +124,9 @@ class DailyDataContractTests(unittest.TestCase):
             'minimum_lost': 1, 'maximum_lost': 2, 'days_where_selection_matters': 1,
         })
         self.assertEqual(point['carrier_clock_sensitivity']['additional_slots_with_missing_clocks'], 1)
+        windows = result['target_30_percent_window']
+        self.assertEqual(windows['earliest_fixed_selection']['first_below_after_seconds'], 300)
+        self.assertEqual(windows['consistent_clocks']['first_below_after_seconds'], 300)
         no_late = summarize_handoff_budget(approvals, outcomes.assign(delayed=0), minutes=(60,))
         self.assertEqual(set(no_late['cutoffs'][0]['fixed_midnight_selection'].values()), {0})
 
@@ -146,6 +149,9 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual([row['minimum_still_before_handoff'] for row in fixed], [2, 1, 0])
         self.assertEqual([row['maximum_still_before_handoff'] for row in fixed], [2, 2, 1])
         self.assertEqual([row['days_where_selection_matters'] for row in fixed], [0, 1, 1])
+        windows = report['target_30_percent_window']
+        self.assertEqual(windows['earliest_fixed_selection']['first_below_after_seconds'], 901)
+        self.assertEqual(windows['consistent_clocks']['first_below_after_seconds'], 1801)
         timing = report['ceiling_loss_times']
         self.assertEqual(timing['midnight_ceiling'], 2)
         self.assertEqual(timing['thresholds'][0], {
@@ -176,10 +182,11 @@ class DailyDataContractTests(unittest.TestCase):
             'first_below_after_seconds': 60, 'immediately_before': 3, 'at_handoff': 1,
         })
         self.assertEqual(target['missing_clocks_at_delivery']['first_below_after_seconds'], 120)
+        self.assertEqual(target['earliest_fixed_selection'], target['consistent_clocks'])
         tiny = approvals.iloc[[0, -1]]
         empty = summarize_handoff_budget(tiny, outcomes, minutes=(0,))['ceiling_loss_times']
         self.assertEqual(empty, {'midnight_ceiling': 0, 'thresholds': []})
-        for case in ('consistent_clocks', 'missing_clocks_at_delivery'):
+        for case in ('consistent_clocks', 'earliest_fixed_selection', 'missing_clocks_at_delivery'):
             short = summarize_handoff_budget(tiny, outcomes, minutes=(0,))['target_30_percent_window'][case]
             self.assertEqual(short, {'status': 'below_at_midnight', 'midnight_ceiling': 0, 'shortfall': 2})
             none = summarize_handoff_budget(approvals, outcomes.assign(delayed=0), minutes=(0,))
