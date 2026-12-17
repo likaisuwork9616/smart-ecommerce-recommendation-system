@@ -1847,6 +1847,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 12 月 17 日在 Windows 乾淨複本 `a3a970f` 從原始 ZIP 重建，重新計算 166,897 筆八月開發查詢。含產生與核對備份、檢查雙服務及三類訓練，合計約 35 分鐘。兩份 ZIP 整檔及 16 個內含檔案的 SHA-256 都與 12 月 16 日相同，訓練摘要、成對備份檢查及 52 筆 HTTP 回應的比對紀錄逐位元組相同。[同版 Linux 重建和還原](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49996368056)亦通過。這次沒有重評九月保留測試。
 
+同一份乾淨重建另跑 `scripts.verify_rebuilt_browse_august --summary` 和 `scripts.verify_rebuilt_basket_august --summary`。瀏覽、加購、購買共 186,235 筆八月開發查詢，172,640 筆可計分，三組成對結果與已發布報告相符。瀏覽淨增 8,301 次命中，加購與購買各增 4 次。[各組比較對象和分母](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild)
+
 整合版 `c28bb41` 的 332 項應用、交付與量測測試全部通過，另通過 [Windows 與 Ubuntu 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49448999964)。乾淨複本分別對回兩份合成日曆的 14 天、252 個檔案參照及 61 天、1,098 個檔案參照，四項查核的詳細結果與原簽收指紋均相同。完整研究測試增加到 4,562 項，仍有相同的 45 個舊錯誤與 1 項略過。
 
 完成後續的量測回應、分數收件日期及結果可知時間查核後，以整合版 `6456f99` 再跑 4,551 項研究測試。45 個舊封存錯誤和前兩次的用例、子案例及例外類型相同，另有 1 項略過及 0 個斷言失敗。[整合版完整研究回歸](tests/README.md#research-suite-dec14)
