@@ -1222,16 +1222,21 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
 
     def test_notification_calendar_preserves_receipt_totals_when_outcomes_cannot_be_combined(self):
         calendar = self.write_two_day_calendar(changed_model=("base08", 11), with_notifications=True)
-        reports = check_notification_calendar(calendar)
+        reports = check_notification_calendar(calendar, delay_minutes=(0, 10))
         totals = reports["totals"]
         self.assertEqual(totals["notification_outcomes"]["status"], "models_changed")
         month = totals["monthly_before_handoff"]["2026-03"]
         self.assertEqual(month["status"], "models_changed")
         self.assertNotIn("target_30_percent_on_known", month)
+        self.assertNotIn("dispatch_delay_scenarios", month)
+        self.assertNotIn("dispatch_delay_coverage", month)
         first, second = reports["days"].values()
         split = monthly_before_handoff({"2024-02-29": first, "2024-03-01": second}, {})
         self.assertEqual(split["2024-02"]["calendar_days"], 29)
         self.assertEqual(split["2024-03"]["status"], "summarized")
+        for key, day in (("2024-02", first), ("2024-03", second)):
+            for metric in ("dispatch_delay_coverage", "dispatch_delay_scenarios"):
+                self.assertEqual(split[key][metric], day["notification_outcomes"][metric])
         self.assertNotEqual(split["2024-02"]["model_identity_sha256"], split["2024-03"]["model_identity_sha256"])
         self.assertEqual(totals["successful_receipts"], 2)
         self.assertEqual(reports["days"]["2026-03-08"]["notification_outcomes"]["status"], "outcomes_matched")
@@ -1301,7 +1306,13 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.write_outcomes(handoffs=True)
         self.write_notifications([self.notification(0, sent_at="2026-03-10T04:30:00Z")],
                                  observed_through="2026-03-10T05:00:00Z", outcomes=self.path)
-        report = check_notification_calendar(calendar)
+        report = check_notification_calendar(calendar, delay_minutes=(0, 10))
+        month = report["totals"]["monthly_before_handoff"]["2026-03"]
+        self.assertEqual(month["dispatch_delay_coverage"]["selected_known_late_orders"], {
+            "status": "partial", "comparable_orders": 1, "orders_missing_clocks": 1,
+        })
+        for point in month["dispatch_delay_scenarios"]:
+            self.assertEqual(point["selected_before_handoff"] + point["selected_lost_since_ready"], 1)
         readiness = report["totals"]["notification_outcomes"]["readiness_vs_handoff"]
         self.assertEqual(readiness["all_known_late_orders"], {
             "ready_before_handoff": 1, "ready_at_or_after_handoff": 0, "missing_ready_clock": 1,
