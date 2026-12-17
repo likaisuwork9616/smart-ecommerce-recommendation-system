@@ -1940,6 +1940,16 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 12 月 17 日連續量測時，1、2 個用戶端在公開展示和重建模式共 14,472 筆均符合預期。第一次測公開展示 4 個用戶端、6 個程序各 40 輪時，9,618 筆中有 6 筆首次和 2,745 筆暖機後請求未通過。當時尚未記錄失敗類型，無法從這份紀錄追溯原因，該輪不採用延遲數字。
 
+保留失敗紀錄後，改用已加入分類的工具分開測兩種模式的 4 用戶端情境。API 來源指紋與前次相同。下表只列通過 `--check` 的六份紀錄，共 33,708 筆。各組啟動 6 個服務程序，暖機後每個用戶端跑 40 輪。筆數含 18 筆首次查詢，延遲欄則列十種暖機後查詢各自的第 95 百分位數範圍。
+
+| 同時起跑的用戶端 | 每種模式總筆數 | 每路由暖機後筆數 | 公開展示 p95 | 重建模式 p95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 2,418 | 240 | 16.0 至 16.8 毫秒 | 16.0 至 22.7 毫秒 |
+| 2 | 4,818 | 480 | 18.1 至 25.4 毫秒 | 18.0 至 25.8 毫秒 |
+| 4 | 9,618 | 960 | 26.1 至 27.7 毫秒 | 26.7 至 35.3 毫秒 |
+
+每筆請求使用新的本機 TCP 連線。這是同一台 Windows 電腦上的觀察，期間另有每五分鐘一次的服務抽查。單獨重測成功無法解釋先前連續量測的失敗。[雙平台應用測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50006521734)通過。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json
