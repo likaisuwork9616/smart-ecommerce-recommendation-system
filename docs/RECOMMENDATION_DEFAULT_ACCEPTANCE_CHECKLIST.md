@@ -149,7 +149,9 @@ $preflight = & .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_han
 if ($LASTEXITCODE -ne 0) { $preflight; throw '請先核對推薦名冊預檢結果' }
 ($preflight | ConvertFrom-Json).preflight_save
 
-& .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan --expect-preflight $receipt --score
+# 計分獲准後再執行，從獨立交接紀錄取得存檔時的指紋。
+$approvedSha = Read-Host '請貼上交接紀錄的 preflight_save.sha256'
+& .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan --expect-preflight $receipt --expect-preflight-sha256 $approvedSha --score
 ```
 
 `--save-preflight` 只在計畫內所有場景都通過時存檔。終端顯示的 `preflight_save` 另列檔案大小和 SHA-256，請把指紋留在獨立的交接紀錄。若已有同名檔案、無寫入權限或目錄不支援硬連結，回傳 `1`，原檔不會被取代。缺件回傳 `2` 且不存檔。存檔、版本比對及指定既有摘要請分開操作。存檔階段不計分。
@@ -158,7 +160,9 @@ if ($LASTEXITCODE -ne 0) { $preflight; throw '請先核對推薦名冊預檢結�
 
 新版預檢另記 `policy_sha256`，綁定規則 JSON 的內容，縮排、換行和欄位順序可調整。指定的預檢若記有規則指紋，規則換版時整批回傳 `1`。舊摘要照原計畫和名冊核對，此時 `expected_preflight_policy_sha256` 為 `null`，可重新預檢保存規則指紋。
 
-收件更新時可先用 `--compare-preflight` 和已保存的成功預檢比對。
+若另有交接時保存的 64 位小寫 SHA-256，可用 `--expect-preflight-sha256` 核對整份舊摘要。即使只修改人數、筆數或換行也會回傳 `1`，且不會計分。請勿從待查的檔案重新計算後當成核准值。舊流程省略這個選項時，仍只依計畫、規則與各場景名冊指紋檢查版本。
+
+收件更新時可先用 `--compare-preflight` 和已保存的成功預檢比對，也能加上 `--expect-preflight-sha256 $approvedSha` 核對舊摘要。
 
 ```powershell
 & .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan --compare-preflight $receipt

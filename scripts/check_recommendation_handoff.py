@@ -61,8 +61,8 @@ def check_training_artifacts(root=ROOT):
     }
 
 
-def read_preflight_receipt(path):
-    receipt = read_object(path, "saved recommendation preflight")
+def read_preflight_receipt(path, expected_sha256=None):
+    receipt = read_object(path, "saved recommendation preflight", expected_sha256)
     if receipt.get("status") != "rosters_checked":
         raise HandoffError("Expected a saved preflight with all planned rosters checked")
     plan_digest = receipt.get("plan_sha256")
@@ -149,7 +149,12 @@ def score_preflighted_rosters(entries, preflight, directory, policy):
             for scenario, checked in preflight.items() if checked["status"] == "roster_checked"}
 
 
-def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=None):
+def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=None, expected_preflight_sha256=None):
+    if expected_preflight_sha256 is not None:
+        if expected_preflight is None and compare_preflight is None:
+            raise HandoffError("A preflight SHA-256 requires a saved preflight")
+        if not re.fullmatch(r"[0-9a-f]{64}", expected_preflight_sha256):
+            raise HandoffError("Expected a lowercase preflight SHA-256 digest")
     raw = read_bytes(path, "recommendation roster plan")
     try:
         plan = parse_packet_json(raw, "recommendation roster plan")
@@ -162,12 +167,16 @@ def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=
     approved_policy = None
     approved_digests = {}
     if expected_preflight is not None:
-        previous_plan, approved_policy, approved_digests = read_preflight_receipt(expected_preflight)
+        previous_plan, approved_policy, approved_digests = read_preflight_receipt(
+            expected_preflight, expected_preflight_sha256,
+        )
         if plan_digest != previous_plan:
             raise HandoffError("Plan SHA-256 differs from the saved preflight")
         if entries.keys() != approved_digests.keys():
             raise HandoffError("Saved preflight scenarios differ from the plan")
-    previous = read_preflight_receipt(compare_preflight) if compare_preflight is not None else None
+    previous = None
+    if compare_preflight is not None:
+        previous = read_preflight_receipt(compare_preflight, expected_preflight_sha256)
     policy = read_object(FREEZE, "frozen recommendation policy")
     try:
         policy_payload = json.dumps(policy, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("ascii")
@@ -187,6 +196,8 @@ def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=
         "checked_scenarios": sum(report["status"] == "roster_checked" for report in results.values()),
         "reserved_test": "locked",
     }
+    if expected_preflight_sha256 is not None:
+        report["expected_preflight_sha256"] = expected_preflight_sha256
     if approved_digests:
         report["expected_preflight_policy_sha256"] = approved_policy
         report["expected_preflight_manifest_sha256"] = approved_digests
@@ -213,7 +224,10 @@ def main():
     receipt.add_argument("--expect-preflight", type=Path,
                          help="Require the plan, roster and recorded policy fingerprints from a saved preflight")
     receipt.add_argument("--compare-preflight", type=Path, help="Report roster revisions relative to a saved preflight")
+    parser.add_argument("--expect-preflight-sha256", help="Check all saved preflight bytes before comparison or scoring")
     args = parser.parse_args()
+    if args.expect_preflight_sha256 is not None and not (args.expect_preflight or args.compare_preflight):
+        parser.error("--expect-preflight-sha256 requires --expect-preflight or --compare-preflight")
     if args.check_training:
         if args.score or args.expect_preflight or args.compare_preflight or args.save_preflight:
             parser.error("Scoring and saved preflight options require --plan")
@@ -225,7 +239,7 @@ def main():
 
     def check(path):
         report = check_plan(path, score=args.score, expected_preflight=args.expect_preflight,
-                            compare_preflight=args.compare_preflight)
+                            compare_preflight=args.compare_preflight, expected_preflight_sha256=args.expect_preflight_sha256)
         if args.save_preflight is not None:
             if report["status"] != "rosters_checked":
                 report["preflight_save"] = {"status": "skipped_unverified"}

@@ -244,6 +244,39 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertIn("--save-preflight runs a preflight without scoring", conflict.stderr)
         self.assertFalse(receipt.exists())
 
+    def test_preflight_file_digest_covers_counts_before_comparison_or_scoring(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        receipt = self.path.parent / "preflight.json"
+        approved = check_plan(plan)
+        receipt.write_bytes(json.dumps(approved).encode())
+        expected = sha256(receipt.read_bytes()).hexdigest()
+        with patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training):
+            report = check_plan(plan, score=True, expected_preflight=receipt, expected_preflight_sha256=expected)
+        self.assertEqual(report["status"], "scores_completed")
+        self.assertEqual(report["expected_preflight_sha256"], expected)
+        comparison = check_plan(plan, compare_preflight=receipt, expected_preflight_sha256=expected)
+        self.assertTrue(comparison["preflight_comparison"]["plan_sha256_matches"])
+
+        approved["scenarios"]["cart"]["coverage_queries"] += 1
+        receipt.write_bytes(json.dumps(approved).encode())
+        self.assertEqual(check_plan(plan, expected_preflight=receipt)["status"], "rosters_checked")
+        with patch("scripts.check_recommendation_handoff.run_entry") as run:
+            for opts in (dict(expected_preflight=receipt, score=True), dict(compare_preflight=receipt)):
+                with self.assertRaisesRegex(HandoffError, "SHA-256 mismatch in saved recommendation preflight"):
+                    check_plan(plan, expected_preflight_sha256=expected, **opts)
+            run.assert_not_called()
+
+    def test_preflight_digest_cannot_be_ignored_or_used_without_a_receipt(self):
+        command = [sys.executable, "-B", "-m", "scripts.check_recommendation_handoff",
+                   "--plan", str(self.path), "--expect-preflight-sha256", "1" * 64]
+        run = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("requires --expect-preflight or --compare-preflight", run.stderr)
+        with self.assertRaisesRegex(HandoffError, "lowercase preflight SHA-256"):
+            check_plan(self.path, expected_preflight=self.path, expected_preflight_sha256="")
+
     def test_recommendation_plan_can_be_scored_against_a_saved_preflight(self):
         self.write()
         plan = self.path.parent / "plan.json"
