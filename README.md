@@ -1843,6 +1843,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 `3ecd912` 加入合成推薦名冊、逐月營業日、日結名單等待上限和多用戶端量測後，乾淨 Windows 複本跑完 4,615 項完整研究測試。比前次多 12 項，45 個錯誤的用例、例外類型和封存原因相同，仍有 1 項略過。[同版雙平台應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50008193967)通過。
 
+12 月 17 日在加入瀏覽榜快取後，用乾淨 Windows 複本 `9fe12f7` 跑完 4,624 項研究測試，比 12 月 16 日多 38 項。原有 45 個封存錯誤、1 項略過、0 個斷言失敗，錯誤用例與原因未變。本機 394 項應用測試及 [GitHub 雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50014441250)全部通過。另以收據與交接證據兩組指紋重驗合成 75 天的 1,350 個檔案引用，沒有日期增減或清單換版，3 份 Olist 歷史報告也重算相符。
+
 整合版 `d7a6f90` 在另一份乾淨 Windows 複本通過 347 項應用、交接與量測測試。用 `--verify-payloads` 同時指定完整日期及原證據指紋，14 天與 61 天合成日曆的 252、1,098 處檔案引用都通過。61 天的盤點、交付、結果和通知四份報告也與工作目錄核對相同。另比對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個公開檔案，本機可重現 1,890 個商品推薦席位及 12 組 HTTP 範例。
 
 `88e5dd3` 的乾淨複本逐行執行三天演練的三個指令，得到相同的整批指紋。原入選晚到單在齊備後等待 0、10、12 分鐘的可提醒件數依序為 3、3、0。這份複本另通過 350 項應用測試，兩份推薦備份共還原並核對 12 個檔案。三種訓練資料摘要、合成名冊的固定預檢計分和 52 筆 HTTP 回應均與原紀錄相符。[跨平台檢查](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49738954875)
