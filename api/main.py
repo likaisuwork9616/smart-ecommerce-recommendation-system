@@ -2,6 +2,7 @@
 import argparse
 from collections import defaultdict
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 import sqlite3
 from threading import Lock
@@ -75,10 +76,13 @@ class Catalog:
         return [{'rank': rank, 'item_id': item, 'source': source, 'count': count}
                 for rank, (item, count) in enumerate(ranking[:top_k], 1)]
 
+    def _browse_ranking(self, item):
+        return self.browse_model().recommend(item)['recommendations']
+
     def for_product(self, scenario, item, top_k):
         try:
             if scenario == 'browse':
-                model = self.browse_model()
+                recommendations = self._browse_ranking(item)
             else:
                 prepared = self._prepared()
                 model = self._get('basket', BasketDemoModel.load) if prepared is None else prepared.baskets
@@ -87,14 +91,15 @@ class Catalog:
                     exact = browsing.search(item, limit=1)
                     if not exact or exact[0]['item_id'] != item:
                         raise HTTPException(404, '訓練商品目錄中找不到這個 ID。')
-            payload = model.recommend(item) if scenario == 'browse' else model.recommend(scenario, item)
+                recommendations = model.recommend(scenario, item)['recommendations']
         except KeyError as exc:
             if scenario == 'browse' and exc.args == (item,):
                 raise HTTPException(404, '瀏覽訓練目錄中找不到這個 ID。') from exc
             raise HTTPException(503, '商品索引與已核對的訓練版本不一致。') from exc
         except (OSError, sqlite3.Error) as exc:
             raise HTTPException(503, '無法讀取本機推薦索引。') from exc
-        return [{key: row[key] for key in ('rank', 'item_id', 'source')} for row in payload['recommendations'][:top_k]]
+        # Each response owns its rows, including when a frozen ranking was served from memory.
+        return [{key: row[key] for key in ('rank', 'item_id', 'source')} for row in recommendations[:top_k]]
 
 
 def create_app(catalog=None):
@@ -114,6 +119,11 @@ class RebuiltCatalogInfo(CatalogInfo):
 
 
 class RebuiltCatalog(Catalog):
+    def _browse_ranking(self, item):
+        # Scope the bounded cache to this catalog's verified, immutable index. Errors are never cached.
+        lookup = self._get('browse_rankings', lambda _: lru_cache(maxsize=512)(self.browse_model().recommend))
+        return lookup(item)['recommendations']
+
     def info(self):
         return {**super().info(), 'product_count': len(self.browse_model()),
                 'historical_lookup': (self.root / rebuilt_visitors.DIRECTORY / rebuilt_visitors.RECEIPT).is_file(),

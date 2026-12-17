@@ -1960,6 +1960,18 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 同樣測 1、2、4 個用戶端、各 6 個程序、每人 40 輪，另有 33,708 筆通過。共 84 個暖機用戶端，每個只開一次連線。四人同時查詢時，公開模式的十種路由 p95 範圍為 3.4 至 5.0 毫秒。重建模式中，有共同瀏覽證據的範例 (`browse_paired`) 為 54.1 毫秒，其餘九種為 3.3 至 6.5 毫秒。用戶端收到回應後會接著送下一筆，兩種測法的請求抵達間隔不同，不能只用這些數字推斷連線重用造成的效果。
 
+**重複查同一件商品時，瀏覽榜少花多少時間？**
+
+重建版 API 在每份已核對的訓練索引中，最多暫存 512 件最近用過的商品瀏覽榜。第一次查詢仍用原模型產榜。之後從同一榜單取用需要的席數，每次回傳獨立資料。換服務程序或重新載入索引會從空快取開始。訪客歷史與正式名冊計分不使用這個快取。
+
+| 同時起跑的用戶端 | 同一商品樣本數（每輪） | 改動前 p95 | 加入快取後 p95 |
+| ---: | ---: | ---: | ---: |
+| 1 | 240 | 3.890 毫秒 | 1.509 毫秒 |
+| 2 | 480 | 8.753 毫秒 | 2.745 毫秒 |
+| 4 | 960 | 54.061 毫秒 | 5.115 毫秒 |
+
+兩次均用 `--mode rebuilt --keep-alive --rounds 6 --warm-cycles 40`，搭配對應的 `--warm-clients`。表中為 449 個共同瀏覽候選的同一件範例商品，暖機後重複查詢，無法代表全站新商品的延遲。另抽 1,022 件商品交錯查詢 5,510 次，36,704 席的名次、商品和來源均與改動前相同，52 筆 HTTP 核對也通過。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json

@@ -8,6 +8,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from fastapi import HTTPException
+
 from api.main import AS_OF, Catalog, RebuiltCatalog, create_app, create_rebuilt_app
 from scripts.c1_demo_model import SUPPORT
 from scripts.evaluate_cart_recommendations import ROOT
@@ -39,6 +41,43 @@ class BasketFixture:
 
 
 class LocalApiTests(unittest.TestCase):
+    def test_rebuilt_browse_reuses_rankings_but_not_mutable_responses_or_another_catalog(self):
+        browse = BrowseFixture()
+        with (patch('api.main.load_rebuilt_index', return_value=SimpleNamespace(browse=browse)),
+              patch.object(browse, 'recommend', wraps=browse.recommend) as recommend):
+            first = RebuiltCatalog()
+            short = first.for_product('browse', '123', 1)
+            short[0]['item_id'] = 'edited'
+            full = first.for_product('browse', '123', 10)
+            self.assertEqual(len(full), 10)
+            self.assertEqual(full[0]['item_id'], '1')
+            recommend.assert_called_once_with('123')
+            self.assertEqual(RebuiltCatalog().for_product('browse', '123', 10), full)
+            self.assertEqual(recommend.call_count, 2)
+
+    def test_rebuilt_browse_does_not_cache_errors(self):
+        browse = BrowseFixture()
+        with (patch('api.main.load_rebuilt_index', return_value=SimpleNamespace(browse=browse)),
+              patch.object(browse, 'recommend', side_effect=[OSError(), KeyError('123'), browse.recommend('123')])):
+            catalog = RebuiltCatalog()
+            for code in (503, 404):
+                with self.assertRaises(HTTPException) as caught:
+                    catalog.for_product('browse', '123', 1)
+                self.assertEqual(caught.exception.status_code, code)
+            self.assertEqual(catalog.for_product('browse', '123', 1)[0]['item_id'], '1')
+
+    def test_rebuilt_browse_cache_evicts_old_items(self):
+        browse = BrowseFixture()
+        with (patch('api.main.load_rebuilt_index', return_value=SimpleNamespace(browse=browse)),
+              patch.object(browse, 'recommend', return_value=browse.recommend('123')) as recommend):
+            catalog = RebuiltCatalog()
+            for item in range(513):
+                catalog.for_product('browse', str(item), 1)
+            catalog.for_product('browse', '512', 1)
+            self.assertEqual(recommend.call_count, 513)
+            catalog.for_product('browse', '0', 1)
+            self.assertEqual(recommend.call_count, 514)
+
     def test_rebuilt_mode_serves_the_training_catalog_and_cached_rankings(self):
         index = SimpleNamespace(browse=BrowseFixture(), baskets=BasketFixture(),
                                 popularity={mode: [('123', 70)] for mode in ('browse', 'cart', 'purchase')})
