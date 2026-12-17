@@ -1822,6 +1822,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 12 月 16 日從原始 Retailrocket ZIP 在 `435f733` 的乾淨複本重建索引和 16 個回放案例。重新輸出的索引與回放 ZIP 分別為 62,613,748 和 71,228,949 位元組，兩個整檔及內含 16 個檔案的 SHA-256 均和前一天備份相同。訓練摘要和 52 筆 HTTP 回應也和備份還原結果相同。另在獨立複本執行 4,586 項完整研究測試，舊封存錯誤仍為 45 個，另略過 1 項。[應用層跨平台驗證](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49750978923)
 
+12 月 17 日在 Windows 乾淨複本 `a3a970f` 從原始 ZIP 重建，重新計算 166,897 筆八月開發查詢。含產生與核對備份、檢查雙服務及三類訓練，合計約 35 分鐘。兩份 ZIP 整檔及 16 個內含檔案的 SHA-256 都與 12 月 16 日相同，訓練摘要、成對備份檢查及 52 筆 HTTP 回應的比對紀錄逐位元組相同。[同版 Linux 重建和還原](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49996368056)亦通過。這次沒有重評九月保留測試。
+
 整合版 `c28bb41` 的 332 項應用、交付與量測測試全部通過，另通過 [Windows 與 Ubuntu 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49448999964)。乾淨複本分別對回兩份合成日曆的 14 天、252 個檔案參照及 61 天、1,098 個檔案參照，四項查核的詳細結果與原簽收指紋均相同。完整研究測試增加到 4,562 項，仍有相同的 45 個舊錯誤與 1 項略過。
 
 完成後續的量測回應、分數收件日期及結果可知時間查核後，以整合版 `6456f99` 再跑 4,551 項研究測試。45 個舊封存錯誤和前兩次的用例、子案例及例外類型相同，另有 1 項略過及 0 個斷言失敗。[整合版完整研究回歸](tests/README.md#research-suite-dec14)
