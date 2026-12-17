@@ -10,6 +10,10 @@
 - `test_count_change` 和 `skip_count_change` 顯示總項數和略過數的增減。精簡紀錄無法證明每個通過或略過的用例名稱相同。
 - 本次測試成功回傳 `0`，失敗回傳 `1`，即使失敗項目不變也一樣。缺尾段、合併多次執行、錯誤明細數與摘要不合、空測試或含意外成功的紀錄均拒絕比較，回傳 `2`。
 
+需要簡短摘要時，執行 `python -m scripts.compare_research_regression previous.log current.log --summary`。`added_count`、`removed_count` 比較用例與例外類型。`same_problems_and_reasons` 再把各用例已識別的原因納入比對，兩個用例互換缺檔原因也會列在 `added_by_reason` 和 `removed_by_reason`。計數單位是錯誤或失敗出現次數，同一檔案可能影響多個測試。
+
+分類只顯示四種既有封存檔名、V75／V77／V80 的已知封存鍵值與禁止重測訊息的代碼。無法識別的例外訊息合併為 `unclassified`，其中的細節變化仍要查私有原始紀錄。摘要不列出用例、子案例、檔案路徑和例外原文，回傳碼與完整模式相同。
+
 2026 年 12 月 16 日以 `core.autocrlf=true` 的短路徑 Windows 複本 `1898f15` 執行，測試計時 1,439.550 秒。與 12 月 15 日的 4,563 項紀錄比較，測試數增至 4,571 項，略過數仍為 1，`added` 與 `removed` 均空。45 個錯誤包含 22 個 `FileNotFoundError`、15 個 `SourceAuthorityError`、6 個 `KeyError`、2 個 `FileExistsError`。測試與比對指令均回傳 `1`。未重開封存窗口。[歷史來源與缺件](#archived-k1-source-dec10)
 
 整合版 `a3d52be` 用相同設定另跑 4,583 項，測試計時 1,197.751 秒。與 `1898f15` 相比新增 12 項，45 個錯誤的用例、子案例、例外類型和次數均相同，仍略過 1 項。22 個缺檔錯誤按檔名分成 `locked_scope.json` 13 個、`request.json` 5 個、`tests.log` 3 個、`audited_result.json` 1 個，與 12 月 15 日的紀錄一致。

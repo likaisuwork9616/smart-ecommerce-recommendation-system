@@ -66,6 +66,54 @@ class RegressionLogTests(unittest.TestCase):
         self.assertFalse(result["added"])
         self.assertEqual(result["removed"][0]["exception"], "RuntimeError")
 
+    def test_summary_detects_swapped_missing_files_even_when_counts_and_cases_match(self):
+        example = self.make_log([("private-a", FileNotFoundError), ("private-b", FileNotFoundError)])
+
+        def log(first, second):
+            result = example
+            for path in (first, second):
+                result = result.replace("private directory\nmessage", f"[Errno 2] Missing: {path!r}", 1)
+            return result
+
+        self.old.write_text(log(r"C:\private\locked_scope.json", "/private/request.json"), encoding="utf-8")
+        self.new.write_text(log("/new/request.json", "locked_scope.json"), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main([str(self.old), str(self.new), "--summary"]), 1)
+        self.assertNotIn("private", output.getvalue())
+        result = json.loads(output.getvalue())
+        self.assertTrue(result["same_problems"])
+        self.assertFalse(result["same_problems_and_reasons"])
+        self.assertEqual((result["added_count"], result["removed_count"]), (0, 0))
+        reasons = {"missing_file:locked_scope.json": 1, "missing_file:request.json": 1}
+        for field in ("previous_reasons", "current_reasons", "added_by_reason", "removed_by_reason"):
+            self.assertEqual(result[field], reasons)
+
+    def test_summary_only_discloses_recognized_archive_reasons(self):
+        log = self.make_log([("private", RuntimeError)] * 5)
+        for message in ("KeyError: 'V77_METHOD_SEAL_SHA256'",
+                        "lib.SourceAuthorityError: Previously sealed SHA anchor required: V80_FIXTURE_SEAL_SHA256",
+                        "FileExistsError: Existing real request or result forbids another measurement",
+                        "FileNotFoundError: [Errno 2] Missing: '/private/customer.json'",
+                        "KeyError: 'private_key'"):
+            log = log.replace("RuntimeError: private directory\nmessage", message, 1)
+        self.old.write_text(log, encoding="utf-16")
+        self.new.write_text(log.replace("private", "changed"), encoding="utf-8")
+        result = compare_logs(self.old, self.new, summary=True)
+        self.assertNotIn("private", json.dumps(result))
+        self.assertNotIn("customer", json.dumps(result))
+        self.assertEqual(result["current_reasons"], {
+            "missing_key:V77_METHOD_SEAL_SHA256": 1, "required_anchor:V80_FIXTURE_SEAL_SHA256": 1,
+            "repeat_measurement_blocked": 1, "unclassified": 2,
+        })
+        self.assertEqual((result["added_count"], result["removed_count"]), (5, 5))
+        self.assertFalse(result["same_problems"])
+
+    def test_summary_omits_missing_log_paths(self):
+        with contextlib.redirect_stderr(io.StringIO()) as output, self.assertRaises(SystemExit) as raised:
+            main(["--summary", str(self.old), str(self.new)])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertNotIn(str(self.old), output.getvalue())
+
     def test_reject_empty_cutoff_merged_or_inconsistent_logs(self):
         log = self.make_log([("x", KeyError)])
         for bad in ("", log[:-15], log + log, log + "extra", log.replace("errors=1", "errors=2"),
