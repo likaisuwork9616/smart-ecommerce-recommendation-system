@@ -1903,6 +1903,8 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 12 月 16 日將新建的兩份備份還原到沒有原始 ZIP 的乾淨複本 `c97edc2`，356 項應用與交接測試、訓練摘要、合成名冊計分和 52 筆 HTTP 回應均通過。公開展示和重建模式各啟動 6 個新程序，每種模式的 618 筆量測都符合預期。重建模式首次榜單請求的 p50 為 940.7 毫秒。載入後十種請求各量測 60 次，公開展示與重建模式的各路由 p95 分別為 16.2 至 26.7 及 18.3 至 26.9 毫秒。這是本機單一用戶端的循序量測，不能推估多人同時使用的延遲。
 
+12 月 17 日在 `b303ed6` 的乾淨 Windows 複本還原本日兩份備份，開始與結束都確認沒有原始 ZIP。三類訓練摘要與雙服務 52 筆回應的核對紀錄均與原始重建複本相同。重新保存三場景合成預檢後，檔案 SHA-256 與原工作目錄相同。指定完整摘要指紋再計分，8 筆合成查詢、6 筆可評分的完整輸出也相同，沒有正式名冊計分。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json
