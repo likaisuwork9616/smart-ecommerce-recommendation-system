@@ -1954,6 +1954,12 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 每筆請求使用新的本機 TCP 連線。這是同一台 Windows 電腦上的觀察，期間另有每五分鐘一次的服務抽查。單獨重測成功無法解釋先前連續量測的失敗。[雙平台應用測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50006521734)通過。
 
+**每個用戶端重用自己的連線**
+
+加上 `--keep-alive` 可讓同一用戶端的暖機後請求沿用連線。`warm_connections_opened` 按程序與用戶端記錄成功開啟連線的次數，發生傳輸錯誤時仍保留失敗，不重送該筆。首次查詢保持獨立。使用 `--baseline` 時，前後兩份報告須採用相同連線方式。
+
+同樣測 1、2、4 個用戶端、各 6 個程序、每人 40 輪，另有 33,708 筆通過。共 84 個暖機用戶端，每個只開一次連線。四人同時查詢時，公開模式的十種路由 p95 範圍為 3.4 至 5.0 毫秒。重建模式中，有共同瀏覽證據的範例 (`browse_paired`) 為 54.1 毫秒，其餘九種為 3.3 至 6.5 毫秒。用戶端收到回應後會接著送下一筆，兩種測法的請求抵達間隔不同，不能只用這些數字推斷連線重用造成的效果。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json

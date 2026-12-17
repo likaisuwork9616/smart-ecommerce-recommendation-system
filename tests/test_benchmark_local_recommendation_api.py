@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 from threading import Barrier, get_ident
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from scripts import benchmark_local_recommendation_api as benchmark
 
@@ -37,13 +37,14 @@ class BenchmarkTests(TestCase):
         with patch.object(benchmark, "fetch", side_effect=fetch):
             batches = benchmark.warm_samples(0, plan, cycles=2, index=1, clients=3)
         self.assertEqual(len(clients), 3)
-        self.assertEqual(sum((counts for _, missed in batches for counts in missed.values()), Counter()), {"timeout": 1})
-        for values, missed in batches:
+        self.assertEqual(sum((counts for _, missed, _ in batches for counts in missed.values()), Counter()), {"timeout": 1})
+        for values, missed, opened in batches:
+            self.assertIsNone(opened)
             for name in plan:
                 self.assertEqual(len(values[name]) + missed[name].total(), 2)
 
     def test_warm_counts_scale_but_cold_samples_and_old_reports_are_unchanged(self):
-        def measure(port, request, samples, reasons):
+        def measure(port, request, samples, reasons, connection=None):
             samples.append(3.5)
             return 0
 
@@ -69,6 +70,47 @@ class BenchmarkTests(TestCase):
         data["warm"]["popular_browse"]["unexpected_failures"] = 1
         with self.assertRaisesRegex(ValueError, "failed checks"):
             benchmark.verify(report)
+
+    def test_keep_alive_uses_a_separate_connection_per_client_and_closes_it(self):
+        clients = []
+
+        def create(*args, **kwargs):
+            connection = Mock(opened=1)
+            clients.append(connection)
+            return connection
+
+        request = benchmark.Request("/example", {"ok": True})
+        with (patch.object(benchmark, "WarmConnection", side_effect=create),
+              patch.object(benchmark, "fetch_on", return_value=(1.0, 200, request.expected)) as fetch):
+            batches = benchmark.warm_samples(0, {"example": request}, 5, 0, 3, keep_alive=True)
+        self.assertEqual(len(clients), 3)
+        self.assertEqual(Counter(call.args[0] for call in fetch.call_args_list), Counter({c: 5 for c in clients}))
+        for connection in clients:
+            connection.close.assert_called_once()
+        self.assertEqual([opened for _, _, opened in batches], [1, 1, 1])
+
+    def test_keep_alive_records_a_transport_failure_without_retrying_the_request(self):
+        connection = Mock()
+        connection.getresponse.side_effect = TimeoutError
+        reasons = Counter()
+        failed = benchmark.measure(0, benchmark.Request("/example", {}), [], reasons, connection)
+        self.assertEqual((failed, reasons), (1, {"timeout": 1}))
+        connection.request.assert_called_once_with("GET", "/example")
+        connection.close.assert_called_once()
+
+    def test_only_compare_like_connection_modes_and_verify_per_client_counts(self):
+        old = json.loads((benchmark.ROOT / 'reports/mainline/local_recommendation_api_latency_20261201.json').read_bytes())
+        current = deepcopy(old)
+        current["keep_alive"] = True
+        for mode in current["modes"].values():
+            mode["warm_connections_opened"] = [[1] for _ in range(current["rounds_per_mode"])]
+        benchmark.verify(current)
+        with self.assertRaisesRegex(ValueError, "different connection modes"):
+            benchmark.compare(old, current)
+        for invalid in ([], [False], [1, 2], [0], [100000]):
+            current["modes"]["training"]["warm_connections_opened"][0] = invalid
+            with self.assertRaisesRegex(ValueError, "connection counts"):
+                benchmark.verify(current)
 
     def test_joint_cold_latency_pairs_the_first_requests_within_each_process(self):
         report = json.loads((benchmark.ROOT / 'reports/mainline/local_recommendation_api_latency_20261201.json').read_bytes())

@@ -2,7 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -107,8 +107,16 @@ def requests_for(mode):
     return result
 
 
-def fetch(port, path, timeout=240):
-    connection = HTTPConnection('127.0.0.1', port, timeout=timeout)
+class WarmConnection(HTTPConnection):
+    """Count successful TCP opens, including any reconnects initiated by http.client."""
+    opened = 0
+
+    def connect(self):
+        super().connect()
+        self.opened += 1
+
+
+def fetch_on(connection, path):
     started = time.perf_counter_ns()
     try:
         connection.request('GET', path)
@@ -116,8 +124,15 @@ def fetch(port, path, timeout=240):
         body = response.read()
         milliseconds = (time.perf_counter_ns() - started) / 1e6
         return milliseconds, response.status, json.loads(body)
-    finally:
+    except (OSError, HTTPException, ValueError):
+        # Leave a failed request in the report. Only the next request may reconnect.
         connection.close()
+        raise
+
+
+def fetch(port, path, timeout=240):
+    with closing(HTTPConnection('127.0.0.1', port, timeout=timeout)) as connection:
+        return fetch_on(connection, path)
 
 
 def worker(mode, training_indexes):
@@ -162,9 +177,9 @@ def server(mode, training_indexes='auto'):
         process.stdout.close()
 
 
-def measure(port, request, samples, reasons=None):
+def measure(port, request, samples, reasons=None, connection=None):
     try:
-        ms, status, body = fetch(port, request.path)
+        ms, status, body = fetch(port, request.path) if connection is None else fetch_on(connection, request.path)
     except TimeoutError:
         reason = 'timeout'
     except HTTPException:
@@ -195,21 +210,26 @@ def distribution(samples):
             'min_ms': round(ordered[0], 3) if ordered else None, 'max_ms': round(ordered[-1], 3) if ordered else None}
 
 
-def warm_samples(port, requests, cycles, index, clients):
+def warm_samples(port, requests, cycles, index, clients, *, keep_alive=False):
     """Start each client's independent sequence together after the cold calls have finished."""
     start = Barrier(clients, timeout=30) if clients > 1 else None
 
     def run(client):
         rng = random.Random(72341 + index + 1000003 * client)
         values, failures = defaultdict(list), defaultdict(Counter)
-        if start is not None:
-            start.wait()
-        for _ in range(cycles):
-            sequence = list(requests)
-            rng.shuffle(sequence)
-            for key in sequence:
-                measure(port, requests[key], values[key], failures[key])
-        return values, failures
+        connection = WarmConnection('127.0.0.1', port, timeout=240) if keep_alive else None
+        try:
+            if start is not None:
+                start.wait()
+            for _ in range(cycles):
+                sequence = list(requests)
+                rng.shuffle(sequence)
+                for key in sequence:
+                    measure(port, requests[key], values[key], failures[key], connection)
+            return values, failures, connection.opened if keep_alive else None
+        finally:
+            if connection is not None:
+                connection.close()
 
     if clients == 1:
         return [run(0)]
@@ -217,12 +237,13 @@ def warm_samples(port, requests, cycles, index, clients):
         return list(pool.map(run, range(clients)))
 
 
-def collect(mode, rounds, cycles, training_indexes='auto', *, warm_clients=1):
+def collect(mode, rounds, cycles, training_indexes='auto', *, warm_clients=1, keep_alive=False):
     requests = requests_for(mode)
     cold, warm = defaultdict(list), defaultdict(list)
     failures = {'cold': defaultdict(Counter), 'warm': defaultdict(Counter)}
     startup = []
     per_round = []
+    connections = []
     for index in range(rounds):
         rotate = index % len(COLD)
         cold_order = COLD[rotate:] + COLD[:rotate]
@@ -232,13 +253,17 @@ def collect(mode, rounds, cycles, training_indexes='auto', *, warm_clients=1):
             for key in cold_order:
                 failure = measure(port, requests[key], cold[key], failures['cold'][key])
                 cold_ms[key] = None if failure else round(cold[key][-1], 3)
-            for values, missed in warm_samples(port, requests, cycles, index, warm_clients):
+            batches = warm_samples(port, requests, cycles, index, warm_clients, keep_alive=keep_alive)
+            if keep_alive:
+                connections.append([opened for _, _, opened in batches])
+            for values, missed, _ in batches:
                 for key in requests:
                     warm[key].extend(values[key])
                     failures['warm'][key].update(missed[key])
         per_round.append({'ready_ms': round(ready_ms, 3), 'cold_order': list(cold_order), 'cold_ms': cold_ms})
         print(f'{mode} round {index + 1}/{rounds} complete: cold ms {cold_ms}', flush=True)
     return {'readiness': distribution(startup), 'cold_rounds': per_round,
+            **({'warm_connections_opened': connections} if keep_alive else {}),
             **{phase: {key: {**distribution(values), 'unexpected_failures': failures[phase][key].total(),
                              'failure_reasons': dict(failures[phase][key])}
                        for key, values in samples.items()} for phase, samples in [('cold', cold), ('warm', warm)]}}
@@ -247,6 +272,9 @@ def collect(mode, rounds, cycles, training_indexes='auto', *, warm_clients=1):
 def verify(report):
     rounds, cycles = report['rounds_per_mode'], report['warm_cycles_per_round']
     clients = report.get('warm_clients', 1)
+    keep_alive = report.get('keep_alive', False)
+    if type(keep_alive) is not bool:
+        raise ValueError('Invalid connection mode')
     if type(clients) is not int or clients not in range(1, 9):
         raise ValueError('Expected 1 to 8 warm clients')
     if rounds < 3 or cycles < 1 or not report['modes']:
@@ -254,6 +282,15 @@ def verify(report):
     warm_keys = {'lookup_missing_expected_404', *('popular_' + s for s in ROUTES),
                  *(s + '_' + case for s in ROUTES for case in ('paired', 'popular'))}
     for mode, data in report['modes'].items():
+        if keep_alive:
+            opened = data.get('warm_connections_opened')
+            if (not isinstance(opened, list) or len(opened) != rounds
+                    or any(not isinstance(row, list) or len(row) != clients
+                           or any(type(n) is not int or not 1 <= n <= len(warm_keys) * cycles for n in row)
+                           for row in opened)):
+                raise ValueError('Incomplete warm connection counts')
+        elif 'warm_connections_opened' in data:
+            raise ValueError('Unexpected connection counts in a fresh-connection report')
         if mode not in MODULES or len(data['cold_rounds']) != rounds or data['readiness']['n'] != rounds:
             raise ValueError('Incomplete startup measurements')
         if set(data['cold']) != set(COLD) or set(data['warm']) != warm_keys:
@@ -278,6 +315,8 @@ def verify(report):
 def compare(base, current):
     verify(base)
     verify(current)
+    if base.get('keep_alive', False) != current.get('keep_alive', False):
+        raise ValueError('Before/after measurements use different connection modes')
     if base.get('warm_clients', 1) != current.get('warm_clients', 1):
         raise ValueError('Before/after measurements use different warm client counts')
     for field in ('rounds_per_mode', 'warm_cycles_per_round'):
@@ -305,6 +344,8 @@ def main():
     parser.add_argument('--baseline', type=Path, help='Compare to an earlier measured report with the same cases and sample sizes.')
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--warm-cycles', type=int, default=20)
+    parser.add_argument('--keep-alive', action='store_true',
+                        help='Reuse one HTTP connection per warm client and record reconnects. Cold requests stay separate.')
     parser.add_argument('--warm-clients', type=int, choices=range(1, 9), default=1,
                         help='Concurrent local clients after startup. Each runs all warm cycles independently.')
     parser.add_argument('--concurrent-work', required=False, help='Describe overlapping workload without machine identifiers.')
@@ -340,7 +381,10 @@ def main():
               'training_indexes': args.training_indexes if 'training' in modes else None,
               'private_artifact_identity': artifact,
               'concurrent_work_reported': args.concurrent_work or 'unspecified',
-              'method': 'One fresh TCP connection per loopback request, sequential subprocesses, OS caches untouched. '
+              'keep_alive': args.keep_alive,
+              'method': ('Warm clients reuse their own HTTP connections. ' if args.keep_alive else
+                         'Each warm request opens a new TCP connection. ') +
+                        'Cold requests use fresh connections, sequential subprocesses, OS caches untouched. '
                         'Startup includes interpreter, imports and first successful readiness response. Rebuilt readiness uses OpenAPI, so '
                         'the first ranked request loads the shared index. Other modes use catalog-info. Cold is first HTTP call per index group '
                         'in each fresh process; public snapshots are loaded during startup. A/B are paired/popularity-only products. '
@@ -351,7 +395,7 @@ def main():
                         'Local results depend on machine load and do not establish production capacity.',
               'windows_worker_priority': 'below_normal' if os.name == 'nt' else None,
               'modes': {mode: collect(mode, args.rounds, args.warm_cycles, args.training_indexes,
-                                      warm_clients=args.warm_clients) for mode in modes}}
+                                      warm_clients=args.warm_clients, keep_alive=args.keep_alive) for mode in modes}}
     if any(sha256((ROOT / p).read_bytes()).hexdigest() != digest for p, digest in hashes.items()):
         raise ValueError('API source changed during the run')
     if artifact is not None and identity((ROOT / CACHE).read_bytes()) != artifact:
