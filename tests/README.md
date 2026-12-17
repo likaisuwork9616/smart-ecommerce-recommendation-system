@@ -24,6 +24,8 @@
 
 同日的 `ec10bc0` 在另一份 Windows 乾淨複本跑完 4,603 項，計時 1,159.207 秒。與 `18fb2a3` 比對，`same_problems` 和 `same_problems_and_reasons` 都為 `true`，沒有未分類的錯誤，仍有 45 個錯誤、1 項略過、0 個斷言失敗。完整與精簡兩種比對都回傳 `1`。
 
+`3ecd912` 的短路徑 Windows 複本跑完 4,615 項，計時 1,124.862 秒。與 `ec10bc0` 逐項比對，`added_count`、`removed_count`、`skip_count_change` 均為 0。45 個封存錯誤仍在，兩種比對都回傳 `1`。
+
 <a id="archived-k1-source-dec10"></a>
 
 ## 2026-12-10 舊 K1 封存來源唯讀核對
