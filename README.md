@@ -1972,6 +1972,18 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 兩次均用 `--mode rebuilt --keep-alive --rounds 6 --warm-cycles 40`，搭配對應的 `--warm-clients`。表中為 449 個共同瀏覽候選的同一件範例商品，暖機後重複查詢，無法代表全站新商品的延遲。另抽 1,022 件商品交錯查詢 5,510 次，36,704 席的名次、商品和來源均與改動前相同，52 筆 HTTP 核對也通過。
 
+**超過 512 件商品，效果還在嗎？**
+
+以相同訓練索引比較 `b303ed6` 與 `11bf64e`，兩版的 API 檔案只有 `api/main.py` 不同。每種情境都啟動新服務，先用熱門查詢載入索引，再由四個用戶端重用連線。四輪中有兩輪先跑舊版、兩輪先跑新版。合計 64,128 筆瀏覽榜的商品、順序與來源都與原模型相符。下表合併各輪樣本後取第 95 百分位。
+
+| 合成查詢順序 | 每版請求數 | 改動前 p95 | 加入快取後 p95 |
+| --- | ---: | ---: | ---: |
+| 打亂 1,022 件商品，每件查一次 | 4,088 | 48.7 毫秒 | 47.4 毫秒 |
+| 沿用同一順序，整份清單查兩遍 | 8,176 | 50.8 毫秒 | 49.6 毫秒 |
+| 八成請求集中在其中 32 件，其餘 990 件各查一次 | 19,800 | 115.2 毫秒 | 10.4 毫秒 |
+
+只有反覆查詢少數商品的情境出現明顯差距。若大多數請求都查不同商品，或輪到同一商品前已經查過超過 512 件其他商品，這組量測顯示改善有限。實際流量分布尚未取得。
+
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 6 --warm-cycles 10 --output .runtime/benchmarks/rebuilt-recommendation-api.json
 .\.venv\Scripts\python.exe -m scripts.benchmark_local_recommendation_api --check --output .runtime/benchmarks/rebuilt-recommendation-api.json
