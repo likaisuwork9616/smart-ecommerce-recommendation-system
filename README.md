@@ -1198,6 +1198,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 分開執行預檢和計分時，可帶入已保存的 `--expect-preflight` 摘要。三份合成名冊的 8 筆查詢、6 筆可評分結果與原摘要相符。實測單一加購名冊換版會退回該場景，其餘兩份仍可預檢，計畫檔換版則整批退回。56 項推薦相關測試通過。[保存預檢後再計分](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
+`--plan $plan --save-preflight $receipt` 會在所有指定場景通過後直接存一份預檢摘要，並列出檔案大小與 SHA-256。三份合成名冊實測，8 個程序同時存到同一路徑，只有 1 份成功寫入，另外 7 次均保留原檔。重新讀取後三個場景都通過預檢。若有缺件，先補齊再存。[推薦名冊交接指令](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
+
 推薦收件有更新時可用 `--compare-preflight` 先對照舊摘要。三場景合成演練同時找出加購名冊換版、瀏覽待補及購買從新版計畫移除。再用原預檢鎖定新版計畫時，計畫指紋檢查會退回。[推薦預檢換版對照](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
 只收到新版清單時，預檢也能先辨識版本。三場景合成演練中，瀏覽完成預檢，加購和購買待補。加購新版清單已到而明細缺件，因此可以對照原指紋。購買待清單到件。補回原件後三場景計分與原摘要相符，54 項推薦測試通過。[推薦名冊部分收件](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)

@@ -12,6 +12,7 @@ from math import isfinite
 from pathlib import Path
 import re
 from statistics import median
+from tempfile import TemporaryDirectory
 from types import MappingProxyType
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -111,6 +112,24 @@ def read_bytes(path, label, digest=None):
 
 def read_object(path, label, digest=None):
     return parse_object(read_bytes(path, label, digest), label)
+
+
+def publish_receipt(path, report, validate):
+    """Read back a staged JSON receipt before exposing it without replacing any existing file."""
+    data = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=path.parent, prefix=".receipt-") as folder:
+            staged = Path(folder) / "receipt.json"
+            staged.write_bytes(data)
+            validate(staged)
+            # Only one concurrent writer can create the destination.
+            path.hardlink_to(staged)
+    except FileExistsError:
+        return {"status": "failed", "reason": "Receipt already exists. Choose a new path"}
+    except OSError:
+        return {"status": "failed", "reason": "Cannot publish receipt. Check directory access and hard-link support"}
+    return {"status": "saved", "bytes": len(data), "sha256": sha256(data).hexdigest()}
 
 
 def file_descriptor(root, descriptor, label, suffix):

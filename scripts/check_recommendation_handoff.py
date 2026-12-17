@@ -10,7 +10,7 @@ import re
 from sqlite3 import DatabaseError
 
 from scripts.check_daily_approval_handoff import (
-    HandoffError, PendingData, combined_status, field, outcome, read_bytes, read_object, report_cli,
+    HandoffError, PendingData, combined_status, field, outcome, publish_receipt, read_bytes, read_object, report_cli,
 )
 from scripts.score_recommendation_acceptance import FREEZE, ROOT, parse_packet_json
 from scripts.score_recommendation_basket_roster import (
@@ -208,18 +208,35 @@ def main():
     source.add_argument("--check-training", action="store_true", help="Check frozen browse, cart and purchase training")
     parser.add_argument("--score", action="store_true", help="Score the rosters that pass preflight")
     receipt = parser.add_mutually_exclusive_group()
+    receipt.add_argument("--save-preflight", type=Path, metavar="FILE",
+                         help="Save a successful preflight to a new JSON file without scoring")
     receipt.add_argument("--expect-preflight", type=Path,
                          help="Require the plan, roster and recorded policy fingerprints from a saved preflight")
     receipt.add_argument("--compare-preflight", type=Path, help="Report roster revisions relative to a saved preflight")
     args = parser.parse_args()
     if args.check_training:
-        if args.score or args.expect_preflight is not None or args.compare_preflight is not None:
+        if args.score or args.expect_preflight or args.compare_preflight or args.save_preflight:
             parser.error("Scoring and saved preflight options require --plan")
         return report_cli(check_training_artifacts, ROOT)
     if args.score and args.compare_preflight is not None:
         parser.error("--compare-preflight runs a preflight without scoring")
-    return report_cli(lambda path: check_plan(path, score=args.score, expected_preflight=args.expect_preflight,
-                                             compare_preflight=args.compare_preflight), args.plan)
+    if args.score and args.save_preflight is not None:
+        parser.error("--save-preflight runs a preflight without scoring")
+
+    def check(path):
+        report = check_plan(path, score=args.score, expected_preflight=args.expect_preflight,
+                            compare_preflight=args.compare_preflight)
+        if args.save_preflight is not None:
+            if report["status"] != "rosters_checked":
+                report["preflight_save"] = {"status": "skipped_unverified"}
+            else:
+                saved = publish_receipt(args.save_preflight, report, read_preflight_receipt)
+                report["preflight_save"] = saved
+                if saved["status"] == "failed":
+                    report.update(status="mismatch", reason=saved["reason"])
+        return report
+
+    return report_cli(check, args.plan)
 
 
 if __name__ == "__main__":

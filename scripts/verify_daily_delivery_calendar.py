@@ -6,9 +6,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
 
-from scripts.check_daily_approval_handoff import HandoffError, field, parse_object, read_bytes, report_cli
+from scripts.check_daily_approval_handoff import HandoffError, field, parse_object, publish_receipt, read_bytes, report_cli
 from scripts.check_daily_handoff import (
     APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
     calendar_coverage, combined_status, date_ranges, inventory_problems, read_handoff_calendar,
@@ -298,20 +297,7 @@ def save_receipt(path, report):
         return {"status": "skipped_unverified"}
     if "checks" not in report:
         raise HandoffError("A receipt requires the full verification report")
-    data = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode("utf-8")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=path.parent, prefix=".receipt-") as folder:
-            staged = Path(folder) / "receipt.json"
-            staged.write_bytes(data)
-            read_saved_evidence(staged)
-            # An exclusive link exposes only a complete file and never replaces a concurrent writer.
-            path.hardlink_to(staged)
-    except FileExistsError:
-        return {"status": "failed", "reason": "Receipt already exists. Choose a new path"}
-    except OSError:
-        return {"status": "failed", "reason": "Cannot publish receipt. Check directory access and hard-link support"}
-    return {"status": "saved", "bytes": len(data), "sha256": sha256(data).hexdigest()}
+    return publish_receipt(path, report, read_saved_evidence)
 
 
 def main():

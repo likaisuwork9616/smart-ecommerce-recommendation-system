@@ -145,12 +145,14 @@ if ($LASTEXITCODE -ne 0) { throw '八月證據比對失敗' }
 ```powershell
 $plan = '.runtime/recommendation_handoffs/plan.json'
 $receipt = '.runtime/recommendation_handoffs/preflight-receipt.json'
-$preflight = & .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan
+$preflight = & .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan --save-preflight $receipt
 if ($LASTEXITCODE -ne 0) { $preflight; throw '請先核對推薦名冊預檢結果' }
-$preflight | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
+($preflight | ConvertFrom-Json).preflight_save
 
 & .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan --expect-preflight $receipt --score
 ```
+
+`--save-preflight` 只在計畫內所有場景都通過時存檔。終端顯示的 `preflight_save` 另列檔案大小和 SHA-256，請把指紋留在獨立的交接紀錄。若已有同名檔案、無寫入權限或目錄不支援硬連結，回傳 `1`，原檔不會被取代。缺件回傳 `2` 且不存檔。存檔、版本比對及指定既有摘要請分開操作。存檔階段不計分。
 
 計畫檔位元組有變時整批回傳 `1`。單一名冊換版時，該場景會在載入訓練前指出指紋不符，其餘符合預檢版本的場景可繼續。`expected_preflight_manifest_sha256` 會保留這次指定的各場景指紋。
 

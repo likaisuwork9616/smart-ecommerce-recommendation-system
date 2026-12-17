@@ -203,6 +203,47 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertEqual(report["status"], "mismatch")
         self.assertIn("SHA-256 differs", report["score_results"]["cart"]["reason"])
 
+    def test_save_preflight_publishes_a_reusable_version_and_keeps_existing_files(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        receipt = self.path.parent / "private" / "preflight.json"
+        command = [sys.executable, "-B", "-m", "scripts.check_recommendation_handoff",
+                   "--plan", str(plan), "--save-preflight", str(receipt)]
+        run = subprocess.run(command, capture_output=True, text=True, check=True)
+        report = json.loads(run.stdout)
+        raw = receipt.read_bytes()
+        self.assertEqual(report.pop("preflight_save"), {
+            "status": "saved", "bytes": len(raw), "sha256": sha256(raw).hexdigest(),
+        })
+        self.assertEqual(json.loads(raw), report)
+        self.assertEqual(check_plan(plan, expected_preflight=receipt)["status"], "rosters_checked")
+        plan.write_bytes(plan.read_bytes() + b"\n")
+        again = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(again.returncode, 1)
+        self.assertEqual(json.loads(again.stdout)["preflight_save"]["status"], "failed")
+        self.assertEqual(receipt.read_bytes(), raw)
+        self.assertEqual(list(receipt.parent.iterdir()), [receipt])
+
+    def test_save_preflight_skips_partial_batches_and_rejects_scoring(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {
+            "cart": {"manifest": self.path.name}, "purchase": {"manifest": "missing.json"},
+        }}), encoding="utf-8")
+        receipt = self.path.parent / "preflight.json"
+        command = [sys.executable, "-B", "-m", "scripts.check_recommendation_handoff",
+                   "--plan", str(plan), "--save-preflight", str(receipt)]
+        run = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2)
+        report = json.loads(run.stdout)
+        self.assertEqual(report["checked_scenarios"], 1)
+        self.assertEqual(report["preflight_save"]["status"], "skipped_unverified")
+        self.assertFalse(receipt.exists())
+        conflict = subprocess.run([*command, "--score"], capture_output=True, text=True)
+        self.assertIn("--save-preflight runs a preflight without scoring", conflict.stderr)
+        self.assertFalse(receipt.exists())
+
     def test_recommendation_plan_can_be_scored_against_a_saved_preflight(self):
         self.write()
         plan = self.path.parent / "plan.json"
