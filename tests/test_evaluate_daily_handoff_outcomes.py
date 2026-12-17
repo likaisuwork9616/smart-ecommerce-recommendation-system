@@ -917,6 +917,29 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "sent_before_handoff": 1, "sent_at_or_after_handoff": 1,
             "no_success_observed_through_handoff": 1, "no_success_observation_ends_before_handoff": 1,
         })
+        self.assertEqual(outcomes["selected_late_delivery"], {
+            "sent_before_handoff": 1, "sent_at_or_after_handoff": 1, "sent_missing_handoff": 0,
+            "no_success_observed_through_handoff": 2, "no_success_observation_ends_before_handoff": 1,
+            "no_success_missing_handoff": 1,
+        })
+
+    def test_selected_late_receipts_do_not_require_score_clocks_or_carrier_source(self):
+        self.rows[0]["delayed"] = self.rows[1]["delayed"] = 1
+        self.write_outcomes()
+        path = self.write_notifications([self.notification(0)], outcomes=self.path)
+        result = check_notifications(path)["notification_outcomes"]
+        delivery = result["selected_late_delivery"]
+        self.assertEqual(delivery["sent_missing_handoff"], 1)
+        self.assertEqual(delivery["no_success_missing_handoff"], 1)
+        self.assertEqual(sum(delivery.values()), 2)
+        self.rows[0]["carrier_handoff_at"] = "2026-03-09T04:15:00.000001Z"
+        self.rows[1]["carrier_handoff_at"] = "2026-03-09T05:00:00.000001Z"
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([self.notification(0)], outcomes=self.path)
+        delivery = check_notifications(path)["notification_outcomes"]["selected_late_delivery"]
+        self.assertEqual(delivery["sent_before_handoff"], 1)
+        self.assertEqual(delivery["no_success_observation_ends_before_handoff"], 1)
+        self.assertEqual(sum(delivery.values()), 2)
 
     def write_two_day_calendar(self, *, changed_model=None, with_notifications=False, handoff_times=(None, None)):
         root = self.folder

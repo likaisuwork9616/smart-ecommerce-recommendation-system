@@ -98,6 +98,12 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual((feb["eligible_order_days"], feb["daily_slots_total"]), (39, 3))
         self.assertEqual((feb["successful_receipts"], feb["receipts_before_handoff"]), (2, 1))
         self.assertEqual((feb["selected_shortfall"], feb["receipt_shortfall"]), (1, 2))
+        self.assertEqual(feb["unselected_known_late"], 6)
+        self.assertEqual(feb["selected_late_delivery"]["sent_before_handoff"], 1)
+        self.assertEqual(feb["selected_late_delivery"]["sent_at_or_after_handoff"], 1)
+        self.assertEqual(march["selected_late_delivery"]["no_success_observed_through_handoff"], 1)
+        for month in (feb, march):
+            self.assertEqual(sum(month["selected_late_delivery"].values()), month["selected_known_late"])
         self.assertEqual((march["selected_shortfall"], march["receipt_shortfall"]), (1, 2))
         self.assertEqual(march["successful_receipts"], 0)
         bad = subprocess.run([*args, "--expect-date-range", "2024-02-29", "2024-03-01"],

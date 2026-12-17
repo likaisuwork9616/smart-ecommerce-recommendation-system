@@ -139,6 +139,31 @@ def before_handoff_gap(capacity, selected_before_handoff, dispatch):
     }
 
 
+def selected_late_delivery(orders, handoffs, sent, observed_through):
+    """Place every selected known late order in one bucket, even without score clocks."""
+    counts = dict.fromkeys((
+        "sent_before_handoff", "sent_at_or_after_handoff", "sent_missing_handoff",
+        "no_success_observed_through_handoff", "no_success_observation_ends_before_handoff",
+        "no_success_missing_handoff",
+    ), 0)
+    for order in orders:
+        handoff = handoffs.get(order)
+        if handoff is None:
+            key = "sent_missing_handoff" if order in sent else "no_success_missing_handoff"
+        elif order in sent:
+            key = "sent_before_handoff" if sent[order].sent_at < handoff else "sent_at_or_after_handoff"
+        elif handoff <= observed_through:
+            key = "no_success_observed_through_handoff"
+        else:
+            key = "no_success_observation_ends_before_handoff"
+        counts[key] += 1
+    return counts
+
+
+def sum_selected_late_delivery(rows):
+    return {key: sum(row["selected_late_delivery"][key] for row in rows) for key in rows[0]["selected_late_delivery"]}
+
+
 def handoff_by_stage(approval, ready, handoffs, late, selected):
     """Assign each known late order to one interval, preserving the day's slot limit."""
     timing = approval.summary["roster_timing"]
@@ -207,6 +232,7 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
         "successful_receipts": selection_metrics(sent.keys(), outcomes.late, outcomes.on_time,
                                                 unknown_outcomes=unknown_outcomes),
         "carrier_handoff": handoffs,
+        "selected_late_delivery": selected_late_delivery(selected_late, carrier_times, sent, observed_through),
         "handoff_by_stage": stages,
         "before_handoff_capacity_ceiling": capacity,
         "before_handoff_gap": before_handoff_gap(capacity, selected_readiness["ready_before_handoff"], dispatch),
@@ -490,14 +516,9 @@ def monthly_before_handoff(days, label_rules):
                        for row in rows)
         selected = sum(row["planned"]["true_positives"] for row in rows)
         possible = sum(possible_before_handoff(row["handoff_by_stage"]["selected_known_late_orders"]) for row in rows)
-        early = unknown = 0
-        for row in rows:
-            receipt = row["carrier_handoff"].get("known_late_receipts")
-            if receipt is None:
-                unknown += row["successful_receipts"]["true_positives"]
-            else:
-                early += receipt["before_handoff"]
-                unknown += receipt["handoff_unknown"]
+        delivery = sum_selected_late_delivery(rows)
+        early = delivery["sent_before_handoff"]
+        unknown = delivery["sent_missing_handoff"]
         if not late:
             outcome = "no_known_late"
         elif capacity < required:
@@ -517,6 +538,7 @@ def monthly_before_handoff(days, label_rules):
             known_late=late, unknown_outcomes=sum(row["outcomes"]["unknown"] for row in rows),
             hits_needed_for_30_percent_on_known=required, optimistic_daily_slot_ceiling=capacity,
             selected_known_late=selected, optimistic_selected_before_handoff=possible,
+            unselected_known_late=late - selected, selected_late_delivery=delivery,
             receipts_before_handoff=early, receipts_missing_handoff_clock=unknown,
             target_30_percent_on_known=outcome,
         )
@@ -551,6 +573,7 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         "planned": summarize_selection_days([row["planned"] for row in matched]),
         "successful_receipts": receipt_metrics,
         "carrier_handoff": summarize_handoff_days(lead_days, receipt_metrics, len(matched)),
+        "selected_late_delivery": sum_selected_late_delivery(matched),
         "handoff_by_stage": {
             group: {key: sum(day["handoff_by_stage"][group][key] for day in matched) for key in counts}
             for group, counts in matched[0]["handoff_by_stage"].items()
