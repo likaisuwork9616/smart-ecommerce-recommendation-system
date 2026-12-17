@@ -7,10 +7,10 @@ import json
 from pathlib import Path
 import re
 
-from scripts.check_daily_approval_handoff import HandoffError, field, read_object, report_cli
+from scripts.check_daily_approval_handoff import HandoffError, field, parse_object, read_bytes, read_object, report_cli
 from scripts.check_daily_handoff import (
     APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
-    calendar_coverage, combined_status, inventory_problems, read_handoff_calendar,
+    calendar_coverage, combined_status, date_ranges, inventory_problems, read_handoff_calendar,
 )
 from scripts.check_daily_notifications import check_notification_days
 from scripts.evaluate_daily_handoff_outcomes import evaluate_outcome_days
@@ -115,8 +115,38 @@ def compare_inventory_with_receipt(previous, inventory):
             "uncompared_manifests": {day: names for day, names in uncompared.items() if names}}
 
 
+def compare_business_dates(folders, path):
+    """Check an independently supplied schedule, including holidays and make-up days."""
+    raw = read_bytes(path, "expected business dates")
+    plan = parse_object(raw, "expected business dates")
+    values = field(plan, "dates", "expected business dates", list)
+    if not values:
+        raise HandoffError("Expected at least one scheduled business date")
+    expected = set()
+    for i, value in enumerate(values, 1):
+        if type(value) is not str:
+            raise HandoffError(f"Expected a YYYY-MM-DD string at scheduled date {i}")
+        try:
+            day = business_date(value)
+        except argparse.ArgumentTypeError as error:
+            raise HandoffError(f"Scheduled date {i}: {error}") from None
+        if day in expected:
+            raise HandoffError(f"Duplicate scheduled date {value}")
+        expected.add(day)
+    missing = expected - folders.keys()
+    extra = folders.keys() - expected
+    return {
+        "status": "mismatch" if missing or extra else "matched", "schedule_sha256": sha256(raw).hexdigest(),
+        "expected_days": len(expected), "listed_days": len(expected) - len(missing),
+        "unlisted_days": len(missing), "unlisted_ranges": date_ranges(missing),
+        "unexpected_days": len(extra), "unexpected_ranges": date_ranges(extra),
+    }
+
+
 def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None, verify_payloads=False,
-                             expected_range=None):
+                             expected_range=None, expected_dates=None):
+    if expected_range is not None and expected_dates is not None:
+        raise HandoffError("Use a date range or scheduled business dates, not both")
     previous_manifests = None
     if previous_receipt is not None:
         receipt_digest, previous_manifests = read_saved_evidence(previous_receipt)
@@ -125,6 +155,7 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
         expected_evidence_sha256 = receipt_digest
     folders, calendar_digest = read_handoff_calendar(path)
     window = calendar_coverage(folders, expected_range=expected_range) if expected_range is not None else None
+    schedule = compare_business_dates(folders, expected_dates) if expected_dates is not None else None
     reports = {
         "inventory": check_handoff_days(folders, inventory=True, with_evidence=True, verify_payloads=verify_payloads),
         "handoff": check_handoff_days(folders),
@@ -153,6 +184,11 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
         if window["status"] == "mismatch":
             result["status"] = "mismatch"
             result.setdefault("reason", "Listed business dates differ from the required date range")
+    if schedule is not None:
+        result["expected_business_dates"] = schedule
+        if schedule["status"] == "mismatch":
+            result["status"] = "mismatch"
+            result.setdefault("reason", "Listed business dates differ from the expected business schedule")
     if previous_manifests is not None:
         result["receipt_comparison"] = (
             compare_inventory_with_receipt(previous_manifests, reports["inventory"]) if manifests is None
@@ -236,8 +272,11 @@ def delivery_summary(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calendar", type=Path, required=True)
-    parser.add_argument("--expect-date-range", nargs=2, type=business_date, metavar=("START", "END"),
-                        help="Require exactly the inclusive range of consecutive dates (YYYY-MM-DD)")
+    dates = parser.add_mutually_exclusive_group()
+    dates.add_argument("--expect-date-range", nargs=2, type=business_date, metavar=("START", "END"),
+                       help="Require exactly the inclusive range of consecutive dates (YYYY-MM-DD)")
+    dates.add_argument("--expect-business-dates", type=Path, metavar="FILE",
+                       help="Require exactly the dates in a separate JSON schedule with a dates array")
     parser.add_argument("--verify-payloads", action="store_true",
                         help="Check the SHA-256 of received files even when upstream evidence is missing")
     view = parser.add_mutually_exclusive_group()
@@ -257,7 +296,8 @@ def main():
     def check(path):
         report = verify_delivery_calendar(path, expected_evidence_sha256=digest,
                                           previous_receipt=args.compare_with_receipt,
-                                          verify_payloads=args.verify_payloads, expected_range=args.expect_date_range)
+                                          verify_payloads=args.verify_payloads, expected_range=args.expect_date_range,
+                                          expected_dates=args.expect_business_dates)
         if args.summary:
             return delivery_summary(report)
         return delivery_problems(report) if args.problems_only else report

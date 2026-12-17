@@ -1,3 +1,4 @@
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -41,6 +42,45 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(totals["monthly_before_handoff"]["2024-03"]["receipts_before_handoff"], 0)
         self.assertEqual(totals["notification_outcomes"]["before_handoff_gap"]["selected_observed_misses"], 2)
         self.assertEqual(result["model_applicability"], "not_checked")
+
+    def test_nonconsecutive_schedule_distinguishes_holidays_from_missing_evidence(self):
+        rehearse(self.folder)
+        calendar = self.folder / "calendar.json"
+        dates = self.folder / "expected.json"
+        plan = json.loads(calendar.read_bytes())
+        plan["days"].pop(1)
+        calendar.write_text(json.dumps(plan), encoding="utf-8")
+        dates.write_text(json.dumps({"dates": ["2024-03-01", "2024-02-28"]}), encoding="utf-8")
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--calendar", str(calendar),
+                "--expect-business-dates", str(dates), "--verify-payloads", "--summary"]
+        actual = json.loads(subprocess.run(args, text=True, capture_output=True, check=True).stdout)
+        self.assertEqual(actual["status"], "revisions_verified")
+        self.assertEqual(actual["expected_business_dates"]["schedule_sha256"], sha256(dates.read_bytes()).hexdigest())
+        self.assertEqual(actual["expected_business_dates"]["unlisted_days"], 0)
+        self.assertEqual(actual["calendar_coverage"]["unlisted_days"], 58)
+        self.assertEqual(actual["evidence_sha256"], verify_delivery_calendar(calendar)["evidence_sha256"])
+
+        dates.write_text(json.dumps({"dates": ["2024-02-28", "2024-03-02", "2024-03-03"]}), encoding="utf-8")
+        run = subprocess.run(args, text=True, capture_output=True)
+        self.assertEqual(run.returncode, 1)
+        result = json.loads(run.stdout)
+        self.assertIsNone(result["notification_summary"])
+        self.assertEqual(result["verified_days"], 2)
+        self.assertEqual(result["expected_business_dates"]["unlisted_ranges"],
+                         [{"start": "2024-03-02", "end": "2024-03-03", "days": 2}])
+        self.assertEqual(result["expected_business_dates"]["unexpected_ranges"],
+                         [{"start": "2024-03-01", "end": "2024-03-01", "days": 1}])
+
+    def test_rejects_invalid_or_conflicting_business_dates(self):
+        rehearse(self.folder)
+        calendar = self.folder / "calendar.json"
+        dates = self.folder / "expected.json"
+        for values in ([], ["2024-02-29"] * 2, [20240229], ["2023-02-29"], ["20240229"], [None]):
+            dates.write_text(json.dumps({"dates": values}), encoding="utf-8")
+            with self.subTest(values=values), self.assertRaises(HandoffError):
+                verify_delivery_calendar(calendar, expected_dates=dates)
+        with self.assertRaisesRegex(HandoffError, "date range"):
+            verify_delivery_calendar(calendar, expected_dates=dates, expected_range=())
 
     def test_compact_months_use_daily_caps_and_only_pre_handoff_receipts(self):
         rehearse(self.folder)

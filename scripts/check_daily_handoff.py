@@ -356,6 +356,15 @@ def calendar_reference_groups(references):
     return list(by_reference.values())
 
 
+def date_ranges(dates):
+    """Group consecutive business dates, without expanding gaps between them."""
+    ranges = []
+    for _, group in groupby(enumerate(sorted(dates)), key=lambda item: item[1].toordinal() - item[0]):
+        days = [day for _, day in group]
+        ranges.append({"start": days[0].isoformat(), "end": days[-1].isoformat(), "days": len(days)})
+    return ranges
+
+
 def calendar_coverage(folders, *, expected_range=None):
     """Compare listed dates with their calendar months or an explicit inclusive window."""
     dates = sorted(folders)
@@ -375,11 +384,7 @@ def calendar_coverage(folders, *, expected_range=None):
     result = {"start": start.isoformat(), "end": end.isoformat(), "listed_days": len(dates),
               "unlisted_days": sum(row["days"] for row in gaps), "unlisted_ranges": gaps}
     if expected_range is not None:
-        extra = []
-        for _, group in groupby(enumerate(outside), key=lambda item: item[1].toordinal() - item[0]):
-            days = [day for _, day in group]
-            extra.append({"start": days[0].isoformat(), "end": days[-1].isoformat(), "days": len(days)})
-        result.update(unexpected_days=len(outside), unexpected_ranges=extra,
+        result.update(unexpected_days=len(outside), unexpected_ranges=date_ranges(outside),
                       status="mismatch" if gaps or outside else "matched")
     return result
 

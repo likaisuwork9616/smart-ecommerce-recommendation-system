@@ -167,6 +167,10 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 若來源方約定每天交付，執行 `python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --expect-date-range 2026-04-01 2026-05-31 --problems-only`。起訖日均含在內。`expected_date_range` 的 `listed_days` 只計範圍內列出的日期，`unlisted_ranges` 列出應交卻未列入的區間，`unexpected_ranges` 列出範圍外多交的區間。少一天或多一天均回傳 `1`，即使指定的證據指紋相符也會攔下。這項檢查可搭配 `--verify-payloads` 及既有的指紋或收據比對。若約定排除休業日，請省略日期範圍並依約核對。
 
+若約定日期不連續，可將約定營業日獨立存成 `schedule.json`，例如 `{"dates":["2024-02-28","2024-03-01"]}`。執行 `python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --expect-business-dates schedule.json --summary`。計畫至少要有一天，每個日期須符合 `YYYY-MM-DD` 且不可重複。請用事先約定的日期表，避免從收到的檔案反推應交日。
+
+`expected_business_dates` 列出日期表的 `schedule_sha256`、應交及已列入的日數、缺漏和多列的連續區間。`listed_days` 只計入約定日期與實交日曆的交集。少交或多交都回傳 `1`，即使兩者總天數相同也會攔下。日期表不改變原本的整批證據指紋。`--expect-business-dates` 與 `--expect-date-range` 擇一使用，都可搭配收據及指紋比對。
+
 在交接目錄內儲存 `calendar.json`，填入每個要核對的業務日及其交接資料夾。`directory` 若使用相對路徑，以 `calendar.json` 所在目錄為準。同一日期只填要核對的那一版名冊。
 
 ```json
