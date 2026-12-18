@@ -1180,7 +1180,15 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 收到每日資料後，先按[日曆結果判讀順序](docs/templates/daily_data_handoff/README.md#daily-results-review)查缺件、名額、逐月召回、同分影響、交運時效及同日重開。把實測值與尚未確認的限制分開填入[營運覆核紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)。
 
-簽收時用 `--summary --delay-minutes 0 5 10 15` 可以逐月比較等待的影響。75 個合成業務日另從原始列重算 750 組逐日試算，均與輸出相符。合成 4 月入選的已知晚到單有 138 張，資料齊備後等 5、10、15 分鐘還趕得上交運的分別有 138、46、0 張。這些是模擬機會，當月實際在合成收據中查到交運前成功的有 68 張。[等待試算與時鐘缺件](docs/templates/daily_data_handoff/README.md#notification-receipts)
+簽收時加上 `--summary --delay-minutes 0 5 10 15 30 60 120`，可把等候後仍有機會提醒的件數與成功回條分開判讀。下表是 75 個合成業務日的結果，僅統計當天入選且已確認晚到的訂單。最後一欄來自合成收據，沒有對外發送通知。
+
+| 合成月份 | 覆核天數 | 資料齊備時尚未交運 | 等 5 分鐘 | 等 10 分鐘 | 等 15 分鐘 | 交運前成功回條 |
+|---|---:|---:|---:|---:|---:|---:|
+| 3 月 | 14 | 66 | 66 | 22 | 0 | 32 |
+| 4 月 | 30 | 138 | 138 | 46 | 0 | 68 |
+| 5 月 | 31 | 144 | 144 | 47 | 0 | 70 |
+
+12 月 18 日重新核對 450 份交接清單與 1,350 個檔案引用，從原始列重算 525 組逐日與 21 組逐月試算，均與輸出相符。兩份新收據離線讀回的入選及通知摘要也和現場驗收相同。前次 10 種等待時間的 750 組逐日試算另已核對。這些模擬時間不代表營運上的建議等待時間。[等待試算與時鐘缺件](docs/templates/daily_data_handoff/README.md#notification-receipts)
 
 離線查看原本逐月結果，可用 `--check-receipt receipt.json --expect-receipt-sha256 <交接指紋> --summary`。拿三代、共六份 14 天與 61 天的合成收據比對，離線重讀與完整收據投影出的摘要都相同。含 10 種等待時間的 61 天範例，完整輸出約 4.86 MB，離線摘要約 10 KB。此時 `payloads_rechecked` 為 `false`，如需確認目前的原始檔請重新驗收日曆。[核對已保存的收據](docs/templates/daily_data_handoff/README.md#核對已保存的收據)
 
