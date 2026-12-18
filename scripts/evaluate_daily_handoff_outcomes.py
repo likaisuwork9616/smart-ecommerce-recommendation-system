@@ -544,7 +544,8 @@ def monthly_recall(days):
 
 def monthly_readiness_summary(month):
     """Group matching counts, keeping all run names visible even after a model change."""
-    summary = {key: value for key, value in month.items() if key not in ("runs", "paired_comparisons")}
+    summary = {key: month[key] for key in ("checked_days", "calendar_days", "known_late", "unknown_outcomes",
+                                          "hits_needed_for_30_percent_on_known", "daily_slot_ceiling_on_known")}
     groups = {}
     changed = []
     for run in month["runs"]:
@@ -554,8 +555,11 @@ def monthly_readiness_summary(month):
             continue
         timing = run["selected_late_at_readiness"]
         counts = tuple(timing[key] for key in READINESS_COUNTS)
+        target = run["before_handoff_target_on_known"]
         group = groups.setdefault(counts, {
-            "runs": [], **timing, **run["before_handoff_target_on_known"],
+            "runs": [],
+            **{key: timing[key] for key in (*READINESS_COUNTS, "minimum_recall_on_known", "maximum_recall_on_known")},
+            **{key: target[key] for key in ("status", "minimum_shortfall", "maximum_shortfall")},
         })
         group["runs"].append(name)
     return {**summary, "models_changed": changed, "before_handoff_target_on_known": list(groups.values())}

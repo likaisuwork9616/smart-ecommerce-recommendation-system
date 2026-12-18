@@ -292,6 +292,9 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(checked["status"], "saved_receipt_checked")
         self.assertEqual(checked["report_scope"], "receipt_summary")
         self.assertEqual(checked["notification_summary"], delivery_summary(report)["notification_summary"])
+        self.assertEqual(checked["selection_summary"], delivery_summary(report)["selection_summary"])
+        self.assertEqual(checked["selection_summary"]["status"], "summarized")
+        self.assertEqual(set(checked["selection_summary"]["months"]), {"2024-02", "2024-03"})
         self.assertEqual(checked["delay_minutes"], [0, 10, 12])
         self.assertFalse(checked["payloads_rechecked"])
         self.assertNotIn("checks", checked)
@@ -300,6 +303,41 @@ class RehearsalTests(unittest.TestCase):
         failure = subprocess.run(args, capture_output=True)
         self.assertEqual(failure.returncode, 1)
         self.assertNotIn("notification_summary", json.loads(failure.stdout))
+
+    def test_archived_summary_distinguishes_older_receipts_from_incomplete_new_months(self):
+        rehearse(self.folder)
+        path = self.folder / "receipt.json"
+        source = json.loads(path.read_bytes())
+
+        def inspect(report):
+            path.write_bytes(json.dumps(report).encode())
+            return check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+        older = deepcopy(source)
+        for month in older["checks"]["outcomes"]["totals"]["monthly_recall"].values():
+            for run in month["runs"]:
+                del run["selected_late_at_readiness"], run["before_handoff_target_on_known"]
+        brief = inspect(older)
+        self.assertEqual(brief["selection_summary"], {"status": "not_recorded", "months": None})
+        self.assertEqual(brief["notification_summary"], delivery_summary(source)["notification_summary"])
+        limited = deepcopy(source)
+        limited["checks"]["outcomes"].update(totals_status="different_label_rules", totals=None)
+        self.assertEqual(inspect(limited)["selection_summary"], {"status": "aggregation_limited", "months": None})
+        for issue, error in (("month", "months differ"), ("day", "day counts differ"),
+                             ("run", "all frozen runs"), ("timing", "lacks a supported delivery summary")):
+            with self.subTest(issue=issue):
+                report = deepcopy(source)
+                months = report["checks"]["outcomes"]["totals"]["monthly_recall"]
+                if issue == "month":
+                    del months["2024-03"]
+                elif issue == "day":
+                    months["2024-03"]["checked_days"] += 1
+                elif issue == "run":
+                    months["2024-03"]["runs"].pop()
+                else:
+                    del months["2024-03"]["runs"][0]["selected_late_at_readiness"]
+                with self.assertRaisesRegex(HandoffError, error):
+                    inspect(report)
 
     def test_archived_summary_does_not_fill_missing_rows_or_hide_scope_conflicts(self):
         rehearse(self.folder)
@@ -314,6 +352,7 @@ class RehearsalTests(unittest.TestCase):
 
         brief = inspect()
         self.assertIsNone(brief["notification_summary"])
+        self.assertEqual(brief["selection_summary"]["status"], "summarized")
         self.assertEqual(brief["aggregation_limits"]["notifications"]["totals_status"], "different_dispatch_policies")
         notifications["days"].popitem()
         with self.assertRaisesRegex(HandoffError, "dates differ"):
@@ -354,6 +393,7 @@ class RehearsalTests(unittest.TestCase):
                              text=True, capture_output=True)
         self.assertEqual(bad.returncode, 1)
         self.assertIsNone(json.loads(bad.stdout)["notification_summary"])
+        self.assertIsNone(json.loads(bad.stdout)["selection_summary"])
         self.assertEqual(json.loads(bad.stdout)["expected_date_range"]["unexpected_days"], 1)
 
     def test_compact_summary_retains_scope_restrictions_and_unavailable_targets(self):

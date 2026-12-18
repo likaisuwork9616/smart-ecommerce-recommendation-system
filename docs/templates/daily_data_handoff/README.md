@@ -233,6 +233,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 在另一處保留簽收時的 `receipt_save.sha256`。日後不需取用原始訂單即可執行 `python -m scripts.verify_daily_delivery_calendar --check-receipt receipt.json --expect-receipt-sha256 <收據檔案指紋>`。若另存了業務日期與清單指紋，還可加 `--expect-evidence-sha256 <整批證據指紋>`。整份收據連同空白和換行都要保持原樣。通過時顯示 `saved_receipt_checked`，`inventory_manifests` 是記載於收據中的清單數。`payloads_rechecked` 固定為 `false`，此步無法確認當前原始檔內容或資料來源。
 
+`--summary` 另列 `selection_summary.months`，可直接對照同批 `evaluate_daily_handoff_outcomes --calendar calendar.json --summary` 的 `monthly_recall`。通知政策改版可能使通知無法合計，凍結名單仍按自己的版本與範圍判斷。整批驗證失敗時兩份摘要都是 `null`。結果不能合計時入選摘要標為 `aggregation_limited`，舊收據沒有保存這項統計則標為 `not_recorded`。離線檢查會核對既有月份、日數和 20 組名單是否齊備，不會讀回原始訂單。
+
 如需讀取簽收當時的每月名額、已知晚到和交運結果，加上 `--summary`。通過後 `report_scope` 會標示 `receipt_summary`，`notification_summary.months` 沿用收據內容。若當時有試算等待時間，會一併顯示原先的 `delay_minutes`。離線模式不能更換假設或補算舊版沒有的欄位。整批無法合併時請看 `aggregation_limits`。舊收據若缺少必要的日期或摘要，指令會退回，可去掉 `--summary` 單獨核對檔案。
 
 要驗現有資料，請改用 `--calendar calendar.json --verify-payloads --compare-with-receipt receipt.json --expect-receipt-sha256 <收據檔案指紋>`。這會先檢查保存的收據，再核對現在的檔案。以下示範手動保存完整輸出。

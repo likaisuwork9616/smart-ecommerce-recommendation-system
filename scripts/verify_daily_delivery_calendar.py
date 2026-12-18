@@ -15,7 +15,7 @@ from scripts.check_daily_handoff import (
     calendar_coverage, combined_status, date_ranges, inventory_problems, read_handoff_calendar,
 )
 from scripts.check_daily_notifications import WAIT_STAGES, check_notification_days
-from scripts.evaluate_daily_handoff_outcomes import SELECTION_COUNTS, evaluate_outcome_days
+from scripts.evaluate_daily_handoff_outcomes import SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary
 
 
 EVIDENCE_SCHEMA = "daily_delivery_evidence_v1"
@@ -172,7 +172,7 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
             raise HandoffError("Saved receipt lacks a supported delivery summary") from None
         result["report_scope"] = "receipt_summary"
         for key in ("calendar_coverage", "expected_business_dates", "expected_date_range", "verified_days",
-                    "delay_minutes", "aggregation_limits", "notification_summary"):
+                    "delay_minutes", "aggregation_limits", "selection_summary", "notification_summary"):
             if key in brief:
                 result[key] = brief[key]
     return result
@@ -349,12 +349,43 @@ def delivery_problems(report):
             "report_scope": "problems_only", "checked_days": len(binding), "revision_binding": affected}
 
 
+def selection_summary(outcomes):
+    """Never infer missing historical timing evidence from a notification run."""
+    if outcomes["totals"] is None:
+        return {"status": "aggregation_limited", "months": None}
+    months = outcomes["totals"].get("monthly_recall")
+    if months is None:
+        return {"status": "not_recorded", "months": None}
+    dates = Counter(date[:7] for date in outcomes["days"])
+    if months.keys() != dates.keys():
+        raise HandoffError("Selection months differ from the verified inventory")
+    comparable = [run for month in months.values() for run in month["runs"] if run["status"] == "summarized"]
+    if comparable and not any("before_handoff_target_on_known" in run or "selected_late_at_readiness" in run
+                              for run in comparable):
+        return {"status": "not_recorded", "months": None}
+    result = {}
+    for name, month in months.items():
+        runs = month["runs"]
+        if month["checked_days"] != dates[name]:
+            raise HandoffError("Selection day counts differ from the verified inventory")
+        if len(runs) != len(RUNS) or {(run["version"], run["seed"]) for run in runs} != set(RUNS):
+            raise HandoffError("Expected all frozen runs in each selection month")
+        if any(run["status"] not in ("models_changed", "summarized") for run in runs):
+            raise HandoffError("Unsupported monthly selection status")
+        result[name] = monthly_readiness_summary(month)
+    return {"status": "summarized", "months": result}
+
+
 def delivery_summary(report):
     """Keep all warnings, but only show operational counts for verified evidence."""
-    result = {**delivery_problems(report), "report_scope": "summary", "notification_summary": None}
+    result = {**delivery_problems(report), "report_scope": "summary", "selection_summary": None,
+              "notification_summary": None}
+    if report["status"] != "revisions_verified":
+        return result
+    result["selection_summary"] = selection_summary(report["checks"]["outcomes"])
     notifications = report["checks"]["notifications"]
     totals = notifications["totals"]
-    if report["status"] != "revisions_verified" or totals is None:
+    if totals is None:
         return result
 
     months = {}
@@ -406,7 +437,7 @@ def main():
     view.add_argument("--problems-only", action="store_true",
                       help="Show dates with incomplete or conflicting revisions and limits on cross-day totals")
     view.add_argument("--summary", action="store_true",
-                      help="Show the same warnings and a monthly breakdown of verified notification results")
+                      help="Show warnings, monthly selection timing and verified notification results")
     parser.add_argument("--expect-evidence-sha256",
                         help="Require the approved digest for the delivery and any comparison receipt")
     parser.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
