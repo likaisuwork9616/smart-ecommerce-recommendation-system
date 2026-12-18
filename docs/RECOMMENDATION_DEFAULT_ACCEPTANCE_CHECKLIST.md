@@ -183,6 +183,18 @@ $approvedSha = Read-Host '請貼上交接紀錄的 preflight_save.sha256'
 
 若另有交接時保存的 64 位小寫 SHA-256，可用 `--expect-preflight-sha256` 核對整份舊摘要。即使只修改人數、筆數或換行也會回傳 `1`，且不會計分。請勿從待查的檔案重新計算後當成核准值。舊流程省略這個選項時，仍只依計畫、規則與各場景名冊指紋檢查版本。
 
+### 只有預檢收據時，如何離線核對？
+
+從交接紀錄取得 `$approvedSha`，並將 `$receipt` 指向保存的預檢檔。執行以下命令時不需提供計畫、名冊或訓練索引。
+
+```powershell
+& .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --check-preflight $receipt --expect-preflight-sha256 $approvedSha
+```
+
+成功時 `status` 為 `saved_preflight_checked`。先核對 `checked_scenarios` 與各場景 `role`、`window_utc_ms`，再看有查詢的 UTC 日數、總查詢與可計分查詢數。不同場景的訪客可能重疊，不能直接相加為總人數。舊版未記錄規則指紋時，`policy_sha256` 為 `null`。
+
+`report_scope` 為 `receipt_only`，`current_policy_checked` 及 `rosters_rechecked` 都為 `false`。本次不載入現行規則或檢查來源資料，也不允許搭配 `--score`。要確認名冊仍為核准版本，請用上一段的 `--plan` 和 `--expect-preflight` 重驗。
+
 收件更新時可先用 `--compare-preflight` 和已保存的成功預檢比對，也能加上 `--expect-preflight-sha256 $approvedSha` 核對舊摘要。
 
 ```powershell

@@ -1,3 +1,4 @@
+from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.check_daily_approval_handoff import HandoffError
-from scripts.check_recommendation_handoff import CHECKERS, check_plan, check_training_artifacts
+from scripts.check_recommendation_handoff import CHECKERS, check_plan, check_saved_preflight, check_training_artifacts
 from scripts.evaluate_cart_recommendations import CartModel
 from scripts.score_recommendation_acceptance import DAY_MS, FREEZE
 from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, check_roster, evaluate_roster, rank_query
@@ -267,6 +268,73 @@ class TestBasketRosterEvaluation(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, "SHA-256 mismatch in saved recommendation preflight"):
                     check_plan(plan, expected_preflight_sha256=expected, **opts)
             run.assert_not_called()
+
+    def saved_preflight(self):
+        self.write()
+        plan = self.path.parent / "plan.json"
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": self.path.name}}}), encoding="utf-8")
+        report = check_plan(plan)
+        report["scenarios"]["cart"]["source_version"] = "private-source"
+        return report
+
+    def test_offline_preflight_checks_only_the_pinned_archive_and_does_not_score(self):
+        report = self.saved_preflight()
+        with tempfile.TemporaryDirectory() as target:
+            receipt = Path(target) / "preflight.json"
+            raw = json.dumps(report).encode()
+            receipt.write_bytes(raw)
+            digest = sha256(raw).hexdigest()
+            args = [sys.executable, "-B", "-m", "scripts.check_recommendation_handoff",
+                    "--check-preflight", str(receipt)]
+            pin = ["--expect-preflight-sha256", digest]
+            with patch("scripts.check_recommendation_handoff.FREEZE", Path(target) / "absent.json"):
+                result = check_saved_preflight(receipt, expected_sha256=digest)
+            cli = subprocess.run([*args, *pin], capture_output=True, check=True, text=True)
+            self.assertEqual(json.loads(cli.stdout), result)
+            self.assertNotIn("private-source", cli.stdout)
+            self.assertEqual(result["status"], "saved_preflight_checked")
+            self.assertEqual(result["report_scope"], "receipt_only")
+            self.assertEqual(result["scored_scenarios"], 0)
+            self.assertFalse(result["rosters_rechecked"])
+            self.assertFalse(result["current_policy_checked"])
+            cart = result["scenarios"]["cart"]
+            self.assertEqual((cart["coverage_queries"], cart["scorable_queries"], cart["days_with_queries"]), (3, 2, 1))
+            for options in ([], [*pin, "--score"], [*pin, "--save-preflight", str(receipt)]):
+                self.assertEqual(subprocess.run([*args, *options], capture_output=True).returncode, 2)
+            self.assertEqual(receipt.read_bytes(), raw)
+            receipt.write_bytes(raw + b" ")
+            mismatch = subprocess.run([*args, *pin], capture_output=True)
+            self.assertEqual(mismatch.returncode, 1)
+            self.assertNotIn("scenarios", json.loads(mismatch.stdout))
+
+    def test_offline_preflight_rejects_inconsistent_saved_counts_even_with_matching_digest(self):
+        base = self.saved_preflight()
+        path = self.path.parent / "preflight.json"
+
+        def inspect(report):
+            data = json.dumps(report).encode()
+            path.write_bytes(data)
+            return check_saved_preflight(path, expected_sha256=sha256(data).hexdigest())
+
+        del base["policy_sha256"]
+        self.assertIsNone(inspect(base)["policy_sha256"])
+        first = base["scenarios"]["cart"]["queries_by_utc_day"][0]
+        for key, value in (
+            ("scenario", "purchase"), ("role", "unknown"), ("reserved_test", "open"),
+            ("window_utc_ms", [QUERY_START, QUERY_START]), ("coverage_queries", 1),
+            ("scorable_visitors", False), ("coverage_visitors", 4), ("unscorable_queries", 0),
+            ("queries_by_utc_day", [first, first]), ("queries_by_utc_day", []),
+            ("queries_by_utc_day", [{**first, "utc_day_start_ms": QUERY_START - DAY_MS}]),
+            ("queries_by_utc_day", [{**first, "scorable_queries": 4}]),
+            ("queries_by_utc_day", [{**first, "scorable_queries": 1}]),
+        ):
+            with self.subTest(key=key, value=value):
+                report = deepcopy(base)
+                report["scenarios"]["cart"][key] = value
+                with self.assertRaises(HandoffError):
+                    inspect(report)
+        with self.assertRaises(HandoffError):
+            inspect({**base, "checked_scenarios": True})
 
     def test_preflight_digest_cannot_be_ignored_or_used_without_a_receipt(self):
         command = [sys.executable, "-B", "-m", "scripts.check_recommendation_handoff",

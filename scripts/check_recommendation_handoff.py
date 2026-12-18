@@ -12,12 +12,14 @@ from sqlite3 import DatabaseError
 from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, combined_status, field, outcome, publish_receipt, read_bytes, read_object, report_cli,
 )
-from scripts.score_recommendation_acceptance import FREEZE, ROOT, parse_packet_json
+from scripts.score_recommendation_acceptance import DAY_MS, FREEZE, ROOT, natural, parse_packet_json
 from scripts.score_recommendation_basket_roster import (
+    SCHEMA as BASKET_SCHEMA,
     check_roster as check_basket_roster, checked_training as checked_basket_training,
     evaluate_roster as evaluate_basket_roster, frozen_training,
 )
 from scripts.score_recommendation_browse_roster import (
+    SCHEMA as BROWSE_SCHEMA,
     check_roster as check_browse_roster, check_training as check_browse_training,
     evaluate_roster as evaluate_browse_roster, frozen_rankers,
 )
@@ -63,6 +65,10 @@ def check_training_artifacts(root=ROOT):
 
 def read_preflight_receipt(path, expected_sha256=None):
     receipt = read_object(path, "saved recommendation preflight", expected_sha256)
+    return preflight_fingerprints(receipt)
+
+
+def preflight_fingerprints(receipt):
     if receipt.get("status") != "rosters_checked":
         raise HandoffError("Expected a saved preflight with all planned rosters checked")
     plan_digest = receipt.get("plan_sha256")
@@ -84,6 +90,64 @@ def read_preflight_receipt(path, expected_sha256=None):
             raise HandoffError(f"Invalid roster status or SHA-256 in {label}")
         digests[scenario] = digest
     return plan_digest, policy_digest, digests
+
+
+def archived_roster_counts(scenario, report):
+    """Validate only recorded aggregates, without loading the roster or current policy."""
+    schema = BROWSE_SCHEMA if scenario == "browse" else BASKET_SCHEMA
+    if (report.get("scenario") != scenario or report.get("schema") != schema
+            or report.get("role") not in ("retained", "synthetic") or report.get("reserved_test") != "locked"):
+        raise HandoffError(f"Invalid scenario metadata in saved {scenario} preflight")
+    window = report.get("window_utc_ms")
+    if not (isinstance(window, list) and len(window) == 2 and all(map(natural, window)) and window[0] < window[1]):
+        raise HandoffError(f"Invalid time window in saved {scenario} preflight")
+    counts = {key: report.get(key) for key in ("coverage_queries", "scorable_queries", "unscorable_queries",
+                                               "coverage_visitors", "scorable_visitors")}
+    total, scored = counts["coverage_queries"], counts["scorable_queries"]
+    excluded = counts["unscorable_queries"]
+    visitors, eligible = counts["coverage_visitors"], counts["scorable_visitors"]
+    if (not all(map(natural, counts.values())) or scored + excluded != total
+            or not eligible <= visitors <= total or eligible > scored or visitors - eligible > excluded
+            or bool(total) != bool(visitors) or bool(scored) != bool(eligible)):
+        raise HandoffError(f"Inconsistent query or visitor counts in saved {scenario} preflight")
+    days = report.get("queries_by_utc_day")
+    if not isinstance(days, list):
+        raise HandoffError(f"Missing daily counts in saved {scenario} preflight")
+    last = -1
+    covered = scorable = 0
+    for row in days:
+        day = field(row, "utc_day_start_ms", scenario, int)
+        n = field(row, "coverage_queries", scenario, int)
+        k = field(row, "scorable_queries", scenario, int)
+        if (day <= last or day % DAY_MS or day >= window[1] or day + DAY_MS <= window[0]
+                or n <= 0 or not 0 <= k <= n):
+            raise HandoffError(f"Invalid UTC day or counts in saved {scenario} preflight")
+        last = day
+        covered += n
+        scorable += k
+    if (covered, scorable) != (total, scored):
+        raise HandoffError(f"Daily counts differ from totals in saved {scenario} preflight")
+    return {"role": report["role"], "window_utc_ms": window, "days_with_queries": len(days), **counts}
+
+
+def check_saved_preflight(path, *, expected_sha256):
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise HandoffError("Checking a saved preflight requires its lowercase SHA-256")
+    receipt = read_object(path, "saved recommendation preflight", expected_sha256)
+    try:
+        plan, policy, digests = preflight_fingerprints(receipt)
+        checked = field(receipt, "checked_scenarios", "saved preflight", int)
+        if checked != len(digests) or receipt.get("reserved_test") != "locked":
+            raise HandoffError("Inconsistent scenario count or test status in saved preflight")
+        scenarios = {name: archived_roster_counts(name, receipt["scenarios"][name]) for name in digests}
+    except PendingData as exc:
+        raise HandoffError("Incomplete saved preflight") from exc
+    return {
+        "status": "saved_preflight_checked", "report_scope": "receipt_only", "receipt_sha256": expected_sha256,
+        "plan_sha256": plan, "policy_sha256": policy, "manifest_sha256": digests,
+        "checked_scenarios": checked, "scenarios": scenarios, "scored_scenarios": 0,
+        "rosters_rechecked": False, "current_policy_checked": False, "reserved_test": "locked",
+    }
 
 
 def roster_manifest_path(directory, entry, scenario):
@@ -216,6 +280,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--plan", type=Path)
+    source.add_argument("--check-preflight", type=Path, metavar="FILE",
+                        help="Check an archived preflight and its counts without the live plan or rosters")
     source.add_argument("--check-training", action="store_true", help="Check frozen browse, cart and purchase training")
     parser.add_argument("--score", action="store_true", help="Score the rosters that pass preflight")
     receipt = parser.add_mutually_exclusive_group()
@@ -224,8 +290,15 @@ def main():
     receipt.add_argument("--expect-preflight", type=Path,
                          help="Require the plan, roster and recorded policy fingerprints from a saved preflight")
     receipt.add_argument("--compare-preflight", type=Path, help="Report roster revisions relative to a saved preflight")
-    parser.add_argument("--expect-preflight-sha256", help="Check all saved preflight bytes before comparison or scoring")
+    parser.add_argument("--expect-preflight-sha256", help="Pin all saved preflight bytes for checking or scoring")
     args = parser.parse_args()
+    if args.check_preflight is not None:
+        if args.score or args.save_preflight or args.expect_preflight or args.compare_preflight:
+            parser.error("--check-preflight only accepts --expect-preflight-sha256")
+        if args.expect_preflight_sha256 is None:
+            parser.error("--check-preflight requires --expect-preflight-sha256")
+        return report_cli(partial(check_saved_preflight, expected_sha256=args.expect_preflight_sha256),
+                          args.check_preflight)
     if args.expect_preflight_sha256 is not None and not (args.expect_preflight or args.compare_preflight):
         parser.error("--expect-preflight-sha256 requires --expect-preflight or --compare-preflight")
     if args.check_training:
