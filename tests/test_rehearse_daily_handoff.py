@@ -353,6 +353,41 @@ class RehearsalTests(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, error):
                     inspect(report)
 
+    def test_older_receipt_can_show_only_recorded_totals_when_daily_notification_counts_match(self):
+        rehearse(self.folder)
+        path = self.folder / "receipt.json"
+        report = json.loads(path.read_bytes())
+        notifications = report["checks"]["notifications"]
+        totals = notifications["totals"]
+        del totals["monthly_before_handoff"]
+
+        def inspect():
+            path.write_bytes(json.dumps(report).encode())
+            return check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+        with self.assertRaisesRegex(HandoffError, "lacks a supported delivery summary"):
+            inspect()
+        del report["calendar_coverage"]
+        del report["checks"]["outcomes"]["totals"]["monthly_recall"]
+        brief = inspect()
+        self.assertIsNone(brief["notification_summary"])
+        self.assertEqual(brief["selection_summary"]["status"], "not_recorded")
+        self.assertEqual(brief["archived_notification_totals"], {
+            "monthly_status": "not_recorded", "daily_capacity": 6, "successful_receipts": 2,
+            "selected_without_success_receipt": 4,
+        })
+        self.assertFalse(brief["payloads_rechecked"])
+        totals["successful_receipts"] += 1
+        totals["selected_without_success_receipt"] -= 1
+        with self.assertRaisesRegex(HandoffError, "differ from the daily counts"):
+            inspect()
+        notifications["days"]["2024-02-28"]["daily_capacity"] = -1
+        with self.assertRaisesRegex(HandoffError, "Inconsistent saved notification capacity"):
+            inspect()
+        del notifications["days"]["2024-02-28"]
+        with self.assertRaisesRegex(HandoffError, "dates differ"):
+            inspect()
+
     def test_archived_summary_does_not_fill_missing_rows_or_hide_scope_conflicts(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"

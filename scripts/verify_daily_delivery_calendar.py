@@ -172,7 +172,8 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
             raise HandoffError("Saved receipt lacks a supported delivery summary") from None
         result["report_scope"] = "receipt_summary"
         for key in ("calendar_coverage", "expected_business_dates", "expected_date_range", "verified_days",
-                    "delay_minutes", "aggregation_limits", "selection_summary", "notification_summary"):
+                    "delay_minutes", "aggregation_limits", "selection_summary", "notification_summary",
+                    "archived_notification_totals"):
             if key in brief:
                 result[key] = brief[key]
     return result
@@ -360,8 +361,7 @@ def selection_summary(outcomes):
     if months.keys() != dates.keys():
         raise HandoffError("Selection months differ from the verified inventory")
     comparable = [run for month in months.values() for run in month["runs"] if run["status"] == "summarized"]
-    if comparable and not any("before_handoff_target_on_known" in run or "selected_late_at_readiness" in run
-                              for run in comparable):
+    if comparable and not any("before_handoff_target_on_known" in run for run in comparable):
         return {"status": "not_recorded", "months": None}
     result = {}
     for name, month in months.items():
@@ -376,6 +376,26 @@ def selection_summary(outcomes):
     return {"status": "summarized", "months": result}
 
 
+def archived_notification_totals(notifications):
+    """Validate the recorded period totals in receipts predating monthly notification reports."""
+    fields = ("daily_capacity", "successful_receipts", "selected_without_success_receipt")
+
+    def counts(row):
+        values = {key: field(row, key, "saved notification counts", int) for key in fields}
+        if (min(values.values()) < 0 or values["daily_capacity"] !=
+                values["successful_receipts"] + values["selected_without_success_receipt"]):
+            raise HandoffError("Inconsistent saved notification capacity")
+        return values
+
+    totals = counts(notifications["totals"])
+    observed = Counter()
+    for day in notifications["days"].values():
+        observed.update(counts(day))
+    if dict(observed) != totals:
+        raise HandoffError("Saved notification totals differ from the daily counts")
+    return {"monthly_status": "not_recorded", **totals}
+
+
 def delivery_summary(report):
     """Keep all warnings, but only show operational counts for verified evidence."""
     result = {**delivery_problems(report), "report_scope": "summary", "selection_summary": None,
@@ -386,6 +406,11 @@ def delivery_summary(report):
     notifications = report["checks"]["notifications"]
     totals = notifications["totals"]
     if totals is None:
+        return result
+    if ("monthly_before_handoff" not in totals and "calendar_coverage" not in report
+            and result["selection_summary"]["status"] == "not_recorded"
+            and notifications["totals_status"] == "complete"):
+        result["archived_notification_totals"] = archived_notification_totals(notifications)
         return result
 
     months = {}

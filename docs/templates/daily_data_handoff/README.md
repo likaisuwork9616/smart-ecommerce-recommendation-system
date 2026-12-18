@@ -246,6 +246,8 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 如需讀取簽收當時的每月名額、已知晚到和交運結果，加上 `--summary`。通過後 `report_scope` 會標示 `receipt_summary`，`notification_summary.months` 沿用收據內容。若當時有試算等待時間，會一併顯示原先的 `delay_minutes`。離線模式不能更換假設或補算舊版沒有的欄位。整批無法合併時請看 `aggregation_limits`。舊收據若缺少必要的日期或摘要，指令會退回，可去掉 `--summary` 單獨核對檔案。
 
+對尚未保存日曆涵蓋範圍與通知月報的早期格式，只有每日名額、成功紀錄及未見成功紀錄三項齊備且逐日加總與整期相符，才會輸出 `archived_notification_totals`。`monthly_status` 為 `not_recorded`，`notification_summary` 為 `null`。有月報的版本若遺失部分月份，仍會退回。
+
 要驗現有資料，請改用 `--calendar calendar.json --verify-payloads --compare-with-receipt receipt.json --expect-receipt-sha256 <收據檔案指紋>`。這會先檢查保存的收據，再核對現在的檔案。以下示範手動保存完整輸出。
 
 ```powershell

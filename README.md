@@ -1198,6 +1198,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 同一條指令加 `--summary`，或用 `--check-receipt FILE --expect-receipt-sha256 SHA256 --summary` 離線讀回收據，可分開看 `selection_summary` 的 20 組提醒機會，以及 `notification_summary` 的成功通知。14 天合成演練中，通知所用的一組在資料齊備時尚有 66 筆晚到單能趕上，32 筆有交運前成功回條。新舊四份收據皆已核對。舊收據沒有保存的時效統計顯示 `not_recorded`。
 
+更早的合成收據尚未記錄月報。若收據保有完整逐日與整期通知總數，`--check-receipt` 加 `--summary` 可查看 `archived_notification_totals`。兩份舊版 14 天演練都有 370 席，其中 247 席有成功紀錄，123 席未見成功紀錄。舊檔只用於格式相容性測試，不能從整期數字推算交運前的成功數。
+
 | 順序 | 開始前所需資料 | 完成時可核對的成果 |
 | --- | --- | --- |
 | 1. 驗收第一批真實業務日 | 完整核准名冊、來源日結和分區、原始可查時間、特徵與事件版本。 | 從私有日曆執行 `check_daily_handoff --inventory`，補齊後逐日對帳，保存可查時點、各份清單指紋與每日名額。重核准、重開及訂單身分映射由來源方確認。[每日交接清單](docs/templates/daily_data_handoff/README.md#handoff-calendar) |
