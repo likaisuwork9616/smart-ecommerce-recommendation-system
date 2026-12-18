@@ -34,6 +34,8 @@ python -m scripts.check_daily_notifications --calendar .runtime/examples/daily-h
 
 想快速看通知結果時，可將 `--problems-only` 換成 `--summary`。兩者執行相同的完整檢查。`--summary` 保留追件資訊、指紋、跨日限制和 `notification_summary.months`，不會列出每張訂單。兩種畫面都可搭配 `--save-receipt` 另存完整收據。
 
+若 `revision_binding` 出現 `conflicting_selection_fields`，請按日期對照凍結分數與結果報表的 20 組版本、種子、模型及每日名額。另以通知指定的版本和種子，對照結果報表的入選件數與已知結果，再把通知報表中從日結至分數可查前已交運的各階段件數相加核對。這裡比的是計畫名單，實際有成功回條的筆數可以較少。衝突須查明來源並重驗，不能用調整回條數來消除。
+
 - `eligible_order_days` 按日累計核准訂單，同一訂單若跨日出現，會按出現日數計入。`daily_slots_total` 加總逐日名額。
 - `selected_shortfall` 以入選的已知晚到單計算距三成還缺幾張，`receipt_shortfall` 則只計入已確認在交運前成功送出的晚到單。這兩個差額用相同門檻，不能相加。`successful_receipts` 含準時、結果未知或已錯過交運時間的收據。
 - 整批核對未過或通知範圍無法合併，`notification_summary` 為 `null`。月內模型換版等限制會顯示在該月 `status`。若尚無已知晚到單，兩個差額都留空。

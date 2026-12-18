@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import date
 from hashlib import sha256
 import json
@@ -10,7 +11,9 @@ from unittest.mock import patch
 
 from scripts.rehearse_daily_handoff import rehearse
 from scripts.check_daily_approval_handoff import HandoffError
-from scripts.verify_daily_delivery_calendar import check_receipt, delivery_summary, save_receipt, verify_delivery_calendar
+from scripts.verify_daily_delivery_calendar import (
+    bind_day_reports, check_receipt, delivery_summary, save_receipt, verify_delivery_calendar,
+)
 
 
 EXAMPLE_DIGEST = "ad406350cfe12a201c732de6ce31ec0cd34b17270c664b62a9d8b99560228776"
@@ -44,6 +47,49 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(totals["monthly_before_handoff"]["2024-03"]["receipts_before_handoff"], 0)
         self.assertEqual(totals["notification_outcomes"]["before_handoff_gap"]["selected_observed_misses"], 2)
         self.assertEqual(result["model_applicability"], "not_checked")
+
+    def test_daily_binding_checks_the_notified_run_and_all_frozen_models_even_with_matching_hashes(self):
+        rehearse(self.folder)
+        report = json.loads((self.folder / "receipt.json").read_bytes())
+        base = {name: check["days"]["2024-02-29"] for name, check in report["checks"].items()}
+        base["outcomes"]["runs"].reverse()
+        self.assertEqual(bind_day_reports(base), {"status": "revisions_matched"})
+        for field_name, path, value in (
+            ("runs", ("outcomes", "runs", 0), base["outcomes"]["runs"][1]),
+            ("runs", ("notifications", "run", "seed"), -1),
+            ("model_identity", ("notifications", "model_identity_sha256"), "0" * 64),
+            ("model_identity", ("outcomes", "runs", 0, "model_identity_sha256"), "0" * 64),
+            ("daily_capacity", ("outcomes", "runs", 0, "selected_orders"), 100),
+            ("planned_outcomes", ("notifications", "notification_outcomes", "planned", "true_positives"), 99),
+            ("selected_late_at_readiness", ("notifications", "roster_and_scores_ready_at_utc"), "different"),
+            ("selected_late_at_readiness", ("notifications", "notification_outcomes", "handoff_by_stage",
+                                            "selected_known_late_orders", "waiting_for_scores"), 99),
+        ):
+            with self.subTest(path=path):
+                changed = deepcopy(base)
+                obj = changed
+                for part in path[:-1]:
+                    obj = obj[part]
+                obj[path[-1]] = value
+                self.assertEqual(bind_day_reports(changed), {"status": "mismatch",
+                                                             "conflicting_selection_fields": [field_name]})
+
+    def test_selection_conflict_suppresses_digest_summary_and_receipt(self):
+        rehearse(self.folder)
+        report = json.loads((self.folder / "receipt.json").read_bytes())
+        notifications = report["checks"]["notifications"]
+        notifications["days"]["2024-02-29"]["daily_capacity"] += 1
+        with patch("scripts.verify_daily_delivery_calendar.check_notification_days", return_value=notifications):
+            result = verify_delivery_calendar(self.folder / "calendar.json", verify_payloads=True)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertIsNone(result["evidence_sha256"])
+        self.assertEqual(result["verified_days"], 2)
+        brief = delivery_summary(result)
+        self.assertIsNone(brief["notification_summary"])
+        self.assertEqual(brief["revision_binding"]["2024-02-29"]["conflicting_selection_fields"], ["daily_capacity"])
+        path = self.folder / "rejected.json"
+        self.assertEqual(save_receipt(path, result), {"status": "skipped_unverified"})
+        self.assertFalse(path.exists())
 
     def test_nonconsecutive_schedule_distinguishes_holidays_from_missing_evidence(self):
         rehearse(self.folder)

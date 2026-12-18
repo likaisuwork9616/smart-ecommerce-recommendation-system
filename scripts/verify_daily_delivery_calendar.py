@@ -9,17 +9,52 @@ from pathlib import Path
 import re
 
 from scripts.check_daily_approval_handoff import HandoffError, field, parse_object, publish_receipt, read_bytes, report_cli
+from scripts.check_daily_frozen_scores import RUNS
 from scripts.check_daily_handoff import (
     APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
     calendar_coverage, combined_status, date_ranges, inventory_problems, read_handoff_calendar,
 )
-from scripts.check_daily_notifications import check_notification_days
-from scripts.evaluate_daily_handoff_outcomes import evaluate_outcome_days
+from scripts.check_daily_notifications import WAIT_STAGES, check_notification_days
+from scripts.evaluate_daily_handoff_outcomes import SELECTION_COUNTS, evaluate_outcome_days
 
 
 EVIDENCE_SCHEMA = "daily_delivery_evidence_v1"
 EVIDENCE_MANIFESTS = {APPROVAL_MANIFEST, OUTCOME_MANIFEST, NOTIFICATION_MANIFEST,
                       *(entry[0] for entry in CHECKS.values())}
+
+
+def selection_conflicts(scores, outcomes, notifications):
+    """Cross-check the frozen score, outcome and dispatch calculations for one date."""
+    frozen = {(row["version"], row["seed"]): row for row in scores["runs"]}
+    observed = {(row["version"], row["seed"]): row for row in outcomes["runs"]}
+    key = notifications["run"]["version"], notifications["run"]["seed"]
+    if (len(scores["runs"]) != len(RUNS) or len(outcomes["runs"]) != len(RUNS)
+            or frozen.keys() != observed.keys() or frozen.keys() != set(RUNS) or key not in observed):
+        return ["runs"]
+    conflicts = []
+    if (any(frozen[k]["model_identity_sha256"] != observed[k]["model_identity_sha256"] for k in frozen)
+            or observed[key]["model_identity_sha256"] != notifications["model_identity_sha256"]):
+        conflicts.append("model_identity")
+    slots = scores["daily_capacity_per_run"]
+    if (not slots == outcomes["daily_capacity_per_run"] == notifications["daily_capacity"]
+            or any(frozen[k]["research_selections"] != slots or observed[k]["selected_orders"] != slots
+                   for k in frozen)):
+        conflicts.append("daily_capacity")
+    linked = notifications["notification_outcomes"]
+    if (linked["outcomes"] != outcomes["outcomes"]
+            or any(observed[key][name] != linked["planned"][name] for name in SELECTION_COUNTS)):
+        conflicts.append("planned_outcomes")
+    stages = linked["handoff_by_stage"]["selected_known_late_orders"]
+    expected = {
+        "before_handoff": stages["after_ready"],
+        "already_handed_off": stages["by_day_end"] + sum(stages[name] for name in WAIT_STAGES),
+        "missing_handoff": stages["missing_handoff"],
+        "missing_ready_after_freeze": stages["after_freeze_missing_ready"],
+    }
+    if (scores["score_timing"].get("roster_and_scores_ready_at_utc") != notifications["roster_and_scores_ready_at_utc"]
+            or any(observed[key]["selected_late_at_readiness"][name] != value for name, value in expected.items())):
+        conflicts.append("selected_late_at_readiness")
+    return conflicts
 
 
 def bind_day_reports(reports):
@@ -53,6 +88,9 @@ def bind_day_reports(reports):
         return {"status": "mismatch", "conflicting_manifests": conflicts}
     if linked_outcomes["status"] != "outcomes_matched":
         return {"status": "pending_data", "reason": "Link the mature outcome manifest from the notification receipt"}
+    differences = selection_conflicts(handoff["frozen_score_delivery"], outcomes, notifications)
+    if differences:
+        return {"status": "mismatch", "conflicting_selection_fields": differences}
     return {"status": "revisions_matched"}
 
 
