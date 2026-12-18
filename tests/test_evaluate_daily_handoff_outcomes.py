@@ -201,6 +201,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                 json.dumps(("fixture-fit", "a" * 64), separators=(",", ":")).encode("ascii")
             ).hexdigest(), "selected_orders": 2, "selected_outcomes_unknown": 1, "unselected_outcomes_unknown": 1,
             "true_positives": 1, "false_positives": 0, "true_negatives": 16, "false_negatives": 1,
+            "selected_late_at_readiness": {
+                "before_handoff": 0, "already_handed_off": 0, "missing_handoff": 1, "missing_ready_after_freeze": 0,
+                "minimum_recall_on_known": 0, "maximum_recall_on_known": 0.5,
+            },
             "known_late_hits_by_tie_break": {"minimum": 1, "maximum": 1},
             "recall_bounds_with_ties_and_unknowns": {
                 "minimum": 1 / 3, "maximum": 2 / 3,
@@ -214,6 +218,44 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(runs["age08", 11]["false_positives"], 1)
         self.assertEqual(runs["age08", 11]["precision_on_known"], 0.5)
         self.assertNotIn("private-", json.dumps(report))
+
+    def test_twenty_selections_use_the_same_readiness_cutoff_and_all_known_late_orders(self):
+        self.write_score_clock()
+        for index, clock in ((0, "04:12:30"), (1, "04:12:30.000001"), (2, "04:13:00"), (4, None)):
+            self.rows[index].update(delayed=1, carrier_handoff_at=f"2026-03-09T{clock}Z" if clock else None)
+        self.write_outcomes(handoffs=True)
+        report = evaluate_outcomes(self.path)
+        self.assertEqual(len(report["runs"]), 20)
+        for run in report["runs"]:
+            with self.subTest(version=run["version"], seed=run["seed"]):
+                special = (run["version"], run["seed"]) == ("age08", 11)
+                self.assertEqual(run["selected_late_at_readiness"], {
+                    "before_handoff": 1, "already_handed_off": int(not special), "missing_handoff": int(special),
+                    "missing_ready_after_freeze": 0, "minimum_recall_on_known": 0.25,
+                    "maximum_recall_on_known": 0.5 if special else 0.25,
+                })
+        self.assertEqual(report["notification_delivery"], "not_checked")
+        self.assertNotIn("private-", json.dumps(report))
+
+    def test_freeze_alone_excludes_early_handoffs_without_claiming_readiness(self):
+        self.rows[0].update(delayed=1, carrier_handoff_at="2026-03-09T04:10:00Z")
+        self.rows[1].update(delayed=1, carrier_handoff_at="2026-03-09T04:10:00.000001Z")
+        self.write_outcomes(handoffs=True)
+        day = evaluate_outcomes(self.path)
+        runs = {(row["version"], row["seed"]): row for row in day["runs"]}
+        self.assertEqual(runs["base08", 11]["selected_late_at_readiness"], {
+            "before_handoff": 0, "already_handed_off": 1, "missing_handoff": 0, "missing_ready_after_freeze": 1,
+            "minimum_recall_on_known": 0, "maximum_recall_on_known": 0.5,
+        })
+        self.write_score_clock()
+        self.rows[0].update(carrier_handoff_at="2026-03-09T04:20:00Z")
+        self.rows[1]["delayed"] = 0
+        self.write_outcomes(handoffs=True)
+        other = evaluate_outcomes(self.path)
+        month = monthly_recall({"2026-03-08": day, "2026-03-09": other})["2026-03"]
+        run = next(r for r in month["runs"] if (r["version"], r["seed"]) == ("base08", 11))
+        self.assertEqual(run["selected_late_at_readiness"]["minimum_recall_on_known"], 1 / 3)
+        self.assertEqual(run["selected_late_at_readiness"]["maximum_recall_on_known"], 2 / 3)
 
     def test_only_tied_slots_can_change_known_late_hits(self):
         self.write_day(40)
@@ -1056,6 +1098,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         april = months["2024-04"]
         self.assertIsNone(april["hits_needed_for_30_percent_on_known"])
         self.assertTrue(all(run["shortfall_for_30_percent_on_known"] is None for run in april["runs"]))
+        for run in april["runs"]:
+            self.assertIsNone(run["selected_late_at_readiness"]["minimum_recall_on_known"])
+            self.assertIsNone(run["selected_late_at_readiness"]["maximum_recall_on_known"])
 
         self.assertTrue(all(run["target_30_percent_sensitivity"]["status"] == "no_known_late"
                             for run in april["runs"]))

@@ -430,6 +430,10 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 `known_late_hits_by_tie_break` 固定每日 10% 名額，只在最後一席同分的訂單中改變入選順序。`minimum` 先選準時或結果未知的訂單，`maximum` 先選已知晚到的訂單，兩者都加回分數更高的已知晚到命中數。沒有跨越名額的同分時，兩端都等於 `true_positives`。跨日只加總同一模型逐日算出的上下限，不挪用別天的名額。這是事後敏感度分析，不能把結果標籤用來決定發送順序。
 
+`selected_late_at_readiness` 逐組核對已選中的已知晚到單。以名冊凍結與分數可查兩者較晚者為準，嚴格早於交運才列入 `before_handoff`，同時或較晚列入 `already_handed_off`。無交運時間列入 `missing_handoff`。若分數可查時間缺漏，凍結時已交運的仍算已交運，其餘有交運時間的歸 `missing_ready_after_freeze`。
+
+`minimum_recall_on_known` 只計確定來得及的訂單，`maximum_recall_on_known` 加計兩類缺時間的可能件數。分母都是全部已知晚到單，為零時兩值皆為 `null`。月報和整期各自核對版本，按件數重算比率。這項回算不會改動名額、同分順序或實際通知紀錄。
+
 `recall_bounds_with_ties_and_unknowns` 同時變動最後一席同分順序與未知結果，分別在每天、跨日同一模型及逐月的 `runs` 顯示。最低召回先把同分名額給準時、未知、晚到，再假設只有名單外的未知訂單晚到。最高召回依晚到、未知、準時順序，再假設只有名單內的未知訂單晚到。`selected_unknown_for_minimum` 和 `selected_unknown_for_maximum` 列出該情境占用名額的未知訂單數，避免把互相衝突的假設拼在一起。
 
 逐日固定名額，合計各情境的命中數與晚到數後重算召回。只考慮至少有一張晚到單的情境。若所有訂單都已知準時，上下限均為 `null`。原本凍結名單的 `outcome_bounds` 仍保留。

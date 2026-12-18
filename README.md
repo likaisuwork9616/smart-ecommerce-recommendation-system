@@ -1186,6 +1186,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 約定工作日可用 `--expect-business-dates schedule.json` 逐月對帳。在 43 天合成清單中，4 月 22 天全對，5 月應有 21 天。換錯一天後 5 月只對上 20 天，缺一天、另多一天，整批退回。另用 1,200 組跨年及閏日日期表核對 20,311 個月份，和逐月計算的交集、缺日與多列天數均相符。[營業日對帳及收據](docs/templates/daily_data_handoff/README.md#handoff-calendar)
 
+每日 10% 提醒新增交運前時效核對。用 `python -m scripts.evaluate_daily_handoff_outcomes --calendar calendar.json` 可逐日、逐月及整段檢查 20 組凍結分數。14 天合成演練中，每組各用 370 席，643 筆已知晚到單有 66 筆入選且在名冊和分數都可用時尚未交運。這只表示當時有提醒機會，實際送達仍需另核對通知紀錄。另以跨月 61 天演練確認，換版的兩組不合計整期，只有一組連 5 月都不能合計。
+
 | 順序 | 開始前所需資料 | 完成時可核對的成果 |
 | --- | --- | --- |
 | 1. 驗收第一批真實業務日 | 完整核准名冊、來源日結和分區、原始可查時間、特徵與事件版本。 | 從私有日曆執行 `check_daily_handoff --inventory`，補齊後逐日對帳，保存可查時點、各份清單指紋與每日名額。重核准、重開及訂單身分映射由來源方確認。[每日交接清單](docs/templates/daily_data_handoff/README.md#handoff-calendar) |

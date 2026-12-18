@@ -26,6 +26,7 @@ VERSION_PAIRS = (("base08", "age08"), ("base10", "age10"))
 OUTCOME_LABELS = ("late", "on_time", "unknown")
 SELECTION_COUNTS = ("selected_orders", "selected_outcomes_unknown", "unselected_outcomes_unknown",
                     "true_positives", "false_positives", "true_negatives", "false_negatives")
+READINESS_COUNTS = ("before_handoff", "already_handed_off", "missing_handoff", "missing_ready_after_freeze")
 
 
 def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
@@ -112,6 +113,36 @@ def selection_metrics(selected, late, on_time, *, unknown_outcomes):
         "true_negatives": len(on_time) - false_positive, "false_negatives": len(late) - true_positive,
     }
     return selection_summary(metrics)
+
+
+def readiness_groups(delivery, late, handoffs):
+    """Partition known late orders once for all frozen runs. Equality is already too late."""
+    frozen = datetime.fromisoformat(delivery.approval.summary["roster_timing"]["roster_frozen_at_utc"])
+    clock = delivery.summary["score_timing"].get("roster_and_scores_ready_at_utc")
+    ready = datetime.fromisoformat(clock) if clock else None
+    groups = {key: set() for key in READINESS_COUNTS}
+    for order in late:
+        handoff = handoffs.get(order)
+        if handoff is None:
+            key = "missing_handoff"
+        elif handoff <= (ready or frozen):
+            key = "already_handed_off"
+        elif ready is None:
+            key = "missing_ready_after_freeze"
+        else:
+            key = "before_handoff"
+        groups[key].add(order)
+    return groups
+
+
+def readiness_summary(counts, late_count):
+    confirmed = counts["before_handoff"]
+    possible = confirmed + counts["missing_handoff"] + counts["missing_ready_after_freeze"]
+    return {
+        **counts,
+        "minimum_recall_on_known": confirmed / late_count if late_count else None,
+        "maximum_recall_on_known": possible / late_count if late_count else None,
+    }
 
 
 def known_late_hits_by_tie_break(selected, tied, late):
@@ -234,6 +265,7 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
     late = {order for order, label in labels.items() if label == 1}
     on_time = {order for order, label in labels.items() if label == 0}
     outcomes = outcome_counts(labels.keys(), late, on_time)
+    groups = readiness_groups(verified, late, handoffs or {})
     runs = []
     for row in verified.summary["runs"]:
         key = row["version"], row["seed"]
@@ -242,6 +274,9 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         runs.append({
             "version": row["version"], "seed": row["seed"], "model_identity_sha256": row["model_identity_sha256"],
             **selection_metrics(selected, late, on_time, unknown_outcomes=outcomes["unknown"]),
+            "selected_late_at_readiness": readiness_summary(
+                {name: len(selected & orders) for name, orders in groups.items()}, len(late),
+            ),
             **tie_sensitivity(selected, tied, late, on_time, outcomes["unknown"]),
         })
     summary = {
@@ -355,6 +390,7 @@ def summarize_run_days(rows):
     if len(identities) > 1:
         return {**key, "status": "models_changed", "distinct_models": len(identities)}
     metrics = summarize_selection_days(rows)
+    readiness = {name: sum(row["selected_late_at_readiness"][name] for row in rows) for name in READINESS_COUNTS}
     hits = {bound: sum(row["known_late_hits_by_tie_break"][bound] for row in rows)
             for bound in ("minimum", "maximum")}
     bounds = [row["recall_bounds_with_ties_and_unknowns"] for row in rows]
@@ -365,6 +401,7 @@ def summarize_run_days(rows):
         sum(row["selected_unknown_for_maximum"] for row in bounds),
     )
     return {**key, "status": "summarized", "model_identity_sha256": first["model_identity_sha256"],
+            "selected_late_at_readiness": readiness_summary(readiness, metrics["true_positives"] + metrics["false_negatives"]),
             "known_late_hits_by_tie_break": hits, "recall_bounds_with_ties_and_unknowns": joint, **metrics}
 
 
@@ -435,6 +472,7 @@ def monthly_recall(days):
                 "version": run["version"], "seed": run["seed"], "status": run["status"],
                 "model_identity_sha256": run["model_identity_sha256"],
                 "known_late_hits": hits, "recall_on_known": run["recall_on_known"],
+                "selected_late_at_readiness": run["selected_late_at_readiness"],
                 "recall_bounds": run["outcome_bounds"]["recall"],
                 "recall_bounds_with_ties_and_unknowns": run["recall_bounds_with_ties_and_unknowns"],
                 "shortfall_for_30_percent_on_known": max(0, required - hits) if late else None,
