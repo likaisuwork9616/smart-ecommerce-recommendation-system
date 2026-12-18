@@ -1224,6 +1224,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 手邊只有推薦預檢收據時，用 `python -m scripts.check_recommendation_handoff --check-preflight FILE --expect-preflight-sha256 SHA256` 離線核對。指紋須來自交接時另存的紀錄。三場景合成收據共 8 筆查詢、6 筆可計分，離線只檢查記載的數字，計分為 0 場景。另在三個場景分別改動日計數、人數、日期、可計分數、資料角色與時間窗，18 份不一致的測試收據都被攔下。
 
+推薦名冊換版時，用 `--plan PLAN --compare-preflight FILE --expect-preflight-sha256 SHA256` 另外核對每日查詢數。31 天合成加購名冊共 93 筆，其中 62 筆可計分。把 15 筆可計分查詢各移到隔天，總查詢、可計分數與訪客數都沒變，工具仍列出 30 個有增減的 UTC 日期。瀏覽與購買兩份未改的名冊均無日期差異。
+
 推薦收件有更新時可用 `--compare-preflight` 先對照舊摘要。三場景合成演練同時找出加購名冊換版、瀏覽待補及購買從新版計畫移除。再用原預檢鎖定新版計畫時，計畫指紋檢查會退回。[推薦預檢換版對照](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
 只收到新版清單時，預檢也能先辨識版本。三場景合成演練中，瀏覽完成預檢，加購和購買待補。加購新版清單已到而明細缺件，因此可以對照原指紋。購買待清單到件。補回原件後三場景計分與原摘要相符，54 項推薦測試通過。[推薦名冊部分收件](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)

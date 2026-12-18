@@ -197,6 +197,10 @@ $approvedSha = Read-Host '請貼上交接紀錄的 preflight_save.sha256'
 
 收件更新時可先用 `--compare-preflight` 和已保存的成功預檢比對，也能加上 `--expect-preflight-sha256 $approvedSha` 核對舊摘要。
 
+帶入原先保存的 `--expect-preflight-sha256` 時，`preflight_comparison.roster_count_changes` 會列出兩版都有且本次預檢成功的場景。`net_change` 是新版減舊版的查詢數與訪客數，`changed_utc_days` 列出各 UTC 日的總查詢和可計分查詢增減，可以看出加總為零的跨日變動。日數據只表示筆數變化，無法辨認換了哪些人或哪些查詢。
+
+若規則指紋缺失或已變更、資料角色或時間窗不同、舊收據未保存每日統計，只列限制原因。名冊尚未送齊時請先查 `uncompared_scenarios`。兩版清單指紋相同但筆數矛盾時，應回查預檢收據的來源與產生流程。
+
 ```powershell
 & .\.venv\Scripts\python.exe -B -m scripts.check_recommendation_handoff --plan $plan --compare-preflight $receipt
 ```

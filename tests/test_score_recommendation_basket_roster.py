@@ -277,6 +277,65 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         report["scenarios"]["cart"]["source_version"] = "private-source"
         return report
 
+    def test_pinned_preflight_comparison_detects_daily_swaps_with_zero_net_change(self):
+        tomorrow = QUERY_START + DAY_MS
+        self.manifest["window_utc_ms"][1] = tomorrow + 100
+        source = self.saved_preflight()
+        path = self.path.parent / "preflight.json"
+        plan = self.path.parent / "plan.json"
+        path.write_bytes(json.dumps(source).encode())
+        digest = sha256(path.read_bytes()).hexdigest()
+        self.roster[1].update(key=[2, tomorrow, 0], query_ms=tomorrow, through_ms=tomorrow + 1)
+        self.write()
+        self.assertNotIn("roster_count_changes", check_plan(plan, compare_preflight=path)["preflight_comparison"])
+        result = check_plan(plan, compare_preflight=path, expected_preflight_sha256=digest)
+        change = result["preflight_comparison"]["roster_count_changes"]["cart"]
+        self.assertEqual(change["status"], "compared")
+        self.assertEqual(set(change["net_change"].values()), {0})
+        self.assertEqual(change["changed_utc_days"], [
+            {"utc_day_start_ms": QUERY_START, "coverage_queries": -1, "scorable_queries": -1},
+            {"utc_day_start_ms": tomorrow, "coverage_queries": 1, "scorable_queries": 1},
+        ])
+        self.assertNotIn("private-source", json.dumps(result))
+        self.roster.pop()
+        self.manifest["coverage_queries"] -= 1
+        self.write()
+        result = check_plan(plan, compare_preflight=path, expected_preflight_sha256=digest)
+        change = result["preflight_comparison"]["roster_count_changes"]["cart"]
+        self.assertEqual(change["net_change"], {
+            "coverage_queries": -1, "scorable_queries": 0, "unscorable_queries": -1,
+            "coverage_visitors": -1, "scorable_visitors": 0,
+        })
+
+    def test_pinned_preflight_count_comparison_does_not_mix_scopes_or_pending_data(self):
+        source = self.saved_preflight()
+        path = self.path.parent / "preflight.json"
+        plan = self.path.parent / "plan.json"
+
+        def compare(previous):
+            raw = json.dumps(previous).encode()
+            path.write_bytes(raw)
+            result = check_plan(plan, compare_preflight=path, expected_preflight_sha256=sha256(raw).hexdigest())
+            return result["preflight_comparison"]["roster_count_changes"]
+
+        older = deepcopy(source)
+        del older["policy_sha256"]
+        self.assertEqual(compare(older), {"cart": {"status": "previous_policy_unknown"}})
+        older["policy_sha256"] = "0" * 64
+        self.assertEqual(compare(older), {"cart": {"status": "policy_changed"}})
+        older = deepcopy(source)
+        del older["scenarios"]["cart"]["queries_by_utc_day"]
+        self.assertEqual(compare(older), {"cart": {"status": "daily_counts_not_recorded"}})
+        inconsistent = deepcopy(source)
+        inconsistent["scenarios"]["cart"]["coverage_visitors"] = 2
+        with self.assertRaisesRegex(HandoffError, "counts differ for the same manifest"):
+            compare(inconsistent)
+        self.manifest["window_utc_ms"][1] += 10
+        self.write()
+        self.assertEqual(compare(source), {"cart": {"status": "different_scope", "fields": ["window_utc_ms"]}})
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": "missing.json"}}}), encoding="utf-8")
+        self.assertEqual(compare(source), {})
+
     def test_offline_preflight_checks_only_the_pinned_archive_and_does_not_score(self):
         report = self.saved_preflight()
         with tempfile.TemporaryDirectory() as target:

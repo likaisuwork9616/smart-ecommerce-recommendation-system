@@ -26,6 +26,7 @@ from scripts.score_recommendation_browse_roster import (
 
 
 CHECKERS = {"browse": check_browse_roster, "cart": check_basket_roster, "purchase": check_basket_roster}
+ROSTER_COUNTS = ("coverage_queries", "scorable_queries", "unscorable_queries", "coverage_visitors", "scorable_visitors")
 
 
 def run_checked(label, action):
@@ -101,8 +102,7 @@ def archived_roster_counts(scenario, report):
     window = report.get("window_utc_ms")
     if not (isinstance(window, list) and len(window) == 2 and all(map(natural, window)) and window[0] < window[1]):
         raise HandoffError(f"Invalid time window in saved {scenario} preflight")
-    counts = {key: report.get(key) for key in ("coverage_queries", "scorable_queries", "unscorable_queries",
-                                               "coverage_visitors", "scorable_visitors")}
+    counts = {key: report.get(key) for key in ROSTER_COUNTS}
     total, scored = counts["coverage_queries"], counts["scorable_queries"]
     excluded = counts["unscorable_queries"]
     visitors, eligible = counts["coverage_visitors"], counts["scorable_visitors"]
@@ -158,7 +158,33 @@ def roster_manifest_path(directory, entry, scenario):
     return directory / manifest
 
 
-def compare_preflight_versions(plan_digest, policy_digest, results, previous, *, entries, directory):
+def compare_roster_counts(name, previous, current, *, policy_matches):
+    """Report changes in aggregate counts, never infer which people or queries changed."""
+    if policy_matches is None:
+        return {"status": "previous_policy_unknown"}
+    if not policy_matches:
+        return {"status": "policy_changed"}
+    if "queries_by_utc_day" not in previous:
+        return {"status": "daily_counts_not_recorded"}
+    archived_roster_counts(name, previous)
+    changed = [key for key in ("role", "window_utc_ms") if previous[key] != current[key]]
+    if changed:
+        return {"status": "different_scope", "fields": changed}
+    old = {row["utc_day_start_ms"]: row for row in previous["queries_by_utc_day"]}
+    new = {row["utc_day_start_ms"]: row for row in current["queries_by_utc_day"]}
+    differences = []
+    for day in sorted(old.keys() | new.keys()):
+        delta = {key: new.get(day, {}).get(key, 0) - old.get(day, {}).get(key, 0)
+                 for key in ("coverage_queries", "scorable_queries")}
+        if any(delta.values()):
+            differences.append({"utc_day_start_ms": day, **delta})
+    totals = {key: current[key] - previous[key] for key in ROSTER_COUNTS}
+    if previous["manifest_sha256"] == current["manifest_sha256"] and (any(totals.values()) or differences):
+        raise HandoffError(f"Saved {name} counts differ for the same manifest")
+    return {"status": "compared", "net_change": totals, "changed_utc_days": differences}
+
+
+def compare_preflight_versions(plan_digest, policy_digest, results, previous, *, entries, directory, pinned=None):
     previous_plan, previous_policy, previous_digests = previous
     common = sorted(results.keys() & previous_digests.keys())
     observed = {name: results[name]["manifest_sha256"] for name in common if results[name]["status"] == "roster_checked"}
@@ -172,10 +198,11 @@ def compare_preflight_versions(plan_digest, policy_digest, results, previous, *,
             continue
         earlier = previous_digests[name]
         observations[name] = {"previous_sha256": earlier, "observed_sha256": digest, "matches": digest == earlier}
-    return {
+    policy_matches = previous_policy == policy_digest if previous_policy is not None else None
+    comparison = {
         "previous_plan_sha256": previous_plan, "plan_sha256_matches": previous_plan == plan_digest,
         "previous_policy_sha256": previous_policy,
-        "policy_sha256_matches": previous_policy == policy_digest if previous_policy is not None else None,
+        "policy_sha256_matches": policy_matches,
         "added_scenarios": sorted(results.keys() - previous_digests.keys()),
         "removed_scenarios": sorted(previous_digests.keys() - results.keys()),
         "changed_manifests": {name: {"previous_sha256": previous_digests[name], "current_sha256": digest}
@@ -183,6 +210,12 @@ def compare_preflight_versions(plan_digest, policy_digest, results, previous, *,
         "uncompared_scenarios": uncompared,
         **({"unverified_manifest_observations": observations} if observations else {}),
     }
+    if pinned is not None:
+        comparison["roster_count_changes"] = {
+            name: compare_roster_counts(name, pinned["scenarios"][name], results[name], policy_matches=policy_matches)
+            for name in observed
+        }
+    return comparison
 
 
 def run_entry(scenario, entry, directory, policy, action, *, checked_digest=None):
@@ -239,8 +272,12 @@ def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=
         if entries.keys() != approved_digests.keys():
             raise HandoffError("Saved preflight scenarios differ from the plan")
     previous = None
+    pinned = None
     if compare_preflight is not None:
-        previous = read_preflight_receipt(compare_preflight, expected_preflight_sha256)
+        saved = read_object(compare_preflight, "saved recommendation preflight", expected_preflight_sha256)
+        previous = preflight_fingerprints(saved)
+        if expected_preflight_sha256 is not None:
+            pinned = saved
     policy = read_object(FREEZE, "frozen recommendation policy")
     try:
         policy_payload = json.dumps(policy, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("ascii")
@@ -267,7 +304,7 @@ def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=
         report["expected_preflight_manifest_sha256"] = approved_digests
     if previous is not None:
         report["preflight_comparison"] = compare_preflight_versions(
-            plan_digest, policy_digest, results, previous, entries=entries, directory=path.parent,
+            plan_digest, policy_digest, results, previous, entries=entries, directory=path.parent, pinned=pinned,
         )
     if score:
         scored = score_preflighted_rosters(entries, results, path.parent, policy)
