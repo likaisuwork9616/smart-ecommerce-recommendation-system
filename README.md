@@ -1819,6 +1819,8 @@ Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月�
 
 12 月 17 日台灣時間 14:14:00 至 17:29:00，`a524b6e` 的商品與回放服務每五分鐘抽查一次。40 輪都按時執行，2,080 筆 HTTP JSON 回應符合基準，兩個服務都沒有重啟。另開 `9fe12f7` 的服務，在 17:13 至 17:28 抽查 4 輪，208 筆也符合相同基準。這是定時抽查，無法證明兩次抽查之間的服務狀態。GitHub Pages 兩次核對結果相同，涵蓋 71 個檔案、189 張商品榜的 1,890 席及 12 個 HTTP 範例。[Windows 與 Ubuntu 驗證](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50018329226)已通過。截止時尚未收到每日營運資料及獨立推薦名冊，沒有發送正式通知。
 
+12 月 18 日在 `5994490` 核對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個檔案。63 張商品卡共 189 張榜、1,890 個推薦席位，另有 30 個附計數的熱門席位與 12 個 HTTP 範例。`python -m scripts.audit_daily_close_timing --check-all` 也重新核對 2017 年 12 月、2018 年 2 月與 4 月的 Olist 日結時間、每日名額與交運前上限三份開發報告，結果一致。
+
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
 
 短路徑複本的完整研究套件回報 4,429 項，含 81 個錯誤、1 個失敗與 1 個略過。其中低星研究的四組在同一複本另開程序重跑，86 項通過。另有 46 個錯誤集中在舊 K1 的鎖定收據、封存錨點或來源指紋。[完整回歸與個別重跑](tests/README.md#research-suite-dec07)
