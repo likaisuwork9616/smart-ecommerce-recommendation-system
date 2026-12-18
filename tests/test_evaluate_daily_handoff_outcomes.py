@@ -414,6 +414,12 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "added": {"late": 1, "on_time": 1, "unknown": 0},
             "removed": {"late": 1, "on_time": 0, "unknown": 1},
             "net_change": {"late": 0, "on_time": 1, "unknown": -1},
+            "before_handoff_change": {
+                "added": {"confirmed": 0, "timing_unknown": 1},
+                "removed": {"confirmed": 0, "timing_unknown": 1},
+                "late_hits": {"minimum": -1, "maximum": 1},
+                "recall_difference_on_known": {"minimum": -0.5, "maximum": 0.5},
+            },
             "outcome_difference_bounds": {"late_hits": {"minimum": -1, "maximum": 0},
                                            "recall_difference": {"minimum": -1 / 3, "maximum": 0}},
         })
@@ -421,6 +427,32 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             self.assertEqual(pair["kept"], 2)
             self.assertEqual(pair["added"], pair["removed"])
             self.assertEqual(sum(pair["added"].values()), 0)
+            self.assertEqual(pair["before_handoff_change"]["late_hits"], {"minimum": 0, "maximum": 0})
+
+    def test_handoff_changes_keep_shared_uncertainty_out_of_the_difference(self):
+        self.write_score_clock()
+        for index, clock in ((0, "04:12:30"), (1, None), (2, "04:12:30.000001"), (4, None)):
+            self.rows[index].update(delayed=1, carrier_handoff_at=f"2026-03-09T{clock}Z" if clock else None)
+        self.write_outcomes(handoffs=True)
+        first = evaluate_outcomes(self.path)
+        pairs = first["paired_comparisons"]
+        self.assertEqual(pairs[0]["before_handoff_change"], {
+            "added": {"confirmed": 1, "timing_unknown": 1},
+            "removed": {"confirmed": 0, "timing_unknown": 1},
+            "late_hits": {"minimum": 0, "maximum": 2},
+            "recall_difference_on_known": {"minimum": 0, "maximum": 0.5},
+        })
+        for pair in pairs[1:]:
+            self.assertEqual(pair["before_handoff_change"]["recall_difference_on_known"], {"minimum": 0, "maximum": 0})
+        for index in (0, 2, 4):
+            self.rows[index]["delayed"] = 0
+        self.rows[1]["carrier_handoff_at"] = "2026-03-09T04:13:00Z"
+        self.write_outcomes(handoffs=True)
+        second = evaluate_outcomes(self.path)
+        month = monthly_recall({"2026-03-08": first, "2026-03-09": second})["2026-03"]
+        change = month["paired_comparisons"][0]["before_handoff_change"]
+        self.assertEqual(change["late_hits"], {"minimum": -1, "maximum": 1})
+        self.assertEqual(change["recall_difference_on_known"], {"minimum": -0.2, "maximum": 0.2})
 
     def test_unselected_unknown_can_change_the_shared_recall_denominator(self):
         self.rows[2]["delayed"] = 1
@@ -1071,6 +1103,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(comparisons[0], {"baseline": "base08", "candidate": "age08", "seed": 11,
                                           "status": "models_changed", "changed_versions": ["age08"]})
         self.assertTrue(all(pair["status"] == "summarized" for pair in comparisons[1:]))
+        self.assertEqual(month["paired_comparisons"], comparisons)
         self.assertEqual(report["days"]["2026-03-09"]["paired_comparisons"][0]["added"]["late"], 1)
 
     def test_monthly_recall_keeps_days_separate_and_never_borrows_slots(self):
@@ -1096,6 +1129,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(march["hits_needed_for_30_percent_on_known"], 3)
         self.assertTrue(all(run["shortfall_for_30_percent_on_known"] == 1 for run in march["runs"]))
         april = months["2024-04"]
+        self.assertIsNone(april["paired_comparisons"][0]["before_handoff_change"]["recall_difference_on_known"])
         self.assertIsNone(april["hits_needed_for_30_percent_on_known"])
         self.assertTrue(all(run["shortfall_for_30_percent_on_known"] is None for run in april["runs"]))
         for run in april["runs"]:
@@ -1125,6 +1159,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
 
     def test_calendar_keeps_paired_swaps_even_when_the_net_change_is_zero(self):
         report = evaluate_calendar(self.write_two_day_calendar())
+        self.assertEqual(report["totals"]["outcome_order_days"]["late"], 4)
         comparisons = report["totals"]["paired_comparisons"]
         self.assertEqual(len(comparisons), 10)
         self.assertEqual(comparisons[0], {
@@ -1132,6 +1167,12 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "added": {"late": 1, "on_time": 1, "unknown": 0},
             "removed": {"late": 1, "on_time": 1, "unknown": 0},
             "net_change": {"late": 0, "on_time": 0, "unknown": 0},
+            "before_handoff_change": {
+                "added": {"confirmed": 0, "timing_unknown": 1},
+                "removed": {"confirmed": 0, "timing_unknown": 1},
+                "late_hits": {"minimum": -1, "maximum": 1},
+                "recall_difference_on_known": {"minimum": -0.25, "maximum": 0.25},
+            },
             "outcome_difference_bounds": {"late_hits": {"minimum": 0, "maximum": 0},
                                            "recall_difference": {"minimum": 0.0, "maximum": 0.0}},
         })

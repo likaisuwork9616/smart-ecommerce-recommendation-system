@@ -454,6 +454,8 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 `paired_comparisons` 分別比較 `base08` 和 `age08`、`base10` 和 `age10`，各保留五個同種子的對照。每組列保留名額、換入和換出的晚到、準時及未知件數，以及各結果的淨變動。即使淨命中為零，也能看出是否救回一張晚到單又擠掉另一張。
 
+每日、逐月和整期的 `before_handoff_change` 都以候選組減基準組。`added`、`removed` 各列確定來得及的已知晚到單 `confirmed` 與缺時間的 `timing_unknown`。兩組共同入選的訂單直接抵銷。`late_hits.minimum` 假設只有換出端缺時間的全來得及，`maximum` 則假設只有換入端的全來得及。`recall_difference_on_known` 再用同期所有已知晚到單換算，沒有這類訂單時為 `null`。若其中一組換版，該期間只顯示 `models_changed` 與換版的組別。
+
 `outcome_difference_bounds` 會以候選減基準計算淨命中與召回差的可能範圍。換入、換出及其他未知結果一起使用同一個晚到分母，換入未知只有成為晚到時才增加淨命中，換出未知則會減少淨命中。沒有任何可能的晚到訂單時，召回差區間為 `null`。
 
 可沿用[多日交接日曆](#handoff-calendar)，讓每個資料夾提供該日的 `outcome-manifest.json`。

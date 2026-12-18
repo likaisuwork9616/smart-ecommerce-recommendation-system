@@ -206,14 +206,36 @@ def selection_change_metrics(added, removed, outcomes):
     }
 
 
-def compare_selections(selections, late, on_time, outcomes):
+def readiness_change(added, removed, late_count):
+    """Only swapped orders can change hits. Shared unknown clocks cancel exactly."""
+    net = added["confirmed"] - removed["confirmed"]
+    low = net - removed["timing_unknown"]
+    high = net + added["timing_unknown"]
+    return {
+        "added": added, "removed": removed,
+        "late_hits": {"minimum": low, "maximum": high},
+        "recall_difference_on_known": (
+            {"minimum": low / late_count, "maximum": high / late_count} if late_count else None
+        ),
+    }
+
+
+def compare_selections(selections, late, on_time, outcomes, groups):
+    def available(orders):
+        return {
+            "confirmed": len(orders & groups["before_handoff"]),
+            "timing_unknown": len(orders & groups["missing_handoff"]) + len(orders & groups["missing_ready_after_freeze"]),
+        }
+
     pairs = []
     for baseline, candidate in VERSION_PAIRS:
         for seed in SEEDS:
             before, after = selections[baseline, seed], selections[candidate, seed]
-            added = outcome_counts(after - before, late, on_time)
-            removed = outcome_counts(before - after, late, on_time)
+            gains, losses = after - before, before - after
+            added = outcome_counts(gains, late, on_time)
+            removed = outcome_counts(losses, late, on_time)
             pairs.append({"baseline": baseline, "candidate": candidate, "seed": seed, "kept": len(before & after),
+                          "before_handoff_change": readiness_change(available(gains), available(losses), len(late)),
                           "added": added, "removed": removed, **selection_change_metrics(added, removed, outcomes)})
     return pairs
 
@@ -286,7 +308,7 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "score_manifest_sha256": verified.manifest_sha256, "outcome_manifest_sha256": sha256(raw).hexdigest(),
         "eligible_orders": len(labels), "daily_capacity_per_run": verified.summary["daily_capacity_per_run"],
         "outcomes": outcomes, "runs": runs,
-        "paired_comparisons": compare_selections(verified.selections, late, on_time, outcomes),
+        "paired_comparisons": compare_selections(verified.selections, late, on_time, outcomes, groups),
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
@@ -417,8 +439,20 @@ def summarize_pair_days(rows, runs, outcomes):
         for side in ("added", "removed")
     }
     added, removed = swaps["added"], swaps["removed"]
+    timing = {
+        side: {name: sum(row["before_handoff_change"][side][name] for row in rows)
+               for name in ("confirmed", "timing_unknown")}
+        for side in ("added", "removed")
+    }
     return {**key, "status": "summarized", "kept": sum(row["kept"] for row in rows), **swaps,
+            "before_handoff_change": readiness_change(timing["added"], timing["removed"], outcomes["late"]),
             **selection_change_metrics(added, removed, outcomes)}
+
+
+def paired_summary(reports, runs, outcomes):
+    runs_by_key = {(row["version"], row["seed"]): row for row in runs}
+    pair_days = zip(*(row["paired_comparisons"] for row in reports), strict=True)
+    return [summarize_pair_days(rows, runs_by_key, outcomes) for rows in pair_days]
 
 
 def recall_target_sensitivity(run):
@@ -459,7 +493,8 @@ def monthly_recall(days):
         months.setdefault(date[:7], []).append(report)
     summaries = {}
     for month, reports in months.items():
-        late = sum(row["outcomes"]["late"] for row in reports)
+        outcomes = {label: sum(row["outcomes"][label] for row in reports) for label in OUTCOME_LABELS}
+        late = outcomes["late"]
         required = (3 * late + 9) // 10 if late else None
         runs = []
         for rows in zip(*(row["runs"] for row in reports), strict=True):
@@ -480,7 +515,8 @@ def monthly_recall(days):
             })
         summaries[month] = {
             "checked_days": len(reports), "calendar_days": monthrange(*map(int, month.split("-")))[1],
-            "known_late": late, "unknown_outcomes": sum(row["outcomes"]["unknown"] for row in reports),
+            "known_late": late, "unknown_outcomes": outcomes["unknown"],
+            "paired_comparisons": paired_summary(reports, runs, outcomes),
             "hits_needed_for_30_percent_on_known": required,
             "daily_slot_ceiling_on_known": sum(min(row["daily_capacity_per_run"], row["outcomes"]["late"])
                                                for row in reports),
@@ -515,8 +551,6 @@ def evaluate_outcome_days(folders):
         if totals_status == "complete":
             run_days = zip(*(row["runs"] for row in reports), strict=True)
             runs = [summarize_run_days(rows) for rows in run_days]
-            runs_by_key = {(row["version"], row["seed"]): row for row in runs}
-            pair_days = zip(*(row["paired_comparisons"] for row in reports), strict=True)
             outcomes = {label: sum(row["outcomes"][label] for row in reports) for label in OUTCOME_LABELS}
             totals = {
                 "eligible_order_days": sum(row["eligible_orders"] for row in reports),
@@ -524,7 +558,7 @@ def evaluate_outcome_days(folders):
                 "outcome_order_days": outcomes,
                 "monthly_recall": monthly_recall(days),
                 "runs": runs,
-                "paired_comparisons": [summarize_pair_days(rows, runs_by_key, outcomes) for rows in pair_days],
+                "paired_comparisons": paired_summary(reports, runs, outcomes),
             }
     report = {"status": status, "days": days, "totals_status": totals_status, "totals": totals,
               "source_review": "required", "model_applicability": "not_checked", "notification_delivery": "not_checked"}
