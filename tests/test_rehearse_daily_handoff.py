@@ -30,9 +30,14 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(first["purpose"], "synthetic_rehearsal")
         self.assertEqual(first["evidence_sha256"], EXAMPLE_DIGEST)
         self.assertEqual(first["notifications_sent"], 0)
+        data = Path(first["receipt"]).read_bytes()
+        self.assertEqual(first["receipt_save"], {"status": "saved", "bytes": len(data),
+                                                 "sha256": sha256(data).hexdigest()})
+        self.assertNotEqual(first["receipt_save"]["sha256"], first["evidence_sha256"])
         other = self.folder.with_name("second")
         second = rehearse(other)
         self.assertEqual(second["evidence_sha256"], EXAMPLE_DIGEST)
+        self.assertEqual(first["receipt_save"], second["receipt_save"])
         for name in ("calendar.json", "receipt.json"):
             self.assertEqual((self.folder / name).read_bytes(), (other / name).read_bytes())
 
@@ -47,6 +52,15 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(totals["monthly_before_handoff"]["2024-03"]["receipts_before_handoff"], 0)
         self.assertEqual(totals["notification_outcomes"]["before_handoff_gap"]["selected_observed_misses"], 2)
         self.assertEqual(result["model_applicability"], "not_checked")
+
+    def test_rehearsal_rejects_a_receipt_changed_before_readback(self):
+        def alter(path, pin, evidence, *, summary):
+            path.write_bytes(path.read_bytes() + b" ")
+            return check_receipt(path, pin, evidence, summary=summary)
+
+        with patch("scripts.rehearse_daily_handoff.check_receipt", side_effect=alter):
+            with self.assertRaisesRegex(HandoffError, "differs from the approved receipt"):
+                rehearse(self.folder)
 
     def test_daily_binding_checks_the_notified_run_and_all_frozen_models_even_with_matching_hashes(self):
         rehearse(self.folder)

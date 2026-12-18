@@ -9,7 +9,7 @@ from pathlib import Path
 from scripts.check_daily_frozen_scores import RUNS
 from scripts.check_daily_handoff import APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
-from scripts.verify_daily_delivery_calendar import verify_delivery_calendar
+from scripts.verify_daily_delivery_calendar import check_receipt, verify_delivery_calendar
 
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "docs/templates/daily_data_handoff"
@@ -26,7 +26,9 @@ def write_json(path, value):
 
     with path.open("xb") as stream:
         text = "".join(map(line, value)) if path.suffix == ".jsonl" else line(value)
-        stream.write(text.encode("utf-8"))
+        data = text.encode("utf-8")
+        stream.write(data)
+    return data
 
 
 def digest(path):
@@ -135,9 +137,14 @@ def rehearse(output):
     receipt = verify_delivery_calendar(path, verify_payloads=True, expected_range=(dates[0], dates[-1]))
     if receipt["status"] != "revisions_verified":
         raise ValueError(f"Example did not verify. Inspect the calendar at {path}")
-    write_json(output / "receipt.json", receipt)
+    saved = output / "receipt.json"
+    data = write_json(saved, receipt)
+    # Pin what was issued, then independently reopen the file to verify the archived view.
+    pin = sha256(data).hexdigest()
+    check_receipt(saved, pin, receipt["evidence_sha256"], summary=True)
     return {
-        "purpose": "synthetic_rehearsal", "calendar": str(path), "receipt": str(output / "receipt.json"),
+        "purpose": "synthetic_rehearsal", "calendar": str(path), "receipt": str(saved),
+        "receipt_save": {"status": "saved", "bytes": len(data), "sha256": pin},
         "verified_days": receipt["verified_days"], "evidence_sha256": receipt["evidence_sha256"],
         "orders": sum(SIZES), "slots_per_run": sum(n // 10 for n in SIZES),
         "model_applicability": "not_checked", "notifications_sent": 0,

@@ -18,6 +18,15 @@ python -m scripts.check_daily_notifications --calendar .runtime/examples/daily-h
 
 輸出在 `.runtime/examples/daily-handoff-v1/`，含 `calendar.json`、完整驗收紀錄 `receipt.json` 和按日期分開的資料夾。資料夾已存在時，第一行會停止以保留原檔。可直接重跑後兩行，或用 `--output .runtime/examples/second` 建立新副本並替換後兩行的日曆路徑。
 
+若要把演練收據帶到另一台機器覆核，請分開保存演練輸出的兩種指紋。以下 PowerShell 範例會建立一份新的演練，再用產生時的指紋核對完整收據與 18 份交接清單。第二行只需要收據檔與兩個已保存的值。
+
+```powershell
+$demo = python -m scripts.rehearse_daily_handoff --output .runtime/examples/daily-receipt-demo | ConvertFrom-Json
+python -m scripts.verify_daily_delivery_calendar --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256 --summary
+```
+
+`receipt_save.sha256` 對應整份 JSON 檔案。`evidence_sha256` 對應這三天的交接清單，無法代替完整檔案的指紋。請勿用待驗檔自行算出的值當作核准紀錄。
+
 | 驗收項目 | 預期結果 |
 | --- | --- |
 | 交付日期 | 台北時間 2024 年 2 月 28 日至 3 月 1 日，包含閏日。`expected_date_range` 相符。`calendar_coverage` 另外列出這兩個月未涵蓋的 57 天。 |
