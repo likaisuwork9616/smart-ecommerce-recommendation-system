@@ -1,7 +1,9 @@
 """Audit simulated day-close timing and daily capacity on historical Olist approvals."""
 
 import argparse
+from collections import Counter
 from contextlib import contextmanager
+from datetime import timedelta
 from functools import partial
 import json
 from pathlib import Path
@@ -132,6 +134,30 @@ def fixed_midnight_selection(initial, selected, reachable):
     }
 
 
+def weekday_review_load(capacity, extra_days, offset):
+    """Count work scheduled together after each approval date has its own floored budget."""
+    slots = Counter()
+    sources = Counter()
+    rollover = 0
+    for day, count in capacity.items():
+        if not count:
+            continue
+        review = day.date() + timedelta(days=1 + offset // 1440 + int(extra_days.at[day]))
+        slots[review] += int(count)
+        sources[review] += 1
+        if (review.year, review.month) != (day.year, day.month):
+            rollover += int(count)
+    peak = max(slots.values(), default=0)
+    return {
+        'review_dates_with_slots': len(slots),
+        'dates_combining_approval_days': sum(n > 1 for n in sources.values()),
+        'daily_slots_before_deferral_peak': int(capacity.max()) if len(capacity) else 0,
+        'daily_slots_after_deferral_peak': peak,
+        'peak_review_dates': [day.isoformat() for day in sorted(slots) if slots[day] == peak],
+        'slots_reviewed_after_approval_month': rollover,
+    }
+
+
 def weekday_deferral(late, midnight, capacity, offset, reachable, best):
     """Move Saturday/Sunday reviews to Monday without pooling approval-day slots."""
     # Use the review weekday, not the approval weekday. Subtract the deferral
@@ -150,6 +176,7 @@ def weekday_deferral(late, midnight, capacity, offset, reachable, best):
     return {
         'approval_days_deferred': int(days.gt(0).sum()),
         'daily_slots_deferred': int(capacity.loc[days.gt(0)].sum()),
+        'review_load': weekday_review_load(capacity, days, offset),
         'late_handoffs_during_deferral': int((reachable - remaining).sum()),
         'maximum_late_orders_with_daily_slots': int(capped.sum()),
         'ceiling_loss_vs_every_day': int((best - capped).sum()),
@@ -261,7 +288,8 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             method['weekday_deferral'] = (
                 'If the simulated review falls on a Saturday or Sunday, move it to Monday at the same '
                 'local clock time. Ignore holidays. Each original approval date retains its own daily slots, '
-                'including when several dates are reviewed together. An exact handoff tie is too late.'
+                'including when several dates are reviewed together. An exact handoff tie is too late. '
+                'Review load counts only slots from the supplied approval months, even for later review dates.'
             )
             method['fixed_midnight_selection'] = (
                 'Assume each approval day selected the maximum possible known late orders with confirmed '

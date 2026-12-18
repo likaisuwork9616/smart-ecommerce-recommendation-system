@@ -122,6 +122,11 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(first['maximum_late_orders_with_daily_slots'], 4)
         self.assertEqual(first['weekday_deferral'], {
             'approval_days_deferred': 2, 'daily_slots_deferred': 3,
+            'review_load': {
+                'review_dates_with_slots': 1, 'dates_combining_approval_days': 1,
+                'daily_slots_before_deferral_peak': 2, 'daily_slots_after_deferral_peak': 4,
+                'peak_review_dates': ['2018-04-02'], 'slots_reviewed_after_approval_month': 3,
+            },
             'late_handoffs_during_deferral': 3, 'maximum_late_orders_with_daily_slots': 2,
             'ceiling_loss_vs_every_day': 2, 'days_with_lower_ceiling': 1,
             'maximum_if_missing_handoffs_were_later': 3,
@@ -132,6 +137,26 @@ class DailyDataContractTests(unittest.TestCase):
         point = summarize_handoff_budget(approvals, outcomes, minutes=(540,))['cutoffs'][0]
         self.assertEqual(point['weekday_deferral']['maximum_if_missing_handoffs_were_later'], 2)
         self.assertNotIn('weekday_deferral', summarize_handoff_budget(approvals, outcomes)['cutoffs'][0])
+
+    def test_review_load_keeps_tied_peak_dates_and_excludes_zero_slot_days(self):
+        days = pd.to_datetime(['2017-12-29', '2017-12-30', '2018-01-02', '2018-01-03'])
+        approvals = pd.DataFrame({'prediction_time': days.repeat([19, 9, 10, 9])})
+        outcomes = pd.DataFrame({
+            'prediction_time': days, 'delayed': [0] * 4, 'label_available_time': days,
+            CARRIER: days, PROMISE: days,
+        })
+        def load(rows):
+            point = summarize_handoff_budget(rows, outcomes, minutes=(0,))['cutoffs'][0]
+            return point['weekday_deferral']['review_load']
+
+        self.assertEqual(load(approvals), {
+            'review_dates_with_slots': 2, 'dates_combining_approval_days': 0,
+            'daily_slots_before_deferral_peak': 1, 'daily_slots_after_deferral_peak': 1,
+            'peak_review_dates': ['2018-01-01', '2018-01-03'], 'slots_reviewed_after_approval_month': 1,
+        })
+        empty = load(approvals.iloc[:9])
+        self.assertEqual(empty['peak_review_dates'], [])
+        self.assertEqual(empty['daily_slots_after_deferral_peak'], 0)
 
     def test_fixed_midnight_lists_cannot_replace_orders_on_another_day(self):
         first, second, third = pd.to_datetime(['2018-02-01', '2018-02-02', '2018-02-03'])
