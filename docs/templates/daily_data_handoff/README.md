@@ -432,6 +432,10 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/outcome-manifest.json'
 
 `selected_late_at_readiness` 逐組核對已選中的已知晚到單。以名冊凍結與分數可查兩者較晚者為準，嚴格早於交運才列入 `before_handoff`，同時或較晚列入 `already_handed_off`。無交運時間列入 `missing_handoff`。若分數可查時間缺漏，凍結時已交運的仍算已交運，其餘有交運時間的歸 `missing_ready_after_freeze`。
 
+加 `--calendar calendar.json --summary` 可只看月報。`checked_days` 是已核對的日數，`calendar_days` 是當月日數。`before_handoff_target_on_known` 依四類件數分組，列出相同結果的所有版本與種子，`models_changed` 另列月內換版者。`minimum_shortfall` 假設缺時間證據的入選晚到單都趕得上，`maximum_shortfall` 只計確定趕得上的訂單。
+
+`meets_on_known` 表示已涵蓋至少三成已知晚到單，`depends_on_timing` 要等時間證據，`below_even_if_timing_favorable` 表示即使補齊時間也不足。沒有已知晚到單時顯示 `no_known_late` 且兩項缺口為 `null`。若日曆有缺件、日期重疊或判定規則不同，請先查 `unchecked_days` 與 `totals_status`，此時不列月報。
+
 `minimum_recall_on_known` 只計確定來得及的訂單，`maximum_recall_on_known` 加計兩類缺時間的可能件數。分母都是全部已知晚到單，為零時兩值皆為 `null`。月報和整期各自核對版本，按件數重算比率。這項回算不會改動名額、同分順序或實際通知紀錄。
 
 `recall_bounds_with_ties_and_unknowns` 同時變動最後一席同分順序與未知結果，分別在每天、跨日同一模型及逐月的 `runs` 顯示。最低召回先把同分名額給準時、未知、晚到，再假設只有名單外的未知訂單晚到。最高召回依晚到、未知、準時順序，再假設只有名單內的未知訂單晚到。`selected_unknown_for_minimum` 和 `selected_unknown_for_maximum` 列出該情境占用名額的未知訂單數，避免把互相衝突的假設拼在一起。

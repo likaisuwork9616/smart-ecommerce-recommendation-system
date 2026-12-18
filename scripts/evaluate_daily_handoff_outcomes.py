@@ -486,6 +486,22 @@ def recall_target_sensitivity(run):
     }
 
 
+def before_handoff_target(timing, required):
+    """Compare a fixed selection with the target, varying only unavailable clocks."""
+    if required is None:
+        return {"status": "no_known_late", "minimum_shortfall": None, "maximum_shortfall": None}
+    confirmed = timing["before_handoff"]
+    possible = confirmed + timing["missing_handoff"] + timing["missing_ready_after_freeze"]
+    if confirmed >= required:
+        status = "meets_on_known"
+    elif possible >= required:
+        status = "depends_on_timing"
+    else:
+        status = "below_even_if_timing_favorable"
+    return {"status": status, "minimum_shortfall": max(0, required - possible),
+            "maximum_shortfall": max(0, required - confirmed)}
+
+
 def monthly_recall(days):
     """Compare each run with the research target on the supplied business dates only."""
     months = {}
@@ -508,6 +524,7 @@ def monthly_recall(days):
                 "model_identity_sha256": run["model_identity_sha256"],
                 "known_late_hits": hits, "recall_on_known": run["recall_on_known"],
                 "selected_late_at_readiness": run["selected_late_at_readiness"],
+                "before_handoff_target_on_known": before_handoff_target(run["selected_late_at_readiness"], required),
                 "recall_bounds": run["outcome_bounds"]["recall"],
                 "recall_bounds_with_ties_and_unknowns": run["recall_bounds_with_ties_and_unknowns"],
                 "shortfall_for_30_percent_on_known": max(0, required - hits) if late else None,
@@ -523,6 +540,36 @@ def monthly_recall(days):
             "runs": runs,
         }
     return summaries
+
+
+def monthly_readiness_summary(month):
+    """Group matching counts, keeping all run names visible even after a model change."""
+    summary = {key: value for key, value in month.items() if key not in ("runs", "paired_comparisons")}
+    groups = {}
+    changed = []
+    for run in month["runs"]:
+        name = f'{run["version"]}/{run["seed"]}'
+        if run["status"] == "models_changed":
+            changed.append(name)
+            continue
+        timing = run["selected_late_at_readiness"]
+        counts = tuple(timing[key] for key in READINESS_COUNTS)
+        group = groups.setdefault(counts, {
+            "runs": [], **timing, **run["before_handoff_target_on_known"],
+        })
+        group["runs"].append(name)
+    return {**summary, "models_changed": changed, "before_handoff_target_on_known": list(groups.values())}
+
+
+def calendar_summary(report):
+    result = {key: value for key, value in report.items() if key not in ("days", "totals")}
+    result["unchecked_days"] = {date: row["status"] for date, row in report["days"].items()
+                                if row["status"] != "outcomes_evaluated"}
+    totals = report["totals"]
+    result["monthly_recall"] = None if totals is None else {
+        month: monthly_readiness_summary(data) for month, data in totals["monthly_recall"].items()
+    }
+    return result
 
 
 def evaluate_calendar(path):
@@ -572,10 +619,16 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--manifest", type=Path)
     source.add_argument("--calendar", type=Path)
+    parser.add_argument("--summary", action="store_true",
+                        help="Show monthly pre-handoff gaps to 30%% of known late orders with --calendar")
     source.add_argument("--compare-revisions", type=Path, nargs=2, metavar=("PREVIOUS_OUTCOMES", "UPDATED_OUTCOMES"),
                         help="Compare two verified outcome exports for the same frozen selection")
     args = parser.parse_args()
+    if args.summary and args.calendar is None:
+        parser.error("--summary requires --calendar")
     if args.calendar is not None:
+        if args.summary:
+            return report_cli(lambda path: calendar_summary(evaluate_calendar(path)), args.calendar)
         return report_cli(evaluate_calendar, args.calendar)
     if args.compare_revisions is not None:
         return report_cli(compare_outcome_revisions, args.compare_revisions)

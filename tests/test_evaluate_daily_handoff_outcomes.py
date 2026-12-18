@@ -16,7 +16,8 @@ from scripts.check_daily_notifications import (
 )
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import (
-    SCHEMA, compare_outcome_revisions, evaluate_calendar, evaluate_outcomes, monthly_recall, recall_target_sensitivity,
+    SCHEMA, before_handoff_target, calendar_summary, compare_outcome_revisions, evaluate_calendar,
+    evaluate_outcomes, monthly_recall, recall_target_sensitivity,
 )
 from tests.test_check_daily_approval_handoff import ApprovalPacket
 
@@ -1078,6 +1079,39 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         ]}), encoding="utf-8")
         return calendar
 
+    def test_monthly_target_varies_only_missing_clocks_of_selected_known_late(self):
+        counts = dict(before_handoff=2, missing_ready_after_freeze=2, missing_handoff=1, already_handed_off=8)
+        for required, status, low, high in (
+            (None, "no_known_late", None, None), (2, "meets_on_known", 0, 0),
+            (5, "depends_on_timing", 0, 3), (6, "below_even_if_timing_favorable", 1, 4),
+        ):
+            with self.subTest(required=required):
+                self.assertEqual(before_handoff_target(counts, required), {
+                    "status": status, "minimum_shortfall": low, "maximum_shortfall": high,
+                })
+
+    def test_calendar_summary_keeps_all_runs_and_omits_order_and_model_details(self):
+        calendar = self.write_two_day_calendar(changed_model=("age08", 11))
+        command = [sys.executable, "-B", "-m", "scripts.evaluate_daily_handoff_outcomes", "--summary"]
+        result = subprocess.run([*command, "--calendar", str(calendar)], capture_output=True, text=True, check=True)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["unchecked_days"], {})
+        self.assertNotIn("days", report)
+        self.assertNotIn("private-", result.stdout)
+        self.assertNotIn("model_identity_sha256", result.stdout)
+        self.assertEqual(report["notification_delivery"], "not_checked")
+        month = report["monthly_recall"]["2026-03"]
+        self.assertEqual((month["checked_days"], month["calendar_days"]), (2, 31))
+        self.assertEqual(month["models_changed"], ["age08/11"])
+        groups = month["before_handoff_target_on_known"]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(set(groups[0]["runs"]), {f"{v}/{s}" for v, s in RUNS} - {"age08/11"})
+        self.assertEqual(groups[0]["status"], "below_even_if_timing_favorable")
+        self.assertEqual((groups[0]["minimum_shortfall"], groups[0]["maximum_shortfall"]), (1, 2))
+        invalid = subprocess.run([*command, "--manifest", str(self.path)], capture_output=True, text=True)
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("--summary requires --calendar", invalid.stderr)
+
     def test_calendar_sums_rounded_slots_and_recomputes_recall_from_counts(self):
         report = evaluate_calendar(self.write_two_day_calendar(changed_model=("age08", 11)))
         self.assertEqual(report["totals_status"], "complete")
@@ -1189,6 +1223,9 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(report["days"]["2026-03-08"]["status"], "outcomes_evaluated")
         self.assertEqual(report["days"]["2026-03-09"]["status"], "pending_data")
         self.assertIsNone(report["totals"])
+        summary = calendar_summary(report)
+        self.assertIsNone(summary["monthly_recall"])
+        self.assertEqual(summary["unchecked_days"], {"2026-03-09": "pending_data"})
 
     def test_calendar_never_combines_different_label_rules_or_mismatched_dates(self):
         calendar = self.write_two_day_calendar()
@@ -1197,6 +1234,8 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.path.write_text(json.dumps(manifest), encoding="utf-8")
         report = evaluate_calendar(calendar)
         self.assertEqual(report["totals_status"], "different_label_rules")
+        self.assertEqual(calendar_summary(report)["scope_conflicts"], report["scope_conflicts"])
+        self.assertIsNone(calendar_summary(report)["monthly_recall"])
         self.assertIsNone(report["totals"])
         self.assertEqual(report["scope_conflicts"], {"label_rule_date_groups": [["2026-03-08"], ["2026-03-09"]]})
         plan = json.loads(calendar.read_bytes())
