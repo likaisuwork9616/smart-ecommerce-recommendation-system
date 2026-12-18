@@ -1869,6 +1869,14 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 12 月 18 日從 `1d37559` 的乾淨複本重建，含 166,897 筆八月開發查詢、兩份備份及服務與訓練檢查，共 33 分 13 秒。索引 ZIP 為 62,613,748 bytes，回放 ZIP 為 71,228,949 bytes。兩份 ZIP 均與前一天逐位元組相同，另解壓核對 3 個索引封裝檔與 13 個回放封裝檔，內容全數相同。雙服務 52 筆回應的指紋與三類訓練檢查結果也一致。最終保留測試仍封存。
 
+再以同一複本執行 `python -m scripts.verify_rebuilt_basket_august --summary` 與 `python -m scripts.verify_rebuilt_browse_august --summary`，兩份摘要均與前一天一致。以下是 2015 年 8 月已公開的開發驗證，正式計分與最終保留測試均為 0 筆。
+
+| 場景 | 可計分查詢 | 基準命中 | 候選命中 | 新增 | 失去 | 淨增 |
+|---|---:|---:|---:|---:|---:|---:|
+| 瀏覽 | 166,897 | 69,391 | 77,692 | 14,677 | 6,376 | 8,301 |
+| 加購 | 4,266 | 126 | 130 | 4 | 0 | 4 |
+| 購買 | 1,477 | 109 | 113 | 4 | 0 | 4 |
+
 同一份乾淨重建另跑 `scripts.verify_rebuilt_browse_august --summary` 和 `scripts.verify_rebuilt_basket_august --summary`。瀏覽、加購、購買共 186,235 筆八月開發查詢，172,640 筆可計分，三組成對結果與已發布報告相符。瀏覽淨增 8,301 次命中，加購與購買各增 4 次。[各組比較對象和分母](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild)
 
 整合版 `c28bb41` 的 332 項應用、交付與量測測試全部通過，另通過 [Windows 與 Ubuntu 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49448999964)。乾淨複本分別對回兩份合成日曆的 14 天、252 個檔案參照及 61 天、1,098 個檔案參照，四項查核的詳細結果與原簽收指紋均相同。完整研究測試增加到 4,562 項，仍有相同的 45 個舊錯誤與 1 項略過。
