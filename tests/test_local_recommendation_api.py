@@ -138,6 +138,26 @@ class LocalApiTests(unittest.TestCase):
             catalog.for_product('browse', '0', 1)
             self.assertEqual(recommend.call_count, 514)
 
+    def test_rebuilt_cache_hit_refreshes_recency_and_failed_misses_do_not_evict(self):
+        browse = BrowseFixture()
+        ranking = browse.recommend('123')
+        with (patch('api.main.load_rebuilt_index', return_value=SimpleNamespace(browse=browse)),
+              patch.object(browse, 'recommend', return_value=ranking) as recommend):
+            catalog = RebuiltCatalog()
+            for item in range(512):
+                catalog.for_product('browse', str(item), 1)
+            catalog.for_product('browse', '0', 1)
+            recommend.side_effect = KeyError('missing')
+            with self.assertRaises(HTTPException):
+                catalog.for_product('browse', 'missing', 1)
+            recommend.side_effect = None
+            catalog.for_product('browse', '1', 1)
+            catalog.for_product('browse', '512', 1)
+            catalog.for_product('browse', '0', 1)
+            self.assertEqual(recommend.call_count, 514)
+            catalog.for_product('browse', '2', 1)
+            self.assertEqual(recommend.call_count, 515)
+
     def test_rebuilt_mode_serves_the_training_catalog_and_cached_rankings(self):
         index = SimpleNamespace(browse=BrowseFixture(), baskets=BasketFixture(),
                                 popularity={mode: [('123', 70)] for mode in ('browse', 'cart', 'purchase')})

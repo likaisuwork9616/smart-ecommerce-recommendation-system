@@ -1,13 +1,11 @@
 """Serve the frozen pre-August product rankings locally with FastAPI."""
 import argparse
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from datetime import UTC, datetime
-from functools import lru_cache
 from pathlib import Path
 import sqlite3
-from threading import Lock
+from threading import Event, Lock
 from typing import Annotated
-from weakref import WeakValueDictionary
 
 from fastapi import HTTPException, Path as ApiPath
 
@@ -121,17 +119,35 @@ class RebuiltCatalogInfo(CatalogInfo):
 
 class RebuiltCatalog(Catalog):
     def _build_browse_lookup(self, _root):
-        cached = lru_cache(maxsize=512)(self.browse_model().recommend)
-        active = WeakValueDictionary()
+        recommend = self.browse_model().recommend
+        cached = OrderedDict()
+        pending = {}
         guard = Lock()
 
         def lookup(item):
-            # lru_cache can compute the same miss concurrently. Keep a per-item lock
-            # only while readers hold it, including callers waiting for a failed lookup.
-            with guard:
-                item_lock = active.setdefault(item, Lock())
-            with item_lock:
-                return cached(item)['recommendations']
+            while True:
+                with guard:
+                    if item in cached:
+                        cached.move_to_end(item)
+                        return cached[item]
+                    if item not in pending:
+                        pending[item] = Event()
+                        break
+                    ready = pending[item]
+                ready.wait()
+
+            # Read the index outside the lock. Only a successful ranking occupies
+            # a cache slot. After a failure one waiting caller can retry.
+            try:
+                rows = recommend(item)['recommendations']
+                with guard:
+                    cached[item] = rows
+                    if len(cached) > 512:
+                        cached.popitem(last=False)
+                return rows
+            finally:
+                with guard:
+                    pending.pop(item).set()
 
         return lookup
 
