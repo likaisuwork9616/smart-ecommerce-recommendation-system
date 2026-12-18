@@ -10,7 +10,9 @@ from unittest.mock import patch
 
 from scripts.basket_demo_model import BasketDemoModel
 from scripts.check_daily_approval_handoff import HandoffError
-from scripts.check_recommendation_handoff import CHECKERS, check_plan, check_saved_preflight, check_training_artifacts
+from scripts.check_recommendation_handoff import (
+    CHECKERS, check_plan, check_saved_preflight, check_training_artifacts, plan_summary,
+)
 from scripts.evaluate_cart_recommendations import CartModel
 from scripts.score_recommendation_acceptance import DAY_MS, FREEZE
 from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, check_roster, evaluate_roster, rank_query
@@ -180,7 +182,19 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertEqual(report["status"], "pending_data")
         self.assertEqual(report["scored_scenarios"], 2)
         self.assertEqual(report["score_results"].keys(), {"cart", "purchase"})
+        summary = plan_summary(report)
+        self.assertEqual(summary["status"], "pending_data")
+        self.assertEqual(summary["scored_scenarios"], 2)
+        self.assertEqual(summary["scenarios"]["browse"], {
+            "preflight_status": "pending_data", "scoring_status": "not_preflighted",
+        })
         for scenario, score in report["score_results"].items():
+            entry = summary["scenarios"][scenario]
+            self.assertEqual(entry["scoring_status"], "scored")
+            self.assertIsNone(entry["adoption_gates_met"])
+            self.assertEqual(entry["failed_gates"], [key for key, passed in score["gates"].items() if not passed])
+            self.assertEqual(entry["net_hits"], score["arms"]["candidate"]["hit_queries"]
+                             - score["arms"]["baseline"]["hit_queries"])
             self.assertEqual(score["manifest_sha256"], report["scenarios"][scenario]["manifest_sha256"])
             self.assertIsNone(score["adoption_gates_met"])
             self.assertEqual(score["reserved_test"], "locked")
@@ -203,6 +217,41 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         self.assertEqual(report["scenarios"]["cart"]["status"], "roster_checked")
         self.assertEqual(report["status"], "mismatch")
         self.assertIn("SHA-256 differs", report["score_results"]["cart"]["reason"])
+        entry = plan_summary(report)["scenarios"]["cart"]
+        self.assertEqual(entry["scoring_status"], "mismatch")
+        self.assertNotIn("net_hits", entry)
+
+    def test_plan_summary_with_no_scorable_queries_leaves_improvements_and_gates_unknown(self):
+        self.roster = self.roster[2:]
+        self.manifest.update(coverage_queries=1, scorable_queries=0)
+        self.saved_preflight()
+        with patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training):
+            report = check_plan(self.path.parent / "plan.json", score=True)
+        row = plan_summary(report)["scenarios"]["cart"]
+        self.assertEqual(row["scoring_status"], "scored")
+        self.assertEqual(row["unscorable_queries"], 1)
+        for key in ("net_hits", "failed_gates", "adoption_gates_met"):
+            self.assertIsNone(row[key])
+
+    def test_plan_summary_keeps_full_receipt_and_does_not_hide_pending_scenarios(self):
+        self.saved_preflight()
+        plan = self.path.parent / "plan.json"
+        receipt = self.path.parent / "preflight.json"
+        args = [sys.executable, "-B", "-m", "scripts.check_recommendation_handoff", "--summary"]
+        command = [*args, "--plan", str(plan)]
+        result = subprocess.run([*command, "--save-preflight", str(receipt)], check=True, capture_output=True)
+        summary = json.loads(result.stdout)
+        self.assertEqual(summary["report_scope"], "plan_summary")
+        self.assertEqual(summary["scenarios"]["cart"]["scoring_status"], "not_requested")
+        self.assertNotIn("queries_by_utc_day", summary["scenarios"]["cart"])
+        self.assertIn("queries_by_utc_day", json.loads(receipt.read_bytes())["scenarios"]["cart"])
+        self.assertEqual(summary["preflight_save"]["sha256"], sha256(receipt.read_bytes()).hexdigest())
+        plan.write_text(json.dumps({"rosters": {"cart": {"manifest": "pending.json"}}}), encoding="utf-8")
+        incomplete = subprocess.run(command, capture_output=True)
+        self.assertEqual(incomplete.returncode, 2)
+        self.assertEqual(json.loads(incomplete.stdout)["scenarios"]["cart"]["preflight_status"], "pending_data")
+        invalid = subprocess.run([*args, "--check-training"], capture_output=True)
+        self.assertEqual(invalid.returncode, 2)
 
     def test_save_preflight_publishes_a_reusable_version_and_keeps_existing_files(self):
         self.write()

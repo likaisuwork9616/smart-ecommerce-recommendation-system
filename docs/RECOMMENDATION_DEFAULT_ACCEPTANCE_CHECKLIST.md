@@ -120,6 +120,10 @@ if ($LASTEXITCODE -ne 0) { throw '八月證據比對失敗' }
 
 ### 一次檢查收到的推薦名冊
 
+在 `--plan` 指令後加 `--summary` 可先看各場景概況。`preflight_status` 代表名冊預檢，`scoring_status` 表示本次是否計分。整批為 `pending_data` 時，其他場景仍可能已完成。若想查某一場景缺哪些檔案，請移除 `--summary` 查閱原報告。搭配 `--save-preflight` 時，存下的仍是完整預檢收據。
+
+完成計分後，查 `gained_hits`、`lost_hits`、`net_hits` 與 `failed_gates`。若可計分查詢為零，這些欄位都是 `null`。`synthetic` 場景只供演練，`adoption_gates_met` 維持 `null`，不得據此認定通過正式採用門檻。
+
 <a id="synthetic-recommendation-handoff"></a>
 
 **還沒有名冊時先用合成範例**

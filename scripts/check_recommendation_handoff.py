@@ -313,6 +313,43 @@ def check_plan(path, *, score=False, expected_preflight=None, compare_preflight=
     return report
 
 
+def plan_summary(report):
+    """Separate receipt, scoring and adoption status for each requested scenario."""
+    scoring = "score_results" in report
+    scenarios = {}
+    for name, roster in report["scenarios"].items():
+        entry = scenarios[name] = {"preflight_status": roster["status"]}
+        if roster["status"] != "roster_checked":
+            entry.update(scoring_status="not_preflighted" if scoring else "not_requested")
+            continue
+        entry.update(archived_roster_counts(name, roster))
+        entry["manifest_sha256"] = roster["manifest_sha256"]
+        if not scoring:
+            entry["scoring_status"] = "not_requested"
+            continue
+        result = report["score_results"][name]
+        entry["scoring_status"] = result["status"]
+        if result["status"] != "scored":
+            continue
+        if not roster["scorable_queries"]:
+            entry.update(gained_hits=None, lost_hits=None, net_hits=None, failed_gates=None, adoption_gates_met=None)
+            continue
+        gates = result["gates"]
+        changes = result["paired_first_hit_changes"]
+        entry.update(
+            gained_hits=changes["gain"], lost_hits=changes["loss"],
+            net_hits=changes["gain"] - changes["loss"],
+            failed_gates=[key for key, passed in gates.items() if not passed] if gates is not None else None,
+            adoption_gates_met=result["adoption_gates_met"],
+        )
+    meta = {key: report[key] for key in (
+        "status", "plan_sha256", "policy_sha256", "checked_scenarios", "reserved_test",
+        "expected_preflight_sha256", "preflight_comparison", "preflight_save", "reason",
+    ) if key in report}
+    return {**meta, "report_scope": "plan_summary", "scored_scenarios": report.get("scored_scenarios", 0),
+            "scenarios": scenarios}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -321,6 +358,8 @@ def main():
                         help="Check an archived preflight and its counts without the live plan or rosters")
     source.add_argument("--check-training", action="store_true", help="Check frozen browse, cart and purchase training")
     parser.add_argument("--score", action="store_true", help="Score the rosters that pass preflight")
+    parser.add_argument("--summary", action="store_true",
+                        help="With --plan, show scenario status, query counts and any scoring gaps")
     receipt = parser.add_mutually_exclusive_group()
     receipt.add_argument("--save-preflight", type=Path, metavar="FILE",
                          help="Save a successful preflight to a new JSON file without scoring")
@@ -329,6 +368,8 @@ def main():
     receipt.add_argument("--compare-preflight", type=Path, help="Report roster revisions relative to a saved preflight")
     parser.add_argument("--expect-preflight-sha256", help="Pin all saved preflight bytes for checking or scoring")
     args = parser.parse_args()
+    if args.summary and args.plan is None:
+        parser.error("--summary requires --plan")
     if args.check_preflight is not None:
         if args.score or args.save_preflight or args.expect_preflight or args.compare_preflight:
             parser.error("--check-preflight only accepts --expect-preflight-sha256")
@@ -358,7 +399,7 @@ def main():
                 report["preflight_save"] = saved
                 if saved["status"] == "failed":
                     report.update(status="mismatch", reason=saved["reason"])
-        return report
+        return plan_summary(report) if args.summary else report
 
     return report_cli(check, args.plan)
 

@@ -1226,6 +1226,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 推薦名冊換版時，用 `--plan PLAN --compare-preflight FILE --expect-preflight-sha256 SHA256` 另外核對每日查詢數。31 天合成加購名冊共 93 筆，其中 62 筆可計分。把 15 筆可計分查詢各移到隔天，總查詢、可計分數與訪客數都沒變，工具仍列出 30 個有增減的 UTC 日期。瀏覽與購買兩份未改的名冊均無日期差異。
 
+推薦名冊的 `--plan` 可加 `--summary`，按場景顯示預檢狀態與可計分查詢數。加上 `--score` 後也會列出新增、失去、淨增命中及未通過的門檻。以同一批三場景合成查詢重算，摘要從原本完整輸出的 11,866 bytes 縮至 2,540 bytes，命中差及未過門檻均與原報告一致，正式採用判斷仍為 `null`。
+
 推薦收件有更新時可用 `--compare-preflight` 先對照舊摘要。三場景合成演練同時找出加購名冊換版、瀏覽待補及購買從新版計畫移除。再用原預檢鎖定新版計畫時，計畫指紋檢查會退回。[推薦預檢換版對照](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
 
 只收到新版清單時，預檢也能先辨識版本。三場景合成演練中，瀏覽完成預檢，加購和購買待補。加購新版清單已到而明細缺件，因此可以對照原指紋。購買待清單到件。補回原件後三場景計分與原摘要相符，54 項推薦測試通過。[推薦名冊部分收件](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#recommendation-handoff-plan)
