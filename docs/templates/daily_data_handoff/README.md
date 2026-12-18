@@ -582,6 +582,33 @@ python -m scripts.verify_daily_delivery_calendar --calendar .runtime/data_handof
 
 `before_handoff_gap` 拆解有齊備和交運時鐘可核對的上限與該批交運前成功收據的差距。`selection_shortfall` 是逐日上限減去有交運前機會的已知晚到入選數。`selected_observed_misses` 加總已入選且送得太晚，或觀察已涵蓋交運仍無成功收據的件數。`selected_observation_incomplete` 另列觀察提早結束而尚待補證的件數。可跨日加總時沿用逐日差距。
 
+<a id="delay-capacity-example"></a>
+
+### 要排查等待時間，還是先檢查入選名單？
+
+先固定每日 10% 名額，假設事先知道哪些訂單會晚到，算出即使選得最準也只能提醒幾張。再用相同時間點查看原名單的 `selected_before_handoff`。若連上限都達不到目標，就要檢查資料何時齊備、還要等多久才能送出。
+
+用下列指令取得完整逐日報告。這裡以 0 到 15 分鐘為例，交運時間剛好等於試算時點也算來不及。
+
+```powershell
+python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --verify-payloads --delay-minutes 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+```
+
+先確認 `status` 為 `revisions_verified`。本例各日的名冊和分數都有齊備時間，缺少的只有部分訂單的交運時間。從 `checks.notifications.days` 按業務日讀取 `notification_outcomes`，同一個等待分鐘分開算兩個上限。
+
+- 時間齊全的訂單直接用 `dispatch_delay_scenarios` 裡的 `daily_slot_ceiling`。
+- 樂觀試算假設缺交運時間的已知晚到單全都趕得上。把 `dispatch_delay_coverage.all_known_late_orders.orders_missing_clocks` 加到該分鐘的 `known_late_before_handoff`，再取與當日 `daily_capacity` 的較小值。這個數字需另算，不能把缺件加在整月上限上。
+
+兩欄各自按月加總。目標為已知晚到件數乘以 30% 後無條件進位，結果尚未確定的訂單不計。下表每格依序列「時間齊全上限／樂觀上限」，單位為件。3 月僅有 9 至 22 日的合成資料，4 月與 5 月涵蓋整月。
+
+| 合成月份 | 已知晚到 | 缺交運時間 | 三成目標 | 等 10 分鐘 | 等 11 分鐘 | 等 12 分鐘 |
+|---|---:|---:|---:|---:|---:|---:|
+| 3 月 | 643 | 61 | 193 | 203／264 | 133／194 | 65／126 |
+| 4 月 | 1,351 | 128 | 406 | 425／553 | 278／406 | 136／264 |
+| 5 月 | 1,401 | 133 | 421 | 441／574 | 289／422 | 141／274 |
+
+以 4 月為例，等 11 分鐘時，缺交運時間的 128 張得全部趕上，且名單得選中全部 406 張，才能剛好達標。原名單此時只剩 16 張來得及。等 12 分鐘時，連樂觀上限也差 142 張。這批合成資料只用來演練如何查原因，實際排程要用營運時間紀錄重新計算。
+
 <a id="notification-revision-comparison"></a>
 
 ### 對照重開前已送通知與新版名單
