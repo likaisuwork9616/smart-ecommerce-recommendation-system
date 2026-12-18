@@ -41,6 +41,37 @@ class BasketFixture:
 
 
 class LocalApiTests(unittest.TestCase):
+    def test_simultaneous_cold_requests_share_one_ranking_without_blocking_other_products(self):
+        entered, release = Event(), Event()
+
+        def recommend(item):
+            if item == '123':
+                entered.set()
+                if not release.wait(10):
+                    raise TimeoutError('test did not release browse ranking')
+            return BrowseFixture().recommend('123')
+
+        browse = BrowseFixture()
+        with (patch('api.main.load_rebuilt_index', return_value=SimpleNamespace(browse=browse)),
+              patch.object(browse, 'recommend', side_effect=recommend) as lookup,
+              ThreadPoolExecutor(max_workers=5) as workers):
+            catalog = RebuiltCatalog()
+            first = workers.submit(catalog.for_product, 'browse', '123', 1)
+            try:
+                self.assertTrue(entered.wait(5))
+                others = [workers.submit(catalog.for_product, 'browse', '123', k) for k in (2, 3, 10)]
+                unrelated = workers.submit(catalog.for_product, 'browse', '456', 2)
+                self.assertEqual(len(unrelated.result(timeout=5)), 2)
+                self.assertFalse(first.done())
+            finally:
+                release.set()
+            first.result(timeout=5)[0]['item_id'] = 'changed'
+            for job, k in zip(others, (2, 3, 10), strict=True):
+                rows = job.result(timeout=5)
+                self.assertEqual(len(rows), k)
+                self.assertEqual(rows[0]['item_id'], '1')
+            self.assertEqual([call.args for call in lookup.call_args_list], [('123',), ('456',)])
+
     def test_rebuilt_browse_reuses_rankings_but_not_mutable_responses_or_another_catalog(self):
         browse = BrowseFixture()
         with (patch('api.main.load_rebuilt_index', return_value=SimpleNamespace(browse=browse)),
@@ -54,6 +85,35 @@ class LocalApiTests(unittest.TestCase):
             recommend.assert_called_once_with('123')
             self.assertEqual(RebuiltCatalog().for_product('browse', '123', 10), full)
             self.assertEqual(recommend.call_count, 2)
+
+    def test_waiting_browse_request_retries_after_a_failed_first_read(self):
+        entered, release = Event(), Event()
+        browse = BrowseFixture()
+        original = browse.recommend
+
+        def read(item):
+            if not entered.is_set():
+                entered.set()
+                if not release.wait(10):
+                    raise TimeoutError('test did not release failed read')
+                raise OSError('transient')
+            return original(item)
+
+        with (patch('api.main.load_rebuilt_index', return_value=SimpleNamespace(browse=browse)),
+              patch.object(browse, 'recommend', side_effect=read) as lookup,
+              ThreadPoolExecutor(max_workers=2) as workers):
+            catalog = RebuiltCatalog()
+            first = workers.submit(catalog.for_product, 'browse', '123', 1)
+            try:
+                self.assertTrue(entered.wait(5))
+                waiting = workers.submit(catalog.for_product, 'browse', '123', 1)
+            finally:
+                release.set()
+            with self.assertRaises(HTTPException) as caught:
+                first.result(timeout=5)
+            self.assertEqual(caught.exception.status_code, 503)
+            self.assertEqual(waiting.result(timeout=5), catalog.for_product('browse', '123', 1))
+            self.assertEqual(lookup.call_count, 2)
 
     def test_rebuilt_browse_does_not_cache_errors(self):
         browse = BrowseFixture()

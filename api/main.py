@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 from threading import Lock
 from typing import Annotated
+from weakref import WeakValueDictionary
 
 from fastapi import HTTPException, Path as ApiPath
 
@@ -119,10 +120,23 @@ class RebuiltCatalogInfo(CatalogInfo):
 
 
 class RebuiltCatalog(Catalog):
+    def _build_browse_lookup(self, _root):
+        cached = lru_cache(maxsize=512)(self.browse_model().recommend)
+        active = WeakValueDictionary()
+        guard = Lock()
+
+        def lookup(item):
+            # lru_cache can compute the same miss concurrently. Keep a per-item lock
+            # only while readers hold it, including callers waiting for a failed lookup.
+            with guard:
+                item_lock = active.setdefault(item, Lock())
+            with item_lock:
+                return cached(item)['recommendations']
+
+        return lookup
+
     def _browse_ranking(self, item):
-        # Scope the bounded cache to this catalog's verified, immutable index. Errors are never cached.
-        lookup = self._get('browse_rankings', lambda _: lru_cache(maxsize=512)(self.browse_model().recommend))
-        return lookup(item)['recommendations']
+        return self._get('browse_rankings', self._build_browse_lookup)(item)
 
     def info(self):
         return {**super().info(), 'product_count': len(self.browse_model()),
