@@ -41,8 +41,25 @@ class BasketFixture:
 
 
 class LocalApiTests(unittest.TestCase):
+    def test_no_wait_signal_for_uncontended_requests_or_cache_hits(self):
+        index = SimpleNamespace(browse=BrowseFixture())
+        with (patch('api.main.load_rebuilt_index', return_value=index),
+              patch('api.main.Event', wraps=Event) as signal):
+            catalog = RebuiltCatalog()
+            for item in ('123', '123', 'unknown'):
+                if item == 'unknown':
+                    with self.assertRaises(HTTPException):
+                        catalog.for_product('browse', item, 1)
+                else:
+                    self.assertEqual(len(catalog.for_product('browse', item, 1)), 1)
+            signal.assert_not_called()
+
     def test_simultaneous_cold_requests_share_one_ranking_without_blocking_other_products(self):
-        entered, release = Event(), Event()
+        entered, release, waiting = Event(), Event(), Event()
+
+        def create_signal():
+            waiting.set()
+            return Event()
 
         def recommend(item):
             if item == '123':
@@ -54,12 +71,14 @@ class LocalApiTests(unittest.TestCase):
         browse = BrowseFixture()
         with (patch('api.main.load_rebuilt_index', return_value=SimpleNamespace(browse=browse)),
               patch.object(browse, 'recommend', side_effect=recommend) as lookup,
+              patch('api.main.Event', side_effect=create_signal) as signal,
               ThreadPoolExecutor(max_workers=5) as workers):
             catalog = RebuiltCatalog()
             first = workers.submit(catalog.for_product, 'browse', '123', 1)
             try:
                 self.assertTrue(entered.wait(5))
                 others = [workers.submit(catalog.for_product, 'browse', '123', k) for k in (2, 3, 10)]
+                self.assertTrue(waiting.wait(5))
                 unrelated = workers.submit(catalog.for_product, 'browse', '456', 2)
                 self.assertEqual(len(unrelated.result(timeout=5)), 2)
                 self.assertFalse(first.done())
@@ -71,6 +90,7 @@ class LocalApiTests(unittest.TestCase):
                 self.assertEqual(len(rows), k)
                 self.assertEqual(rows[0]['item_id'], '1')
             self.assertEqual([call.args for call in lookup.call_args_list], [('123',), ('456',)])
+            signal.assert_called_once_with()
 
     def test_rebuilt_browse_reuses_rankings_but_not_mutable_responses_or_another_catalog(self):
         browse = BrowseFixture()

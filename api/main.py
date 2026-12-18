@@ -131,23 +131,29 @@ class RebuiltCatalog(Catalog):
                         cached.move_to_end(item)
                         return cached[item]
                     if item not in pending:
-                        pending[item] = Event()
+                        # The first reader needs no signal unless another caller actually waits.
+                        pending[item] = None
                         break
                     ready = pending[item]
+                    if ready is None:
+                        ready = pending[item] = Event()
                 ready.wait()
 
             # Read the index outside the lock. Only a successful ranking occupies
             # a cache slot. After a failure one waiting caller can retry.
+            rows = None
             try:
                 rows = recommend(item)['recommendations']
-                with guard:
-                    cached[item] = rows
-                    if len(cached) > 512:
-                        cached.popitem(last=False)
                 return rows
             finally:
                 with guard:
-                    pending.pop(item).set()
+                    ready = pending.pop(item)
+                    if rows is not None:
+                        cached[item] = rows
+                        if len(cached) > 512:
+                            cached.popitem(last=False)
+                    if ready is not None:
+                        ready.set()
 
         return lookup
 
