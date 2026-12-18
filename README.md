@@ -1174,7 +1174,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 從原始瀏覽事件重建 1,180,256 個訓練 session，並逐筆重現 166,897 筆八月成對結果。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。[資料重建與全量重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。254 項本機每日提醒測試通過。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
+| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。258 項本機每日提醒測試通過。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
 
 ### 下一步與驗收證據
 
@@ -1880,6 +1880,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 12 月 18 日先用乾淨 Windows 複本 `1c8e0ef` 核對新增的交運時效與名單對照。完整研究測試 4,627 項，較前次多 3 項。`compare_research_regression --summary` 比對後，45 個錯誤的用例與原因都沒變，仍有 1 項略過。錯誤包括 22 個缺檔、15 個需要封存來源憑證、6 個缺少封存鍵、2 個因已有量測紀錄而拒絕重測。後續簽收與月報改動則另以本機 254 項每日提醒測試及 GitHub 的 Windows、Ubuntu 應用測試核對。
 
 第二輪完整研究測試在 `a87bda1` 跑完 4,640 項。比第一輪多 13 項，原有的 45 個錯誤及其原因未變，另有 1 項略過。隨後在 `b0225cd` 建立兩份沒有推薦原始 ZIP 或既有索引的乾淨 Windows 複本，分別使用 LF 和 CRLF 換行。兩份都通過 417 項應用測試。每日和推薦演練、本機交接檔案與離線收據核對、公開作品檢查共 8 份輸出逐位元組一致，另核對兩份演練收據也相同。
+
+12 月 18 日最後一輪在 `32f3465` 執行，418 項本機應用測試通過，[Windows 與 Ubuntu 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50219307069)也通過。完整研究測試 4,648 項，比前一天多 24 項，仍有 45 個錯誤、1 項略過，錯誤用例及原因均相同。另在推薦驗收工具提交 `5994490` 的 [Linux 完整重建](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50215867391)中，無原始資料還原、三場景訓練比對、雙服務與 Windows 回應指紋比對皆通過。
 
 整合版 `d7a6f90` 在另一份乾淨 Windows 複本通過 347 項應用、交接與量測測試。用 `--verify-payloads` 同時指定完整日期及原證據指紋，14 天與 61 天合成日曆的 252、1,098 處檔案引用都通過。61 天的盤點、交付、結果和通知四份報告也與工作目錄核對相同。另比對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個公開檔案，本機可重現 1,890 個商品推薦席位及 12 組 HTTP 範例。
 
