@@ -1172,7 +1172,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 從原始瀏覽事件重建 1,180,256 個訓練 session，並逐筆重現 166,897 筆八月成對結果。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。[資料重建與全量重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 一次可查核准日結、歷史事件與特徵版本、20 組凍結分數及每日名額。已在沒有既有執行資料的乾淨 Windows 複本通過 116 項每日提醒測試。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。[整套交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check) |
+| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。254 項本機每日提醒測試通過。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
 
 ### 下一步與驗收證據
 
