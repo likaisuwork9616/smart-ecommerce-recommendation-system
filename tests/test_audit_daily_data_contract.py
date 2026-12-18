@@ -105,6 +105,34 @@ class DailyDataContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.verify_roster_runs(roster, pd.concat([ledger, other]), schema, selected)
 
+    def test_weekend_deferral_preserves_each_days_slots_and_excludes_monday_ties(self):
+        fri, sat, sun = pd.to_datetime(['2018-03-30', '2018-03-31', '2018-04-01'])
+        approvals = pd.DataFrame({'prediction_time': [fri] * 20 + [sat] * 10 + [sun] * 10})
+        outcomes = pd.DataFrame({
+            'prediction_time': [fri, fri, fri, sat, sat, sat, sun],
+            'delayed': [1] * 7,
+            'label_available_time': pd.to_datetime(['2018-04-03'] * 7),
+            CARRIER: ['2018-03-31 18:00:00', '2018-04-02 09:00:00', None,
+                      '2018-04-01 12:00:00', '2018-04-02 10:00:00', '2018-04-02 11:00:00',
+                      '2018-04-02 09:01:00'],
+            PROMISE: ['2018-03-30'] * 7,
+        })
+        report = summarize_handoff_budget(approvals, outcomes, minutes=(540, 1980))
+        first, second = report['cutoffs']
+        self.assertEqual(first['maximum_late_orders_with_daily_slots'], 4)
+        self.assertEqual(first['weekday_deferral'], {
+            'approval_days_deferred': 2, 'daily_slots_deferred': 3,
+            'late_handoffs_during_deferral': 3, 'maximum_late_orders_with_daily_slots': 2,
+            'ceiling_loss_vs_every_day': 2, 'days_with_lower_ceiling': 1,
+            'maximum_if_missing_handoffs_were_later': 3,
+        })
+        self.assertEqual(second['weekday_deferral']['approval_days_deferred'], 1)
+        self.assertEqual(second['weekday_deferral']['daily_slots_deferred'], 2)
+        outcomes.loc[2, 'label_available_time'] = pd.Timestamp('2018-04-02 09:00:00')
+        point = summarize_handoff_budget(approvals, outcomes, minutes=(540,))['cutoffs'][0]
+        self.assertEqual(point['weekday_deferral']['maximum_if_missing_handoffs_were_later'], 2)
+        self.assertNotIn('weekday_deferral', summarize_handoff_budget(approvals, outcomes)['cutoffs'][0])
+
     def test_fixed_midnight_lists_cannot_replace_orders_on_another_day(self):
         first, second, third = pd.to_datetime(['2018-02-01', '2018-02-02', '2018-02-03'])
         approvals = pd.DataFrame({'prediction_time': [first] * 10 + [second] * 20 + [third] * 9})

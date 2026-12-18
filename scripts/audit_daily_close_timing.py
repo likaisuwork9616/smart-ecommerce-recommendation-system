@@ -132,6 +132,32 @@ def fixed_midnight_selection(initial, selected, reachable):
     }
 
 
+def weekday_deferral(late, midnight, capacity, offset, reachable, best):
+    """Move Saturday/Sunday reviews to Monday without pooling approval-day slots."""
+    # Use the review weekday, not the approval weekday. Subtract the deferral
+    # from observed intervals so even the largest supported offset stays valid.
+    weekday = (capacity.index.dayofweek + 1 + offset // 1440) % 7
+    days = pd.Series(weekday, index=capacity.index).map({5: 2, 6: 1}).fillna(0).astype(int)
+    extra = pd.to_timedelta(late['approval_day'].map(days), unit='D')
+    wait = pd.Timedelta(minutes=offset)
+
+    def by_day(mask):
+        return late.loc[mask, 'approval_day'].value_counts().reindex(capacity.index, fill_value=0)
+
+    remaining = by_day((late['carrier'] - midnight - extra).gt(wait))
+    missing = by_day(late['carrier'].isna() & (late['delivery'] - midnight - extra).gt(wait))
+    capped = remaining.clip(upper=capacity)
+    return {
+        'approval_days_deferred': int(days.gt(0).sum()),
+        'daily_slots_deferred': int(capacity.loc[days.gt(0)].sum()),
+        'late_handoffs_during_deferral': int((reachable - remaining).sum()),
+        'maximum_late_orders_with_daily_slots': int(capped.sum()),
+        'ceiling_loss_vs_every_day': int((best - capped).sum()),
+        'days_with_lower_ceiling': int(capped.lt(best).sum()),
+        'maximum_if_missing_handoffs_were_later': int((remaining + missing).clip(upper=capacity).sum()),
+    }
+
+
 def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
     capacity = approvals['prediction_time'].dt.normalize().value_counts() // 10
     late = late_clocks(outcomes)
@@ -155,6 +181,7 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
         }
         if minutes is not None:
             point['fixed_midnight_selection'] = fixed_midnight_selection(initial, selected, reachable)
+            point['weekday_deferral'] = weekday_deferral(late, midnight, capacity, offset, reachable, best)
             # Even an unrecorded handoff cannot be later than a completed delivery.
             still_open = (late['delivery'] - midnight).gt(pd.Timedelta(minutes=offset))
             unknown = late.loc[late['carrier'].isna() & still_open, 'approval_day'].value_counts()
@@ -231,6 +258,11 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             'scope': 'Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown.',
         }
         if minutes is not None:
+            method['weekday_deferral'] = (
+                'If the simulated review falls on a Saturday or Sunday, move it to Monday at the same '
+                'local clock time. Ignore holidays. Each original approval date retains its own daily slots, '
+                'including when several dates are reviewed together. An exact handoff tie is too late.'
+            )
             method['fixed_midnight_selection'] = (
                 'Assume each approval day selected the maximum possible known late orders with confirmed '
                 'handoffs after midnight. Keep those IDs fixed. The earliest handoffs retain the fewest '
