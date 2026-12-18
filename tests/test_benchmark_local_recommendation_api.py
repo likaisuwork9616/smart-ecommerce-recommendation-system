@@ -11,6 +11,49 @@ from scripts import benchmark_rebuilt_browse_cache as browse_cache
 
 
 class BrowseWorkloadTests(TestCase):
+    def test_synchronized_cold_batches_have_equal_size_and_no_cross_batch_repeats(self):
+        items = [str(i) for i in range(1022)]
+        plan = browse_cache.synchronized_schedules(items, 0)
+        self.assertEqual(plan, browse_cache.synchronized_schedules(items, 0))
+        self.assertNotEqual(plan, browse_cache.synchronized_schedules(items, 1))
+        self.assertEqual(len(plan["distinct"]), 1020)
+        self.assertEqual(len(set(plan["distinct"])), 1020)
+        self.assertEqual(len(plan["same_item"]), 1020)
+        for offset in range(0, 1020, 4):
+            self.assertEqual(plan["same_item"][offset:offset + 4], [plan["distinct"][offset]] * 4)
+        with self.assertRaisesRegex(ValueError, "Not enough"):
+            browse_cache.synchronized_schedules(["0"], 0)
+        with self.assertRaisesRegex(ValueError, "complete synchronized"):
+            browse_cache.run_schedule(["0"] * 5, {}, synchronized=True)
+
+    def test_synchronized_clients_warm_individually_and_abort_on_a_bad_peer(self):
+        items = [str(i) for i in range(12)]
+        expected = {item: {"item": item} for item in items}
+        calls = []
+
+        def fetch(connection, path):
+            if path.startswith("/api/popular-products"):
+                return 77, 200, {}
+            item = path.split("/")[-1]
+            calls.append(item)
+            return 1.5, 200, expected[item]
+
+        with (patch.object(browse_cache, "server", side_effect=lambda *_: nullcontext((0, 1))),
+              patch.object(browse_cache, "fetch", return_value=(1, 200, {})),
+              patch.object(browse_cache, "WarmConnection", side_effect=lambda *_a, **_kw: Mock(opened=1)),
+              patch.object(browse_cache, "fetch_on", side_effect=fetch) as request):
+            sequence = browse_cache.synchronized_schedules(items, 0)["same_item"]
+            self.assertEqual(browse_cache.run_schedule(sequence, expected, synchronized=True), [1.5] * 12)
+            self.assertEqual(calls, sequence)
+            self.assertEqual(request.call_count, 16)
+            request.side_effect = lambda conn, path: (1, 200, {} if path.endswith("/2") else fetch(conn, path)[2])
+            with self.assertRaisesRegex(ValueError, "differs from the frozen model"):
+                browse_cache.run_schedule(items, expected, synchronized=True)
+            request.side_effect = None
+            request.return_value = (1, 503, {})
+            with self.assertRaisesRegex(ValueError, "warm up"):
+                browse_cache.run_schedule(items, expected, synchronized=True)
+
     def test_pattern_counts_and_order_are_reproducible(self):
         items = [str(i) for i in range(1022)]
         patterns = browse_cache.schedules(items, 0)
