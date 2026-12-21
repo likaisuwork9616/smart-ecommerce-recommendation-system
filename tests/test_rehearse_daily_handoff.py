@@ -196,6 +196,8 @@ class RehearsalTests(unittest.TestCase):
         saved = json.loads(receipt.read_bytes())
         self.assertEqual(saved["delay_minutes"], result["delay_minutes"])
         totals = saved["checks"]["notifications"]["totals"]
+        archived = check_receipt(receipt, result["receipt_save"]["sha256"], summary=True)
+        self.assertEqual(archived["notification_summary"], result["notification_summary"])
         for month, count in (("2024-02", 2), ("2024-03", 1)):
             row = result["notification_summary"]["months"][month]
             points = row["dispatch_delay_scenarios"]
@@ -204,6 +206,13 @@ class RehearsalTests(unittest.TestCase):
             self.assertEqual([p["selected_lost_since_ready"] for p in points], [0, 0, count])
             self.assertEqual(row["dispatch_delay_coverage"]["selected_known_late_orders"]["comparable_orders"], count)
             self.assertEqual(row["receipts_before_handoff"], 1 if month == "2024-02" else 0)
+            self.assertEqual(row["hits_needed_for_30_percent_on_known"], count + 1)
+            target = row["dispatch_delay_target_on_known"]
+            self.assertEqual(target["daily_slot_ceiling"]["last_tested_meeting_with_confirmed_clocks"], 12)
+            self.assertEqual(target["selected_before_handoff"], {
+                "last_tested_meeting_with_confirmed_clocks": None, "first_tested_depending_on_clocks": None,
+                "first_tested_below_even_if_favorable": 0,
+            })
         self.assertNotIn("delay_minutes", json.loads((self.folder / "receipt.json").read_bytes()))
 
     def test_delay_scenarios_require_a_calendar_and_nonnegative_minutes(self):

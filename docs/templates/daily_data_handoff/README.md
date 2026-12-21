@@ -610,6 +610,16 @@ python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --veri
 
 以 4 月為例，等 11 分鐘時，缺交運時間的 128 張得全部趕上，且名單得選中全部 406 張，才能剛好達標。原名單此時只剩 16 張來得及。等 12 分鐘時，連樂觀上限也差 142 張。這批合成資料只用來演練如何查原因，實際排程要用營運時間紀錄重新計算。
 
+每月的 `dispatch_delay_target_on_known` 把名額上限 `daily_slot_ceiling` 和原名單 `selected_before_handoff` 分開判讀。三個欄位的單位都是資料齊備後的等待分鐘。
+
+| 欄位 | 判讀方式 |
+|---|---|
+| `last_tested_meeting_with_confirmed_clocks` | 僅計入時間齊全的訂單，仍足以達標的最後一個試算點 |
+| `first_tested_depending_on_clocks` | 需要補齊時間才能判定的第一個試算點 |
+| `first_tested_below_even_if_favorable` | 即使缺件全部有利，依然不足的第一個試算點 |
+
+若只提供 0、5、25、60 分鐘，報告只會從這四個時間取值。沒有符合條件的試算點會顯示 `null`，0 代表不等待。沒有已知晚到單時只標示 `no_known_late`。僅在月報可彙整且有指定等待分鐘時列出判讀。實際成功送出仍須核對通知收據。
+
 <a id="notification-revision-comparison"></a>
 
 ### 對照重開前已送通知與新版名單

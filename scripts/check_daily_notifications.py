@@ -572,6 +572,29 @@ def summarize_dispatch_delays(rows, readiness):
             "dispatch_delay_scenarios": scenarios}
 
 
+def delay_target_on_known(scenarios, required):
+    """Only describe the tested minutes. An untested interval may contain the transition."""
+    if required is None:
+        return {"status": "no_known_late"}
+
+    def thresholds(confirmed, optimistic):
+        sufficient = [point["minutes_after_ready"] for point in scenarios if point[confirmed] >= required]
+        uncertain = [point["minutes_after_ready"] for point in scenarios
+                     if point[confirmed] < required <= point[optimistic]]
+        below = [point["minutes_after_ready"] for point in scenarios if point[optimistic] < required]
+        return {
+            "last_tested_meeting_with_confirmed_clocks": max(sufficient, default=None),
+            "first_tested_depending_on_clocks": min(uncertain, default=None),
+            "first_tested_below_even_if_favorable": min(below, default=None),
+        }
+
+    return {
+        "status": "evaluated",
+        "daily_slot_ceiling": thresholds("daily_slot_ceiling", "optimistic_daily_slot_ceiling"),
+        "selected_before_handoff": thresholds("selected_before_handoff", "optimistic_selected_before_handoff"),
+    }
+
+
 def monthly_before_handoff(days, label_rules):
     """Keep the 30% diagnostic local to each month, even when model versions change between months."""
     months = defaultdict(dict)
@@ -587,10 +610,11 @@ def monthly_before_handoff(days, label_rules):
             continue
         first = next(iter(group.values()))
         rows = [day["notification_outcomes"] for day in group.values()]
-        if "dispatch_delay_scenarios" in rows[0]:
-            scope.update(summarize_dispatch_delays(rows, sum_readiness(rows)))
         late = sum(row["outcomes"]["late"] for row in rows)
         required = (3 * late + 9) // 10 if late else None
+        if "dispatch_delay_scenarios" in rows[0]:
+            scope.update(summarize_dispatch_delays(rows, sum_readiness(rows)))
+            scope["dispatch_delay_target_on_known"] = delay_target_on_known(scope["dispatch_delay_scenarios"], required)
         capacity = sum(row["before_handoff_capacity_ceiling"]["possible_hits_if_unknown_clocks_were_early"]
                        for row in rows)
         selected = sum(row["planned"]["true_positives"] for row in rows)

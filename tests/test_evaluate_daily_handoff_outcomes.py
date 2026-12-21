@@ -12,7 +12,7 @@ from scripts.check_daily_frozen_scores import RUNS, SCHEMA as SCORE_SCHEMA
 from scripts.check_daily_handoff import inventory_handoff
 from scripts.check_daily_notifications import (
     SCHEMA as NOTIFICATION_SCHEMA, check_notification_calendar, check_notifications, compare_notification_revisions,
-    compare_notified_to_updated_scores, monthly_before_handoff, observed_receipt_recall_bounds,
+    compare_notified_to_updated_scores, delay_target_on_known, monthly_before_handoff, observed_receipt_recall_bounds,
 )
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.evaluate_daily_handoff_outcomes import (
@@ -956,6 +956,27 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             self.assertEqual(row["optimistic_daily_slot_ceiling"], 0)
             self.assertEqual(row["optimistic_selected_before_handoff"], 0)
 
+    def test_delay_target_reports_only_tested_minutes_separately_for_ceiling_and_actual_list(self):
+        points = [
+            {"minutes_after_ready": minutes, "daily_slot_ceiling": confirmed,
+             "optimistic_daily_slot_ceiling": possible, "selected_before_handoff": retained,
+             "optimistic_selected_before_handoff": potential}
+            for minutes, confirmed, possible, retained, potential in (
+                (0, 4, 5, 3, 4), (5, 3, 4, 2, 2), (25, 2, 3, 0, 1), (60, 1, 2, 0, 0)
+            )
+        ]
+        target = delay_target_on_known(points, 3)
+        self.assertEqual(target["daily_slot_ceiling"], {
+            "last_tested_meeting_with_confirmed_clocks": 5, "first_tested_depending_on_clocks": 25,
+            "first_tested_below_even_if_favorable": 60,
+        })
+        self.assertEqual(target["selected_before_handoff"], {
+            "last_tested_meeting_with_confirmed_clocks": 0, "first_tested_depending_on_clocks": None,
+            "first_tested_below_even_if_favorable": 5,
+        })
+        self.assertEqual(delay_target_on_known(points, None), {"status": "no_known_late"})
+        self.assertIsNone(delay_target_on_known(points, 1)["daily_slot_ceiling"]["first_tested_below_even_if_favorable"])
+
     def test_before_handoff_capacity_ceiling_applies_the_budget_within_each_day(self):
         root = self.folder
         for directory, following in (("first", False), ("second", True)):
@@ -978,6 +999,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         monthly = summary["monthly_before_handoff"]["2026-03"]
         self.assertEqual(monthly["dispatch_delay_coverage"], totals["dispatch_delay_coverage"])
         self.assertEqual(monthly["dispatch_delay_scenarios"], totals["dispatch_delay_scenarios"])
+        target = monthly["dispatch_delay_target_on_known"]
+        self.assertEqual(target["daily_slot_ceiling"]["last_tested_meeting_with_confirmed_clocks"], 8)
+        self.assertEqual(target["selected_before_handoff"]["first_tested_below_even_if_favorable"], 8)
+        self.assertNotIn("dispatch_delay_target_on_known", totals)
         self.assertEqual(totals["dispatch_delay_coverage"]["all_known_late_orders"], {
             "status": "complete", "comparable_orders": 2, "orders_missing_clocks": 0,
         })
@@ -1383,6 +1408,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(month["status"], "models_changed")
         self.assertNotIn("target_30_percent_on_known", month)
         self.assertNotIn("dispatch_delay_scenarios", month)
+        self.assertNotIn("dispatch_delay_target_on_known", month)
         self.assertNotIn("dispatch_delay_coverage", month)
         first, second = reports["days"].values()
         split = monthly_before_handoff({"2024-02-29": first, "2024-03-01": second}, {})
