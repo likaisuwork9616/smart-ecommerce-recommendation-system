@@ -430,6 +430,36 @@ class RehearsalTests(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, error):
                     check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
 
+    def test_archived_opportunities_cannot_include_unknown_orders_without_receipts(self):
+        from scripts.check_daily_notifications import observed_receipt_recall_bounds
+
+        path = Path(rehearse(self.folder)["receipt"])
+        original = json.loads(path.read_bytes())
+        for issue in ("early", "missing", "daily_bound", "late", "unknown", "clocks", "boolean"):
+            with self.subTest(issue=issue):
+                report = deepcopy(original)
+                notifications = report["checks"]["notifications"]
+                daily = notifications["days"]["2024-03-01"]["notification_outcomes"]
+                month = notifications["totals"]["monthly_before_handoff"]["2024-03"]
+                if issue in ("early", "missing"):
+                    for row in (daily, month):
+                        row["observed_receipt_recall_bounds"] = observed_receipt_recall_bounds(
+                            4, 0, 0, 1, int(issue == "early"), int(issue == "missing"),
+                        )
+                elif issue == "daily_bound":
+                    daily["observed_receipt_recall_bounds"]["maximum"] = 1.0
+                elif issue == "late":
+                    daily["successful_receipts"]["true_positives"] += 1
+                elif issue == "unknown":
+                    daily["successful_receipts"]["selected_outcomes_unknown"] += 1
+                elif issue == "clocks":
+                    daily["carrier_handoff"]["all_successful_receipts"]["before_handoff"] += 1
+                else:
+                    daily["carrier_handoff"]["known_late_receipts"]["before_handoff"] = False
+                path.write_bytes(json.dumps(report).encode())
+                with self.assertRaises(HandoffError):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
     def test_saved_shortfalls_reconcile_against_the_daily_reports_without_inventing_old_counts(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"

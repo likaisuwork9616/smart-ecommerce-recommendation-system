@@ -16,7 +16,8 @@ from scripts.check_daily_handoff import (
 )
 from scripts.check_daily_notifications import (
     DELAY_COUNTS, OPTIMISTIC_DELAY_COUNTS, WAIT_STAGES, check_notification_days, delay_target_on_known,
-    dispatch_delay_coverage, monthly_before_handoff, possible_before_handoff, sum_readiness, summarize_dispatch_delays,
+    dispatch_delay_coverage, monthly_before_handoff, observed_receipt_recall_bounds, possible_before_handoff,
+    sum_readiness, summarize_dispatch_delays,
 )
 from scripts.evaluate_daily_handoff_outcomes import SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary
 
@@ -245,6 +246,51 @@ def check_saved_delays(receipt, months):
                 raise HandoffError(f"Saved {key} differs from daily counts for {month}")
 
 
+def check_saved_successes(date, day):
+    """Reconcile the successful subset with known labels and the recorded handoff buckets."""
+    row = day["notification_outcomes"]
+    sent, labels = row["successful_receipts"], row["outcomes"]
+    delivery = row["selected_late_delivery"]
+    late_sent = (delivery["sent_before_handoff"], delivery["sent_at_or_after_handoff"],
+                 delivery["sent_missing_handoff"])
+    unknown = sent["selected_outcomes_unknown"]
+    if (any(type(sent[k]) is not int or sent[k] < 0 for k in SELECTION_COUNTS)
+            or sent["selected_orders"] != day["successful_receipts"]
+            or sent["selected_orders"] != sum(late_sent) + sent["false_positives"] + unknown
+            or sent["true_positives"] != sum(late_sent)
+            or labels["late"] != sent["true_positives"] + sent["false_negatives"]
+            or labels["on_time"] != sent["false_positives"] + sent["true_negatives"]
+            or labels["unknown"] != unknown + sent["unselected_outcomes_unknown"]
+            or any(sent[k] > row["planned"][k] for k in
+                   ("true_positives", "false_positives", "selected_outcomes_unknown"))):
+        raise HandoffError(f"Saved successful receipts differ from the notified orders on {date}")
+
+    bounds = row["observed_receipt_recall_bounds"]
+    early = bounds["unknown_outcomes_sent_before_handoff"]
+    missing = bounds["unknown_outcomes_sent_missing_handoff"]
+    if type(early) is not int or type(missing) is not int or min(early, missing) < 0 or early + missing > unknown:
+        raise HandoffError(f"Saved unknown outcomes exceed successful receipts on {date}")
+    expected = observed_receipt_recall_bounds(labels["late"], late_sent[0], late_sent[2],
+                                              labels["unknown"], early, missing)
+    if not same_recorded_counts(bounds, expected):
+        raise HandoffError(f"Saved receipt recall bounds differ on {date}")
+
+    clocks = row["carrier_handoff"]
+    if clocks["status"] == "not_declared":
+        if late_sent[0] or late_sent[1] or unknown != missing:
+            raise HandoffError(f"Saved successful receipts require undeclared handoff clocks on {date}")
+        return
+    names = ("before_handoff", "at_or_after_handoff", "handoff_unknown")
+    all_sent = tuple(clocks["all_successful_receipts"][k] for k in names)
+    observed_late = tuple(clocks["known_late_receipts"][k] for k in names)
+    unknown_sent = (early, unknown - early - missing, missing)
+    if (clocks["status"] != "handoff_clocks_checked"
+            or any(type(n) is not int or n < 0 for n in all_sent + observed_late)
+            or sum(all_sent) != sent["selected_orders"] or observed_late != late_sent
+            or any(late + other > total for late, other, total in zip(late_sent, unknown_sent, all_sent))):
+        raise HandoffError(f"Saved handoff clocks differ from successful receipts on {date}")
+
+
 def check_saved_shortfalls(receipt, months):
     """Reconcile recorded target gaps, leaving receipts predating this breakdown untouched."""
     if not any("target_shortfall_breakdown" in month for month in months.values()):
@@ -264,6 +310,7 @@ def check_saved_shortfalls(receipt, months):
                 or sum(delivery.values()) != outcomes["planned"]["true_positives"]
                 or outcomes["before_handoff_capacity_ceiling"]["daily_slots"] != day["daily_capacity"]):
             raise HandoffError(f"Inconsistent saved delivery counts on {date}")
+        check_saved_successes(date, day)
         comparable[date] = day
 
     # Only re-aggregate months already recorded as comparable. Label-rule identifiers
