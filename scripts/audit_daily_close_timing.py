@@ -164,8 +164,7 @@ def minimum_review_limit(opportunities, required):
             'ceiling_at_minimum': ceiling(high), 'ceiling_with_one_fewer': ceiling(low)}
 
 
-def weekday_review_load(capacity, review_dates):
-    slots = review_counts(capacity, review_dates)
+def weekday_review_load(capacity, review_dates, slots):
     sources = Counter(review_dates[day] for day, count in capacity.items() if count)
     rollover = sum(int(capacity.at[day]) for day, review in review_dates.items()
                    if (review.year, review.month) != (day.year, day.month))
@@ -180,7 +179,28 @@ def weekday_review_load(capacity, review_dates):
     }
 
 
-def weekday_deferral(late, midnight, capacity, offset, reachable, best):
+def review_limit_scenarios(limits, slots, confirmed, optimistic, required):
+    """Do not move unused review capacity or unhandled work to another date."""
+    results = []
+    for limit in sorted(set(limits)):
+        processed = sum(min(n, limit) for n in slots.values())
+        ceiling = sum(min(n, limit) for n in confirmed.values())
+        possible = sum(min(n, limit) for n in optimistic.values())
+        results.append({
+            'slots_per_review_date': limit,
+            'review_dates_over_limit': sum(n > limit for n in slots.values()),
+            'slots_processed': processed,
+            'slots_over_limit': sum(slots.values()) - processed,
+            'maximum_late_orders': ceiling,
+            'maximum_if_missing_handoffs_were_later': possible,
+            'ceiling_loss_vs_unlimited_review': sum(confirmed.values()) - ceiling,
+            'shortfall_on_consistent_clocks': max(0, required - ceiling) if required else None,
+            'optimistic_shortfall': max(0, required - possible) if required else None,
+        })
+    return results
+
+
+def weekday_deferral(late, midnight, capacity, offset, reachable, best, review_limits):
     """Move Saturday/Sunday reviews to Monday without pooling approval-day slots."""
     # Use the review weekday, not the approval weekday. Subtract the deferral
     # from observed intervals so even the largest supported offset stays valid.
@@ -196,16 +216,19 @@ def weekday_deferral(late, midnight, capacity, offset, reachable, best):
     missing = by_day(late['carrier'].isna() & (late['delivery'] - midnight - extra).gt(wait))
     capped = remaining.clip(upper=capacity)
     optimistic = (remaining + missing).clip(upper=capacity)
-    reviews = {day: day.date() + timedelta(days=1 + offset // 1440 + int(extra)) for day, extra in days.items()}
+    reviews = {day: day.date() + timedelta(days=1 + offset // 1440 + int(shift)) for day, shift in days.items()}
+    slots = review_counts(capacity, reviews)
+    confirmed = review_counts(capped, reviews)
+    possible = review_counts(optimistic, reviews)
     required = (3 * len(late) + 9) // 10
-    return {
+    result = {
         'approval_days_deferred': int(days.gt(0).sum()),
         'daily_slots_deferred': int(capacity.loc[days.gt(0)].sum()),
-        'review_load': weekday_review_load(capacity, reviews),
+        'review_load': weekday_review_load(capacity, reviews, slots),
         'target_review_limit': {
             'required_hits': required,
-            'consistent_clocks': minimum_review_limit(review_counts(capped, reviews), required),
-            'missing_clocks_at_delivery': minimum_review_limit(review_counts(optimistic, reviews), required),
+            'consistent_clocks': minimum_review_limit(confirmed, required),
+            'missing_clocks_at_delivery': minimum_review_limit(possible, required),
         },
         'late_handoffs_during_deferral': int((reachable - remaining).sum()),
         'maximum_late_orders_with_daily_slots': int(capped.sum()),
@@ -213,9 +236,14 @@ def weekday_deferral(late, midnight, capacity, offset, reachable, best):
         'days_with_lower_ceiling': int(capped.lt(best).sum()),
         'maximum_if_missing_handoffs_were_later': int(optimistic.sum()),
     }
+    if review_limits:
+        result['review_limit_scenarios'] = review_limit_scenarios(review_limits, slots, confirmed, possible, required)
+    return result
 
 
-def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
+def summarize_handoff_budget(approvals, outcomes, *, minutes=None, review_limits=()):
+    if review_limits and (minutes is None or any(type(n) is not int or n < 0 for n in review_limits)):
+        raise ValueError('Review limits require minute offsets and nonnegative integer slots')
     capacity = approvals['prediction_time'].dt.normalize().value_counts() // 10
     late = late_clocks(outcomes)
     midnight = late['approval_day'] + pd.Timedelta(days=1)
@@ -238,7 +266,7 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None):
         }
         if minutes is not None:
             point['fixed_midnight_selection'] = fixed_midnight_selection(initial, selected, reachable)
-            point['weekday_deferral'] = weekday_deferral(late, midnight, capacity, offset, reachable, best)
+            point['weekday_deferral'] = weekday_deferral(late, midnight, capacity, offset, reachable, best, review_limits)
             # Even an unrecorded handoff cannot be later than a completed delivery.
             still_open = (late['delivery'] - midnight).gt(pd.Timedelta(minutes=offset))
             unknown = late.loc[late['carrier'].isna() & still_open, 'approval_day'].value_counts()
@@ -301,9 +329,11 @@ def verified_snapshot(root):
     verify_sources([receipt, *sources], root)
 
 
-def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, handoff_budget=False, minutes=None):
+def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, handoff_budget=False, minutes=None,
+                    review_limits=()):
     if handoff_budget:
-        by_month, totals = summarize_months(approvals, outcomes, partial(summarize_handoff_budget, minutes=minutes))
+        scope = partial(summarize_handoff_budget, minutes=minutes, review_limits=review_limits)
+        by_month, totals = summarize_months(approvals, outcomes, scope)
         analysis = 'olist_development_daily_budget_before_observed_carrier_handoff'
         unit = 'hours' if minutes is None else 'minutes'
         method = {
@@ -376,9 +406,10 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
     }
 
 
-def audit(root=ROOT, *, budget=False, handoff_budget=False, minutes=None):
+def audit(root=ROOT, *, budget=False, handoff_budget=False, minutes=None, review_limits=()):
     with verified_snapshot(root) as snapshot:
-        return summarize_audit(*snapshot, budget=budget, handoff_budget=handoff_budget, minutes=minutes)
+        return summarize_audit(*snapshot, budget=budget, handoff_budget=handoff_budget, minutes=minutes,
+                               review_limits=review_limits)
 
 
 def check_all(root=ROOT):
@@ -397,11 +428,15 @@ def main():
     view.add_argument('--handoff-budget', action='store_true', help='Audit the daily capacity upper bound before carrier handoff')
     parser.add_argument('--minutes', nargs='+', type=int, metavar='MIN',
                         help='Use custom minute offsets for the read-only handoff-budget report')
+    parser.add_argument('--review-limits', nargs='+', type=int, metavar='SLOTS', default=(),
+                        help='With --minutes, cap the combined work on each weekday review date')
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--write', action='store_true', help='Save the aggregate report')
     action.add_argument('--check', action='store_true', help='Compare against the published report')
     action.add_argument('--check-all', action='store_true', help='Verify all three published reports from one source read')
     args = parser.parse_args()
+    if args.review_limits and (args.minutes is None or min(args.review_limits) < 0):
+        parser.error('--review-limits requires --minutes and nonnegative integer slots')
     minutes = None
     if args.minutes is not None:
         if not args.handoff_budget or args.write or args.check or args.check_all:
@@ -415,7 +450,8 @@ def main():
             parser.error('--check-all already checks each report')
         print(json.dumps(check_all(), indent=2))
         return
-    result = audit(budget=args.budget, handoff_budget=args.handoff_budget, minutes=minutes)
+    result = audit(budget=args.budget, handoff_budget=args.handoff_budget, minutes=minutes,
+                   review_limits=args.review_limits)
     output = ROOT / (HANDOFF_OUTPUT if args.handoff_budget else BUDGET_OUTPUT if args.budget else OUTPUT)
     if args.write:
         immutable_write(output, result)

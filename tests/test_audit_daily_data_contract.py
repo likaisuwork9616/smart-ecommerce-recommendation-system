@@ -139,6 +139,19 @@ class DailyDataContractTests(unittest.TestCase):
         })
         self.assertEqual(second['weekday_deferral']['approval_days_deferred'], 1)
         self.assertEqual(second['weekday_deferral']['daily_slots_deferred'], 2)
+        limited = summarize_handoff_budget(approvals, outcomes, minutes=(540,), review_limits=(4, 1, 0, 1, 2))
+        rows = limited['cutoffs'][0]['weekday_deferral']['review_limit_scenarios']
+        self.assertEqual([row['slots_per_review_date'] for row in rows], [0, 1, 2, 4])
+        self.assertEqual(rows[1], {
+            'slots_per_review_date': 1, 'review_dates_over_limit': 1, 'slots_processed': 1,
+            'slots_over_limit': 3, 'maximum_late_orders': 1, 'maximum_if_missing_handoffs_were_later': 1,
+            'ceiling_loss_vs_unlimited_review': 1, 'shortfall_on_consistent_clocks': 2, 'optimistic_shortfall': 2,
+        })
+        self.assertEqual(rows[0]['slots_over_limit'], 4)
+        self.assertEqual(rows[2]['slots_over_limit'], 2)
+        self.assertEqual(rows[2]['ceiling_loss_vs_unlimited_review'], 0)
+        self.assertEqual(rows[-1]['shortfall_on_consistent_clocks'], 1)
+        self.assertEqual(rows[-1]['optimistic_shortfall'], 0)
         outcomes.loc[2, 'label_available_time'] = pd.Timestamp('2018-04-02 09:00:00')
         point = summarize_handoff_budget(approvals, outcomes, minutes=(540,))['cutoffs'][0]
         self.assertEqual(point['weekday_deferral']['maximum_if_missing_handoffs_were_later'], 2)
@@ -157,6 +170,22 @@ class DailyDataContractTests(unittest.TestCase):
             'ceiling_at_minimum': 9, 'ceiling_with_one_fewer': 7,
         })
         self.assertEqual(minimum_review_limit(dates, 17)['minimum_slots_per_review_date'], 12)
+
+    def test_review_limit_does_not_transfer_spare_capacity_or_infer_a_target_without_late_orders(self):
+        mon, tue = pd.to_datetime(['2018-04-02', '2018-04-03'])
+        approvals = pd.DataFrame({'prediction_time': [mon] * 40 + [tue] * 10})
+        outcomes = pd.DataFrame({
+            'prediction_time': [mon, tue], 'delayed': [0, 0], 'label_available_time': [mon, tue],
+            CARRIER: [mon, tue], PROMISE: [mon, tue],
+        })
+        result = summarize_handoff_budget(approvals, outcomes, minutes=(0,), review_limits=(3,))
+        row = result['cutoffs'][0]['weekday_deferral']['review_limit_scenarios'][0]
+        self.assertEqual((row['slots_processed'], row['slots_over_limit']), (4, 1))
+        self.assertIsNone(row['shortfall_on_consistent_clocks'])
+        self.assertIsNone(row['optimistic_shortfall'])
+        for minutes, limit in ((None, 1), ((0,), -1), ((0,), 0.5), ((0,), True)):
+            with self.assertRaisesRegex(ValueError, 'nonnegative integer'):
+                summarize_handoff_budget(approvals, outcomes, minutes=minutes, review_limits=(limit,))
 
     def test_review_load_keeps_tied_peak_dates_and_excludes_zero_slot_days(self):
         days = pd.to_datetime(['2017-12-29', '2017-12-30', '2018-01-02', '2018-01-03'])
