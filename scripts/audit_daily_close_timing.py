@@ -134,19 +134,41 @@ def fixed_midnight_selection(initial, selected, reachable):
     }
 
 
-def weekday_review_load(capacity, extra_days, offset):
-    """Count work scheduled together after each approval date has its own floored budget."""
+def review_counts(counts, review_dates):
+    """Combine counts by scheduled date only after enforcing each approval day's budget."""
     slots = Counter()
-    sources = Counter()
-    rollover = 0
-    for day, count in capacity.items():
-        if not count:
-            continue
-        review = day.date() + timedelta(days=1 + offset // 1440 + int(extra_days.at[day]))
-        slots[review] += int(count)
-        sources[review] += 1
-        if (review.year, review.month) != (day.year, day.month):
-            rollover += int(count)
+    for day, count in counts.items():
+        if count:
+            slots[review_dates[day]] += int(count)
+    return slots
+
+
+def minimum_review_limit(opportunities, required):
+    """Smallest common per-review-date cap that can still cover the target with perfect selection."""
+    if not required:
+        return {'status': 'no_known_late'}
+    if sum(opportunities.values()) < required:
+        return {'status': 'insufficient_even_without_limit'}
+
+    def ceiling(limit):
+        return sum(min(count, limit) for count in opportunities.values())
+
+    low, high = 0, max(opportunities.values())
+    while high - low > 1:
+        middle = (low + high) // 2
+        if ceiling(middle) >= required:
+            high = middle
+        else:
+            low = middle
+    return {'status': 'reachable', 'minimum_slots_per_review_date': high,
+            'ceiling_at_minimum': ceiling(high), 'ceiling_with_one_fewer': ceiling(low)}
+
+
+def weekday_review_load(capacity, review_dates):
+    slots = review_counts(capacity, review_dates)
+    sources = Counter(review_dates[day] for day, count in capacity.items() if count)
+    rollover = sum(int(capacity.at[day]) for day, review in review_dates.items()
+                   if (review.year, review.month) != (day.year, day.month))
     peak = max(slots.values(), default=0)
     return {
         'review_dates_with_slots': len(slots),
@@ -173,15 +195,23 @@ def weekday_deferral(late, midnight, capacity, offset, reachable, best):
     remaining = by_day((late['carrier'] - midnight - extra).gt(wait))
     missing = by_day(late['carrier'].isna() & (late['delivery'] - midnight - extra).gt(wait))
     capped = remaining.clip(upper=capacity)
+    optimistic = (remaining + missing).clip(upper=capacity)
+    reviews = {day: day.date() + timedelta(days=1 + offset // 1440 + int(extra)) for day, extra in days.items()}
+    required = (3 * len(late) + 9) // 10
     return {
         'approval_days_deferred': int(days.gt(0).sum()),
         'daily_slots_deferred': int(capacity.loc[days.gt(0)].sum()),
-        'review_load': weekday_review_load(capacity, days, offset),
+        'review_load': weekday_review_load(capacity, reviews),
+        'target_review_limit': {
+            'required_hits': required,
+            'consistent_clocks': minimum_review_limit(review_counts(capped, reviews), required),
+            'missing_clocks_at_delivery': minimum_review_limit(review_counts(optimistic, reviews), required),
+        },
         'late_handoffs_during_deferral': int((reachable - remaining).sum()),
         'maximum_late_orders_with_daily_slots': int(capped.sum()),
         'ceiling_loss_vs_every_day': int((best - capped).sum()),
         'days_with_lower_ceiling': int(capped.lt(best).sum()),
-        'maximum_if_missing_handoffs_were_later': int((remaining + missing).clip(upper=capacity).sum()),
+        'maximum_if_missing_handoffs_were_later': int(optimistic.sum()),
     }
 
 
@@ -290,6 +320,11 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
                 'local clock time. Ignore holidays. Each original approval date retains its own daily slots, '
                 'including when several dates are reviewed together. An exact handoff tie is too late. '
                 'Review load counts only slots from the supplied approval months, even for later review dates.'
+            )
+            method['target_review_limit'] = (
+                'After capping each approval date and deferring weekend reviews, apply a common limit to the '
+                'combined workload on each review date. Find the smallest limit still permitting 30% coverage '
+                'with perfect hindsight. Excess slots are not carried forward. This is a lower bound, not a staffing plan.'
             )
             method['fixed_midnight_selection'] = (
                 'Assume each approval day selected the maximum possible known late orders with confirmed '

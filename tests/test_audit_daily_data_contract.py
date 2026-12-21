@@ -5,7 +5,7 @@ import unittest
 import pandas as pd
 
 from scripts import audit_daily_data_contract as audit
-from scripts.audit_daily_close_timing import CARRIER, PROMISE, summarize_handoff_budget
+from scripts.audit_daily_close_timing import CARRIER, PROMISE, minimum_review_limit, summarize_handoff_budget
 
 
 class DailyDataContractTests(unittest.TestCase):
@@ -122,6 +122,12 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(first['maximum_late_orders_with_daily_slots'], 4)
         self.assertEqual(first['weekday_deferral'], {
             'approval_days_deferred': 2, 'daily_slots_deferred': 3,
+            'target_review_limit': {
+                'required_hits': 3,
+                'consistent_clocks': {'status': 'insufficient_even_without_limit'},
+                'missing_clocks_at_delivery': {'status': 'reachable', 'minimum_slots_per_review_date': 3,
+                                               'ceiling_at_minimum': 3, 'ceiling_with_one_fewer': 2},
+            },
             'review_load': {
                 'review_dates_with_slots': 1, 'dates_combining_approval_days': 1,
                 'daily_slots_before_deferral_peak': 2, 'daily_slots_after_deferral_peak': 4,
@@ -137,6 +143,20 @@ class DailyDataContractTests(unittest.TestCase):
         point = summarize_handoff_budget(approvals, outcomes, minutes=(540,))['cutoffs'][0]
         self.assertEqual(point['weekday_deferral']['maximum_if_missing_handoffs_were_later'], 2)
         self.assertNotIn('weekday_deferral', summarize_handoff_budget(approvals, outcomes)['cutoffs'][0])
+
+    def test_review_limit_requires_enough_slots_on_the_dates_with_opportunities(self):
+        self.assertEqual(minimum_review_limit({}, 0), {'status': 'no_known_late'})
+        self.assertEqual(minimum_review_limit({}, 1), {'status': 'insufficient_even_without_limit'})
+        dates = {'mon': 12, 'tue': 1, 'wed': 4}
+        self.assertEqual(minimum_review_limit(dates, 1), {
+            'status': 'reachable', 'minimum_slots_per_review_date': 1,
+            'ceiling_at_minimum': 3, 'ceiling_with_one_fewer': 0,
+        })
+        self.assertEqual(minimum_review_limit(dates, 8), {
+            'status': 'reachable', 'minimum_slots_per_review_date': 4,
+            'ceiling_at_minimum': 9, 'ceiling_with_one_fewer': 7,
+        })
+        self.assertEqual(minimum_review_limit(dates, 17)['minimum_slots_per_review_date'], 12)
 
     def test_review_load_keeps_tied_peak_dates_and_excludes_zero_slot_days(self):
         days = pd.to_datetime(['2017-12-29', '2017-12-30', '2018-01-02', '2018-01-03'])
