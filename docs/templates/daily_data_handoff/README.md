@@ -558,6 +558,22 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 `target_30_percent_on_known` 依序核對每日名額的樂觀上限、名單中已知晚到件數、其中仍可能在交運前提醒的件數，以及觀察期間內成功送出的收據。前三項哪一項最早低於三成所需件數，就先列出該限制。收據已足夠時列 `met_on_observed_receipts`，缺交運時點可能改變判定時列 `depends_on_missing_handoff_clocks`，其餘列 `insufficient_observed_receipts`。後者只描述目前的收據，仍應核對觀察截止時間。沒有已知晚到單時列 `no_known_late`。
 
+<a id="target-shortfall"></a>
+
+**如何核對差額？** 每月 `target_shortfall_breakdown` 從三成所需件數開始，依下表順序逐項套用限制。每次只記下本步少掉的件數。七項加總應等於摘要的 `receipt_shortfall`。若沒有已知晚到單，差額為 `null`。這個固定順序便於對帳，無法單靠各項大小推論改變流程後能多救回幾張。
+
+| 欄位 | 本步保留的上限 |
+|---|---|
+| `daily_slots` | 每日名額與當日已知晚到數取較小值，再逐日相加 |
+| `readiness` | 假設缺件有利，名冊與分數齊備時還可能趕上交運的名額 |
+| `selection` | 原名單入選的已知晚到數 |
+| `selected_timing` | 原名單中仍可能趕得上的已知晚到數 |
+| `observed_dispatch_misses` | 排除成功太晚、或已觀察到交運仍未見成功紀錄者 |
+| `incomplete_observation` | 只留已有成功紀錄且未證實太晚者。這一步排除尚未觀察到交運或缺交運時間且未見成功紀錄者 |
+| `sent_missing_handoff` | 只留有證據確認早於交運的成功通知 |
+
+例如目標 406 張，名額與資料時效都足夠，138 張晚到單入選時都趕得上，最後交運前成功 68 張。若觀察已完整，入選差 268 張，後續再少 70 張，合計差 338 張。
+
 `observed_receipt_recall_bounds` 固定觀察期內的成功收據，試算結果未知和缺交運時間一起變動時，交運前召回的最低及最高值。沒有收據就不增加命中，後續補登或補送須另行對帳。這和固定名單的 `outcome_bounds` 不同，尚未送出的入選單無法算入本項命中。
 
 - 最低值假設缺交運時間的收據都不及，未知結果中只有已確認交運前送出的訂單準時，其餘全晚到。

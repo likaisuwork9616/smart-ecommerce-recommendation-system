@@ -595,6 +595,30 @@ def delay_target_on_known(scenarios, required):
     }
 
 
+def target_shortfall_breakdown(required, *, slots, capacity, selected, possible, delivery):
+    """Apply each limit once, in order, to the monthly target for known late orders."""
+    if required is None:
+        return None
+    early = delivery["sent_before_handoff"]
+    sent = early + delivery["sent_missing_handoff"]
+    pending = delivery["no_success_observation_ends_before_handoff"] + delivery["no_success_missing_handoff"]
+    limits = (
+        ("daily_slots", slots),
+        ("readiness", capacity),
+        ("selection", selected),
+        ("selected_timing", possible),
+        ("observed_dispatch_misses", sent + pending),
+        ("incomplete_observation", sent),
+        ("sent_missing_handoff", early),
+    )
+    remaining = required
+    losses = {}
+    for name, limit in limits:
+        losses[name] = max(0, remaining - limit)
+        remaining -= losses[name]
+    return losses
+
+
 def monthly_before_handoff(days, label_rules):
     """Keep the 30% diagnostic local to each month, even when model versions change between months."""
     months = defaultdict(dict)
@@ -615,6 +639,8 @@ def monthly_before_handoff(days, label_rules):
         if "dispatch_delay_scenarios" in rows[0]:
             scope.update(summarize_dispatch_delays(rows, sum_readiness(rows)))
             scope["dispatch_delay_target_on_known"] = delay_target_on_known(scope["dispatch_delay_scenarios"], required)
+        slots = sum(min(row["before_handoff_capacity_ceiling"]["daily_slots"], row["outcomes"]["late"])
+                    for row in rows)
         capacity = sum(row["before_handoff_capacity_ceiling"]["possible_hits_if_unknown_clocks_were_early"]
                        for row in rows)
         selected = sum(row["planned"]["true_positives"] for row in rows)
@@ -645,6 +671,9 @@ def monthly_before_handoff(days, label_rules):
             observed_receipt_recall_bounds=combined_receipt_bounds(rows, delivery),
             receipts_before_handoff=early, receipts_missing_handoff_clock=unknown,
             target_30_percent_on_known=outcome,
+            target_shortfall_breakdown=target_shortfall_breakdown(
+                required, slots=slots, capacity=capacity, selected=selected, possible=possible, delivery=delivery,
+            ),
         )
     return results
 

@@ -1355,6 +1355,26 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             "ready_to_observation_end_seconds": {"minimum": 2850, "median": 2850, "maximum": 2850},
         })
 
+    def test_monthly_target_shortfall_counts_each_lost_opportunity_only_once(self):
+        calendar = self.folder / "calendar.json"
+        calendar.write_text(json.dumps({"days": [{"date": "2026-03-08", "directory": "."}]}), encoding="utf-8")
+        self.write_day(80)
+        self.write_score_clock()
+        clocks = ["04:20:00Z", None, "05:01:00Z", "04:30:00Z", "04:25:00Z", "04:11:00Z"]
+        for i, row in enumerate(self.rows):
+            if i < 6 or 8 <= i <= 28:
+                clock = clocks[i] if i < 6 else ("04:22:00Z" if i < 10 else "04:10:00Z")
+                row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{clock}" if clock else None)
+        self.write_outcomes(handoffs=True)
+        self.write_notifications([self.notification(0), self.notification(1)], outcomes=self.path)
+        month = check_notification_calendar(calendar)["totals"]["monthly_before_handoff"]["2026-03"]
+        self.assertEqual((month["known_late"], month["hits_needed_for_30_percent_on_known"]), (27, 9))
+        self.assertEqual(month["target_shortfall_breakdown"], {
+            "daily_slots": 1, "readiness": 1, "selection": 1, "selected_timing": 1,
+            "observed_dispatch_misses": 2, "incomplete_observation": 1, "sent_missing_handoff": 1,
+        })
+        self.assertEqual(sum(month["target_shortfall_breakdown"].values()), 9 - month["receipts_before_handoff"])
+
     def test_monthly_target_diagnoses_capacity_selection_timing_and_observed_receipts(self):
         calendar = self.folder / "calendar.json"
         calendar.write_text(json.dumps({"days": [{"date": "2026-03-08", "directory": "."}]}), encoding="utf-8")
@@ -1368,6 +1388,13 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
             self.write_notifications([self.notification(0)] if sent else [], outcomes=self.path)
             result = check_notification_calendar(calendar)["totals"]["monthly_before_handoff"]["2026-03"]
             self.assertEqual((result["checked_days"], result["calendar_days"]), (1, 31))
+            losses = result["target_shortfall_breakdown"]
+            if late:
+                self.assertEqual(sum(losses.values()), max(0, result["hits_needed_for_30_percent_on_known"]
+                                                           - result["receipts_before_handoff"]))
+                self.assertTrue(all(value >= 0 for value in losses.values()))
+            else:
+                self.assertIsNone(losses)
             return result["target_30_percent_on_known"]
 
         self.assertEqual(diagnostic([]), "no_known_late")
@@ -1407,6 +1434,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         month = totals["monthly_before_handoff"]["2026-03"]
         self.assertEqual(month["status"], "models_changed")
         self.assertNotIn("target_30_percent_on_known", month)
+        self.assertNotIn("target_shortfall_breakdown", month)
         self.assertNotIn("dispatch_delay_scenarios", month)
         self.assertNotIn("dispatch_delay_target_on_known", month)
         self.assertNotIn("dispatch_delay_coverage", month)

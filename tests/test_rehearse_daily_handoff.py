@@ -207,6 +207,7 @@ class RehearsalTests(unittest.TestCase):
             self.assertEqual(row["dispatch_delay_coverage"]["selected_known_late_orders"]["comparable_orders"], count)
             self.assertEqual(row["receipts_before_handoff"], 1 if month == "2024-02" else 0)
             self.assertEqual(row["hits_needed_for_30_percent_on_known"], count + 1)
+            self.assertEqual(sum(row["target_shortfall_breakdown"].values()), row["receipt_shortfall"])
             target = row["dispatch_delay_target_on_known"]
             self.assertEqual(target["daily_slot_ceiling"]["last_tested_meeting_with_confirmed_clocks"], 12)
             self.assertEqual(target["selected_before_handoff"], {
