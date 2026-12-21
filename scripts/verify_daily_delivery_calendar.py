@@ -148,6 +148,21 @@ def same_recorded_counts(actual, expected):
     return json.dumps(actual, sort_keys=True, allow_nan=False) == json.dumps(expected, sort_keys=True, allow_nan=False)
 
 
+def check_clock_bounds(date, stages, slots, point):
+    """Bound the optimistic counts using only recorded clocks, without reconstructing order times."""
+    for group, known, optimistic in (
+        ("all_known_late_orders", "known_late_before_handoff", "optimistic_daily_slot_ceiling"),
+        ("selected_known_late_orders", "selected_before_handoff", "optimistic_selected_before_handoff"),
+    ):
+        counts = stages[group]
+        # A missing handoff always contributes to the optimistic count. Only a
+        # missing ready time after roster freeze can add further uncertainty.
+        lower = point[known] + counts["missing_handoff"]
+        upper = lower + counts["after_freeze_missing_ready"]
+        if not min(slots, lower) <= point[optimistic] <= min(slots, upper):
+            raise HandoffError(f"Saved delay bounds differ from clock coverage on {date}")
+
+
 def check_delay_sequence(date, day, points):
     """Waiting longer cannot recover eligibility on a fixed list."""
     outcome = day["notification_outcomes"]
@@ -161,7 +176,14 @@ def check_delay_sequence(date, day, points):
         ],
         "optimistic_selected_before_handoff": possible_before_handoff(selected),
     }
+    unselected = ceilings["known_late_before_handoff"] - ceilings["selected_before_handoff"]
     for point in points:
+        remaining = point["known_late_before_handoff"] - point["selected_before_handoff"]
+        if remaining > unselected:
+            raise HandoffError(f"Saved opportunities for unselected orders increased on {date}")
+        unselected = remaining
+        if "optimistic_daily_slot_ceiling" in point:
+            check_clock_bounds(date, stages, day["daily_capacity"], point)
         for key in ceilings.keys() & point.keys():
             if point[key] > ceilings[key] or (point["minutes_after_ready"] == 0 and point[key] != ceilings[key]):
                 raise HandoffError(f"Inconsistent saved opportunity counts on {date}")

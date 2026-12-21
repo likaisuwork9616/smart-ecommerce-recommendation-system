@@ -410,6 +410,26 @@ class RehearsalTests(unittest.TestCase):
         self.assertNotIn("dispatch_delay_target_on_known", older)
         self.assertNotIn("optimistic_daily_slot_ceiling", older["dispatch_delay_scenarios"][0])
 
+    def test_matching_day_and_month_cannot_invent_clocks_or_new_unselected_opportunities(self):
+        example = rehearse(self.folder, delay_minutes=(0, 11, 12, 17))
+        path = Path(example["receipt"])
+        original = json.loads(path.read_bytes())
+        for index, field, error in (
+            (2, "optimistic_selected_before_handoff", "clock coverage"),
+            (3, "optimistic_daily_slot_ceiling", "clock coverage"),
+            (2, "known_late_before_handoff", "unselected orders"),
+        ):
+            with self.subTest(field=field):
+                report = deepcopy(original)
+                notifications = report["checks"]["notifications"]
+                daily = notifications["days"]["2024-03-01"]["notification_outcomes"]
+                month = notifications["totals"]["monthly_before_handoff"]["2024-03"]
+                for row in (daily, month):
+                    row["dispatch_delay_scenarios"][index][field] += 1
+                path.write_bytes(json.dumps(report).encode())
+                with self.assertRaisesRegex(HandoffError, error):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
     def test_saved_shortfalls_reconcile_against_the_daily_reports_without_inventing_old_counts(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"
