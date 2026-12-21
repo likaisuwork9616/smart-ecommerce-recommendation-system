@@ -594,10 +594,11 @@ python -m scripts.verify_daily_delivery_calendar --calendar .runtime/data_handof
 python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --verify-payloads --delay-minutes 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 ```
 
-先確認 `status` 為 `revisions_verified`。本例各日的名冊和分數都有齊備時間，缺少的只有部分訂單的交運時間。從 `checks.notifications.days` 按業務日讀取 `notification_outcomes`，同一個等待分鐘分開算兩個上限。
+先確認 `status` 為 `revisions_verified`。從 `checks.notifications.days` 按業務日讀取 `notification_outcomes.dispatch_delay_scenarios`。加上 `--summary` 可直接看 `notification_summary.months` 下各月的 `dispatch_delay_scenarios`。
 
 - 時間齊全的訂單直接用 `dispatch_delay_scenarios` 裡的 `daily_slot_ceiling`。
-- 樂觀試算假設缺交運時間的已知晚到單全都趕得上。把 `dispatch_delay_coverage.all_known_late_orders.orders_missing_clocks` 加到該分鐘的 `known_late_before_handoff`，再取與當日 `daily_capacity` 的較小值。這個數字需另算，不能把缺件加在整月上限上。
+- `optimistic_daily_slot_ceiling` 假設缺交運時間的已知晚到單全都趕得上，仍受當日名額限制。若缺分數時間，假設最快可在名冊凍結時就緒。已知交運時間早於或等於凍結時間加等待分鐘的訂單，連樂觀上限也不能計入。
+- `optimistic_selected_before_handoff` 只計入原名單中可能趕得上的晚到單，可與 `selected_before_handoff` 對照。兩者之差是尚缺時間紀錄才能確定的件數。舊收據沒有保存樂觀上限時，離線檢查不補算。
 
 兩欄各自按月加總。目標為已知晚到件數乘以 30% 後無條件進位，結果尚未確定的訂單不計。下表每格依序列「時間齊全上限／樂觀上限」，單位為件。3 月僅有 9 至 22 日的合成資料，4 月與 5 月涵蓋整月。
 

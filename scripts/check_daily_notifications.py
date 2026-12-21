@@ -235,7 +235,7 @@ def handoff_by_stage(approval, ready, handoffs, late, selected):
     return {**groups, "daily_slot_ceiling_changes": ceiling}
 
 
-def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through, *, ready):
+def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through, *, ready, delay_minutes):
     path, digest = file_descriptor(folder, descriptor, "outcome_manifest", ".json")
     outcomes = verify_outcomes(path, expected_digest=digest, verified_scores=delivery)
     if outcomes.cutoff < observed_through:
@@ -286,6 +286,16 @@ def match_outcomes(folder, descriptor, delivery, selected, sent, observed_throug
             "dispatch_for_selected_ready_before_handoff": dispatch,
         },
     }
+    if delay_minutes:
+        possible_leads = readiness_leads
+        if ready is None:
+            # A missing score timestamp never makes the roster available before its freeze.
+            freeze = datetime.fromisoformat(delivery.approval.summary["roster_timing"]["roster_frozen_at_utc"])
+            possible_leads = {
+                name: readiness_before_handoff(orders, freeze, carrier_times)[1]
+                for name, orders in zip(READINESS_GROUPS, (outcomes.late, selected_late), strict=True)
+            }
+        summary.update(dispatch_delays(delay_minutes, len(selected), summary, readiness_leads, possible_leads))
     return summary, outcomes.label_rule_ref, handoff_leads, readiness_leads
 
 
@@ -304,7 +314,7 @@ class VerifiedNotifications:
     window_end: datetime
 
 
-def verify_notifications(manifest_path, *, expected_date=None):
+def verify_notifications(manifest_path, *, expected_date=None, delay_minutes=()):
     manifest_path = manifest_path.resolve()
     raw = read_bytes(manifest_path, "notification manifest")
     manifest = parse_object(raw, "notification manifest")
@@ -337,7 +347,8 @@ def verify_notifications(manifest_path, *, expected_date=None):
     if "outcome_manifest" in files:
         descriptor = field(files, "outcome_manifest", "files", dict)
         outcomes, label_rule_ref, handoff_leads, readiness_leads = match_outcomes(
-            manifest_path.parent, descriptor, verified, selected, sent, observed_through, ready=ready,
+            manifest_path.parent, descriptor, verified, selected, sent, observed_through,
+            ready=ready, delay_minutes=delay_minutes,
         )
     model = next(row for row in verified.summary["runs"] if (row["version"], row["seed"]) == run)
     summary = {
@@ -375,32 +386,34 @@ def dispatch_delay_coverage(readiness):
     return coverage
 
 
-def notification_report(verified, delay_minutes):
-    report = verified.summary
-    if not delay_minutes or verified.readiness_leads is None:
-        return report
-    leads = verified.readiness_leads
+def dispatch_delays(delay_minutes, slots, matched, leads, possible_leads):
+    """Keep observed opportunities separate from the best case with incomplete clocks."""
     selected = leads["selected_known_late_orders"]
+    stages = matched["handoff_by_stage"]
     scenarios = []
     for minutes in sorted(set(delay_minutes)):
         seconds = minutes * 60
         reachable = sum(lead > seconds for lead in leads["all_known_late_orders"])
         retained = sum(lead > seconds for lead in selected)
+        possible = {
+            name: stages[name]["missing_handoff"] + sum(lead > seconds for lead in times)
+            for name, times in possible_leads.items()
+        }
         scenarios.append({
             "minutes_after_ready": minutes,
             "known_late_before_handoff": reachable,
-            "daily_slot_ceiling": min(reachable, report["daily_capacity"]),
+            "daily_slot_ceiling": min(reachable, slots),
+            "optimistic_daily_slot_ceiling": min(possible["all_known_late_orders"], slots),
             "selected_before_handoff": retained,
+            "optimistic_selected_before_handoff": possible["selected_known_late_orders"],
             "selected_lost_since_ready": len(selected) - retained,
         })
-    matched = report["notification_outcomes"]
-    outcomes = {**matched, "dispatch_delay_scenarios": scenarios,
-                "dispatch_delay_coverage": dispatch_delay_coverage(matched["readiness_vs_handoff"])}
-    return {**report, "notification_outcomes": outcomes}
+    return {"dispatch_delay_scenarios": scenarios,
+            "dispatch_delay_coverage": dispatch_delay_coverage(matched["readiness_vs_handoff"])}
 
 
 def check_notifications(manifest_path, *, delay_minutes=()):
-    return notification_report(verify_notifications(manifest_path), delay_minutes)
+    return verify_notifications(manifest_path, delay_minutes=delay_minutes).summary
 
 
 def same_day_budget(previous_orders, updated_orders, capacity):
@@ -551,8 +564,8 @@ def summarize_dispatch_delays(rows, readiness):
     scenarios = []
     for group in zip(*(row["dispatch_delay_scenarios"] for row in rows), strict=True):
         point = {"minutes_after_ready": group[0]["minutes_after_ready"]}
-        for key in ("known_late_before_handoff", "daily_slot_ceiling",
-                    "selected_before_handoff", "selected_lost_since_ready"):
+        for key in ("known_late_before_handoff", "daily_slot_ceiling", "optimistic_daily_slot_ceiling",
+                    "selected_before_handoff", "optimistic_selected_before_handoff", "selected_lost_since_ready"):
             point[key] = sum(row[key] for row in group)
         scenarios.append(point)
     return {"dispatch_delay_coverage": dispatch_delay_coverage(readiness),
@@ -678,7 +691,8 @@ def check_notification_days(folders, *, delay_minutes=()):
 
     def check_day(folder, day):
         nonlocal ready_days
-        verified = verify_notifications(calendar_manifest(folder, NOTIFICATION_MANIFEST), expected_date=day)
+        verified = verify_notifications(calendar_manifest(folder, NOTIFICATION_MANIFEST), expected_date=day,
+                                        delay_minutes=delay_minutes)
         date = day.isoformat()
         policies[date] = verified.dispatch_policy_ref
         if verified.label_rule_ref is not None:
@@ -694,7 +708,7 @@ def check_notification_days(folders, *, delay_minutes=()):
         if verified.ready_waits is not None:
             ready_days += 1
             ready_waits.extend(verified.ready_waits)
-        return notification_report(verified, delay_minutes)
+        return verified.summary
 
     days = {day.isoformat(): outcome(lambda: check_day(folder, day))
             for day, folder in sorted(folders.items())}

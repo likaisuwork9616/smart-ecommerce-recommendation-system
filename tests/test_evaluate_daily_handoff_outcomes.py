@@ -900,8 +900,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(result, check_notifications(path))
         self.assertEqual(points, [
             {"minutes_after_ready": 0, "known_late_before_handoff": 3, "daily_slot_ceiling": 3,
+             "optimistic_daily_slot_ceiling": 3, "optimistic_selected_before_handoff": 3,
              "selected_before_handoff": 2, "selected_lost_since_ready": 0},
             {"minutes_after_ready": 5, "known_late_before_handoff": 2, "daily_slot_ceiling": 2,
+             "optimistic_daily_slot_ceiling": 3, "optimistic_selected_before_handoff": 2,
              "selected_before_handoff": 1, "selected_lost_since_ready": 1},
         ])
         self.assertNotIn("private-", process.stdout)
@@ -928,6 +930,31 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(result["dispatch_delay_coverage"]["all_known_late_orders"], {
             "status": "complete", "comparable_orders": 1, "orders_missing_clocks": 0,
         })
+
+    def test_delay_ceiling_with_missing_scores_still_respects_freeze_and_wait(self):
+        self.write_day(40)
+        for row, clock in zip(self.rows, ("04:10:00Z", "04:15:00Z", "04:15:00.000001Z", None, "04:25:00Z")):
+            row.update(delayed=1, carrier_handoff_at=f"2026-03-09T{clock}" if clock else None)
+        self.write_outcomes(handoffs=True)
+        path = self.write_notifications([], outcomes=self.path)
+        outcome = check_notifications(path, delay_minutes=(15, 0, 5))["notification_outcomes"]
+        points = outcome["dispatch_delay_scenarios"]
+        self.assertEqual([row["daily_slot_ceiling"] for row in points], [0, 0, 0])
+        self.assertEqual([row["selected_before_handoff"] for row in points], [0, 0, 0])
+        self.assertEqual([row["optimistic_daily_slot_ceiling"] for row in points], [4, 3, 1])
+        self.assertEqual([row["optimistic_selected_before_handoff"] for row in points], [3, 2, 1])
+        self.assertEqual(outcome["before_handoff_capacity_ceiling"]["possible_hits_if_unknown_clocks_were_early"],
+                         points[0]["optimistic_daily_slot_ceiling"])
+
+    def test_delay_ceiling_never_borrows_slots_for_missing_handoffs(self):
+        self.write_day(9)
+        self.rows[0]["delayed"] = 1
+        self.write_outcomes()
+        path = self.write_notifications([], outcomes=self.path)
+        result = check_notifications(path, delay_minutes=(0, 30))["notification_outcomes"]
+        for row in result["dispatch_delay_scenarios"]:
+            self.assertEqual(row["optimistic_daily_slot_ceiling"], 0)
+            self.assertEqual(row["optimistic_selected_before_handoff"], 0)
 
     def test_before_handoff_capacity_ceiling_applies_the_budget_within_each_day(self):
         root = self.folder
@@ -956,8 +983,10 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         })
         self.assertEqual(totals["dispatch_delay_scenarios"], [
             {"minutes_after_ready": 0, "known_late_before_handoff": 2, "daily_slot_ceiling": 1,
+             "optimistic_daily_slot_ceiling": 1, "optimistic_selected_before_handoff": 1,
              "selected_before_handoff": 1, "selected_lost_since_ready": 0},
             {"minutes_after_ready": 8, "known_late_before_handoff": 1, "daily_slot_ceiling": 1,
+             "optimistic_daily_slot_ceiling": 1, "optimistic_selected_before_handoff": 0,
              "selected_before_handoff": 0, "selected_lost_since_ready": 1},
         ])
         self.assertEqual(totals["readiness_vs_handoff"]["all_known_late_orders"]["ready_before_handoff"], 2)
