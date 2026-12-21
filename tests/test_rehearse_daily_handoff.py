@@ -449,6 +449,60 @@ class RehearsalTests(unittest.TestCase):
         with self.assertRaisesRegex(HandoffError, "dates differ"):
             inspect()
 
+    def test_receipt_totals_view_is_explicit_and_does_not_bypass_monthly_checks(self):
+        rehearse(self.folder)
+        path = self.folder / "receipt.json"
+        report = json.loads(path.read_bytes())
+        del report["checks"]["notifications"]["totals"]["monthly_before_handoff"]
+        path.write_bytes(json.dumps(report).encode())
+        pin = sha256(path.read_bytes()).hexdigest()
+        with self.assertRaises(HandoffError):
+            check_receipt(path, pin, summary=True)
+        command = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar",
+                   "--notification-totals-only"]
+        args = [*command, "--check-receipt", str(path), "--expect-receipt-sha256", pin]
+        brief = json.loads(subprocess.run(args, capture_output=True, check=True).stdout)
+        self.assertEqual(brief["report_scope"], "receipt_notification_totals")
+        self.assertFalse(brief["monthly_results_checked"])
+        self.assertFalse(brief["payloads_rechecked"])
+        self.assertNotIn("notification_summary", brief)
+        self.assertEqual(brief["notification_totals"], {
+            "daily_capacity": 6, "successful_receipts": 2, "selected_without_success_receipt": 4,
+        })
+        for invalid in ([*args, "--summary"], [*command, "--calendar", str(self.folder / "calendar.json")],
+                        [*command, "--check-receipt", str(path)]):
+            self.assertEqual(subprocess.run(invalid, capture_output=True).returncode, 2)
+        path.write_bytes(path.read_bytes() + b" ")
+        self.assertEqual(subprocess.run(args, capture_output=True).returncode, 1)
+
+    def test_receipt_totals_require_comparable_days_and_a_matching_ten_percent_budget(self):
+        rehearse(self.folder)
+        path = self.folder / "receipt.json"
+        original = json.loads(path.read_bytes())
+        for issue in ("totals", "scope", "revision", "eligible", "budget", "missing"):
+            with self.subTest(issue=issue):
+                report = deepcopy(original)
+                notifications = report["checks"]["notifications"]
+                date = "2024-02-28"
+                day = notifications["days"][date]
+                if issue == "totals":
+                    notifications["totals"]["successful_receipts"] += 1
+                elif issue == "scope":
+                    notifications["totals_status"] = "different_dispatch_policies"
+                elif issue == "revision":
+                    report["revision_binding"][date]["status"] = "mismatch"
+                elif issue == "eligible":
+                    day["eligible_orders"] += 1
+                elif issue == "budget":
+                    for row in (day, notifications["totals"]):
+                        row["daily_capacity"] += 1
+                        row["selected_without_success_receipt"] += 1
+                else:
+                    del notifications["days"][date]
+                path.write_bytes(json.dumps(report).encode())
+                with self.assertRaises(HandoffError):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), notification_totals_only=True)
+
     def test_archived_summary_does_not_fill_missing_rows_or_hide_scope_conflicts(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"

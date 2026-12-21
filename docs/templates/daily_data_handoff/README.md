@@ -248,6 +248,14 @@ $handoff = '.runtime/data_handoffs/<handoff_id>'
 
 對尚未保存日曆涵蓋範圍與通知月報的早期格式，只有每日名額、成功紀錄及未見成功紀錄三項齊備且逐日加總與整期相符，才會輸出 `archived_notification_totals`。`monthly_status` 為 `not_recorded`，`notification_summary` 為 `null`。有月報的版本若遺失部分月份，仍會退回。
 
+若收據已有日曆涵蓋範圍但缺少通知月報，`--summary` 會退回。只需要整期名額與成功紀錄時，可另用下列指令核對。
+
+```powershell
+python -m scripts.verify_daily_delivery_calendar --check-receipt receipt.json --expect-receipt-sha256 $approvedSha --notification-totals-only
+```
+
+`$approvedSha` 使用交接時另存的完整收據指紋。程式會確認各日版本已對上、結果與通知的訂單數相同、名額等於當天訂單數的一成無條件捨去，並核對每日與整期的成功及未見成功件數。若通知政策等範圍不一致，整期不能彙整。輸出的 `report_scope` 為 `receipt_notification_totals`，`notification_totals` 列出三項合計。此時 `monthly_results_checked` 及 `payloads_rechecked` 都是 `false`，不代表月報與原始檔案已核對。
+
 要驗現有資料，請改用 `--calendar calendar.json --verify-payloads --compare-with-receipt receipt.json --expect-receipt-sha256 <收據檔案指紋>`。這會先檢查保存的收據，再核對現在的檔案。以下示範手動保存完整輸出。
 
 ```powershell

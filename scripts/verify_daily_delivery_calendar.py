@@ -223,8 +223,10 @@ def check_saved_delays(receipt, months):
                 raise HandoffError(f"Saved {key} differs from daily counts for {month}")
 
 
-def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
+def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False):
     """Verify only the archived bytes and embedded manifest inventory."""
+    if summary and notification_totals_only:
+        raise HandoffError("Choose either a full receipt summary or only notification totals")
     if receipt_digest is None:
         raise HandoffError("Checking an archived receipt requires its SHA-256")
     receipt, manifests = read_saved_receipt(path, expected_receipt_sha256=receipt_digest)
@@ -237,7 +239,7 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
         "inventory_days": len(manifests), "inventory_manifests": sum(map(len, manifests.values())),
         "payloads_rechecked": False, "model_applicability": "not_checked", "source_review": "required",
     }
-    if summary:
+    if summary or notification_totals_only:
         # Project only the pinned receipt. Never read the live calendar or reinterpret its dates.
         try:
             if receipt["verified_days"] != len(manifests) or receipt["revision_binding"].keys() != manifests.keys():
@@ -245,6 +247,10 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
             for name in ("handoff", "outcomes", "notifications"):
                 if receipt["checks"][name]["days"].keys() != manifests.keys():
                     raise HandoffError(f"Saved {name} dates differ from the verified inventory")
+            if notification_totals_only:
+                counts = check_saved_notification_totals(receipt)
+                return {**result, "report_scope": "receipt_notification_totals", "monthly_results_checked": False,
+                        "verified_days": len(manifests), "notification_totals": counts}
             brief = delivery_summary(receipt)
             months = brief["notification_summary"]
             if months is not None and months["months"].keys() != {date[:7] for date in manifests}:
@@ -462,7 +468,7 @@ def selection_summary(outcomes):
 
 
 def archived_notification_totals(notifications):
-    """Validate the recorded period totals in receipts predating monthly notification reports."""
+    """Validate the recorded period totals against the saved daily counts."""
     fields = ("daily_capacity", "successful_receipts", "selected_without_success_receipt")
 
     def counts(row):
@@ -478,7 +484,26 @@ def archived_notification_totals(notifications):
         observed.update(counts(day))
     if dict(observed) != totals:
         raise HandoffError("Saved notification totals differ from the daily counts")
-    return {"monthly_status": "not_recorded", **totals}
+    return totals
+
+
+def check_saved_notification_totals(receipt):
+    """Check period counts and daily budgets independently of monthly report availability."""
+    checks = receipt["checks"]
+    notifications = checks["notifications"]
+    if notifications["totals_status"] != "complete" or notifications["totals"] is None:
+        raise HandoffError("Saved notification totals are not comparable across days")
+    totals = archived_notification_totals(notifications)
+    for date, day in notifications["days"].items():
+        outcome = checks["outcomes"]["days"][date]
+        eligible = field(day, "eligible_orders", "saved notifications", int)
+        if (receipt["revision_binding"][date]["status"] != "revisions_matched"
+                or day["status"] != "notification_receipts_checked" or outcome["status"] != "outcomes_evaluated"
+                or eligible < 0 or eligible != field(outcome, "eligible_orders", "saved outcomes", int)
+                or day["daily_capacity"] != eligible // 10
+                or day["daily_capacity"] != field(outcome, "daily_capacity_per_run", "saved outcomes", int)):
+            raise HandoffError(f"Saved notification evidence or daily budget differs on {date}")
+    return totals
 
 
 def delivery_summary(report):
@@ -495,7 +520,8 @@ def delivery_summary(report):
     if ("monthly_before_handoff" not in totals and "calendar_coverage" not in report
             and result["selection_summary"]["status"] == "not_recorded"
             and notifications["totals_status"] == "complete"):
-        result["archived_notification_totals"] = archived_notification_totals(notifications)
+        result["archived_notification_totals"] = {"monthly_status": "not_recorded",
+                                                  **archived_notification_totals(notifications)}
         return result
 
     months = {}
@@ -548,6 +574,8 @@ def main():
                       help="Show dates with incomplete or conflicting revisions and limits on cross-day totals")
     view.add_argument("--summary", action="store_true",
                       help="Show warnings, monthly selection timing and verified notification results")
+    view.add_argument("--notification-totals-only", action="store_true",
+                      help="With --check-receipt, verify only daily budgets and period notification counts")
     parser.add_argument("--expect-evidence-sha256",
                         help="Require the approved digest for the delivery and any comparison receipt")
     parser.add_argument("--compare-with-receipt", type=Path, help="Compare revisions to a saved verified receipt")
@@ -572,9 +600,12 @@ def main():
             parser.error("--check-receipt requires --expect-receipt-sha256")
         if any((args.verify_payloads, args.save_receipt, args.compare_with_receipt,
                 args.problems_only, args.expect_date_range, args.expect_business_dates, args.delay_minutes)):
-            parser.error("--check-receipt only accepts receipt and evidence digests and --summary")
-        return report_cli(lambda path: check_receipt(path, receipt_digest, digest, summary=args.summary),
-                          args.check_receipt)
+            parser.error("--check-receipt only accepts digests and --summary or --notification-totals-only")
+        return report_cli(lambda path: check_receipt(
+            path, receipt_digest, digest, summary=args.summary, notification_totals_only=args.notification_totals_only,
+        ), args.check_receipt)
+    if args.notification_totals_only:
+        parser.error("--notification-totals-only requires --check-receipt")
     if receipt_digest is not None and args.compare_with_receipt is None:
         parser.error("--expect-receipt-sha256 requires --compare-with-receipt or --check-receipt")
     save_failed = False
