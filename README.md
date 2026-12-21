@@ -6,7 +6,7 @@
 
 想直接看等待多久會來不及，可執行 `python -m scripts.rehearse_daily_handoff --output .runtime/examples/daily-wait --delay-minutes 0 11 12 17`。演練會先存檔再核對收據。三天合成名單在等 11 分鐘時有 3 張已知晚到單尚未交運，等 12 分鐘時全部來不及。[每月名額、實際回條與試算表](docs/templates/daily_data_handoff/README.md#synthetic-wait)
 
-演練完成後可直接用 `receipt_save.sha256` 核對整份收據，用 `evidence_sha256` 核對這批交接清單。程式已在輸出前重新讀回檔案，比對兩種指紋與月報格式。用 5 個不同的 Python 雜湊種子重跑，完整收據的 SHA-256 均相同。
+演練完成後可直接用 `receipt_save.sha256` 核對整份收據，用 `evidence_sha256` 核對這批交接清單。程式已在輸出前重新讀回檔案，比對兩種指紋與月報格式。用 5 個不同的 Python 雜湊種子各跑一次預設演練和一次等待試算，560 個檔案都與各自的基準一致。兩種收據的內容因試算設定而異，交接清單相同。只看每月成功回條和目標缺口時，10 份中文覆核表逐位元組相同。
 
 覆核人員可用 [中文月報指令](docs/templates/daily_data_handoff/README.md#chinese-receipt) 讀取指紋核對過的收據。表格分月列出核對天數、每日名額加總、已知晚到、入選、交運前成功及三成目標缺口。61 天合成收據中有模型換版，報表會先提示限制，再分開呈現 4 月和 5 月的結果。
 
@@ -1178,7 +1178,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 從原始瀏覽事件重建 1,180,256 個訓練 session，並逐筆重現 166,897 筆八月成對結果。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。[資料重建與全量重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。277 項本機每日提醒測試通過。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
+| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。279 項本機每日提醒測試通過。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
 
 ### 下一步與驗收證據
 
