@@ -1925,6 +1925,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 12 月 21 日以 `16da032` 建立兩份乾淨 Windows 複本，分別採 LF 與 CRLF 換行。各自執行 31 個應用測試模組，兩邊 438 項都通過。不放原始 Retailrocket ZIP 或重建索引，分別跑預設每日交接、指定 0／11／12／17 分鐘的等待試算，以及推薦預檢。兩份複本各產生 122 個演練檔，檔名和內容逐一相同，九份指令輸出的 JSON 也相符。
 
+加入按星期排班、缺口範圍與中文覆核表後，再以 `d341ccd` 用 LF 及 CRLF 各取一份乾淨複本。31 個應用模組各 446 項測試均通過。兩邊的 178 個演練檔、10 份 JSON 輸出及中文月報相同。另用 PowerShell 從演練輸出取得兩個指紋並讀回收據，逐行比對中文月報一致。[GitHub 上的 Windows 與 Ubuntu 測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50720337724)也通過。
+
 第二輪完整研究測試在 `a87bda1` 跑完 4,640 項。比第一輪多 13 項，原有的 45 個錯誤及其原因未變，另有 1 項略過。隨後在 `b0225cd` 建立兩份沒有推薦原始 ZIP 或既有索引的乾淨 Windows 複本，分別使用 LF 和 CRLF 換行。兩份都通過 417 項應用測試。每日和推薦演練、本機交接檔案與離線收據核對、公開作品檢查共 8 份輸出逐位元組一致，另核對兩份演練收據也相同。
 
 12 月 18 日最後一輪在 `32f3465` 執行，418 項本機應用測試通過，[Windows 與 Ubuntu 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50219307069)也通過。完整研究測試 4,648 項，比前一天多 24 項，仍有 45 個錯誤、1 項略過，錯誤用例及原因均相同。另在推薦驗收工具提交 `5994490` 的 [Linux 完整重建](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50215867391)中，無原始資料還原、三場景訓練比對、雙服務與 Windows 回應指紋比對皆通過。
