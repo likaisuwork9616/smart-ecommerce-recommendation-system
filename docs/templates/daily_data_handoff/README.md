@@ -60,6 +60,25 @@ python -m scripts.verify_daily_delivery_calendar --check-receipt $demo.receipt -
 
 想快速看通知結果時，可將 `--problems-only` 換成 `--summary`。兩者執行相同的完整檢查。`--summary` 保留追件資訊、指紋、跨日限制和 `notification_summary.months`，不會列出每張訂單。兩種畫面都可搭配 `--save-receipt` 另存完整收據。
 
+<a id="chinese-receipt"></a>
+
+### 直接讀中文覆核表
+
+以下 PowerShell 範例只需本機專案與已安裝的套件。第一行會建立新的演練資料夾，第二行只讀取完整收據，將 Markdown 表格印到終端機。
+
+```powershell
+$demo = python -m scripts.rehearse_daily_handoff --output .runtime/examples/monthly-review | ConvertFrom-Json
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256
+```
+
+實際覆核請將範例參數換成收到的檔案及交接時另外保存的核准指紋。必須提供收據指紋，若同時有證據指紋，可一併核對。指紋不符時不會印出部分報表。工具不會重讀原始訂單或發送通知。
+
+- 核對天數旁列出當月曆日，避免將部分日期誤讀成整月結果。
+- 三成所需、已知缺口以已知晚到單為分母。範圍另考慮未知結果及缺交運時間，兩端相同時只列一個數字。
+- 模型換版或交接範圍不一致時，報表保留警示。無法合併的月份、缺少完整拆分的舊收據都不列推算值。需要逐日細節時，請回到原本的驗收紀錄。
+
+已用 3、14、32、61、65 天合成收據核對。61 天的兩個月份各有 777、806 席，已知晚到單中分別有 68、70 張在交運前通知成功。15 次缺少或填錯指紋的檢查都未輸出表格。
+
 若 `revision_binding` 出現 `conflicting_selection_fields`，請按日期對照凍結分數與結果報表的 20 組版本、種子、模型及每日名額。另以通知指定的版本和種子，對照結果報表的入選件數與已知結果，再把通知報表中從日結至分數可查前已交運的各階段件數相加核對。這裡比的是計畫名單，實際有成功回條的筆數可以較少。衝突須查明來源並重驗，不能用調整回條數來消除。
 
 - `eligible_order_days` 按日累計核准訂單，同一訂單若跨日出現，會按出現日數計入。`daily_slots_total` 加總逐日名額。

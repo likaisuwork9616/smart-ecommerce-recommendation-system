@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.rehearse_daily_handoff import rehearse
+from scripts.review_daily_receipt import review
 from scripts.check_daily_approval_handoff import HandoffError
 from scripts.verify_daily_delivery_calendar import (
     bind_day_reports, check_receipt, delivery_summary, receipt_shortfall_bounds, save_receipt, verify_delivery_calendar,
@@ -644,6 +645,42 @@ class RehearsalTests(unittest.TestCase):
         with self.assertRaisesRegex(HandoffError, "lacks a supported delivery summary"):
             inspect()
         self.assertEqual(check_receipt(path, sha256(path.read_bytes()).hexdigest())["report_scope"], "receipt_only")
+
+    def test_chinese_review_reads_only_the_pinned_receipt_and_never_prints_partial_results(self):
+        example = rehearse(self.folder)
+        path = self.folder.parent / "standalone.json"
+        path.write_bytes(Path(example["receipt"]).read_bytes())
+        args = [sys.executable, "-B", "-X", "utf8", "-m", "scripts.review_daily_receipt",
+                "--check-receipt", str(path), "--expect-receipt-sha256", example["receipt_save"]["sha256"],
+                "--expect-evidence-sha256", EXAMPLE_DIGEST]
+        run = subprocess.run(args, capture_output=True, check=True, encoding="utf-8")
+        self.assertIn("| 2024-02 | 2/29 | 3 | 8 | 2 | 2 | 1 | 3 | 2 | 2 |", run.stdout)
+        self.assertIn("未入選 1 張、已確認錯過 1 張", run.stdout)
+        for private in ("synthetic-", str(path.parent), EXAMPLE_DIGEST):
+            self.assertNotIn(private, run.stdout)
+        path.write_bytes(path.read_bytes() + b" ")
+        failed = subprocess.run(args, capture_output=True)
+        self.assertEqual((failed.returncode, failed.stdout), (1, b""))
+
+    def test_chinese_review_preserves_unavailable_months_without_printing_untrusted_labels(self):
+        base = dict(verified_days=3, inventory_manifests=18, status="saved_receipt_checked",
+                    report_scope="receipt_summary", aggregation_limits={"changed_runs": ["private"]})
+        missing = review(dict(base, notification_summary=None, archived_notification_totals={}))
+        self.assertIn("未記錄通知月報", missing)
+        self.assertNotIn("已知缺口", missing)
+        report = dict(base, notification_summary={"months": {
+            "2024-02": {"status": "models_changed"}, "2024-03": {"status": "private"},
+            "2024-04": {"status": "summarized"},
+        }})
+        text = review(report)
+        self.assertIn("跨日合併受限", text)
+        self.assertIn("部分日期使用不同模型", text)
+        self.assertIn("月內模型換版", text)
+        self.assertIn("缺少完整的缺口", text)
+        self.assertNotIn("private", text)
+        report["notification_summary"]["months"]["invalid|label"] = {"status": "summarized"}
+        with self.assertRaises(HandoffError):
+            review(report)
 
     def test_target_gap_bounds_account_for_both_new_hits_and_the_larger_denominator(self):
         row = {

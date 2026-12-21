@@ -8,6 +8,8 @@
 
 演練完成後可直接用 `receipt_save.sha256` 核對整份收據，用 `evidence_sha256` 核對這批交接清單。程式已在輸出前重新讀回檔案，比對兩種指紋與月報格式。用 5 個不同的 Python 雜湊種子重跑，完整收據的 SHA-256 均相同。
 
+覆核人員可用 [中文月報指令](docs/templates/daily_data_handoff/README.md#chinese-receipt) 讀取指紋核對過的收據。表格分月列出核對天數、每日名額加總、已知晚到、入選、交運前成功及三成目標缺口。61 天合成收據中有模型換版，報表會先提示限制，再分開呈現 4 月和 5 月的結果。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
