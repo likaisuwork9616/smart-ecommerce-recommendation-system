@@ -179,28 +179,57 @@ def weekday_review_load(capacity, review_dates, slots):
     }
 
 
-def review_limit_scenarios(limits, slots, confirmed, optimistic, required):
+def capped_review(limits, slots, confirmed, optimistic, required):
     """Do not move unused review capacity or unhandled work to another date."""
-    results = []
-    for limit in sorted(set(limits)):
-        processed = sum(min(n, limit) for n in slots.values())
-        ceiling = sum(min(n, limit) for n in confirmed.values())
-        possible = sum(min(n, limit) for n in optimistic.values())
-        results.append({
-            'slots_per_review_date': limit,
-            'review_dates_over_limit': sum(n > limit for n in slots.values()),
-            'slots_processed': processed,
-            'slots_over_limit': sum(slots.values()) - processed,
-            'maximum_late_orders': ceiling,
-            'maximum_if_missing_handoffs_were_later': possible,
-            'ceiling_loss_vs_unlimited_review': sum(confirmed.values()) - ceiling,
-            'shortfall_on_consistent_clocks': max(0, required - ceiling) if required else None,
-            'optimistic_shortfall': max(0, required - possible) if required else None,
-        })
-    return results
+    def covered(counts):
+        return sum(min(n, limits[day]) for day, n in counts.items())
+
+    processed = covered(slots)
+    ceiling = covered(confirmed)
+    possible = covered(optimistic)
+    return {
+        'review_dates_over_limit': sum(n > limits[day] for day, n in slots.items()),
+        'slots_processed': processed,
+        'slots_over_limit': sum(slots.values()) - processed,
+        'maximum_late_orders': ceiling,
+        'maximum_if_missing_handoffs_were_later': possible,
+        'ceiling_loss_vs_unlimited_review': sum(confirmed.values()) - ceiling,
+        'shortfall_on_consistent_clocks': max(0, required - ceiling) if required else None,
+        'optimistic_shortfall': max(0, required - possible) if required else None,
+    }
 
 
-def weekday_deferral(late, midnight, capacity, offset, reachable, best, review_limits):
+def review_limit_scenarios(limits, slots, confirmed, optimistic, required):
+    return [
+        {'slots_per_review_date': limit,
+         **capped_review(dict.fromkeys(slots, limit), slots, confirmed, optimistic, required)}
+        for limit in sorted(set(limits))
+    ]
+
+
+def weekday_scenario(schedule, slots, confirmed, optimistic, required):
+    """Use the actual review weekday, including reviews after the approval month."""
+    limits = {day: schedule[day.weekday()] for day in slots}
+    details = {}
+    for index, name in enumerate(('mon', 'tue', 'wed', 'thu', 'fri')):
+        dates = [day for day in slots if day.weekday() == index]
+        details[name] = {
+            'limit': schedule[index],
+            'review_dates_with_slots': len(dates),
+            'slots_due': sum(slots[d] for d in dates),
+            'slots_over_limit': sum(max(0, slots[d] - limits[d]) for d in dates),
+            'ceiling_loss_vs_unlimited_review': sum(max(0, confirmed[d] - limits[d]) for d in dates),
+        }
+    return {
+        'slots_monday_to_friday': list(schedule),
+        'capacity_per_full_week': sum(schedule),
+        'capacity_on_review_dates_with_slots': sum(limits.values()),
+        'by_weekday': details,
+        **capped_review(limits, slots, confirmed, optimistic, required),
+    }
+
+
+def weekday_deferral(late, midnight, capacity, offset, reachable, best, review_limits, weekday_slots):
     """Move Saturday/Sunday reviews to Monday without pooling approval-day slots."""
     # Use the review weekday, not the approval weekday. Subtract the deferral
     # from observed intervals so even the largest supported offset stays valid.
@@ -238,12 +267,23 @@ def weekday_deferral(late, midnight, capacity, offset, reachable, best, review_l
     }
     if review_limits:
         result['review_limit_scenarios'] = review_limit_scenarios(review_limits, slots, confirmed, possible, required)
+    if weekday_slots:
+        result['weekday_scenarios'] = [
+            weekday_scenario(schedule, slots, confirmed, possible, required) for schedule in weekday_slots
+        ]
     return result
 
 
-def summarize_handoff_budget(approvals, outcomes, *, minutes=None, review_limits=()):
+def summarize_handoff_budget(approvals, outcomes, *, minutes=None, review_limits=(), weekday_slots=()):
     if review_limits and (minutes is None or any(type(n) is not int or n < 0 for n in review_limits)):
         raise ValueError('Review limits require minute offsets and nonnegative integer slots')
+    if weekday_slots:
+        if minutes is None or any(
+            not isinstance(row, (list, tuple)) or len(row) != 5 or any(type(n) is not int or n < 0 for n in row)
+            for row in weekday_slots
+        ):
+            raise ValueError('Weekday schedules require minute offsets and five nonnegative integer slots')
+        weekday_slots = tuple(dict.fromkeys(map(tuple, weekday_slots)))
     capacity = approvals['prediction_time'].dt.normalize().value_counts() // 10
     late = late_clocks(outcomes)
     midnight = late['approval_day'] + pd.Timedelta(days=1)
@@ -266,7 +306,9 @@ def summarize_handoff_budget(approvals, outcomes, *, minutes=None, review_limits
         }
         if minutes is not None:
             point['fixed_midnight_selection'] = fixed_midnight_selection(initial, selected, reachable)
-            point['weekday_deferral'] = weekday_deferral(late, midnight, capacity, offset, reachable, best, review_limits)
+            point['weekday_deferral'] = weekday_deferral(
+                late, midnight, capacity, offset, reachable, best, review_limits, weekday_slots,
+            )
             # Even an unrecorded handoff cannot be later than a completed delivery.
             still_open = (late['delivery'] - midnight).gt(pd.Timedelta(minutes=offset))
             unknown = late.loc[late['carrier'].isna() & still_open, 'approval_day'].value_counts()
@@ -330,9 +372,10 @@ def verified_snapshot(root):
 
 
 def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, handoff_budget=False, minutes=None,
-                    review_limits=()):
+                    review_limits=(), weekday_slots=()):
     if handoff_budget:
-        scope = partial(summarize_handoff_budget, minutes=minutes, review_limits=review_limits)
+        scope = partial(summarize_handoff_budget, minutes=minutes, review_limits=review_limits,
+                        weekday_slots=weekday_slots)
         by_month, totals = summarize_months(approvals, outcomes, scope)
         analysis = 'olist_development_daily_budget_before_observed_carrier_handoff'
         unit = 'hours' if minutes is None else 'minutes'
@@ -345,6 +388,11 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             'scope': 'Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown.',
         }
         if minutes is not None:
+            if weekday_slots:
+                method['weekday_scenarios'] = (
+                    'Apply Monday to Friday limits after weekend deferral. No work carries over. '
+                    'Only dates with at least one approval-day slot count toward active capacity.'
+                )
             method['weekday_deferral'] = (
                 'If the simulated review falls on a Saturday or Sunday, move it to Monday at the same '
                 'local clock time. Ignore holidays. Each original approval date retains its own daily slots, '
@@ -406,10 +454,10 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
     }
 
 
-def audit(root=ROOT, *, budget=False, handoff_budget=False, minutes=None, review_limits=()):
+def audit(root=ROOT, *, budget=False, handoff_budget=False, minutes=None, review_limits=(), weekday_slots=()):
     with verified_snapshot(root) as snapshot:
         return summarize_audit(*snapshot, budget=budget, handoff_budget=handoff_budget, minutes=minutes,
-                               review_limits=review_limits)
+                               review_limits=review_limits, weekday_slots=weekday_slots)
 
 
 def check_all(root=ROOT):
@@ -430,11 +478,16 @@ def main():
                         help='Use custom minute offsets for the read-only handoff-budget report')
     parser.add_argument('--review-limits', nargs='+', type=int, metavar='SLOTS', default=(),
                         help='With --minutes, cap the combined work on each weekday review date')
+    parser.add_argument('--weekday-slots', nargs=5, type=int, action='append',
+                        metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
+                        help='With --minutes, compare repeatable workweek schedules on the deferred review dates')
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--write', action='store_true', help='Save the aggregate report')
     action.add_argument('--check', action='store_true', help='Compare against the published report')
     action.add_argument('--check-all', action='store_true', help='Verify all three published reports from one source read')
     args = parser.parse_args()
+    if args.weekday_slots and (args.minutes is None or any(min(row) < 0 for row in args.weekday_slots)):
+        parser.error('--weekday-slots requires --minutes and five nonnegative integer slots')
     if args.review_limits and (args.minutes is None or min(args.review_limits) < 0):
         parser.error('--review-limits requires --minutes and nonnegative integer slots')
     minutes = None
@@ -451,7 +504,7 @@ def main():
         print(json.dumps(check_all(), indent=2))
         return
     result = audit(budget=args.budget, handoff_budget=args.handoff_budget, minutes=minutes,
-                   review_limits=args.review_limits)
+                   review_limits=args.review_limits, weekday_slots=args.weekday_slots or ())
     output = ROOT / (HANDOFF_OUTPUT if args.handoff_budget else BUDGET_OUTPUT if args.budget else OUTPUT)
     if args.write:
         immutable_write(output, result)

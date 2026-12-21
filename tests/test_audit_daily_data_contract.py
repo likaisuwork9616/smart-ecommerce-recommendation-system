@@ -157,6 +157,43 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(point['weekday_deferral']['maximum_if_missing_handoffs_were_later'], 2)
         self.assertNotIn('weekday_deferral', summarize_handoff_budget(approvals, outcomes)['cutoffs'][0])
 
+    def test_weekday_slots_use_the_deferred_date_not_the_approval_date(self):
+        fri, sat, mon = pd.to_datetime(['2018-03-30', '2018-03-31', '2018-04-02'])
+        approvals = pd.DataFrame({'prediction_time': [fri] * 20 + [sat] * 10 + [mon] * 20})
+        outcomes = pd.DataFrame({
+            'prediction_time': [fri, fri, sat, mon, mon], 'delayed': [1] * 5,
+            'label_available_time': pd.to_datetime(['2018-04-06'] * 5),
+            CARRIER: ['2018-04-04 00:00:00', None, '2018-04-03 00:00:00',
+                      '2018-04-05 00:00:00', '2018-04-03 09:00:00'],
+            PROMISE: ['2018-04-02'] * 5,
+        })
+        plans = [[1, 0, 9, 9, 9], [3, 2, 0, 0, 0], [1, 0, 9, 9, 9], [1] * 5]
+        report = summarize_handoff_budget(approvals, outcomes, minutes=(540,), weekday_slots=plans,
+                                          review_limits=(1,))
+        deferred = report['cutoffs'][0]['weekday_deferral']
+        first, full, same = deferred['weekday_scenarios']
+        self.assertEqual(first['slots_monday_to_friday'], plans[0])
+        self.assertEqual(first['capacity_per_full_week'], 28)
+        self.assertEqual(first['capacity_on_review_dates_with_slots'], 1)
+        self.assertEqual(first['slots_over_limit'], 4)
+        self.assertEqual(first['by_weekday']['mon'], {
+            'limit': 1, 'review_dates_with_slots': 1, 'slots_due': 3, 'slots_over_limit': 2,
+            'ceiling_loss_vs_unlimited_review': 1,
+        })
+        self.assertEqual(first['by_weekday']['tue']['slots_due'], 2)
+        self.assertEqual(first['by_weekday']['wed']['review_dates_with_slots'], 0)
+        self.assertEqual(full['maximum_late_orders'], 3)
+        self.assertEqual(full['maximum_if_missing_handoffs_were_later'], 4)
+        for key, value in deferred['review_limit_scenarios'][0].items():
+            if key != 'slots_per_review_date':
+                self.assertEqual(same[key], value)
+
+    def test_weekday_slots_require_offsets_and_five_nonnegative_integer_caps(self):
+        for minutes, plan in ((None, [1] * 5), ((0,), [1] * 4), ((0,), [1] * 6),
+                              ((0,), [0, 0, 0, 0, -1]), ((0,), [True] * 5), ((0,), [1.5] * 5)):
+            with self.subTest(plan=plan), self.assertRaisesRegex(ValueError, 'five nonnegative'):
+                summarize_handoff_budget(None, None, minutes=minutes, weekday_slots=[plan])
+
     def test_review_limit_requires_enough_slots_on_the_dates_with_opportunities(self):
         self.assertEqual(minimum_review_limit({}, 0), {'status': 'no_known_late'})
         self.assertEqual(minimum_review_limit({}, 1), {'status': 'insufficient_even_without_limit'})
