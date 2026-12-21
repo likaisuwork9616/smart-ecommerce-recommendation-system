@@ -30,6 +30,9 @@ FILES = {"score_delivery": ".json", "successful_notifications": ".jsonl"}
 CAPACITY_CEILING_COUNTS = ("daily_slots", "known_late_orders", "possible_hits_with_confirmed_clocks",
                            "possible_hits_if_unknown_clocks_were_early")
 READINESS_GROUPS = ("all_known_late_orders", "selected_known_late_orders")
+DELAY_COUNTS = ("known_late_before_handoff", "daily_slot_ceiling", "selected_before_handoff",
+                "selected_lost_since_ready")
+OPTIMISTIC_DELAY_COUNTS = ("optimistic_daily_slot_ceiling", "optimistic_selected_before_handoff")
 WAIT_STAGES = ("waiting_for_close", "waiting_for_approval_evidence", "waiting_for_freeze", "waiting_for_scores")
 
 
@@ -564,8 +567,10 @@ def summarize_dispatch_delays(rows, readiness):
     scenarios = []
     for group in zip(*(row["dispatch_delay_scenarios"] for row in rows), strict=True):
         point = {"minutes_after_ready": group[0]["minutes_after_ready"]}
-        for key in ("known_late_before_handoff", "daily_slot_ceiling", "optimistic_daily_slot_ceiling",
-                    "selected_before_handoff", "optimistic_selected_before_handoff", "selected_lost_since_ready"):
+        counts = DELAY_COUNTS
+        if "optimistic_daily_slot_ceiling" in group[0]:
+            counts += OPTIMISTIC_DELAY_COUNTS
+        for key in counts:
             point[key] = sum(row[key] for row in group)
         scenarios.append(point)
     return {"dispatch_delay_coverage": dispatch_delay_coverage(readiness),

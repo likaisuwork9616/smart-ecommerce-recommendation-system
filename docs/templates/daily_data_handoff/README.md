@@ -636,6 +636,8 @@ python -m scripts.verify_daily_delivery_calendar --calendar calendar.json --veri
 
 若只提供 0、5、25、60 分鐘，報告只會從這四個時間取值。沒有符合條件的試算點會顯示 `null`，0 代表不等待。沒有已知晚到單時只標示 `no_known_late`。僅在月報可彙整且有指定等待分鐘時列出判讀。實際成功送出仍須核對通知收據。
 
+離線用 `--check-receipt`、`--expect-receipt-sha256` 及 `--summary` 讀回時，會逐日核對原先的試算分鐘與名額。等待愈久，可趕上交運的件數不得增加。逐日加總也必須與收據保存的月報和門檻判讀相符。舊檔未保存的樂觀上限或門檻不會補入。這項檢查只能驗證收據內部一致性，仍須從交接紀錄取得核准指紋。
+
 <a id="notification-revision-comparison"></a>
 
 ### 對照重開前已送通知與新版名單

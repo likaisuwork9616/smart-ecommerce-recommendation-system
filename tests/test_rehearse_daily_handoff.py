@@ -328,6 +328,57 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(failure.returncode, 1)
         self.assertNotIn("notification_summary", json.loads(failure.stdout))
 
+    def test_archived_delay_summary_checks_the_pinned_day_and_month_counts(self):
+        rehearse(self.folder)
+        source = verify_delivery_calendar(self.folder / "calendar.json", delay_minutes=(0, 10, 12))
+        path = self.folder.parent / "delays.json"
+
+        def inspect(report):
+            path.write_bytes(json.dumps(report).encode())
+            return check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+        for issue in ("minute", "capacity", "selected", "bounds", "month", "coverage", "threshold", "boolean",
+                      "increasing"):
+            with self.subTest(issue=issue):
+                report = deepcopy(source)
+                notifications = report["checks"]["notifications"]
+                day = notifications["days"]["2024-02-28"]["notification_outcomes"]
+                point = day["dispatch_delay_scenarios"][0]
+                month = notifications["totals"]["monthly_before_handoff"]["2024-02"]
+                if issue == "minute":
+                    point["minutes_after_ready"] = 1
+                elif issue == "capacity":
+                    point["daily_slot_ceiling"] += 1
+                elif issue == "selected":
+                    point["selected_lost_since_ready"] += 1
+                elif issue == "bounds":
+                    del point["optimistic_selected_before_handoff"]
+                elif issue == "month":
+                    month["dispatch_delay_scenarios"][1]["known_late_before_handoff"] += 1
+                elif issue == "coverage":
+                    day["dispatch_delay_coverage"]["all_known_late_orders"]["orders_missing_clocks"] += 1
+                elif issue == "threshold":
+                    target = month["dispatch_delay_target_on_known"]["selected_before_handoff"]
+                    target["first_tested_below_even_if_favorable"] = 10
+                elif issue == "increasing":
+                    for node in (day, month):
+                        node["dispatch_delay_scenarios"][1]["known_late_before_handoff"] += 1
+                else:
+                    month["dispatch_delay_scenarios"][0]["minutes_after_ready"] = False
+                with self.assertRaises(HandoffError):
+                    inspect(report)
+
+        notifications = source["checks"]["notifications"]
+        for month in notifications["totals"]["monthly_before_handoff"].values():
+            del month["dispatch_delay_target_on_known"]
+        rows = [day["notification_outcomes"] for day in notifications["days"].values()]
+        for row in [*rows, *notifications["totals"]["monthly_before_handoff"].values()]:
+            for point in row["dispatch_delay_scenarios"]:
+                del point["optimistic_daily_slot_ceiling"], point["optimistic_selected_before_handoff"]
+        older = inspect(source)["notification_summary"]["months"]["2024-02"]
+        self.assertNotIn("dispatch_delay_target_on_known", older)
+        self.assertNotIn("optimistic_daily_slot_ceiling", older["dispatch_delay_scenarios"][0])
+
     def test_archived_summary_distinguishes_older_receipts_from_incomplete_new_months(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"

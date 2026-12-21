@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -14,7 +14,10 @@ from scripts.check_daily_handoff import (
     APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
     calendar_coverage, combined_status, date_ranges, inventory_problems, read_handoff_calendar,
 )
-from scripts.check_daily_notifications import WAIT_STAGES, check_notification_days
+from scripts.check_daily_notifications import (
+    DELAY_COUNTS, OPTIMISTIC_DELAY_COUNTS, WAIT_STAGES, check_notification_days, delay_target_on_known,
+    dispatch_delay_coverage, possible_before_handoff, sum_readiness, summarize_dispatch_delays,
+)
 from scripts.evaluate_daily_handoff_outcomes import SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary
 
 
@@ -140,6 +143,86 @@ def read_saved_evidence(path, *, expected_receipt_sha256=None):
     return receipt["evidence_sha256"], manifests
 
 
+def same_recorded_counts(actual, expected):
+    # A JSON boolean must not pass as the integer 0 or 1 in an archived count.
+    return json.dumps(actual, sort_keys=True, allow_nan=False) == json.dumps(expected, sort_keys=True, allow_nan=False)
+
+
+def check_delay_sequence(date, day, points):
+    """Waiting longer cannot recover eligibility on a fixed list."""
+    outcome = day["notification_outcomes"]
+    stages = outcome["handoff_by_stage"]
+    selected = stages["selected_known_late_orders"]
+    ceilings = {
+        "known_late_before_handoff": stages["all_known_late_orders"]["after_ready"],
+        "selected_before_handoff": selected["after_ready"],
+        "optimistic_daily_slot_ceiling": outcome["before_handoff_capacity_ceiling"][
+            "possible_hits_if_unknown_clocks_were_early"
+        ],
+        "optimistic_selected_before_handoff": possible_before_handoff(selected),
+    }
+    for point in points:
+        for key in ceilings.keys() & point.keys():
+            if point[key] > ceilings[key] or (point["minutes_after_ready"] == 0 and point[key] != ceilings[key]):
+                raise HandoffError(f"Inconsistent saved opportunity counts on {date}")
+            ceilings[key] = point[key]
+
+
+def check_saved_delays(receipt, months):
+    """Cross-check the saved wait scenarios. No access to the live order clocks is needed."""
+    minutes = receipt.get("delay_minutes", [])
+    if (not isinstance(minutes, list) or any(type(m) is not int or m < 0 for m in minutes)
+            or minutes != sorted(set(minutes))):
+        raise HandoffError("Invalid saved delay minutes")
+    groups = defaultdict(list)
+    fields = None
+    for date, day in receipt["checks"]["notifications"]["days"].items():
+        row = day["notification_outcomes"]
+        points = row.get("dispatch_delay_scenarios", [])
+        if not isinstance(points, list) or len(points) != len(minutes):
+            raise HandoffError(f"Saved delay minutes differ on {date}")
+        if not minutes:
+            continue
+        groups[date[:7]].append(row)
+        readiness = row["readiness_vs_handoff"]
+        if not same_recorded_counts(row["dispatch_delay_coverage"], dispatch_delay_coverage(readiness)):
+            raise HandoffError(f"Saved delay coverage differs on {date}")
+        selected = readiness["selected_known_late_orders"]["ready_before_handoff"]
+        if fields is None:
+            fields = {"minutes_after_ready", *DELAY_COUNTS}
+            if "optimistic_daily_slot_ceiling" in points[0]:
+                fields.update(OPTIMISTIC_DELAY_COUNTS)
+        for minute, point in zip(minutes, points, strict=True):
+            if (fields != point.keys() or any(type(value) is not int or value < 0 for value in point.values())
+                    or point["minutes_after_ready"] != minute
+                    or point["daily_slot_ceiling"] != min(day["daily_capacity"], point["known_late_before_handoff"])
+                    or point["selected_before_handoff"] > point["daily_slot_ceiling"]
+                    or point["selected_before_handoff"] + point["selected_lost_since_ready"] != selected):
+                raise HandoffError(f"Inconsistent saved delay scenario on {date}")
+            if "optimistic_daily_slot_ceiling" in point and not (
+                point["daily_slot_ceiling"] <= point["optimistic_daily_slot_ceiling"] <= day["daily_capacity"]
+                and point["selected_before_handoff"] <= point["optimistic_selected_before_handoff"]
+                <= point["optimistic_daily_slot_ceiling"]
+            ):
+                raise HandoffError(f"Inconsistent saved delay bounds on {date}")
+        check_delay_sequence(date, day, points)
+    for month, row in months.items():
+        if row["status"] != "summarized" or not minutes:
+            if any(key in row for key in ("dispatch_delay_scenarios", "dispatch_delay_coverage",
+                                          "dispatch_delay_target_on_known")):
+                raise HandoffError(f"Unexpected saved delay totals for {month}")
+            continue
+        rows = groups[month]
+        expected = summarize_dispatch_delays(rows, sum_readiness(rows))
+        if "dispatch_delay_target_on_known" in row:
+            expected["dispatch_delay_target_on_known"] = delay_target_on_known(
+                expected["dispatch_delay_scenarios"], row["hits_needed_for_30_percent_on_known"],
+            )
+        for key, value in expected.items():
+            if not same_recorded_counts(row.get(key), value):
+                raise HandoffError(f"Saved {key} differs from daily counts for {month}")
+
+
 def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
     """Verify only the archived bytes and embedded manifest inventory."""
     if receipt_digest is None:
@@ -166,6 +249,8 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False):
             months = brief["notification_summary"]
             if months is not None and months["months"].keys() != {date[:7] for date in manifests}:
                 raise HandoffError("Saved notification months differ from the verified inventory")
+            if months is not None:
+                check_saved_delays(receipt, months["months"])
         except HandoffError:
             raise
         except (AttributeError, KeyError, TypeError, ValueError):
