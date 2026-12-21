@@ -1182,6 +1182,12 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 ### 下一步與驗收證據
 
+| 優先順序 | 已驗證 | 等待資料後要做的事 |
+|---|---|---|
+| 1. 每日 10% 提醒 | 75 天合成名冊已核對各日名額、等待時間與成功回條。僅靠縮短等待仍無法達到三成。 | 取得營運名冊與日結證據，確認核准、特徵和分數何時真正可用。用[交接清單](docs/templates/daily_data_handoff/README.md#handoff-check)重驗。 |
+| 2. 每月成效覆核 | [中文覆核表](docs/templates/daily_data_handoff/README.md#chinese-receipt)已能列出入選、交運前成功與缺口範圍。 | 用成熟結果和成功回條對帳，先分辨名單、時效和缺件的影響。確認模型適用範圍後再規劃 Dashboard。 |
+| 3. 推薦驗收 | 本機完整目錄、八月開發回測和公開頁面都已重現。 | 取得[獨立推薦名冊](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)，先核對來源與查詢範圍，再按既有驗收流程比較三種推薦。 |
+
 收到每日資料後，先按[日曆結果判讀順序](docs/templates/daily_data_handoff/README.md#daily-results-review)查缺件、名額、逐月召回、同分影響、交運時效及同日重開。把實測值與尚未確認的限制分開填入[營運覆核紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)。
 
 簽收時加上 `--summary --delay-minutes 0 5 10 15 30 60 120`，可把等候後仍有機會提醒的件數與成功回條分開判讀。下表是 75 個合成業務日的結果，僅統計當天入選且已確認晚到的訂單。最後一欄來自合成收據，沒有對外發送通知。
@@ -1873,7 +1879,7 @@ Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月�
 
 12 月 18 日在 `5994490` 核對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個檔案。63 張商品卡共 189 張榜、1,890 個推薦席位，另有 30 個附計數的熱門席位與 12 個 HTTP 範例。`python -m scripts.audit_daily_close_timing --check-all` 也重新核對 2017 年 12 月、2018 年 2 月與 4 月的 Olist 日結時間、每日名額與交運前上限三份開發報告，結果一致。
 
-12 月 21 日於 `9a525b6` 執行 `python -m scripts.verify_public_portfolio --pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/`。11 頁 HTML、11 份 JavaScript、7 份樣式表、15 張圖片及 27 個公開 JSON 共 71 檔核對通過。公開範例涵蓋 63 張商品卡、189 張榜、1,890 席及 12 組 HTTP 範例。另對 63 張卡的兩版購買榜核對 1,260 席的名次和來源，其中 13 張卡的入榜商品不同。此處核對公開展示資料，完整訓練目錄與本機服務另測。
+12 月 21 日台灣時間 11:05 與 12:15，分別在 `9a525b6` 與 `e253e2e` 完成公開站核對。兩次的驗證報告逐位元組相同。重跑指令為 `python -m scripts.verify_public_portfolio --pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/`。11 頁 HTML、11 份 JavaScript、7 份樣式表、15 張圖片及 27 個公開 JSON 共 71 檔核對通過。公開範例涵蓋 63 張商品卡、189 張榜、1,890 席及 12 組 HTTP 範例。另對 63 張卡的兩版購買榜核對 1,260 席的名次和來源，其中 13 張卡的入榜商品不同。此處核對公開展示資料，完整訓練目錄與本機服務另測。
 
 12 月 18 日台灣時間，原版 `04dd9f4` 從 08:39 至 12:29 每五分鐘抽查 47 輪，新版 `32f3465` 從 12:05 至 12:28 每分鐘抽查 24 輪。每輪核對商品服務 49 筆、回放服務 3 筆，共 3,692 筆 JSON 回應都符合[既有指紋](reports/mainline/rebuilt_http_fingerprints_20261208.json)。兩版都按時完成，沒有重啟。日誌中 71 次 HTTP 404 和 71 次 HTTP 422 分別來自查無商品、超出名次上限的預期測試。抽查結束後已關閉四個測試服務，兩次抽查之間的可用率無法由此推定。
 
