@@ -108,6 +108,58 @@ def run_schedule(sequence, expected, *, synchronized=False):
     return samples
 
 
+def compare_catalog(original, candidate, items, outside):
+    """Compare complete model responses in item order, keeping only aggregate evidence."""
+    counts = {"products": 0, "seats": 0, "positive_candidates": 0, "popular_only": 0,
+              "partial_fill": 0, "all_paired": 0, "outside_browse": 0}
+    digest = sha256()
+    for item in items:
+        expected = original.recommend(item)
+        if candidate.recommend(item) != expected:
+            raise ValueError(f"Browse catalog differs at position {counts['products'] + 1}")
+        size = expected["positive_candidates"]
+        counts["products"] += 1
+        counts["seats"] += len(expected["recommendations"])
+        counts["positive_candidates"] += size
+        category = "popular_only" if not size else "partial_fill" if size < 10 else "all_paired"
+        counts[category] += 1
+        digest.update(json.dumps(expected, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("ascii"))
+        digest.update(b"\n")
+    for item in outside:
+        for model in (original, candidate):
+            try:
+                model.recommend(item)
+            except KeyError as exc:
+                if exc.args != (item,):
+                    raise
+            else:
+                raise ValueError("Unexpected recommendation for an item outside the browse catalog")
+        counts["outside_browse"] += 1
+    return {**counts, "rankings_sha256": digest.hexdigest()}
+
+
+def check_catalog():
+    from api.main import RebuiltCatalog
+    from api.rebuilt_index import DIRECTORY, PackedBrowseModel, connect_readonly, load, manifest
+
+    hashes = source_hashes()
+    index = load()
+    candidate = RebuiltCatalog().browse_model()
+    if not isinstance(candidate, PackedBrowseModel) or isinstance(index.browse, PackedBrowseModel):
+        raise ValueError("Expected distinct serving and reference readers")
+    with connect_readonly(index.database) as db:
+        items = db.execute("SELECT item FROM browsing ORDER BY item")
+        outside = db.execute("SELECT i FROM qualified EXCEPT SELECT item FROM browsing")
+        counts = compare_catalog(index.browse, candidate, (item for item, in items), (item for item, in outside))
+    verified = manifest(ROOT, ROOT / DIRECTORY)["verification"]
+    if (counts["products"] != verified["browse_items"] or counts["seats"] != 10 * verified["browse_items"]
+            or counts["positive_candidates"] != 2 * verified["browse_pairs"]):
+        raise ValueError("Catalog coverage differs from the verified training index")
+    if source_hashes() != hashes:
+        raise ValueError("Sources changed during catalog verification")
+    return {"status": "verified", "scope": "training_catalog", "sources_sha256": hashes, **counts}
+
+
 def benchmark(rounds, *, synchronized=False):
     from api.rebuilt_index import load
 
@@ -136,13 +188,20 @@ def benchmark(rounds, *, synchronized=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rounds", type=int, default=1, help="New process per pattern and round")
+    parser.add_argument("--rounds", type=int, help="New process per pattern and round (default 1)")
+    parser.add_argument("--check-catalog", action="store_true",
+                        help="Compare all training products locally without starting HTTP benchmarks")
     parser.add_argument("--synchronized", action="store_true",
                         help="Synchronize every batch of four cold requests to the same or distinct products")
     args = parser.parse_args()
-    if args.rounds < 1:
+    if args.check_catalog:
+        if args.rounds is not None or args.synchronized:
+            parser.error("--check-catalog cannot be combined with HTTP benchmark options")
+        print(json.dumps(check_catalog(), indent=2, allow_nan=False))
+        return
+    if args.rounds is not None and args.rounds < 1:
         parser.error("Use at least one round")
-    print(json.dumps(benchmark(args.rounds, synchronized=args.synchronized), indent=2, allow_nan=False))
+    print(json.dumps(benchmark(args.rounds or 1, synchronized=args.synchronized), indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

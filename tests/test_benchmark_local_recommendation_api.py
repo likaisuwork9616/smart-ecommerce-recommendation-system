@@ -11,6 +11,36 @@ from scripts import benchmark_rebuilt_browse_cache as browse_cache
 
 
 class BrowseWorkloadTests(TestCase):
+    def test_catalog_check_keeps_only_counts_and_ordered_digest(self):
+        def recommend(item):
+            if item == "outside":
+                raise KeyError(item)
+            return {"item_id": item, "positive_candidates": int(item),
+                    "recommendations": [{"rank": i, "item_id": "private-id"} for i in range(1, 11)]}
+
+        original, candidate = Mock(), Mock()
+        original.recommend.side_effect = candidate.recommend.side_effect = recommend
+        report = browse_cache.compare_catalog(original, candidate, iter(["0", "2", "10"]), ["outside"])
+        self.assertEqual((report["products"], report["seats"], report["positive_candidates"]), (3, 30, 12))
+        self.assertEqual([report[key] for key in ("popular_only", "partial_fill", "all_paired", "outside_browse")],
+                         [1, 1, 1, 1])
+        self.assertNotIn("private-id", json.dumps(report))
+        changed = browse_cache.compare_catalog(original, candidate, ["2", "0", "10"], [])
+        self.assertNotEqual(report["rankings_sha256"], changed["rankings_sha256"])
+
+    def test_catalog_verifier_rejects_mismatches_before_publishing(self):
+        original, candidate = Mock(), Mock()
+        original.recommend.return_value = {"positive_candidates": 1, "recommendations": []}
+        candidate.recommend.return_value = {"positive_candidates": 2, "recommendations": []}
+        with self.assertRaisesRegex(ValueError, "position 1"):
+            browse_cache.compare_catalog(original, candidate, ["8"], [])
+        original.recommend.side_effect = KeyError("outside")
+        with self.assertRaisesRegex(ValueError, "outside the browse catalog"):
+            browse_cache.compare_catalog(original, candidate, [], ["outside"])
+        candidate.recommend.side_effect = KeyError("another key")
+        with self.assertRaises(KeyError):
+            browse_cache.compare_catalog(original, candidate, [], ["outside"])
+
     def test_reference_digest_keeps_schedule_order_and_ranks_but_ignores_field_order(self):
         items = {"2": {"rank": 1, "item_id": "3"}, "1": {"rank": 2, "item_id": "4"}}
         digest = browse_cache.reference_digest(items)
