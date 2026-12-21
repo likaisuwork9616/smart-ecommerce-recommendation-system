@@ -9,13 +9,48 @@ from zipfile import ZipFile
 
 from api.rebuilt_index import (
     DIRECTORY, END, EVENT_HEADER, FILES, RECEIPT, START, PackedBrowseModel, backup, browse_baskets, canonical, descriptor,
-    manifest, restore, source_rows,
+    load, manifest, restore, source_rows,
 )
 from scripts.retailrocket_builder import HORIZON
 from scripts.c1_demo_model import C1DemoModel
 
 
 class TrainingIndexTests(unittest.TestCase):
+    def test_only_items_without_edges_in_either_direction_skip_sql_after_load(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / DIRECTORY
+            folder.mkdir(parents=True)
+            db = sqlite3.connect(folder / FILES[0])
+            try:
+                db.executescript("""
+                    CREATE TABLE browsing(item TEXT PRIMARY KEY, sessions INTEGER, views INTEGER);
+                    CREATE TABLE edges(a TEXT, b TEXT, n INTEGER, PRIMARY KEY(a,b));
+                    INSERT INTO edges VALUES('1', '2', 2);
+                """)
+                db.executemany('INSERT INTO browsing VALUES (?,?,?)', [(str(i), 5, i + 8) for i in range(12)])
+                db.commit()
+            finally:
+                db.close()
+            (folder / FILES[1]).write_bytes(canonical({'baskets': {}, 'popularity': {}}))
+            with (patch('api.rebuilt_index.manifest'), patch('api.rebuilt_index.BasketDemoModel.from_serving_state')):
+                reference = load(root).browse
+                candidate = load(root, packed_browse=True).browse
+            self.assertIs(type(reference), C1DemoModel)
+            self.assertIsInstance(candidate, PackedBrowseModel)
+            for item in ('1', '2', '3', '11'):
+                self.assertEqual(candidate.recommend(item), reference.recommend(item))
+            with patch('api.rebuilt_index.sqlite3.connect', side_effect=sqlite3.OperationalError('unavailable')) as db:
+                result = candidate.recommend('3')
+                self.assertEqual(result['positive_candidates'], 0)
+                self.assertEqual([row['source'] for row in result['recommendations']], ['popularity'] * 10)
+                with self.assertRaises(KeyError):
+                    candidate.recommend('unknown')
+                db.assert_not_called()
+                for item in ('1', '2'):
+                    with self.assertRaisesRegex(sqlite3.OperationalError, 'unavailable'):
+                        candidate.recommend(item)
+
     def test_packed_lookup_keeps_all_pairs_ties_reverse_edges_and_popular_fill(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / 'index.sqlite'

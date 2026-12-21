@@ -76,7 +76,32 @@ def manifest(root, folder):
 class PackedBrowseModel(C1DemoModel):
     """Read one product's neighbors in one SQLite result, retaining the original C1 ranking."""
 
+    def __init__(self, database, sessions, views, *, unpaired=frozenset()):
+        super().__init__(database, sessions, views)
+        self._unpaired = unpaired
+
+    @classmethod
+    def from_index(cls, database):
+        # Both endpoints are indexed. Reuse the very same item strings for all
+        # three lookups, and keep the negative results local to this immutable index.
+        sql = """
+            SELECT item, sessions, views,
+                   NOT EXISTS (SELECT 1 FROM edges WHERE a = browsing.item)
+               AND NOT EXISTS (SELECT 1 FROM edges WHERE b = browsing.item)
+              FROM browsing
+        """
+        sessions, views, unpaired = {}, {}, set()
+        with connect_readonly(database) as db:
+            for item, count, hits, empty in db.execute(sql):
+                sessions[item] = count
+                views[item] = hits
+                if empty:
+                    unpaired.add(item)
+        return cls(database, sessions, views, unpaired=frozenset(unpaired))
+
     def ranked_pairs(self, item_id: str):
+        if item_id in self._unpaired:
+            return []
         # Each edge has exactly one direction in the verified training index. Avoid
         # crossing between SQLite and Python for every edge on concurrent cold reads.
         sql = """
@@ -105,11 +130,13 @@ def load(root=ROOT, *, packed_browse=False):
     manifest(root, folder)
     database = folder / FILES[0]
     state = read_json(folder / FILES[1])
-    with connect_readonly(database) as db:
-        counts = db.execute('SELECT item, sessions, views FROM browsing').fetchall()
-    model = PackedBrowseModel if packed_browse else C1DemoModel
-    browse = model(database, {item: sessions for item, sessions, _ in counts},
-                   {item: views for item, _, views in counts})
+    if packed_browse:
+        browse = PackedBrowseModel.from_index(database)
+    else:
+        with connect_readonly(database) as db:
+            counts = db.execute('SELECT item, sessions, views FROM browsing').fetchall()
+        browse = C1DemoModel(database, {item: sessions for item, sessions, _ in counts},
+                             {item: views for item, _, views in counts})
     return TrainingIndex(browse, BasketDemoModel.from_serving_state(state['baskets']),
                          state['popularity'], database)
 
