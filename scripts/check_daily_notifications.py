@@ -624,7 +624,7 @@ def target_shortfall_breakdown(required, *, slots, capacity, selected, possible,
     return losses
 
 
-def monthly_before_handoff(days, label_rules):
+def monthly_before_handoff(days, label_rules, *, include_delays=True):
     """Keep the 30% diagnostic local to each month, even when model versions change between months."""
     months = defaultdict(dict)
     for date, day in days.items():
@@ -641,7 +641,7 @@ def monthly_before_handoff(days, label_rules):
         rows = [day["notification_outcomes"] for day in group.values()]
         late = sum(row["outcomes"]["late"] for row in rows)
         required = (3 * late + 9) // 10 if late else None
-        if "dispatch_delay_scenarios" in rows[0]:
+        if include_delays and "dispatch_delay_scenarios" in rows[0]:
             scope.update(summarize_dispatch_delays(rows, sum_readiness(rows)))
             scope["dispatch_delay_target_on_known"] = delay_target_on_known(scope["dispatch_delay_scenarios"], required)
         slots = sum(min(row["before_handoff_capacity_ceiling"]["daily_slots"], row["outcomes"]["late"])

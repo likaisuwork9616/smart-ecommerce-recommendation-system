@@ -379,6 +379,44 @@ class RehearsalTests(unittest.TestCase):
         self.assertNotIn("dispatch_delay_target_on_known", older)
         self.assertNotIn("optimistic_daily_slot_ceiling", older["dispatch_delay_scenarios"][0])
 
+    def test_saved_shortfalls_reconcile_against_the_daily_reports_without_inventing_old_counts(self):
+        rehearse(self.folder)
+        path = self.folder / "receipt.json"
+        source = json.loads(path.read_bytes())
+
+        def inspect(report):
+            path.write_bytes(json.dumps(report).encode())
+            return check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+        for issue in ("shortfall", "lost_month", "selection", "delivery", "slots", "threshold", "date"):
+            with self.subTest(issue=issue):
+                report = deepcopy(source)
+                notifications = report["checks"]["notifications"]
+                month = notifications["totals"]["monthly_before_handoff"]["2024-02"]
+                day = notifications["days"]["2024-02-28"]
+                if issue == "shortfall":
+                    # Keep the total gap unchanged while moving a loss into another stage.
+                    month["target_shortfall_breakdown"]["selection"] -= 1
+                    month["target_shortfall_breakdown"]["daily_slots"] += 1
+                elif issue == "lost_month":
+                    del month["target_shortfall_breakdown"]
+                elif issue == "selection":
+                    day["notification_outcomes"]["planned"]["true_positives"] += 1
+                elif issue == "delivery":
+                    day["notification_outcomes"]["selected_late_delivery"]["sent_before_handoff"] += 1
+                elif issue == "slots":
+                    day["notification_outcomes"]["before_handoff_capacity_ceiling"]["daily_slots"] += 1
+                elif issue == "threshold":
+                    month["hits_needed_for_30_percent_on_known"] += 1
+                else:
+                    month["checked_days"] += 1
+                with self.assertRaises(HandoffError):
+                    inspect(report)
+        for month in source["checks"]["notifications"]["totals"]["monthly_before_handoff"].values():
+            del month["target_shortfall_breakdown"]
+        for month in inspect(source)["notification_summary"]["months"].values():
+            self.assertNotIn("target_shortfall_breakdown", month)
+
     def test_archived_summary_distinguishes_older_receipts_from_incomplete_new_months(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"

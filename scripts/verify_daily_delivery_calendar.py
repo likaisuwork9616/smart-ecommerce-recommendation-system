@@ -16,7 +16,7 @@ from scripts.check_daily_handoff import (
 )
 from scripts.check_daily_notifications import (
     DELAY_COUNTS, OPTIMISTIC_DELAY_COUNTS, WAIT_STAGES, check_notification_days, delay_target_on_known,
-    dispatch_delay_coverage, possible_before_handoff, sum_readiness, summarize_dispatch_delays,
+    dispatch_delay_coverage, monthly_before_handoff, possible_before_handoff, sum_readiness, summarize_dispatch_delays,
 )
 from scripts.evaluate_daily_handoff_outcomes import SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary
 
@@ -223,6 +223,35 @@ def check_saved_delays(receipt, months):
                 raise HandoffError(f"Saved {key} differs from daily counts for {month}")
 
 
+def check_saved_shortfalls(receipt, months):
+    """Reconcile recorded target gaps, leaving receipts predating this breakdown untouched."""
+    if not any("target_shortfall_breakdown" in month for month in months.values()):
+        return
+    check_saved_notification_totals(receipt)
+    checks = receipt["checks"]
+    comparable = {}
+    for date, day in checks["notifications"]["days"].items():
+        if months[date[:7]]["status"] != "summarized":
+            continue
+        reports = {name: checks[name]["days"][date] for name in ("inventory", "handoff", "outcomes", "notifications")}
+        if bind_day_reports(reports)["status"] != "revisions_matched":
+            raise HandoffError(f"Saved daily evidence differs on {date}")
+        outcomes = day["notification_outcomes"]
+        delivery = outcomes["selected_late_delivery"]
+        if (any(type(count) is not int or count < 0 for count in delivery.values())
+                or sum(delivery.values()) != outcomes["planned"]["true_positives"]
+                or outcomes["before_handoff_capacity_ceiling"]["daily_slots"] != day["daily_capacity"]):
+            raise HandoffError(f"Inconsistent saved delivery counts on {date}")
+        comparable[date] = day
+
+    # Only re-aggregate months already recorded as comparable. Label-rule identifiers
+    # are private and the archive cannot establish comparability for other months.
+    for month, expected in monthly_before_handoff(comparable, {}, include_delays=False).items():
+        for key, value in expected.items():
+            if key not in months[month] or not same_recorded_counts(months[month][key], value):
+                raise HandoffError(f"Saved {key} differs from daily evidence for {month}")
+
+
 def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False):
     """Verify only the archived bytes and embedded manifest inventory."""
     if summary and notification_totals_only:
@@ -256,6 +285,7 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
             if months is not None and months["months"].keys() != {date[:7] for date in manifests}:
                 raise HandoffError("Saved notification months differ from the verified inventory")
             if months is not None:
+                check_saved_shortfalls(receipt, months["months"])
                 check_saved_delays(receipt, months["months"])
         except HandoffError:
             raise
