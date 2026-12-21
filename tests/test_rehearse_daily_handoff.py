@@ -27,6 +27,8 @@ class RehearsalTests(unittest.TestCase):
 
     def test_pinned_rehearsal_round_trip_across_directories(self):
         first = rehearse(self.folder)
+        self.assertNotIn("monthly_rehearsal", first)
+        self.assertNotIn("delay_minutes", first)
         self.assertEqual(first["purpose"], "synthetic_rehearsal")
         self.assertEqual(first["evidence_sha256"], EXAMPLE_DIGEST)
         self.assertEqual(first["notifications_sent"], 0)
@@ -52,6 +54,35 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(totals["monthly_before_handoff"]["2024-03"]["receipts_before_handoff"], 0)
         self.assertEqual(totals["notification_outcomes"]["before_handoff_gap"]["selected_observed_misses"], 2)
         self.assertEqual(result["model_applicability"], "not_checked")
+
+    def test_delay_rehearsal_reports_only_checked_monthly_counts_and_strict_handoff_boundary(self):
+        command = [sys.executable, "-B", "-m", "scripts.rehearse_daily_handoff", "--output", str(self.folder)]
+        run = subprocess.run([*command, "--delay-minutes", "12", "0", "11", "12"],
+                             capture_output=True, text=True, check=True)
+        example = json.loads(run.stdout)
+        self.assertEqual(example["delay_minutes"], [0, 11, 12])
+        self.assertEqual(example["evidence_sha256"], EXAMPLE_DIGEST)
+        self.assertEqual(example["notifications_sent"], 0)
+        saved = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"],
+                              EXAMPLE_DIGEST, summary=True)
+        months = example["monthly_rehearsal"]
+        self.assertEqual(set(months), {"2024-02", "2024-03"})
+        for month, row in months.items():
+            with self.subTest(month=month):
+                archived = saved["notification_summary"]["months"][month]
+                self.assertEqual(row, {field: archived[field] for field in row})
+                retained = 2 if month == "2024-02" else 1
+                self.assertEqual([r["selected_before_handoff"] for r in row["dispatch_delay_scenarios"]],
+                                 [retained, retained, 0])
+                self.assertEqual(row["hits_needed_for_30_percent_on_known"], retained + 1)
+                self.assertEqual(sum(row["target_shortfall_breakdown"].values()), 2)
+                self.assertEqual(row["dispatch_delay_target_on_known"]["status"], "evaluated")
+
+    def test_invalid_rehearsal_minutes_do_not_create_an_output_directory(self):
+        for value in (-1, True, 1.5, "0"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "nonnegative"):
+                rehearse(self.folder, delay_minutes=[value])
+            self.assertFalse(self.folder.exists())
 
     def test_rehearsal_rejects_a_receipt_changed_before_readback(self):
         def alter(path, pin, evidence, *, summary):

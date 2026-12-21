@@ -18,6 +18,23 @@ python -m scripts.check_daily_notifications --calendar .runtime/examples/daily-h
 
 輸出在 `.runtime/examples/daily-handoff-v1/`，含 `calendar.json`、完整驗收紀錄 `receipt.json` 和按日期分開的資料夾。資料夾已存在時，第一行會停止以保留原檔。可直接重跑後兩行，或用 `--output .runtime/examples/second` 建立新副本並替換後兩行的日曆路徑。
 
+<a id="synthetic-wait"></a>
+
+### 一次看等待時間和每月缺口
+
+```sh
+python -m scripts.rehearse_daily_handoff --output .runtime/examples/daily-wait --delay-minutes 0 11 12 17
+```
+
+`--output` 指向未建立的資料夾。等待時間從名冊及分數均可查詢時起算，接受非負整數分鐘，重複值只算一次。程式會保存包含試算的收據，讀回核對後才列出 `monthly_rehearsal`。省略 `--delay-minutes` 可保留原有輸出。
+
+| 合成月份 | 已知晚到 | 三成所需 | 交運前成功回條 | 原名單等 0／11／12／17 分鐘仍趕得上的張數 | 同樣等待下，每日名額的理論上限 |
+|---|---:|---:|---:|---|---|
+| 2 月兩天 | 8 | 3 | 1 | 2／2／0／0 | 3／3／3／0 |
+| 3 月一天 | 4 | 2 | 0 | 1／1／0／0 | 3／3／3／0 |
+
+原名單選中的晚到單在資料齊備後第 12 分鐘交運，因此即使剛好第 12 分鐘送達，也無法計入交運前成功。理論上限允許挑選其他晚到單。兩個月各差 2 張才有三成的成功回條，`target_shortfall_breakdown` 各列出 1 張因未入選、1 張未在交運前成功。調整試算分鐘不會改寫原來的模擬回條，也不會發出通知。
+
 若要把演練收據帶到另一台機器覆核，請分開保存演練輸出的兩種指紋。以下 PowerShell 範例會建立一份新的演練，再用產生時的指紋核對完整收據與 18 份交接清單。第二行只需要收據檔與兩個已保存的值。
 
 ```powershell

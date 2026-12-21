@@ -127,37 +127,53 @@ def build_day(folder, day, count, index):
              run=dict(version="base08", seed=11), observed_through=after(60))
 
 
-def rehearse(output):
+def rehearse(output, *, delay_minutes=()):
+    delay_minutes = tuple(delay_minutes)
+    if any(type(minutes) is not int or minutes < 0 for minutes in delay_minutes):
+        raise ValueError("--delay-minutes requires nonnegative integers")
     output.mkdir(parents=True, exist_ok=False)
     dates = [FIRST + timedelta(days=i) for i in range(len(SIZES))]
     for index, (day, count) in enumerate(zip(dates, SIZES, strict=True)):
         build_day(output / str(day), day, count, index)
     path = output / "calendar.json"
     write_json(path, {"days": [{"date": str(day), "directory": str(day)} for day in dates]})
-    receipt = verify_delivery_calendar(path, verify_payloads=True, expected_range=(dates[0], dates[-1]))
+    receipt = verify_delivery_calendar(path, verify_payloads=True, expected_range=(dates[0], dates[-1]),
+                                       delay_minutes=delay_minutes)
     if receipt["status"] != "revisions_verified":
         raise ValueError(f"Example did not verify. Inspect the calendar at {path}")
     saved = output / "receipt.json"
     data = write_json(saved, receipt)
     # Pin what was issued, then independently reopen the file to verify the archived view.
     pin = sha256(data).hexdigest()
-    check_receipt(saved, pin, receipt["evidence_sha256"], summary=True)
-    return {
+    verified = check_receipt(saved, pin, receipt["evidence_sha256"], summary=True)
+    result = {
         "purpose": "synthetic_rehearsal", "calendar": str(path), "receipt": str(saved),
         "receipt_save": {"status": "saved", "bytes": len(data), "sha256": pin},
         "verified_days": receipt["verified_days"], "evidence_sha256": receipt["evidence_sha256"],
         "orders": sum(SIZES), "slots_per_run": sum(n // 10 for n in SIZES),
         "model_applicability": "not_checked", "notifications_sent": 0,
     }
+    if delay_minutes:
+        # Show only the values independently checked in the saved receipt.
+        result["delay_minutes"] = verified["delay_minutes"]
+        fields = ("known_late", "hits_needed_for_30_percent_on_known", "receipts_before_handoff",
+                  "target_shortfall_breakdown", "dispatch_delay_scenarios", "dispatch_delay_target_on_known")
+        result["monthly_rehearsal"] = {
+            month: {field: row[field] for field in fields}
+            for month, row in verified["notification_summary"]["months"].items()
+        }
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path(".runtime/examples/daily-handoff-v1"),
                         help="New directory for synthetic data. Existing directories are never overwritten.")
+    parser.add_argument("--delay-minutes", type=int, nargs="+", default=(), metavar="MIN",
+                        help="Include monthly opportunities after each wait in the saved receipt and output")
     args = parser.parse_args()
     try:
-        print(json.dumps(rehearse(args.output), indent=2))
+        print(json.dumps(rehearse(args.output, delay_minutes=args.delay_minutes), indent=2))
     except FileExistsError:
         parser.error("Output already exists. Choose a new folder with --output")
     except (ValueError, OSError) as error:
