@@ -8,13 +8,25 @@ import random
 from threading import Barrier, BrokenBarrierError
 
 from scripts.benchmark_local_recommendation_api import (
-    AS_OF, ROOT, WarmConnection, distribution, fetch, fetch_on, server,
+    AS_OF, ROOT, SOURCES, WarmConnection, distribution, fetch, fetch_on, server,
 )
 
 
 CLIENTS = 4
 HOT_ITEMS = 32
 SEED = 1712
+BENCHMARK_SOURCES = (*SOURCES, "api/rebuilt_index.py", "scripts/benchmark_local_recommendation_api.py",
+                     "scripts/benchmark_rebuilt_browse_cache.py")
+
+
+def source_hashes():
+    return {path: sha256((ROOT / path).read_bytes()).hexdigest() for path in BENCHMARK_SOURCES}
+
+
+def reference_digest(expected):
+    # The product order determines the seeded workloads. Keep it even when canonicalizing field names.
+    payload = json.dumps(list(expected.items()), sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return sha256(payload.encode("ascii")).hexdigest()
 
 
 def reference(model):
@@ -97,20 +109,21 @@ def run_schedule(sequence, expected, *, synchronized=False):
 
 
 def benchmark(rounds, *, synchronized=False):
-    from api.main import RebuiltCatalog
+    from api.rebuilt_index import load
 
-    source = ROOT / "api/main.py"
-    digest = sha256(source.read_bytes()).hexdigest()
-    expected = reference(RebuiltCatalog().browse_model())
+    hashes = source_hashes()
+    expected = reference(load().browse)
+    digest = reference_digest(expected)
     results = {}
     patterns = synchronized_schedules if synchronized else schedules
     for index in range(rounds):
         for name, sequence in patterns(list(expected), index).items():
             results.setdefault(name, []).extend(run_schedule(sequence, expected, synchronized=synchronized))
-    if sha256(source.read_bytes()).hexdigest() != digest:
-        raise ValueError("API changed during the run")
+    if source_hashes() != hashes or reference_digest(expected) != digest:
+        raise ValueError("Benchmark sources or reference rankings changed during the run")
     return {
-        "api_main_sha256": digest, "rounds": rounds, "clients_per_process": CLIENTS,
+        "api_main_sha256": hashes["api/main.py"], "sources_sha256": hashes, "reference_sha256": digest,
+        "rounds": rounds, "clients_per_process": CLIENTS,
         "sampled_products": len(expected), "first_seed": SEED,
         **({"synchronized_batches_per_pattern_per_round": len(expected) // CLIENTS,
             "products_per_round": {"same_item": len(expected) // CLIENTS,

@@ -11,6 +11,37 @@ from scripts import benchmark_rebuilt_browse_cache as browse_cache
 
 
 class BrowseWorkloadTests(TestCase):
+    def test_reference_digest_keeps_schedule_order_and_ranks_but_ignores_field_order(self):
+        items = {"2": {"rank": 1, "item_id": "3"}, "1": {"rank": 2, "item_id": "4"}}
+        digest = browse_cache.reference_digest(items)
+        items["2"] = {"item_id": "3", "rank": 1}
+        self.assertEqual(browse_cache.reference_digest(items), digest)
+        self.assertNotEqual(browse_cache.reference_digest(dict(reversed(list(items.items())))), digest)
+        items["2"]["rank"] = 2
+        self.assertNotEqual(browse_cache.reference_digest(items), digest)
+
+    def test_browse_benchmark_refuses_changes_to_reference_or_index_reader(self):
+        for cause in ("rank", "code"):
+            with self.subTest(cause=cause):
+                expected = {str(i): {"rank": 1} for i in range(40)}
+                before = browse_cache.source_hashes()
+                after = before.copy()
+                if cause == "code":
+                    after["api/rebuilt_index.py"] = "changed"
+
+                def measure(sequence, reference, **options):
+                    if cause == "rank":
+                        reference["2"]["rank"] = 3
+                    return [1.0] * len(sequence)
+
+                with (patch("api.rebuilt_index.load") as load,
+                      patch.object(browse_cache, "source_hashes", side_effect=[before, after]),
+                      patch.object(browse_cache, "reference", return_value=expected) as rankings,
+                      patch.object(browse_cache, "run_schedule", side_effect=measure)):
+                    with self.assertRaisesRegex(ValueError, "changed during the run"):
+                        browse_cache.benchmark(1)
+                rankings.assert_called_once_with(load.return_value.browse)
+
     def test_synchronized_cold_batches_have_equal_size_and_no_cross_batch_repeats(self):
         items = [str(i) for i in range(1022)]
         plan = browse_cache.synchronized_schedules(items, 0)
