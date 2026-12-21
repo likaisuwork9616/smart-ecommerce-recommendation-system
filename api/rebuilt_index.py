@@ -15,7 +15,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from api.serving_cache import MANIFEST as FROZEN_SERVING_MANIFEST, canonical, verify_rankings
 from scripts import retailrocket_popularity
 from scripts.basket_demo_model import BasketDemoModel, CART_REPORT, PURCHASE_REPORT
-from scripts.c1_demo_model import C1DemoModel
+from scripts.c1_demo_model import C1DemoModel, order_single_item_pairs
 from scripts.evaluate_cart_recommendations import ROOT, WINDOWS, activity_rows, build_model, sha
 from scripts.evaluate_purchase_baskets import build_baskets, build_lists
 from scripts.export_home_popularity import CASES, OUTPUT, public_snapshot, ranked_counts
@@ -73,15 +73,43 @@ def manifest(root, folder):
     return receipt
 
 
-def load(root=ROOT):
+class PackedBrowseModel(C1DemoModel):
+    """Read one product's neighbors in one SQLite result, retaining the original C1 ranking."""
+
+    def ranked_pairs(self, item_id: str):
+        # Each edge has exactly one direction in the verified training index. Avoid
+        # crossing between SQLite and Python for every edge on concurrent cold reads.
+        sql = """
+            SELECT json_group_object(other, n), COUNT(*) FROM (
+                SELECT b AS other, n FROM edges WHERE a = ?
+                UNION ALL
+                SELECT a AS other, n FROM edges WHERE b = ?
+            )
+        """
+        try:
+            with closing(sqlite3.connect(self._database_uri, uri=True)) as db:
+                packed, count = db.execute(sql, (item_id, item_id)).fetchone()
+        except sqlite3.OperationalError as exc:
+            if 'no such function: json_group_object' not in str(exc):
+                raise
+            return super().ranked_pairs(item_id)
+        pairs = json.loads(packed)
+        if len(pairs) != count:
+            # A noncanonical index may contain both directions. Preserve both rows.
+            return super().ranked_pairs(item_id)
+        return order_single_item_pairs(pairs.items(), self._views)
+
+
+def load(root=ROOT, *, packed_browse=False):
     folder = root / DIRECTORY
     manifest(root, folder)
     database = folder / FILES[0]
     state = read_json(folder / FILES[1])
     with connect_readonly(database) as db:
         counts = db.execute('SELECT item, sessions, views FROM browsing').fetchall()
-    browse = C1DemoModel(database, {item: sessions for item, sessions, _ in counts},
-                         {item: views for item, _, views in counts})
+    model = PackedBrowseModel if packed_browse else C1DemoModel
+    browse = model(database, {item: sessions for item, sessions, _ in counts},
+                   {item: views for item, _, views in counts})
     return TrainingIndex(browse, BasketDemoModel.from_serving_state(state['baskets']),
                          state['popularity'], database)
 

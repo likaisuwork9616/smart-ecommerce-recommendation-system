@@ -192,6 +192,7 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual(request(port, '/api/popular-products?scenario=purchase')[0], 200)
             self.assertEqual(request(port, '/api/recommendations/also-viewed/999')[0], 404)
             load.assert_called_once()
+            self.assertTrue(load.call_args.kwargs['packed_browse'])
 
     def test_cold_category_requests_share_one_load_without_blocking_popularity(self):
         index = SimpleNamespace(browse=BrowseFixture(), baskets=BasketFixture(),

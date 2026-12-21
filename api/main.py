@@ -167,7 +167,7 @@ class RebuiltCatalog(Catalog):
                 'description': REBUILT_DESCRIPTION}
 
     def _prepared(self):
-        return self._get('rebuilt', load_rebuilt_index)
+        return self._get('rebuilt', lambda root: load_rebuilt_index(root, packed_browse=True))
 
     def browse_model(self):
         return self._prepared().browse

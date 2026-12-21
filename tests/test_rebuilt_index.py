@@ -8,13 +8,50 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from api.rebuilt_index import (
-    DIRECTORY, END, EVENT_HEADER, FILES, RECEIPT, START, backup, browse_baskets, canonical, descriptor,
+    DIRECTORY, END, EVENT_HEADER, FILES, RECEIPT, START, PackedBrowseModel, backup, browse_baskets, canonical, descriptor,
     manifest, restore, source_rows,
 )
 from scripts.retailrocket_builder import HORIZON
+from scripts.c1_demo_model import C1DemoModel
 
 
 class TrainingIndexTests(unittest.TestCase):
+    def test_packed_lookup_keeps_all_pairs_ties_reverse_edges_and_popular_fill(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'index.sqlite'
+            views = {str(item): 10 + item % 3 for item in range(20)}
+            sessions = dict.fromkeys(views, 12)
+            db = sqlite3.connect(path)
+            try:
+                db.execute('CREATE TABLE edges(a TEXT, b TEXT, n INTEGER, PRIMARY KEY(a,b)) WITHOUT ROWID')
+                db.executemany('INSERT INTO edges VALUES (?,?,?)',
+                               [(str(min(i, 8)), str(max(i, 8)), i % 2 + 1) for i in range(18) if i != 8])
+                db.executemany('INSERT INTO edges VALUES (?,?,?)', [('3', '1', 4), ('1', '3', 2)])
+                db.commit()
+            finally:
+                db.close()
+            expected = C1DemoModel(path, sessions, views)
+            packed = PackedBrowseModel(path, sessions, views)
+            for item in sessions:
+                with self.subTest(item=item):
+                    self.assertEqual(packed.ranked_pairs(item), expected.ranked_pairs(item))
+                    self.assertEqual(packed.recommend(item), expected.recommend(item))
+            self.assertEqual(packed.recommend('8')['positive_candidates'], 17)
+            self.assertEqual(packed.recommend('19')['positive_candidates'], 0)
+            with self.assertRaises(KeyError):
+                packed.recommend('unknown')
+
+    def test_packed_read_falls_back_only_if_sqlite_lacks_the_aggregate(self):
+        model = PackedBrowseModel(Path('unused'), {'1': 1}, {'1': 2})
+        with (patch('api.rebuilt_index.sqlite3.connect') as connect,
+              patch.object(C1DemoModel, 'ranked_pairs', return_value=[]) as fallback):
+            connect.side_effect = sqlite3.OperationalError('no such function: json_group_object')
+            self.assertEqual(model.ranked_pairs('1'), [])
+            connect.side_effect = sqlite3.OperationalError('disk I/O error')
+            with self.assertRaises(sqlite3.OperationalError):
+                model.ranked_pairs('1')
+            fallback.assert_called_once_with('1')
+
     def test_reads_only_training_window_and_checks_selected_events(self):
         rows = [(START - 1, 'bad', 'future', 'bad', ''), (START, '1', 'view', '2', ''),
                 (END - 1, '1', 'transaction', '3', '9'), (END, 'bad', 'future', 'bad', '')]
