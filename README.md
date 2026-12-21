@@ -1871,6 +1871,8 @@ Windows 與 Linux 的日常回歸已納入二十組每日分數交付、八月�
 
 12 月 18 日在 `5994490` 核對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個檔案。63 張商品卡共 189 張榜、1,890 個推薦席位，另有 30 個附計數的熱門席位與 12 個 HTTP 範例。`python -m scripts.audit_daily_close_timing --check-all` 也重新核對 2017 年 12 月、2018 年 2 月與 4 月的 Olist 日結時間、每日名額與交運前上限三份開發報告，結果一致。
 
+12 月 21 日於 `9a525b6` 執行 `python -m scripts.verify_public_portfolio --pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/`。11 頁 HTML、11 份 JavaScript、7 份樣式表、15 張圖片及 27 個公開 JSON 共 71 檔核對通過。公開範例涵蓋 63 張商品卡、189 張榜、1,890 席及 12 組 HTTP 範例。另對 63 張卡的兩版購買榜核對 1,260 席的名次和來源，其中 13 張卡的入榜商品不同。此處核對公開展示資料，完整訓練目錄與本機服務另測。
+
 12 月 18 日台灣時間，原版 `04dd9f4` 從 08:39 至 12:29 每五分鐘抽查 47 輪，新版 `32f3465` 從 12:05 至 12:28 每分鐘抽查 24 輪。每輪核對商品服務 49 筆、回放服務 3 筆，共 3,692 筆 JSON 回應都符合[既有指紋](reports/mainline/rebuilt_http_fingerprints_20261208.json)。兩版都按時完成，沒有重啟。日誌中 71 次 HTTP 404 和 71 次 HTTP 422 分別來自查無商品、超出名次上限的預期測試。抽查結束後已關閉四個測試服務，兩次抽查之間的可用率無法由此推定。
 
 本輪在深層 Windows 目錄重現 RFM 與 Retailrocket 封存測試的路徑錯誤。將同一批檔案移到短路徑的乾淨複本後，包括兩個原始錯誤案例在內的六組測試共 **248 項通過**。[乾淨複本命令與回歸範圍](tests/README.md#windows-clean-checkout)
