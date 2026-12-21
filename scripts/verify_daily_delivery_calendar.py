@@ -605,6 +605,29 @@ def check_saved_notification_totals(receipt):
     return totals
 
 
+def receipt_shortfall_bounds(month):
+    """Bound the 30% gap while keeping the observed set of notifications fixed."""
+    known = month["known_late"]
+    if not known:
+        return {"status": "no_known_late"}
+    early = month["receipts_before_handoff"]
+    clocks = month["observed_receipt_recall_bounds"]
+    confirmed = clocks["unknown_outcomes_sent_before_handoff"]
+    possible = confirmed + clocks["unknown_outcomes_sent_missing_handoff"]
+
+    def scenario(extra_late, hits):
+        required = (3 * (known + extra_late) + 9) // 10
+        return {"additional_late": extra_late, "early_receipts": hits, "required": required,
+                "shortfall": max(0, required - hits)}
+
+    # Each additional hit increases the target by at most one. Adding a late
+    # order without a hit can only increase the gap or leave it unchanged.
+    best = scenario(possible, early + month["receipts_missing_handoff_clock"] + possible)
+    worst = scenario(month["unknown_outcomes"] - confirmed, early)
+    return {"status": "evaluated", "minimum": best["shortfall"], "maximum": worst["shortfall"],
+            "favorable": best, "unfavorable": worst}
+
+
 def delivery_summary(report):
     """Keep all warnings, but only show operational counts for verified evidence."""
     result = {**delivery_problems(report), "report_scope": "summary", "selection_summary": None,
@@ -631,6 +654,8 @@ def delivery_summary(report):
         target = row["hits_needed_for_30_percent_on_known"]
         row["selected_shortfall"] = max(0, target - row["selected_known_late"]) if target is not None else None
         row["receipt_shortfall"] = max(0, target - row["receipts_before_handoff"]) if target is not None else None
+        if "target_shortfall_breakdown" in observed:
+            row["receipt_shortfall_bounds"] = receipt_shortfall_bounds(observed)
         row.update(eligible_order_days=0, daily_slots_total=0, successful_receipts=0)
     for date, day in notifications["days"].items():
         row = months[date[:7]]

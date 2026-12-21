@@ -12,7 +12,7 @@ from unittest.mock import patch
 from scripts.rehearse_daily_handoff import rehearse
 from scripts.check_daily_approval_handoff import HandoffError
 from scripts.verify_daily_delivery_calendar import (
-    bind_day_reports, check_receipt, delivery_summary, save_receipt, verify_delivery_calendar,
+    bind_day_reports, check_receipt, delivery_summary, receipt_shortfall_bounds, save_receipt, verify_delivery_calendar,
 )
 
 
@@ -645,6 +645,21 @@ class RehearsalTests(unittest.TestCase):
             inspect()
         self.assertEqual(check_receipt(path, sha256(path.read_bytes()).hexdigest())["report_scope"], "receipt_only")
 
+    def test_target_gap_bounds_account_for_both_new_hits_and_the_larger_denominator(self):
+        row = {
+            "known_late": 10, "unknown_outcomes": 12, "receipts_before_handoff": 1,
+            "receipts_missing_handoff_clock": 1,
+            "observed_receipt_recall_bounds": {
+                "unknown_outcomes_sent_before_handoff": 1, "unknown_outcomes_sent_missing_handoff": 1,
+            },
+        }
+        self.assertEqual(receipt_shortfall_bounds(row), {
+            "status": "evaluated", "minimum": 0, "maximum": 6,
+            "favorable": {"additional_late": 2, "early_receipts": 4, "required": 4, "shortfall": 0},
+            "unfavorable": {"additional_late": 11, "early_receipts": 1, "required": 7, "shortfall": 6},
+        })
+        self.assertEqual(receipt_shortfall_bounds({"known_late": 0}), {"status": "no_known_late"})
+
     def test_compact_months_use_daily_caps_and_only_pre_handoff_receipts(self):
         rehearse(self.folder)
         args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar", "--summary",
@@ -661,6 +676,9 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual((feb["eligible_order_days"], feb["daily_slots_total"]), (39, 3))
         self.assertEqual((feb["successful_receipts"], feb["receipts_before_handoff"]), (2, 1))
         self.assertEqual((feb["selected_shortfall"], feb["receipt_shortfall"]), (1, 2))
+        self.assertEqual(feb["receipt_shortfall_bounds"]["minimum"], 2)
+        self.assertEqual(feb["receipt_shortfall_bounds"]["maximum"], 2)
+        self.assertEqual(feb["receipt_shortfall_bounds"]["unfavorable"]["additional_late"], 2)
         bounds = feb["observed_receipt_recall_bounds"]
         self.assertEqual((bounds["minimum"], bounds["maximum"]), (1 / 10, 1 / 8))
         self.assertEqual(bounds["target_30_percent"], "below_even_best_case")

@@ -1176,7 +1176,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 從原始瀏覽事件重建 1,180,256 個訓練 session，並逐筆重現 166,897 筆八月成對結果。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。[資料重建與全量重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。258 項本機每日提醒測試通過。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
+| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。277 項本機每日提醒測試通過。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
 
 ### 下一步與驗收證據
 
@@ -1205,6 +1205,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 日報、月報一起多填一張也可能誤導判讀。現在會用缺少時間的張數限制樂觀估計，並檢查未入選但還來得及的訂單是否隨等待時間增加。9 份原本可讀回的異常測試檔均已退回。另用 32 天合成資料核對 704 組逐日、44 組逐月試算，現場與離線摘要相同。
 
 新收據的每月缺口還會對回每天的成功回條。結果未知的訂單若沒有成功回條，就不能列為可能在交運前通知。以三類訂單共 65 天的合成回條驗證，現場與離線摘要相同，另有 18 份誤填的測試收據全數遭拒。
+
+用 `--summary` 看新格式月報的 `receipt_shortfall_bounds`，可把未知結果和交運時間缺件一起算進三成目標。4 月合成資料只看已知晚到單差 338 張，把 1,142 張未知結果納入後，最有利仍差 296 張，最不利差 671 張。三個月份逐一驗算 2,870 種新增晚到張數，與原始列及離線讀回相符。277 項每日提醒測試通過。[缺口算法與三個月數據](docs/templates/daily_data_handoff/README.md#receipt-shortfall-bounds)
 
 上述 6 份合成舊檔可改用 `--check-receipt FILE --expect-receipt-sha256 SHA256 --notification-totals-only`。逐日核對名額與通知總數後，3 份 14 天檔案各有 370 席、247 筆成功紀錄，3 份 61 天檔案各有 1,583 席、1,057 筆成功紀錄。每組使用相同演練資料，不能跨檔加總。此模式不判讀月報或交運時效。100 項相關測試通過。
 
