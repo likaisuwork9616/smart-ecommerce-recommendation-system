@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 from pathlib import Path
 import tempfile
 import unittest
@@ -6,6 +7,7 @@ import pandas as pd
 
 from scripts import audit_daily_data_contract as audit
 from scripts.audit_daily_close_timing import CARRIER, PROMISE, minimum_review_limit, summarize_handoff_budget
+from scripts.verify_olist_equal_capacity import compare_allocations, review_work
 
 
 class DailyDataContractTests(unittest.TestCase):
@@ -156,6 +158,35 @@ class DailyDataContractTests(unittest.TestCase):
         point = summarize_handoff_budget(approvals, outcomes, minutes=(540,))['cutoffs'][0]
         self.assertEqual(point['weekday_deferral']['maximum_if_missing_handoffs_were_later'], 2)
         self.assertNotIn('weekday_deferral', summarize_handoff_budget(approvals, outcomes)['cutoffs'][0])
+
+    def test_equal_capacity_counts_every_allocation_and_requires_the_observed_calendar_shape(self):
+        monday = date(2018, 4, 2)
+        counts = {monday + timedelta(days=i): 1 for i in (0, 1, 2, 3, 4, 7)}
+        work = [counts, {}, {}]
+        result = compare_allocations(work, 1)
+        self.assertEqual(result['active_dates_monday_to_friday'], [2, 1, 1, 1, 1])
+        self.assertEqual(result['capacity_per_full_week'], 5)
+        self.assertEqual(result['capacity_on_review_dates_with_slots'], 6)
+        self.assertEqual(result['allocations_checked'], 35)
+        self.assertEqual(result['allocations_reaching_each_maximum']['maximum_late_orders'], 35)
+        self.assertEqual(result['allocations_reaching_all_maxima'], 1)
+        self.assertEqual(result['joint_example_monday_to_friday'], (1,) * 5)
+        del counts[monday]
+        with self.assertRaisesRegex(ValueError, 'active weekdays'):
+            compare_allocations(work, 1)
+
+    def test_independent_weekday_check_caps_before_grouping_and_excludes_handoff_ties(self):
+        base = dict(order_purchase_timestamp='2018-04-05', order_status='delivered',
+                    order_delivered_customer_date='2018-04-12', order_estimated_delivery_date='2018-04-08')
+        friday = dict(base, order_approved_at='2018-04-06', order_delivered_carrier_date='2018-04-10')
+        saturday = dict(base, order_approved_at='2018-04-07', order_delivered_carrier_date='2018-04-09 09:00:00')
+        missing = dict(saturday, order_delivered_carrier_date='')
+        unrelated = dict(friday, order_approved_at='2018-05-01')
+        slots, confirmed, optimistic = review_work([friday] * 19 + [saturday] * 10 + [missing, unrelated])
+        monday = date(2018, 4, 9)
+        self.assertEqual(slots, {monday: 2})
+        self.assertEqual(confirmed, {monday: 1})
+        self.assertEqual(optimistic, {monday: 2})
 
     def test_weekday_slots_use_the_deferred_date_not_the_approval_date(self):
         fri, sat, mon = pd.to_datetime(['2018-03-30', '2018-03-31', '2018-04-02'])
