@@ -502,6 +502,39 @@ def before_handoff_target(timing, required):
             "maximum_shortfall": max(0, required - confirmed)}
 
 
+def monthly_selection(month, reports, outcomes, *, include_pairs=False):
+    """Summarize the same ordered frozen runs across the supplied dates."""
+    late = outcomes["late"]
+    required = (3 * late + 9) // 10 if late else None
+    runs = []
+    for rows in zip(*(row["runs"] for row in reports), strict=True):
+        run = summarize_run_days(rows)
+        if run["status"] == "models_changed":
+            runs.append(run)
+            continue
+        hits = run["true_positives"]
+        runs.append({
+            "version": run["version"], "seed": run["seed"], "status": run["status"],
+            "model_identity_sha256": run["model_identity_sha256"],
+            "known_late_hits": hits, "recall_on_known": run["recall_on_known"],
+            "selected_late_at_readiness": run["selected_late_at_readiness"],
+            "before_handoff_target_on_known": before_handoff_target(run["selected_late_at_readiness"], required),
+            "recall_bounds": run["outcome_bounds"]["recall"],
+            "recall_bounds_with_ties_and_unknowns": run["recall_bounds_with_ties_and_unknowns"],
+            "shortfall_for_30_percent_on_known": max(0, required - hits) if late else None,
+            "target_30_percent_sensitivity": recall_target_sensitivity(run),
+        })
+    return {
+        "checked_days": len(reports), "calendar_days": monthrange(*map(int, month.split("-")))[1],
+        "known_late": late, "unknown_outcomes": outcomes["unknown"],
+        **({"paired_comparisons": paired_summary(reports, runs, outcomes)} if include_pairs else {}),
+        "hits_needed_for_30_percent_on_known": required,
+        "daily_slot_ceiling_on_known": sum(min(row["daily_capacity_per_run"], row["outcomes"]["late"])
+                                           for row in reports),
+        "runs": runs,
+    }
+
+
 def monthly_recall(days):
     """Compare each run with the research target on the supplied business dates only."""
     months = {}
@@ -510,35 +543,7 @@ def monthly_recall(days):
     summaries = {}
     for month, reports in months.items():
         outcomes = {label: sum(row["outcomes"][label] for row in reports) for label in OUTCOME_LABELS}
-        late = outcomes["late"]
-        required = (3 * late + 9) // 10 if late else None
-        runs = []
-        for rows in zip(*(row["runs"] for row in reports), strict=True):
-            run = summarize_run_days(rows)
-            if run["status"] == "models_changed":
-                runs.append(run)
-                continue
-            hits = run["true_positives"]
-            runs.append({
-                "version": run["version"], "seed": run["seed"], "status": run["status"],
-                "model_identity_sha256": run["model_identity_sha256"],
-                "known_late_hits": hits, "recall_on_known": run["recall_on_known"],
-                "selected_late_at_readiness": run["selected_late_at_readiness"],
-                "before_handoff_target_on_known": before_handoff_target(run["selected_late_at_readiness"], required),
-                "recall_bounds": run["outcome_bounds"]["recall"],
-                "recall_bounds_with_ties_and_unknowns": run["recall_bounds_with_ties_and_unknowns"],
-                "shortfall_for_30_percent_on_known": max(0, required - hits) if late else None,
-                "target_30_percent_sensitivity": recall_target_sensitivity(run),
-            })
-        summaries[month] = {
-            "checked_days": len(reports), "calendar_days": monthrange(*map(int, month.split("-")))[1],
-            "known_late": late, "unknown_outcomes": outcomes["unknown"],
-            "paired_comparisons": paired_summary(reports, runs, outcomes),
-            "hits_needed_for_30_percent_on_known": required,
-            "daily_slot_ceiling_on_known": sum(min(row["daily_capacity_per_run"], row["outcomes"]["late"])
-                                               for row in reports),
-            "runs": runs,
-        }
+        summaries[month] = monthly_selection(month, reports, outcomes, include_pairs=True)
     return summaries
 
 

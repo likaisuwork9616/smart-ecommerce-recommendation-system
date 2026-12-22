@@ -534,6 +534,49 @@ class RehearsalTests(unittest.TestCase):
                 with self.assertRaisesRegex(HandoffError, error):
                     inspect(report)
 
+    def test_archived_selection_checks_non_dispatched_runs_by_key_even_without_notification_totals(self):
+        rehearse(self.folder)
+        path = self.folder / "receipt.json"
+        source = json.loads(path.read_bytes())
+        source["checks"]["notifications"].update(totals_status="different_dispatch_policies", totals=None)
+
+        def inspect(report):
+            path.write_bytes(json.dumps(report).encode())
+            return check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+        outcomes = source["checks"]["outcomes"]
+        date = next(iter(outcomes["days"]))
+        baseline = inspect(source)
+        outcomes["days"][date]["runs"].reverse()
+        self.assertEqual(inspect(source)["selection_summary"], baseline["selection_summary"])
+        for issue in ("capacity", "late", "needed", "clock", "gap", "model", "daily", "boolean", "duplicate"):
+            with self.subTest(issue=issue):
+                report = deepcopy(source)
+                evidence = report["checks"]["outcomes"]
+                month = evidence["totals"]["monthly_recall"][date[:7]]
+                run = month["runs"][-1]
+                daily = evidence["days"][date]["runs"][0]
+                if issue == "capacity":
+                    month["daily_slot_ceiling_on_known"] += 1
+                elif issue == "late":
+                    month["known_late"] += 1
+                elif issue == "needed":
+                    month["hits_needed_for_30_percent_on_known"] = 999
+                elif issue == "clock":
+                    run["selected_late_at_readiness"]["before_handoff"] += 1
+                elif issue == "gap":
+                    run["before_handoff_target_on_known"]["minimum_shortfall"] = 999
+                elif issue == "model":
+                    run.update(status="models_changed", distinct_models=2)
+                elif issue == "daily":
+                    daily["false_positives"] += 1
+                elif issue == "boolean":
+                    daily["selected_late_at_readiness"]["missing_handoff"] = False
+                else:
+                    evidence["days"][date]["runs"][1] = daily
+                with self.assertRaisesRegex(HandoffError, "selection"):
+                    inspect(report)
+
     def test_older_receipt_can_show_only_recorded_totals_when_daily_notification_counts_match(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"

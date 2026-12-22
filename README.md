@@ -14,6 +14,8 @@
 
 等待表也會分開標出名額上限和原名單何時無法涵蓋三成已知晚到單。3 至 5 月的合成資料中，名額上限在等 10 分鐘時仍足夠，11 分鐘要看缺少的交運時間，12 分鐘即使最樂觀也不足。三個月的原名單不等就已經不足。
 
+離線覆核也會從日報重算 20 組凍結分數的月報，包含未拿來發通知的組別。用 14 天、61 天兩份合成日曆與本輪修改前的版本對照，收據逐位元組相同。另改動月報或日報製造 8 種矛盾，重新計算收據指紋後仍全部退回。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |

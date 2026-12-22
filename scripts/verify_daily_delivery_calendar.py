@@ -19,7 +19,10 @@ from scripts.check_daily_notifications import (
     dispatch_delay_coverage, monthly_before_handoff, observed_receipt_recall_bounds, possible_before_handoff,
     sum_readiness, summarize_dispatch_delays,
 )
-from scripts.evaluate_daily_handoff_outcomes import SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary
+from scripts.evaluate_daily_handoff_outcomes import (
+    OUTCOME_LABELS, READINESS_COUNTS, SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary,
+    monthly_selection, readiness_summary,
+)
 
 
 EVIDENCE_SCHEMA = "daily_delivery_evidence_v1"
@@ -321,6 +324,48 @@ def check_saved_shortfalls(receipt, months):
                 raise HandoffError(f"Saved {key} differs from daily evidence for {month}")
 
 
+def ordered_saved_runs(report):
+    runs = {(row["version"], row["seed"]): row for row in report["runs"]}
+    if len(report["runs"]) != len(RUNS) or runs.keys() != set(RUNS):
+        raise HandoffError("Expected all frozen runs in saved selection evidence")
+    return [runs[key] for key in RUNS]
+
+
+def check_saved_selections(outcomes):
+    """Rebuild every comparable selection month, including runs never used for dispatch."""
+    grouped = {}
+    for date, day in outcomes["days"].items():
+        labels = day["outcomes"]
+        slots = day["daily_capacity_per_run"]
+        n = day["eligible_orders"]
+        if (any(type(v) is not int or v < 0 for v in (n, slots, *(labels[key] for key in OUTCOME_LABELS)))
+                or n != sum(labels[key] for key in OUTCOME_LABELS) or slots != n // 10):
+            raise HandoffError(f"Inconsistent saved selection budget on {date}")
+        runs = ordered_saved_runs(day)
+        for run in runs:
+            timing = run["selected_late_at_readiness"]
+            clocks = {key: timing[key] for key in READINESS_COUNTS}
+            tp, fp = run["true_positives"], run["false_positives"]
+            unknown = run["selected_outcomes_unknown"]
+            if (any(type(run[k]) is not int or run[k] < 0 for k in SELECTION_COUNTS)
+                    or any(type(v) is not int or v < 0 for v in clocks.values())
+                    or not slots == run["selected_orders"] == tp + fp + unknown
+                    or tp + run["false_negatives"] != labels["late"]
+                    or fp + run["true_negatives"] != labels["on_time"]
+                    or unknown + run["unselected_outcomes_unknown"] != labels["unknown"]
+                    or sum(clocks.values()) != tp
+                    or not same_recorded_counts(timing, readiness_summary(clocks, labels["late"]))):
+                raise HandoffError(f"Inconsistent saved selection counts on {date}")
+        grouped.setdefault(date[:7], []).append({**day, "runs": runs})
+    for month, reports in grouped.items():
+        totals = {k: sum(day["outcomes"][k] for day in reports) for k in OUTCOME_LABELS}
+        expected = monthly_selection(month, reports, totals)
+        saved = outcomes["totals"]["monthly_recall"][month]
+        actual = {**{key: saved[key] for key in expected}, "runs": ordered_saved_runs(saved)}
+        if not same_recorded_counts(actual, expected):
+            raise HandoffError(f"Saved selection month differs from daily evidence for {month}")
+
+
 def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False):
     """Verify only the archived bytes and embedded manifest inventory."""
     if summary and notification_totals_only:
@@ -356,6 +401,8 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
             if months is not None:
                 check_saved_shortfalls(receipt, months["months"])
                 check_saved_delays(receipt, months["months"])
+            if brief["selection_summary"]["status"] == "summarized":
+                check_saved_selections(receipt["checks"]["outcomes"])
         except HandoffError:
             raise
         except (AttributeError, KeyError, TypeError, ValueError):
