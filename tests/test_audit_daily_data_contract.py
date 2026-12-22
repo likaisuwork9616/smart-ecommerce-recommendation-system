@@ -209,6 +209,12 @@ class DailyDataContractTests(unittest.TestCase):
         plain = compare_queues(approvals, outcomes, **args)
         extra = compare_queues(approvals, outcomes, **args, compare_wait=True)
         compared = extra['cutoffs'][0].pop('longest_approval_wait')['oldest_first']
+        expanded = extra['cutoffs'][0].pop('expanded_pool')
+        self.assertEqual(expanded['additional_candidates'], 1)
+        self.assertEqual(expanded['confirmed']['newly_reachable'], 1)
+        self.assertEqual(expanded['confirmed']['by_order']['oldest_first']['additional_hits'], 1)
+        self.assertEqual(expanded['confirmed']['by_order']['oldest_first']['pooled_candidates'], 2)
+        self.assertEqual(expanded['confirmed']['by_order']['oldest_first']['blocked_by_daily_limits'], 0)
         self.assertEqual(extra, plain)
         self.assertEqual(compared['before_handoff'], 1)
         self.assertEqual(compared['change_from']['earliest_approval'], {
@@ -219,6 +225,25 @@ class DailyDataContractTests(unittest.TestCase):
         approvals.loc[0, 'order_purchase_timestamp'] = times[-1]
         with self.assertRaisesRegex(ValueError, 'precedes purchase'):
             freeze_lists(approvals, 'longest_approval_wait')
+
+    def test_expanding_pool_keeps_unreviewed_opportunities_out_of_the_daily_ceiling(self):
+        times = pd.date_range('2018-04-06', periods=10, freq='min')
+        approvals = pd.DataFrame({'order_id': list('abcdefghij'), 'prediction_time': times,
+                                  'order_purchase_timestamp': times})
+        approvals.loc[4, 'order_purchase_timestamp'] -= pd.Timedelta(days=2)
+        outcomes = approvals.loc[[0, 4]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-10', None]
+        outcomes[PROMISE] = '2018-04-08'
+        for capacity in (0, 1):
+            report = compare_queues(approvals, outcomes, minutes=[540], schedule=[capacity] * 5, compare_wait=True)
+            point = report['cutoffs'][0]
+            self.assertEqual(point['expanded_pool']['confirmed']['newly_reachable'], 0)
+            optimistic = point['expanded_pool']['if_missing_clocks_favorable']
+            self.assertEqual(optimistic['newly_reachable'], 1)
+            for result in optimistic['by_order'].values():
+                self.assertEqual(result['pooled_candidates'], capacity)
+                self.assertEqual(result['additional_hits'], 0)
+                self.assertEqual(result['blocked_by_daily_limits'], 1)
 
     def test_queue_markdown_separates_ranking_changes_from_hindsight_and_omits_private_data(self):
         approvals = pd.DataFrame({'order_id': [f'private-{i:02}' for i in range(10)],

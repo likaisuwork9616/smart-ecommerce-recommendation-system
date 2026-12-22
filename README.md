@@ -1612,6 +1612,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 執行 `python -m scripts.compare_olist_review_queues --minutes 540 --compare-approval-wait --markdown` 可直接看[中文月別回放](docs/OLIST_WEEKDAY_REVIEW.md#queue-markdown)，分開列出三種事前排序、換入換出和事後上限。兩種顯示模式共 2,112 列都已核對原始 JSON。
 
+[三份名單合併去重](docs/OLIST_WEEKDAY_REVIEW.md#expanded-pool)後，上午 9 點、每天 40 席、跨日先處理舊單，最多可涵蓋 379 張已知晚到單。比早晚兩份名單多 114 張，但距離三成所需的 493 張仍差 114 張。這個數字假設能事後選對每一席，不能當成排序成績。
+
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
 | --- | ---: | ---: | ---: |
 | 2017 年 12 月 | 134／446 | 138 小時 13 分 | 138 小時 52 分 46 秒 |

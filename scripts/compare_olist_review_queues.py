@@ -105,10 +105,10 @@ def candidate_ceiling(lists, plan, available, required):
     """Keep the seats allocated to each original day fixed, even when choosing with hindsight."""
     daily_best = pooled = eligible = 0
     for day, (_, capacity) in plan.items():
-        early, late = (batches[day] for batches in lists.values())
+        choices = [batches[day] for batches in lists.values()]
         reachable = available.get(day, set())
-        daily_best += max(len(reachable.intersection(early[:capacity])), len(reachable.intersection(late[:capacity])))
-        pooled += min(capacity, len(reachable.intersection(set(early).union(late))))
+        daily_best += max(len(reachable.intersection(batch[:capacity])) for batch in choices)
+        pooled += min(capacity, len(reachable.intersection(set().union(*choices))))
         eligible += min(capacity, len(reachable))
     return {
         'best_prefix_per_approval_day': daily_best, 'pooled_candidates': pooled, 'any_eligible': eligible,
@@ -153,6 +153,25 @@ def review_change(baseline, candidate, labelled, timing):
         'gained_before_handoff': gained, 'lost_before_handoff': lost, 'net_before_handoff': gained - lost,
         'added_outcome_unknown': len(added - labelled), 'removed_outcome_unknown': len(removed - labelled),
     }
+
+
+def expanded_pool(lists, waiting, plans, confirmed, possible, required, original):
+    """Separate additional candidate coverage from gains retained after daily limits."""
+    combined = {**lists, 'longest_approval_wait': waiting}
+    extra = {
+        day: set(orders).difference(*(batches[day] for batches in lists.values()))
+        for day, orders in waiting.items()
+    }
+    result = {'additional_candidates': sum(map(len, extra.values()))}
+    for key, available in (('confirmed', confirmed), ('if_missing_clocks_favorable', possible)):
+        opportunities = sum(len(orders & available.get(day, set())) for day, orders in extra.items())
+        by_order = {}
+        for order, plan in plans.items():
+            ceiling = candidate_ceiling(combined, plan, available, required)
+            gain = ceiling['pooled_candidates'] - original[order][key]['pooled_candidates']
+            by_order[order] = {**ceiling, 'additional_hits': gain, 'blocked_by_daily_limits': opportunities - gain}
+        result[key] = {'newly_reachable': opportunities, 'by_order': by_order}
+    return result
 
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False):
@@ -202,6 +221,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                  'coverage_by_group': coverage_by_group(groups, labelled, timing),
                  'hindsight_ceilings': ceilings}
         if waiting is not None:
+            point['expanded_pool'] = expanded_pool(lists, waiting, plans, confirmed, possible, required, ceilings)
             point['longest_approval_wait'] = {}
             for order, plan in plans.items():
                 candidate = reviewed_orders(waiting, plan)
@@ -239,7 +259,8 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False):
     if compare_wait:
         report['wait_comparison'] = (
             'Rank by descending purchase-to-approval duration, then ascending order ID. '
-            'The original two-list hindsight ceilings do not include this third ranking.'
+            'The original two-list hindsight ceilings do not include this third ranking. '
+            'The separate expanded pool takes the union of all three before applying the same daily limits.'
         )
     return report
 
