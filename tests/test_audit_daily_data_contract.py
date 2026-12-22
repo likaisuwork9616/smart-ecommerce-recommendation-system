@@ -17,7 +17,9 @@ from scripts.verify_olist_equal_capacity import batch_work, compare_allocations,
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.olist_candidate_gap import candidate_gap, expansion_limits
-from scripts.verify_olist_queue_inputs import calendar_coverage, compare_inputs, read_decision_rows, review_after_gaps
+from scripts.verify_olist_queue_inputs import (
+    calendar_coverage, check_sources, compare_inputs, inspect_source, read_decision_rows, review_after_gaps, source_table,
+)
 from scripts.compare_olist_review_shifts import (
     audit as shift_audit, compare_shifts, markdown as shift_markdown, minimum_staff, queued_reviews, simulate_shift,
 )
@@ -251,6 +253,42 @@ class DailyDataContractTests(unittest.TestCase):
         text = markdown(report)
         self.assertIn('| 隨機平均 | 隨機範圍 |', text)
         self.assertIn('| 0.10 | 0 至 1 |', text)
+
+    def test_source_check_lists_all_six_inputs_and_distinguishes_missing_from_invalid_files(self):
+        path = self.root / audit.EVENT
+        path.parent.mkdir(parents=True)
+        path.write_bytes((audit.ROOT / audit.EVENT).read_bytes())
+        missing = check_sources(self.root)
+        self.assertEqual(missing['status'], 'missing_files')
+        self.assertEqual(missing['missing'], 6)
+        self.assertFalse((self.root / 'data').exists())
+        self.assertIn('rehearse_daily_handoff', source_table(missing))
+        first, second = [self.root / row['path'] for row in missing['files'][:2]]
+        first.parent.mkdir(parents=True)
+        first.write_bytes(b'private-source')
+        second.mkdir()
+        incomplete = check_sources(self.root)
+        self.assertEqual(incomplete['status'], 'invalid_files')
+        self.assertEqual((incomplete['missing'], incomplete['invalid']), (4, 2))
+        self.assertEqual(incomplete['files'][0]['status'], 'size_mismatch')
+        self.assertEqual(incomplete['files'][1]['status'], 'unreadable')
+        text = source_table(incomplete)
+        self.assertNotIn(str(self.root), text)
+        self.assertNotIn('private-source', text)
+        self.assertEqual(text.count('| `data/raw/olist/'), 6)
+        self.assertEqual(first.read_bytes(), b'private-source')
+        path.write_bytes(path.read_bytes() + b' ')
+        with self.assertRaisesRegex(ValueError, 'published'):
+            check_sources(self.root)
+
+    def test_source_inspection_rejects_same_size_changes_and_paths_outside_the_project(self):
+        path = self.root / 'values.csv'
+        path.write_bytes(b'abc')
+        source = audit.descriptor(path, self.root)
+        self.assertEqual(inspect_source(self.root, source), 'verified')
+        path.write_bytes(b'xyz')
+        self.assertEqual(inspect_source(self.root, source), 'digest_mismatch')
+        self.assertEqual(inspect_source(self.root, {**source, 'path': '../outside.csv'}), 'invalid_path')
 
     def test_decision_projection_rebuilds_frozen_tie_breaks_without_outcome_or_master_columns(self):
         path = self.root / 'clock.csv'

@@ -8,7 +8,10 @@ import json
 
 import pandas as pd
 
-from scripts.audit_daily_close_timing import CSV_FILES, MONTHS, RAW_DIR, ROOT, late_clocks, verified_snapshot
+from scripts.audit_daily_close_timing import (
+    CSV_FILES, MONTHS, RAW_DIR, ROOT, late_clocks, snapshot_sources, verified_snapshot,
+)
+from scripts.audit_daily_data_contract import descriptor, verify_sources
 from scripts.compare_olist_review_queues import RANK_LABELS, freeze_lists, review_plan, review_time
 
 
@@ -190,17 +193,77 @@ def verify(root=ROOT, *, after_gaps=False):
     }
 
 
+def inspect_source(root, source):
+    """Return a public status for one pinned path, without disclosing local error details."""
+    path = root / source['path']
+    try:
+        if not path.resolve().is_relative_to(root.resolve()):
+            return 'invalid_path'
+        if not path.exists():
+            return 'missing'
+        actual = descriptor(path, root)
+    except (OSError, RuntimeError, ValueError):
+        return 'unreadable'
+    if actual['path'] != source['path']:
+        return 'invalid_path'
+    if actual['bytes'] != source['bytes']:
+        return 'size_mismatch'
+    return 'verified' if actual['sha256'] == source['sha256'] else 'digest_mismatch'
+
+
+def check_sources(root=ROOT):
+    receipt, sources = snapshot_sources(root)
+    files = [{'path': source['path'], 'expected_bytes': source['bytes'], 'status': inspect_source(root, source)}
+             for source in sources]
+    verify_sources([receipt], root)
+    statuses = Counter(row['status'] for row in files)
+    invalid = len(files) - statuses['verified'] - statuses['missing']
+    return {
+        'status': 'invalid_files' if invalid else 'missing_files' if statuses['missing'] else 'source_files_verified',
+        'source_audit_sha256': receipt['sha256'], 'verified': statuses['verified'],
+        'missing': statuses['missing'], 'invalid': invalid, 'files': files,
+        'day_completeness': 'unverified',
+    }
+
+
+def source_table(result):
+    labels = {'verified': '相符', 'missing': '缺檔', 'size_mismatch': '大小不符', 'digest_mismatch': '指紋不符',
+              'unreadable': '無法讀取', 'invalid_path': '位置不符'}
+    lines = [
+        '# Olist 覆核試算所需的來源檔案', '',
+        f"相符 {result['verified']} 份，缺檔 {result['missing']} 份，其他異常 {result['invalid']} 份。", '',
+        '| 專案內路徑 | 預期位元組 | 核對結果 |', '|---|---:|---|',
+    ]
+    for row in result['files']:
+        lines.append(f"| `{row['path']}` | {row['expected_bytes']:,} | {labels[row['status']]} |")
+    lines.extend(['', '這一步只比對已公布的檔案大小和指紋，無法確認每日實際訂單是否齊全。'])
+    if result['status'] == 'source_files_verified':
+        lines.append('可繼續執行 `python -m scripts.audit_daily_close_timing --check-all` 核對歷史報告。')
+    else:
+        lines.append('請核對原始檔案。尚未備妥時，可用 `python -m scripts.rehearse_daily_handoff` 演練合成資料。')
+    return '\n'.join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--review-after-gaps', action='store_true',
-                        help='Compare selected and reviewed lists on the first exported day after each gap')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--review-after-gaps', action='store_true',
+                      help='Compare selected and reviewed lists on the first exported day after each gap')
+    mode.add_argument('--check-sources', nargs='?', const='json', choices=('json', 'markdown'),
+                      help='Check every required source against the pinned receipt without running the replay')
     args = parser.parse_args()
     try:
+        if args.check_sources:
+            result = check_sources()
+            print(source_table(result) if args.check_sources == 'markdown' else json.dumps(result, indent=2))
+            return 1 if result['invalid'] else 2 if result['missing'] else 0
         result = verify(after_gaps=args.review_after_gaps)
     except (OSError, ValueError):
+        if args.check_sources:
+            parser.exit(1, 'Cannot verify the published Olist source receipt\n')
         parser.error('Cannot verify the source receipts, approval clocks or daily lists')
     print(json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

@@ -1665,6 +1665,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 加上 [`--review-after-gaps`](docs/OLIST_WEEKDAY_REVIEW.md#after-gaps) 可檢查月內缺日後首批訂單。4 月 24 日的 99 個名額中，隔天上午 9 點排進 40 席，59 張未排入。全批有 11 張已知晚到且確定尚未交運。早單、晚單和等最久三種排序的前 40 張各趕上 0、1、0 張，三份完整候選合併後也只涵蓋其中 6 張。
 
+重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
+
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
 | --- | ---: | ---: | ---: |
 | 2017 年 12 月 | 134／446 | 138 小時 13 分 | 138 小時 52 分 46 秒 |

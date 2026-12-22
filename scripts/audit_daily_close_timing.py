@@ -427,15 +427,21 @@ def summarize_months(approvals, outcomes, summarize_scope):
     return by_month, summarize_scope(approvals, outcomes)
 
 
-@contextmanager
-def verified_snapshot(root):
+def snapshot_sources(root):
+    """Resolve the six required inputs from the pinned event-source receipt."""
     receipt = descriptor(root / EVENT, root)
     if receipt['sha256'] != PINNED_EVENT:
         raise ValueError('Expected the published Olist event source audit')
     files = {(RAW_DIR / name).as_posix() for name in CSV_FILES.values()}
     sources = [record for record in read_json(root / EVENT)['raw_sources'] if record['path'] in files]
-    if {row['path'] for row in sources} != files:
+    if len(sources) != len(files) or {row['path'] for row in sources} != files:
         raise ValueError('Missing the six source table receipts')
+    return receipt, sources
+
+
+@contextmanager
+def verified_snapshot(root):
+    receipt, sources = snapshot_sources(root)
     verify_sources([receipt, *sources], root)
 
     tables = load_olist_tables(root / RAW_DIR)
