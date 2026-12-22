@@ -32,7 +32,37 @@ def count(value):
     return value
 
 
-def review(summary):
+def wait_table(months):
+    """Keep the archived minute grid and the actual receipt counts separate."""
+    rows = []
+    for month, row in sorted(months.items()):
+        if row["status"] != "summarized" or "target_shortfall_breakdown" not in row:
+            continue
+        for point in row.get("dispatch_delay_scenarios", []):
+            def interval(key):
+                low = count(point[key])
+                if "optimistic_" + key not in point:
+                    return f"{low}／—"
+                return f"{low}／{count(point['optimistic_' + key])}"
+
+            minutes = count(point["minutes_after_ready"])
+            slots = interval("daily_slot_ceiling")
+            selected = interval("selected_before_handoff")
+            lost = count(point["selected_lost_since_ready"])
+            rows.append(f"| {month} | {minutes} | {slots} | {selected} | {lost} |")
+    if not rows:
+        return ["收據沒有可列出的逐月等待試算。"]
+    return [
+        "### 等待多久還來得及？", "",
+        "從名冊和分數都可用時起算。每格依序列出時間已確認與最樂觀的張數，缺少的估計用「—」表示。",
+        "最後一欄只計原名單中時間齊全、因等待而錯過交運的已知晚到單。試算不改變成功回條。", "",
+        "| 月份 | 等待分鐘 | 每日名額上限 | 原名單仍趕得上 | 等待損失 |",
+        "|---|---:|---:|---:|---:|",
+        *rows,
+    ]
+
+
+def review(summary, *, show_waits=False):
     """Render only verified aggregate counts and fixed labels, never raw order data."""
     if summary["report_scope"] != "receipt_summary" or summary["status"] != "saved_receipt_checked":
         raise HandoffError("Expected an offline receipt summary")
@@ -94,7 +124,10 @@ def review(summary):
             *rows, "",
             "入選和交運前成功只計已知晚到單。缺口範圍固定現有成功回條，考慮未知結果及缺交運時間的影響。", "",
         ])
-    return "\n".join([*lines, *notes]).rstrip()
+    lines.extend(notes)
+    if show_waits:
+        lines.extend(["", *wait_table(notifications["months"])])
+    return "\n".join(lines).rstrip()
 
 
 def main():
@@ -102,11 +135,13 @@ def main():
     parser.add_argument("--check-receipt", type=Path, required=True, metavar="FILE")
     parser.add_argument("--expect-receipt-sha256", required=True)
     parser.add_argument("--expect-evidence-sha256")
+    parser.add_argument("--show-waits", action="store_true",
+                        help="Include monthly wait scenarios already checked in the receipt")
     args = parser.parse_args()
     try:
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
                                 args.expect_evidence_sha256, summary=True)
-        content = review(checked)
+        content = review(checked, show_waits=args.show_waits)
     except PendingData:
         print("收據或必要資料不完整，請先補件。", file=sys.stderr)
         return 2

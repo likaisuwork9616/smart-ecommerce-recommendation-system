@@ -10,6 +10,8 @@
 
 覆核人員可用 [中文月報指令](docs/templates/daily_data_handoff/README.md#chinese-receipt) 讀取指紋核對過的收據。表格分月列出核對天數、每日名額加總、已知晚到、入選、交運前成功及三成目標缺口。61 天合成收據中有模型換版，報表會先提示限制，再分開呈現 4 月和 5 月的結果。
 
+在 `scripts.review_daily_receipt` 加上 `--show-waits`，可以[逐月查看等待損失](docs/templates/daily_data_handoff/README.md#review-waits)。4 月合成名單中，資料齊備時有 138 張晚到單來得及，等 10 分鐘剩 46 張，等 12 分鐘剩 0 張。這些是通知機會，實際成功數仍按原回條計算。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |

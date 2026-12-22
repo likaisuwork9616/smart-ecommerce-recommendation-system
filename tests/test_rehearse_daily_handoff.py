@@ -662,6 +662,33 @@ class RehearsalTests(unittest.TestCase):
         failed = subprocess.run(args, capture_output=True)
         self.assertEqual((failed.returncode, failed.stdout), (1, b""))
 
+    def test_wait_table_shows_only_pinned_minutes_and_keeps_success_counts_separate(self):
+        example = rehearse(self.folder, delay_minutes=[17, 12, 11, 0, 11])
+        path = Path(example["receipt"])
+        data = path.read_bytes()
+        verified = check_receipt(path, example["receipt_save"]["sha256"], summary=True)
+        basic = review(verified)
+        self.assertNotIn("等待分鐘", basic)
+        command = [sys.executable, "-B", "-X", "utf8", "-m", "scripts.review_daily_receipt",
+                   "--check-receipt", str(path), "--expect-receipt-sha256", example["receipt_save"]["sha256"],
+                   "--show-waits"]
+        text = subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
+        self.assertTrue(text.startswith(basic + "\n"))
+        self.assertEqual(text.count("| 2024-02 | 11 | 3／3 | 2／2 | 0 |"), 1)
+        self.assertIn("| 2024-02 | 12 | 3／3 | 0／0 | 2 |", text)
+        self.assertIn("| 2024-03 | 17 | 0／0 | 0／0 | 1 |", text)
+        self.assertNotIn("| 2024-03 | 13 |", text)
+        self.assertEqual(data, path.read_bytes())
+        rejected = subprocess.run([*command, "--delay-minutes", "13"], capture_output=True)
+        self.assertEqual((rejected.returncode, rejected.stdout), (2, b""))
+
+    def test_review_without_recorded_waits_does_not_create_opportunities(self):
+        example = rehearse(self.folder)
+        verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)
+        text = review(verified, show_waits=True)
+        self.assertIn("沒有可列出的逐月等待試算", text)
+        self.assertNotIn("| 等待分鐘 |", text)
+
     def test_chinese_review_preserves_unavailable_months_without_printing_untrusted_labels(self):
         base = dict(verified_days=3, inventory_manifests=18, status="saved_receipt_checked",
                     report_scope="receipt_summary", aggregation_limits={"changed_runs": ["private"]})

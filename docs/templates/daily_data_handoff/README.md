@@ -79,6 +79,21 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 已用 3、14、32、61、65 天合成收據核對。61 天的兩個月份各有 777、806 席，已知晚到單中分別有 68、70 張在交運前通知成功。15 次缺少或填錯指紋的檢查都未輸出表格。
 
+<a id="review-waits"></a>
+
+### 在中文表格看等待損失
+
+先在新資料夾產生有等待試算的合成收據，再加 `--show-waits` 讀取。已收到收據時，用交接時另存的核准指紋取代範例中的值。
+
+```powershell
+$demo = python -m scripts.rehearse_daily_handoff --output .runtime/examples/wait-review --delay-minutes 0 11 12 17 | ConvertFrom-Json
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256 --show-waits
+```
+
+每月每個已保存的分鐘數列一行。名額上限先按核准日各取 10% 再合計，原名單欄只看已入選的晚到單。斜線左邊是有時間證據的張數，右邊是把缺件算到最有利情況的張數。等待損失只計原本可趕上、因等待而錯過的已知晚到單。收據若沒做試算，就不補算新時間。
+
+12 月 22 日核對 3、14、32、61、65 天共五份演練收據，106 組月別與分鐘數都和逐日加總相同，預設月報也與改版前相同。
+
 若 `revision_binding` 出現 `conflicting_selection_fields`，請按日期對照凍結分數與結果報表的 20 組版本、種子、模型及每日名額。另以通知指定的版本和種子，對照結果報表的入選件數與已知結果，再把通知報表中從日結至分數可查前已交運的各階段件數相加核對。這裡比的是計畫名單，實際有成功回條的筆數可以較少。衝突須查明來源並重驗，不能用調整回條數來消除。
 
 - `eligible_order_days` 按日累計核准訂單，同一訂單若跨日出現，會按出現日數計入。`daily_slots_total` 加總逐日名額。
