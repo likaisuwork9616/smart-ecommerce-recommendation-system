@@ -108,6 +108,22 @@ python -m scripts.review_daily_receipt --check-receipt $varied.receipt --expect-
 
 使用三個不同的 Python 雜湊種子重跑兩種模式，每種模式的 56 個檔案都能逐位元組重現。兩種模式的交接指紋不同，請用各自回傳的值核對。
 
+<a id="selection-overlap"></a>
+
+### 確認同一天的 20 組有沒有選到不同訂單
+
+```powershell
+python -m scripts.verify_daily_delivery_calendar --calendar $varied.calendar --expect-evidence-sha256 $varied.evidence_sha256 --expect-date-range 2024-02-28 2024-03-01 --selection-overlap
+```
+
+實際覆核請改用另外保管的核准證據指紋，也可搭配 `--compare-with-receipt` 和 `--expect-receipt-sha256`。這個檢查要用到原始名單，會自動核對檔案內容。日期、檔案或指紋不符時不輸出任何一天的重疊結果。僅有收據無法知道不同組別是否挑到同一張訂單。
+
+- `distinct_lists` 按入選訂單去重，不計排名先後。`candidate_orders` 是至少入選一次的張數，`orders_on_every_list` 是每組都選到的張數。
+- `known_late_by_readiness` 將各時點的已知晚到單分為每組都選到、部分組別選到、全部漏掉。缺時間的訂單只在 `if_missing_clocks_favorable` 列入可能機會。
+- `confirmed` 依序列出事後選單一組、合併所有候選再挑選、從全部合格訂單中挑選的上限。每天各自受 10% 名額限制。這些數字只用來找出限制，不能當成預測命中或實際通知。
+
+三天輪換範例中，第三天共有 22 張不同候選，涵蓋 4 張已知晚到單。當天 30 張合格訂單只有 3 席，即使預先知道結果，合併候選最多也只能挑中 3 張。
+
 <a id="review-waits"></a>
 
 ### 在中文表格看等待損失

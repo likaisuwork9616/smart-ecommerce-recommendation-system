@@ -20,6 +20,8 @@
 
 想演練各組挑到不同訂單時怎麼判讀，可加 [`--vary-selections`](docs/templates/daily_data_handoff/README.md#synthetic-selections)。在這份三天合成資料中，2 月有 2 組可涵蓋三成已知晚到單，3 月有 3 組。原通知名單、等待試算和成功回條都沒變。演練只移動名單起點，沒有訓練或評比模型。
 
+要確認不同分數是否挑到相同訂單，可用 [`--selection-overlap`](docs/templates/daily_data_handoff/README.md#selection-overlap) 重驗原始交接檔。75 天合成名冊中，20 組每天的入選名單都相同。3,395 張已知晚到單中，348 張每組都選到，3,047 張每組都漏掉。在這批資料上換組別無法增加涵蓋張數。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |

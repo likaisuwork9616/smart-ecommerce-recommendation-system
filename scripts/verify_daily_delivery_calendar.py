@@ -19,6 +19,7 @@ from scripts.check_daily_notifications import (
     dispatch_delay_coverage, monthly_before_handoff, observed_receipt_recall_bounds, possible_before_handoff,
     sum_readiness, summarize_dispatch_delays,
 )
+from scripts.daily_selection_overlap import overlap_report
 from scripts.evaluate_daily_handoff_outcomes import (
     OUTCOME_LABELS, READINESS_COUNTS, SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary,
     monthly_selection, readiness_summary,
@@ -481,7 +482,8 @@ def compare_business_dates(folders, path):
 
 
 def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_receipt=None, verify_payloads=False,
-                             expected_range=None, expected_dates=None, expected_receipt_sha256=None, delay_minutes=()):
+                             expected_range=None, expected_dates=None, expected_receipt_sha256=None, delay_minutes=(),
+                             include_overlap=False):
     delay_minutes = tuple(delay_minutes)
     if any(type(minutes) is not int or minutes < 0 for minutes in delay_minutes):
         raise HandoffError("Dispatch delays require nonnegative integer minutes")
@@ -498,13 +500,17 @@ def verify_delivery_calendar(path, *, expected_evidence_sha256=None, previous_re
         if expected_evidence_sha256 is not None and expected_evidence_sha256 != receipt_digest:
             raise HandoffError("Saved delivery receipt differs from the approved evidence SHA-256")
         expected_evidence_sha256 = receipt_digest
+    if include_overlap:
+        if expected_evidence_sha256 is None:
+            raise HandoffError("Selection overlap requires approved evidence")
+        verify_payloads = True
     folders, calendar_digest = read_handoff_calendar(path)
     window = calendar_coverage(folders, expected_range=expected_range) if expected_range is not None else None
     schedule = compare_business_dates(folders, expected_dates) if expected_dates is not None else None
     reports = {
         "inventory": check_handoff_days(folders, inventory=True, with_evidence=True, verify_payloads=verify_payloads),
         "handoff": check_handoff_days(folders),
-        "outcomes": evaluate_outcome_days(folders),
+        "outcomes": evaluate_outcome_days(folders, include_overlap=include_overlap),
         "notifications": check_notification_days(folders, delay_minutes=delays),
     }
     binding = {day: bind_day_reports({name: report["days"][day] for name, report in reports.items()})
@@ -745,6 +751,8 @@ def main():
                       help="Show dates with incomplete or conflicting revisions and limits on cross-day totals")
     view.add_argument("--summary", action="store_true",
                       help="Show warnings, monthly selection timing and verified notification results")
+    view.add_argument("--selection-overlap", action="store_true",
+                      help="Recheck payloads and compare the daily lists under their original slot limits")
     view.add_argument("--notification-totals-only", action="store_true",
                       help="With --check-receipt, verify only daily budgets and period notification counts")
     parser.add_argument("--expect-evidence-sha256",
@@ -764,6 +772,11 @@ def main():
     if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", digest):
         parser.error("--expect-evidence-sha256 requires a lowercase SHA-256 digest")
     receipt_digest = args.expect_receipt_sha256
+    if args.selection_overlap:
+        if args.calendar is None or args.save_receipt or args.delay_minutes:
+            parser.error("--selection-overlap requires --calendar without --save-receipt or --delay-minutes")
+        if digest is None and receipt_digest is None:
+            parser.error("--selection-overlap requires --expect-evidence-sha256 or a pinned comparison receipt")
     if receipt_digest is not None and not re.fullmatch(r"[0-9a-f]{64}", receipt_digest):
         parser.error("--expect-receipt-sha256 requires a lowercase SHA-256 digest")
     if args.check_receipt is not None:
@@ -788,7 +801,10 @@ def main():
                                           expected_receipt_sha256=receipt_digest,
                                           verify_payloads=args.verify_payloads or args.save_receipt is not None,
                                           expected_range=args.expect_date_range,
-                                          expected_dates=args.expect_business_dates, delay_minutes=args.delay_minutes)
+                                          expected_dates=args.expect_business_dates, delay_minutes=args.delay_minutes,
+                                          include_overlap=args.selection_overlap)
+        if args.selection_overlap:
+            return overlap_report(report)
         if args.save_receipt is not None:
             report["receipt_save"] = save_receipt(args.save_receipt, report)
             save_failed = report["receipt_save"]["status"] == "failed"

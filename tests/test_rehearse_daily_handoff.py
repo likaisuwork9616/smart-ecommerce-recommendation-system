@@ -12,6 +12,7 @@ from unittest.mock import patch
 from scripts.rehearse_daily_handoff import rehearse
 from scripts.review_daily_receipt import review
 from scripts.check_daily_approval_handoff import HandoffError
+from scripts.daily_selection_overlap import daily_overlap
 from scripts.verify_daily_delivery_calendar import (
     bind_day_reports, check_receipt, delivery_summary, receipt_shortfall_bounds, save_receipt, verify_delivery_calendar,
 )
@@ -83,6 +84,52 @@ class RehearsalTests(unittest.TestCase):
         feb = report["selection_summary"]["months"]["2024-02"]["before_handoff_target_on_known"]
         self.assertEqual({g["before_handoff"]: len(g["runs"]) for g in feb}, {0: 14, 1: 1, 2: 3, 3: 2})
         self.assertIn("base08（73、101）", review(report, show_selections=True))
+
+    def test_overlap_counts_orders_once_and_keeps_unknown_clocks_separate(self):
+        selected = {"one": {"a", "b", "d"}, "two": {"a", "c", "e"}, "repeat": {"a", "b", "d"}}
+        groups = {"before_handoff": {"b", "c", "x"}, "already_handed_off": {"a"},
+                  "missing_handoff": {"d"}, "missing_ready_after_freeze": {"e"}}
+        result = daily_overlap(selected, groups, 3)
+        self.assertEqual((result["distinct_lists"], result["candidate_orders"], result["orders_on_every_list"]),
+                         (2, 5, 1))
+        self.assertEqual(result["known_late_by_readiness"]["before_handoff"],
+                         {"every_list": 0, "some_lists": 2, "no_list": 1})
+        self.assertEqual(result["known_late_by_readiness"]["already_handed_off"]["every_list"], 1)
+        self.assertEqual(result["confirmed"], {"best_single_list": 1, "pooled_candidates": 2, "any_eligible": 3})
+        self.assertEqual(result["if_missing_clocks_favorable"],
+                         {"best_single_list": 2, "pooled_candidates": 3, "any_eligible": 3})
+        empty = daily_overlap({"a": set(), "b": set()}, groups, 0)
+        self.assertEqual(empty["candidate_orders"], 0)
+        self.assertEqual(empty["known_late_by_readiness"]["before_handoff"]["no_list"], 3)
+        self.assertEqual(set(empty["if_missing_clocks_favorable"].values()), {0})
+
+    def test_overlap_requires_a_live_pinned_calendar_and_suppresses_metrics_after_mismatch(self):
+        example = rehearse(self.folder, vary_selections=True)
+        args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar",
+                "--calendar", example["calendar"], "--selection-overlap"]
+        pin = ["--expect-evidence-sha256", example["evidence_sha256"]]
+        base = subprocess.check_output(args + pin)
+        self.assertNotIn(b"synthetic-", base)
+        result = json.loads(base)
+        self.assertTrue(result["hindsight_only"])
+        self.assertEqual(result["report_scope"], "selection_overlap")
+        self.assertEqual([d["distinct_lists"] for d in result["days"].values()], [20, 19, 20])
+        self.assertEqual([d["confirmed"]["pooled_candidates"] for d in result["days"].values()], [2, 1, 3])
+        other = subprocess.check_output(args + ["--compare-with-receipt", example["receipt"],
+                                                "--expect-receipt-sha256", example["receipt_save"]["sha256"]])
+        self.assertEqual(json.loads(other)["days"], result["days"])
+        for extra in ([], pin + ["--delay-minutes", "5"], pin + ["--save-receipt", example["receipt"]]):
+            rejected = subprocess.run(args + extra, capture_output=True)
+            self.assertEqual((rejected.returncode, rejected.stdout), (2, b""))
+        for extra in (["--expect-evidence-sha256", "0" * 64], pin + ["--expect-date-range", "2024-02-27", "2024-03-01"]):
+            rejected = subprocess.run(args + extra, capture_output=True)
+            self.assertEqual(rejected.returncode, 1)
+            self.assertNotIn("days", json.loads(rejected.stdout))
+        with (self.folder / "2024-02-29" / "frozen-scores.jsonl").open("ab") as payload:
+            payload.write(b" ")
+        rejected = subprocess.run(args + pin, capture_output=True)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertNotIn("days", json.loads(rejected.stdout))
 
     def test_delay_rehearsal_reports_only_checked_monthly_counts_and_strict_handoff_boundary(self):
         command = [sys.executable, "-B", "-m", "scripts.rehearse_daily_handoff", "--output", str(self.folder)]

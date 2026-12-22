@@ -17,6 +17,7 @@ from scripts.check_daily_handoff import (
     OUTCOME_MANIFEST, calendar_coverage, calendar_folders, calendar_manifest, calendar_reference_groups, calendar_scope_status,
     combined_status, outcome,
 )
+from scripts.daily_selection_overlap import daily_overlap
 from scripts.delay_daily_delivery_acceptance import SEEDS
 
 
@@ -254,7 +255,8 @@ class VerifiedOutcomes:
     selections: dict[tuple[str, int], set[str]]
 
 
-def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None, expected_date=None):
+def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None, expected_date=None,
+                    include_overlap=False):
     manifest_path = manifest_path.resolve()
     raw = read_bytes(manifest_path, "outcome manifest", expected_digest)
     manifest = parse_object(raw, "outcome manifest")
@@ -312,6 +314,8 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
+    if include_overlap:
+        summary["selection_overlap"] = daily_overlap(verified.selections, groups, summary["daily_capacity_per_run"])
     return VerifiedOutcomes(summary, cutoff, outcome_source, label_rule_ref, late, on_time, known_times,
                             carrier_source, handoffs, verified.selections)
 
@@ -586,11 +590,12 @@ def evaluate_calendar(path):
     return {**evaluate_outcome_days(folders), "calendar_coverage": calendar_coverage(folders)}
 
 
-def evaluate_outcome_days(folders):
+def evaluate_outcome_days(folders, *, include_overlap=False):
     label_rules = {}
 
     def evaluate_day(folder, day):
-        verified = verify_outcomes(calendar_manifest(folder, OUTCOME_MANIFEST), expected_date=day)
+        verified = verify_outcomes(calendar_manifest(folder, OUTCOME_MANIFEST), expected_date=day,
+                                   include_overlap=include_overlap)
         label_rules[day.isoformat()] = verified.label_rule_ref
         return verified.summary
 
