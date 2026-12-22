@@ -7,7 +7,7 @@ import pandas as pd
 
 from scripts import audit_daily_data_contract as audit
 from scripts.audit_daily_close_timing import (
-    CARRIER, PROMISE, minimum_review_limit, review_allocations, summarize_handoff_budget,
+    CARRIER, PROMISE, minimum_review_limit, ordered_targets, review_allocations, summarize_handoff_budget,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 
@@ -293,6 +293,25 @@ class DailyDataContractTests(unittest.TestCase):
                               ((0,), [0, 0, 0, 0, -1]), ((0,), [True] * 5), ((0,), [1.5] * 5)):
             with self.subTest(plan=plan), self.assertRaisesRegex(ValueError, 'five nonnegative'):
                 summarize_handoff_budget(None, None, minutes=minutes, weekday_slots=[plan])
+
+    def test_review_order_threshold_can_require_passing_slots_without_late_orders(self):
+        monday = date(2018, 4, 9)
+        slots = {monday: 6}
+        batches = [(monday, 3, 0, 0), (monday, 2, 1, 2), (monday, 1, 1, 1)]
+        for sequence, rotate, known, possible in (
+                (batches, False, 6, 5), (batches[::-1], False, 2, 2),
+                (batches, True, 3, 3), (batches[::-1], True, 2, 2)):
+            targets = ordered_targets(slots, sequence, 2, rotate=rotate)
+            for key, expected in (('consistent_clocks', known), ('missing_clocks_at_delivery', possible)):
+                self.assertEqual(targets[key], {
+                    'status': 'reachable', 'minimum_slots_per_review_date': expected,
+                    'ceiling_at_minimum': 2, 'ceiling_with_one_fewer': 1,
+                })
+        mixed = ordered_targets(slots, batches, 3)
+        self.assertEqual(mixed['consistent_clocks'], {'status': 'insufficient_even_without_limit'})
+        self.assertEqual(mixed['missing_clocks_at_delivery']['minimum_slots_per_review_date'], 6)
+        self.assertEqual(ordered_targets({}, [], 0)['consistent_clocks'], {'status': 'no_known_late'})
+        self.assertEqual(ordered_targets({}, [], 1)['consistent_clocks'], {'status': 'insufficient_even_without_limit'})
 
     def test_review_limit_requires_enough_slots_on_the_dates_with_opportunities(self):
         self.assertEqual(minimum_review_limit({}, 0), {'status': 'no_known_late'})

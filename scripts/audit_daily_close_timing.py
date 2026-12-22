@@ -4,7 +4,7 @@ import argparse
 from collections import Counter
 from contextlib import contextmanager
 from datetime import timedelta
-from functools import partial
+from functools import lru_cache, partial
 import json
 from pathlib import Path
 
@@ -145,15 +145,19 @@ def review_counts(counts, review_dates):
 
 def minimum_review_limit(opportunities, required):
     """Smallest common per-review-date cap that can still cover the target with perfect selection."""
-    if not required:
-        return {'status': 'no_known_late'}
-    if sum(opportunities.values()) < required:
-        return {'status': 'insufficient_even_without_limit'}
-
     def ceiling(limit):
         return sum(min(count, limit) for count in opportunities.values())
 
-    low, high = 0, max(opportunities.values())
+    return first_reaching_limit(ceiling, max(opportunities.values(), default=0), required)
+
+
+def first_reaching_limit(ceiling, maximum, required):
+    """Find the first adequate prefix of a fixed queue. Extending a prefix cannot remove hits."""
+    if not required:
+        return {'status': 'no_known_late'}
+    if ceiling(maximum) < required:
+        return {'status': 'insufficient_even_without_limit'}
+    low, high = 0, maximum
     while high - low > 1:
         middle = (low + high) // 2
         if ceiling(middle) >= required:
@@ -247,6 +251,23 @@ def ordered_review(limits, batches, required, *, rotate=False):
     }
 
 
+def ordered_targets(slots, batches, required, *, rotate=False):
+    """Find separate thresholds with confirmed clocks and under favorable missing clocks."""
+    maximum = max(slots.values(), default=0)
+
+    @lru_cache(maxsize=None)
+    def counts(limit):
+        return ordered_review(dict.fromkeys(slots, limit), batches, required, rotate=rotate)
+
+    def threshold(key):
+        return first_reaching_limit(lambda limit: counts(limit)[key], maximum, required)
+
+    return {
+        'consistent_clocks': threshold('maximum_late_orders'),
+        'missing_clocks_at_delivery': threshold('maximum_if_missing_handoffs_were_later'),
+    }
+
+
 def weekday_scenario(schedule, slots, confirmed, optimistic, required, batches):
     """Use the actual review weekday, including reviews after the approval month."""
     limits = {day: schedule[day.weekday()] for day in slots}
@@ -311,13 +332,20 @@ def weekday_deferral(late, midnight, capacity, offset, reachable, best, review_l
         'days_with_lower_ceiling': int(capped.lt(best).sum()),
         'maximum_if_missing_handoffs_were_later': int(optimistic.sum()),
     }
-    if review_limits:
-        result['review_limit_scenarios'] = review_limit_scenarios(review_limits, slots, confirmed, possible, required)
-    if weekday_slots:
+    if review_limits or weekday_slots:
         batches = [
             (reviews[day], int(capacity.at[day]), int(capped.at[day]), int(optimistic.at[day]))
             for day in sorted(capacity.index) if capacity.at[day]
         ]
+    if review_limits:
+        result['review_limit_scenarios'] = review_limit_scenarios(review_limits, slots, confirmed, possible, required)
+        result['target_review_limit']['approval_day_order'] = {
+            'oldest_first': ordered_targets(slots, batches, required),
+            'newest_first': ordered_targets(slots, batches[::-1], required),
+            'round_robin_oldest_first': ordered_targets(slots, batches, required, rotate=True),
+            'round_robin_newest_first': ordered_targets(slots, batches[::-1], required, rotate=True),
+        }
+    if weekday_slots:
         result['weekday_scenarios'] = [
             weekday_scenario(schedule, slots, confirmed, possible, required, batches) for schedule in weekday_slots
         ]
@@ -438,16 +466,17 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
             'scope': 'Retrospective upper bound using known outcomes. Operational eligibility and data availability remain unknown.',
         }
         if minutes is not None:
-            if weekday_slots:
-                method['weekday_scenarios'] = (
-                    'Apply Monday to Friday limits after weekend deferral. No work carries over. '
-                    'Only dates with at least one approval-day slot count toward active capacity.'
-                )
+            if weekday_slots or review_limits:
                 method['approval_day_order'] = (
                     'Spend review capacity in approval-date order, even if a batch contains no reachable late orders. '
                     'Only positive-slot approval dates count as skipped or partially reviewed. '
                     'Round robin assigns one slot per unfinished batch on each pass in the indicated order. '
                     'The within-batch selection assumes perfect hindsight.'
+                )
+            if weekday_slots:
+                method['weekday_scenarios'] = (
+                    'Apply Monday to Friday limits after weekend deferral. No work carries over. '
+                    'Only dates with at least one approval-day slot count toward active capacity.'
                 )
             method['weekday_deferral'] = (
                 'If the simulated review falls on a Saturday or Sunday, move it to Monday at the same '

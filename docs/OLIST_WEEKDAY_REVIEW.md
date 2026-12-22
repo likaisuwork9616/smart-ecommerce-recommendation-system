@@ -123,6 +123,25 @@ python -m scripts.audit_daily_close_timing --handoff-budget --minutes 540 --week
 
 四種順序合計 5,280 組結果已從訂單 CSV 獨立驗算。分配順序不使用晚到標記，計算每批可涵蓋張數時仍使用已知結果。
 
+<a id="order-thresholds"></a>
+
+## 先排完新單時，2 月每天 14 席夠嗎？
+
+```powershell
+python -m scripts.audit_daily_close_timing --handoff-budget --minutes 540 1380 --review-limits 13 14 15 16
+```
+
+查 `weekday_deferral.target_review_limit.approval_day_order`。這裡會找出每種順序從哪一席開始有機會達標，也會列出少一席時的上限。搜尋涵蓋所有可能的整數名額，不限於 `--review-limits` 指定的幾個試算點。
+
+| 2018 年 2 月，三成需 267 張 | 上午 9 點最低席數 | 少一席時的上限 | 剛好足額時的上限 | 晚上 11 點最低席數 |
+|---|---:|---:|---:|---:|
+| 先排完舊單 | 14 | 253 | 270 | 15 |
+| 先排完新單 | 15 | 265 | 281 | 16 |
+| 從舊單起輪流分 | 14 | 256 | 274 | 15 |
+| 從新單起輪流分 | 14 | 256 | 274 | 15 |
+
+先排完新單時，上午 9 點每天 14 席，即使把缺交運時間的訂單算到送達前，最多也只有 266 張。上表使用時間可靠的訂單，批次內仍假設能完美挑選。若所有席數用完都不夠，會標為 `insufficient_even_without_limit`。沒有已知晚到單時不給門檻。已依原始 CSV 逐席核對 33 個時點、三個月及合計、四種順序、兩種時間假設共 1,056 組。
+
 <a id="equal-capacity"></a>
 
 ## 同時固定每週和有單日容量，還能改善多少？
