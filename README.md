@@ -24,6 +24,8 @@
 
 名單重疊月報把固定一組、每日換組、合併候選及所有合格訂單的上限並列。合成 4 月前三者都是 138 張，所有合格訂單的上限為 777 張。若要達到 406 張，至少要在從未入選的訂單中多找到 268 張。六份合成日曆共 178 天、12 個月度區段，96 個上限和對應缺口均已從原始列核對。
 
+在 `scripts.review_daily_receipt` 加 `--compare-lists 日曆路徑`，可以直接讀[中文比較表](docs/templates/daily_data_handoff/README.md#compare-lists)。六份合成日曆的 24 列已核對，分開顯示時間已確認和缺時間均有利的情況。拿錯日曆或原始檔遭更動時，整份報表都會停止輸出。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |

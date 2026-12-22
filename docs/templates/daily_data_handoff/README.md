@@ -130,6 +130,18 @@ python -m scripts.verify_daily_delivery_calendar --calendar $varied.calendar --e
 
 在 32 天缺時間演練的 2 月，合併候選只有 8 張來得及。把所有缺時間的情況往有利方向算也只有 25 張，仍未達三成所需的 30 張。
 
+<a id="compare-lists"></a>
+
+### 在中文表格判斷是否要擴大候選範圍
+
+```powershell
+python -m scripts.review_daily_receipt --check-receipt $varied.receipt --expect-receipt-sha256 $varied.receipt_save.sha256 --compare-lists $varied.calendar --show-selections --show-waits
+```
+
+加上 `--compare-lists` 會用已核對的收據鎖定證據指紋，並重查日曆引用的檔案。若手邊只有收據，請省略此參數，仍可離線查看名單張數和等待時間。
+
+由左至右找第一個足以涵蓋三成的範圍。若只有「全部合格單」足夠，表示現有候選即使挑得再好也不夠。若「缺時間均有利」仍顯示「仍不足」，請先檢查每日名額、資料齊備和交運時點。原始三天演練的 2 月要擴至全部合格單才有機會，輪換範例則有固定組別能達到 3 張。
+
 <a id="review-waits"></a>
 
 ### 在中文表格看等待損失

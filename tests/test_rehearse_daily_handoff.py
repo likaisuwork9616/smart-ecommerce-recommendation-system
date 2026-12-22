@@ -833,6 +833,47 @@ class RehearsalTests(unittest.TestCase):
         failed = subprocess.run(args, capture_output=True)
         self.assertEqual((failed.returncode, failed.stdout), (1, b""))
 
+    def test_live_chinese_comparison_requires_the_same_evidence_and_prints_no_partial_review(self):
+        example = rehearse(self.folder, delay_minutes=[0, 12])
+        varied = rehearse(self.folder.with_name("varied"), vary_selections=True)
+        args = [sys.executable, "-B", "-X", "utf8", "-m", "scripts.review_daily_receipt",
+                "--check-receipt", example["receipt"], "--expect-receipt-sha256", example["receipt_save"]["sha256"],
+                "--show-waits", "--show-selections", "--compare-lists"]
+        text = subprocess.check_output([*args, example["calendar"]], encoding="utf-8")
+        self.assertIn("| 2024-02 | 時間已確認 | 3 | 2 | 2 | 2 | 3 | 全部合格單 |", text)
+        self.assertIn("已重查原始交接檔案", text)
+        self.assertIn("等待分鐘", text)
+        self.assertIn("版本（種子）", text)
+        self.assertNotIn("synthetic-", text)
+        self.assertNotIn("未重查原始資料", text)
+        wrong = subprocess.run([*args, varied["calendar"]], capture_output=True)
+        self.assertEqual((wrong.returncode, wrong.stdout), (1, b""))
+        with (self.folder / "2024-02-28" / "outcomes.jsonl").open("ab") as source:
+            source.write(b" ")
+        changed = subprocess.run([*args, example["calendar"]], capture_output=True)
+        self.assertEqual((changed.returncode, changed.stdout), (1, b""))
+        offline = subprocess.check_output(args[:-1], encoding="utf-8")
+        self.assertIn("未重查原始資料", offline)
+        self.assertNotIn("換名單能多涵蓋", offline)
+
+    def test_live_comparison_marks_unavailable_months_and_no_fixed_run(self):
+        example = rehearse(self.folder)
+        verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)
+        overlap = overlap_report(verify_delivery_calendar(Path(example["calendar"]),
+                                                         expected_evidence_sha256=EXAMPLE_DIGEST, include_overlap=True))
+        feb = overlap["months"]["2024-02"]
+        for scenario in ("confirmed", "if_missing_clocks_favorable"):
+            feb[scenario]["opportunities"]["fixed_run"] = None
+        overlap["months"]["2024-03"]["known_late"] = 0
+        content = review(verified, overlap=overlap)
+        self.assertIn("| 2024-02 | 缺時間均有利 | 3 | — | 2 | 2 | 3 | 全部合格單 |", content)
+        self.assertIn("2024-03 沒有已知晚到單", content)
+        overlap["months"] = None
+        self.assertIn("請用 --selection-overlap 查每日結果", review(verified, overlap=overlap))
+        overlap["evidence_sha256"] = "0" * 64
+        with self.assertRaises(HandoffError):
+            review(verified, overlap=overlap)
+
     def test_selection_review_can_combine_frozen_runs_with_waits_without_counting_as_receipts(self):
         example = rehearse(self.folder, delay_minutes=[0, 12])
         path = Path(example["receipt"])

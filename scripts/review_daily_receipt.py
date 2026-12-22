@@ -7,7 +7,8 @@ import sys
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData
 from scripts.check_daily_frozen_scores import RUNS
-from scripts.verify_daily_delivery_calendar import check_receipt
+from scripts.daily_selection_overlap import overlap_report
+from scripts.verify_daily_delivery_calendar import check_receipt, verify_delivery_calendar
 
 
 MONTH_STATUS = {
@@ -161,21 +162,64 @@ def span(low, high):
     return str(low) if low == high else f"{low} 至 {high}"
 
 
-def review(summary, *, show_waits=False, show_selections=False):
+def overlap_table(overlap):
+    """Show the first sufficient opportunity set under two independent clock scenarios."""
+    if overlap["months"] is None:
+        return ["各日核准範圍、時段或晚到規則無法合併，請用 --selection-overlap 查每日結果。"]
+    lines = [
+        "### 換名單能多涵蓋多少晚到單？", "",
+        "以每天 10% 名額事後試算。由左往右放寬挑選範圍，數字都是來得及的已知晚到單張數。"
+        "每天換組與合併候選都使用事後資訊，不能當成預測成績。", "",
+        "| 月份 | 時間假設 | 三成所需 | 固定一組 | 每天換組 | 合併候選 | 全部合格單 | 達標所需範圍 |",
+        "|---|---|---:|---:|---:|---:|---:|---|",
+    ]
+    notes = []
+    for month, row in sorted(overlap["months"].items()):
+        month_label(month)
+        days = count(row["checked_days"])
+        same = count(row["days_with_identical_lists"])
+        notes.append(f"- {month} 核對 {days}/{count(row['calendar_days'])} 天，其中 {same} 天所有組別選到相同訂單。")
+        if row["models_changed"]:
+            notes.append(f"- {month} 的{run_names(row['models_changed'])}月內換版，不列入固定組別比較。")
+        if not count(row["known_late"]):
+            notes.append(f"- {month} 沒有已知晚到單，暫不判斷三成目標。")
+            continue
+        required = count(row["hits_needed_for_30_percent_on_known"])
+        for key, label in (("confirmed", "時間已確認"), ("if_missing_clocks_favorable", "缺時間均有利")):
+            totals = row[key]["opportunities"]
+            options = (
+                ("固定一組", totals["fixed_run"]), ("每天換組", totals["daily_best"]),
+                ("合併候選", totals["pooled_candidates"]), ("全部合格單", totals["any_eligible"]),
+            )
+            scope = next((name for name, n in options if n is not None and count(n) >= required), "仍不足")
+            cells = ["—" if n is None else str(count(n)) for _, n in options]
+            lines.append("| " + " | ".join([month, label, str(required), *cells, scope]) + " |")
+    return [*lines, "", *notes, "", "「—」表示沒有整月可比較的固定組別。缺時間均有利時，仍不計已確認來不及的訂單。"]
+
+
+def review(summary, *, show_waits=False, show_selections=False, overlap=None):
     """Render only verified aggregate counts and fixed labels, never raw order data."""
     if summary["report_scope"] != "receipt_summary" or summary["status"] != "saved_receipt_checked":
         raise HandoffError("Expected an offline receipt summary")
+    if overlap is not None and (
+        overlap["status"] != "revisions_verified" or overlap["evidence_sha256"] != summary["evidence_sha256"]
+        or overlap["verified_days"] != summary["verified_days"]
+    ):
+        raise HandoffError("Selection overlap does not match the approved receipt")
+    scope = "已重查原始交接檔案" if overlap is not None else "未重查原始資料"
     lines = [
         "## 每日 10% 延遲提醒覆核",
         "",
         f"已核對收據內的 {count(summary['verified_days'])} 天、{count(summary['inventory_manifests'])} 份清單。"
-        "未重查原始資料，模型適用性仍待確認。",
+        f"{scope}，模型適用性仍待確認。",
         "",
     ]
     limits = summary.get("aggregation_limits")
     if limits:
         reason = "部分日期使用不同模型。" if limits.get("changed_runs") else ""
         lines.extend([f"**跨日合併受限。** {reason}請查看原摘要的 `aggregation_limits`，只比較範圍一致的月份。", ""])
+    if overlap is not None:
+        lines.extend([*overlap_table(overlap), "", "### 原通知回條", ""])
     notifications = summary["notification_summary"]
     if notifications is None:
         lines.append("舊收據未記錄通知月報。" if "archived_notification_totals" in summary
@@ -241,11 +285,18 @@ def main():
                         help="Include monthly wait scenarios already checked in the receipt")
     parser.add_argument("--show-selections", action="store_true",
                         help="Compare readiness and target gaps for all checked frozen runs")
+    parser.add_argument("--compare-lists", type=Path, metavar="CALENDAR",
+                        help="Recheck live files against this receipt and compare the monthly candidate pools")
     args = parser.parse_args()
     try:
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
                                 args.expect_evidence_sha256, summary=True)
-        content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections)
+        overlap = None
+        if args.compare_lists is not None:
+            report = verify_delivery_calendar(args.compare_lists, expected_evidence_sha256=checked["evidence_sha256"],
+                                              include_overlap=True)
+            overlap = overlap_report(report)
+        content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections, overlap=overlap)
     except PendingData:
         print("收據或必要資料不完整，請先補件。", file=sys.stderr)
         return 2
