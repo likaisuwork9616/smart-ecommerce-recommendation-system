@@ -17,6 +17,7 @@ from scripts.verify_olist_equal_capacity import batch_work, compare_allocations,
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.olist_candidate_gap import candidate_gap, expansion_limits
+from scripts.verify_olist_queue_inputs import calendar_coverage, compare_inputs, read_decision_rows
 from scripts.compare_olist_review_shifts import (
     audit as shift_audit, compare_shifts, markdown as shift_markdown, minimum_staff, queued_reviews, simulate_shift,
 )
@@ -250,6 +251,52 @@ class DailyDataContractTests(unittest.TestCase):
         text = markdown(report)
         self.assertIn('| 隨機平均 | 隨機範圍 |', text)
         self.assertIn('| 0.10 | 0 至 1 |', text)
+
+    def test_decision_projection_rebuilds_frozen_tie_breaks_without_outcome_or_master_columns(self):
+        path = self.root / 'clock.csv'
+        path.write_text('order_status,order_approved_at,order_id,order_purchase_timestamp\n' + ''.join(
+            f'private,2018-04-04 09:00:00,id-{i:02},2018-04-03 03:00:00\n' for i in reversed(range(20))
+        ), encoding='utf8')
+        rows = list(read_decision_rows(path))
+        self.assertEqual(rows[0], ('id-19', '2018-04-03 03:00:00', '2018-04-04 09:00:00'))
+        approvals = pd.DataFrame({
+            'order_id': [f'id-{i:02}' for i in range(20)], 'order_status': ['ignored'] * 20,
+            'prediction_time': [pd.Timestamp('2018-04-04 09:00:00')] * 20,
+            'order_purchase_timestamp': [pd.Timestamp('2018-04-03 03:00:00')] * 20,
+        })
+        result = compare_inputs(rows, approvals)
+        self.assertNotIn('id-19', str(result))
+        for counts in result['totals']['rankings'].values():
+            self.assertEqual(counts, {'slots_checked': 2, 'days_with_boundary_ties': 1,
+                                      'selected_at_boundary_ties': 2, 'unselected_at_boundary_ties': 18,
+                                      'maximum_replacements_by_tie_break': 2})
+        with self.assertRaisesRegex(ValueError, 'roster or clocks'):
+            compare_inputs(rows, approvals.iloc[:-1])
+        approvals.loc[19, 'prediction_time'] += timedelta(seconds=1)
+        with self.assertRaisesRegex(ValueError, 'roster or clocks'):
+            compare_inputs(rows, approvals)
+        with self.assertRaisesRegex(ValueError, 'duplicate'):
+            compare_inputs(rows + [rows[0]], approvals)
+
+    def test_export_calendar_distinguishes_no_rows_bad_clocks_and_under_ten_approvals(self):
+        rows = [('a', '2018-04-01', '2018-04-01'), ('b', '', '2018-04-02'),
+                ('c', '2018-04-03', '2018-04-04'), ('d', '2018-04-01', '2018-04-04'),
+                ('e', '2018-05-01', '2018-05-01'), ('f', '2018-04-03', '')]
+        approvals = pd.DataFrame({'order_id': list('acd'),
+                                  'prediction_time': pd.to_datetime(['2018-04-01', '2018-04-04', '2018-04-04']),
+                                  'order_purchase_timestamp': pd.to_datetime(['2018-04-01', '2018-04-03', '2018-04-01'])})
+        result = compare_inputs(rows, approvals)['months']['2018-04']
+        self.assertEqual(result['days_without_slots'], 2)
+        self.assertEqual(result['excluded_purchase_clock'], 1)
+        coverage = result['calendar']
+        self.assertEqual(coverage['day_completeness'], 'unverified')
+        self.assertEqual(coverage['days_without_exported_approvals'][0], '2018-04-03')
+        self.assertEqual(coverage['days_with_only_excluded_rows'], ['2018-04-02'])
+        self.assertEqual(coverage['first_observation_after_gap_within_month'], [
+            {'approval_day': '2018-04-04', 'preceding_days_without_rows': 1, 'eligible': 2, 'slots': 0,
+             'purchased_on_preceding_days_without_rows': 1},
+        ])
+        self.assertEqual(calendar_coverage(['2024-02'], {}, {})['calendar_days'], 29)
 
     def test_daily_replacement_limits_match_exhaustive_allocations_and_boundary_cases(self):
         from itertools import product

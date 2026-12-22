@@ -1661,6 +1661,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 若只看已知晚到且交運時間已確認的訂單，加入 [`--candidate-gap`](docs/OLIST_WEEKDAY_REVIEW.md#candidate-gap) 可查還需要多少名單外候選。2 月先舊單時，三份合併上限 181 張，離 267 張還差 86 張。每天最多換入 3 張，即使全都選對也只能補 72 張。放寬到每天 4 張才有機會，至少要改動 22 個核准日。總名額維持每日一成。
 
+用 [`python -m scripts.verify_olist_queue_inputs`](docs/OLIST_WEEKDAY_REVIEW.md#queue-inputs) 只靠訂單編號、下單及核准時間重排，三份名單共 5,670 席逐一相符。三個月 89 個曆日中，2018 年 4 月 21 至 23 日沒有匯出核准紀錄。24 日共核准 990 張，其中 614 張在前三天下單。匯出檔不能證明前三天確實零單，也不能證明資料當時已收齊。
+
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
 | --- | ---: | ---: | ---: |
 | 2017 年 12 月 | 134／446 | 138 小時 13 分 | 138 小時 52 分 46 秒 |
