@@ -114,17 +114,21 @@ def read_object(path, label, digest=None):
     return parse_object(read_bytes(path, label, digest), label)
 
 
+def publish_checked_bytes(path, data, validate, *, staged_name):
+    """Expose a single validated file, never replacing a destination created by another writer."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent, prefix=".receipt-") as folder:
+        staged = Path(folder) / staged_name
+        staged.write_bytes(data)
+        validate(staged)
+        path.hardlink_to(staged)
+
+
 def publish_receipt(path, report, validate):
     """Read back a staged JSON receipt before exposing it without replacing any existing file."""
     data = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode("utf-8")
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=path.parent, prefix=".receipt-") as folder:
-            staged = Path(folder) / "receipt.json"
-            staged.write_bytes(data)
-            validate(staged)
-            # Only one concurrent writer can create the destination.
-            path.hardlink_to(staged)
+        publish_checked_bytes(path, data, validate, staged_name="receipt.json")
     except FileExistsError:
         return {"status": "failed", "reason": "Receipt already exists. Choose a new path"}
     except OSError:

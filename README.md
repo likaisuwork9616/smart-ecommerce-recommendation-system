@@ -1202,6 +1202,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 先看各組挑單的上限，再看「原通知回條」。輪換名單的合成 2 月有 2 組可涵蓋 3 張晚到單，但原通知只有 1 張在交運前成功。若收到別人提供的資料，應使用交接時另存的核准指紋，勿自行從待驗檔案產生。
 
+要把畫面留給覆核人員，可在第二行加上 [`--save-review 新檔名.md`](docs/templates/daily_data_handoff/README.md#save-review)。16 種報表存檔都和原文字一致。三輪各四個程序同時寫同一路徑，每輪只有一個程序成功，留下的內容均完整。
+
 <details>
 <summary>查看預設演練、等待試算、收據指紋和 20 組名單的驗算紀錄</summary>
 

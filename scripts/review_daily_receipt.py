@@ -1,11 +1,13 @@
 """Read a pinned daily handoff receipt and print a monthly review in Traditional Chinese."""
 
 import argparse
+from hashlib import sha256
+import json
 from pathlib import Path
 import re
 import sys
 
-from scripts.check_daily_approval_handoff import HandoffError, PendingData
+from scripts.check_daily_approval_handoff import HandoffError, PendingData, publish_checked_bytes
 from scripts.check_daily_frozen_scores import RUNS
 from scripts.daily_selection_overlap import overlap_report
 from scripts.verify_daily_delivery_calendar import check_receipt, verify_delivery_calendar
@@ -276,6 +278,21 @@ def review(summary, *, show_waits=False, show_selections=False, overlap=None):
     return "\n".join(lines).rstrip()
 
 
+def review_bytes(content):
+    return (content + "\n").encode("utf-8")
+
+
+def save_review(path, content):
+    data = review_bytes(content)
+
+    def check_copy(staged):
+        if staged.read_bytes() != data:
+            raise HandoffError("Saved review differs from the verified text")
+
+    publish_checked_bytes(path, data, check_copy, staged_name="review.md")
+    return {"status": "saved", "bytes": len(data), "sha256": sha256(data).hexdigest()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-receipt", type=Path, required=True, metavar="FILE")
@@ -287,6 +304,8 @@ def main():
                         help="Compare readiness and target gaps for all checked frozen runs")
     parser.add_argument("--compare-lists", type=Path, metavar="CALENDAR",
                         help="Recheck live files against this receipt and compare the monthly candidate pools")
+    parser.add_argument("--save-review", type=Path, metavar="FILE",
+                        help="Save the verified Markdown as UTF-8 with LF and print its digest without overwriting")
     args = parser.parse_args()
     try:
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
@@ -303,7 +322,18 @@ def main():
     except (OSError, KeyError, TypeError, ValueError):
         print("無法核對收據。請用原驗收指令檢查指紋與逐日紀錄。", file=sys.stderr)
         return 1
-    print(content)
+    if args.save_review is not None:
+        try:
+            saved = save_review(args.save_review, content)
+        except FileExistsError:
+            print("覆核表已存在，請改用新的檔名。", file=sys.stderr)
+            return 1
+        except (HandoffError, OSError):
+            print("無法保存覆核表，請檢查目錄權限與硬連結支援。", file=sys.stderr)
+            return 1
+        print(json.dumps(saved))
+    else:
+        print(content)
     return 0
 
 

@@ -62,6 +62,21 @@ python -m scripts.verify_daily_delivery_calendar --check-receipt $demo.receipt -
 
 拿到原始檔和收據後，可用[中文候選比較表](#compare-lists)先查每月限制，再把逐日重查的結果填進[名單重疊與三成缺口紀錄](acceptance_record.template.md#candidate-review)。只有收據時，仍能核對已記錄的入選張數及成功回條，無法確認有哪些訂單重複入選。
 
+<a id="save-review"></a>
+
+### 保存一份中文覆核表
+
+沿用前面演練的 `$demo`，使用新的輸出檔名。也可加入 `--compare-lists $demo.calendar`，同時重查原始檔並列出候選比較。
+
+```powershell
+$review = python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --show-selections --show-waits --save-review .runtime/examples/review/monthly.md | ConvertFrom-Json
+$review.sha256
+```
+
+檔案以 UTF-8、LF 換行保存。工具先讀回暫存檔，確認文字相同後才建立目標檔。目標已存在時保留原檔，收據未通過時不會建立報表。儲存位置需要支援硬連結。
+
+`$review.sha256` 用於核對這份中文檔。請另外保管收據指紋、證據指紋和當時的指令選項。保存摘要不代表來源已獲核准，未帶 `--compare-lists` 時也沒有重查原始資料。
+
 <a id="chinese-receipt"></a>
 
 ### 直接讀中文覆核表

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.rehearse_daily_handoff import rehearse
-from scripts.review_daily_receipt import review
+from scripts.review_daily_receipt import review, save_review
 from scripts.check_daily_approval_handoff import HandoffError
 from scripts.daily_selection_overlap import daily_overlap, monthly_overlap, overlap_report
 from scripts.verify_daily_delivery_calendar import (
@@ -832,6 +832,34 @@ class RehearsalTests(unittest.TestCase):
         path.write_bytes(path.read_bytes() + b" ")
         failed = subprocess.run(args, capture_output=True)
         self.assertEqual((failed.returncode, failed.stdout), (1, b""))
+
+    def test_chinese_review_export_stages_utf8_and_refuses_replacement_or_invalid_input(self):
+        example = rehearse(self.folder, vary_selections=True, delay_minutes=[0, 12])
+        output = self.folder / "review" / "monthly.md"
+        args = [sys.executable, "-B", "-X", "utf8", "-m", "scripts.review_daily_receipt",
+                "--check-receipt", example["receipt"], "--show-waits", "--show-selections",
+                "--compare-lists", example["calendar"], "--expect-receipt-sha256"]
+        export = ["--save-review", str(output)]
+        rejected = subprocess.run([*args, "0" * 64, *export], capture_output=True)
+        self.assertEqual((rejected.returncode, rejected.stdout), (1, b""))
+        self.assertFalse(output.parent.exists())
+        args.append(example["receipt_save"]["sha256"])
+        expected = subprocess.check_output(args, encoding="utf-8").encode("utf-8")
+        saved = json.loads(subprocess.check_output(args + export))
+        self.assertEqual(output.read_bytes(), expected)
+        self.assertNotIn(b"\r", expected)
+        self.assertEqual(saved, {"status": "saved", "bytes": len(expected), "sha256": sha256(expected).hexdigest()})
+        output.write_bytes(b"earlier review")
+        rejected = subprocess.run(args + export, capture_output=True)
+        self.assertEqual((rejected.returncode, rejected.stdout), (1, b""))
+        self.assertEqual(output.read_bytes(), b"earlier review")
+        with patch.object(Path, "hardlink_to", side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                save_review(output.with_name("blocked.md"), "未完成")
+        with patch.object(Path, "read_bytes", return_value=b"changed"):
+            with self.assertRaises(HandoffError):
+                save_review(output.with_name("changed.md"), "未完成")
+        self.assertEqual(list(output.parent.iterdir()), [output])
 
     def test_live_chinese_comparison_requires_the_same_evidence_and_prints_no_partial_review(self):
         example = rehearse(self.folder, delay_minutes=[0, 12])
