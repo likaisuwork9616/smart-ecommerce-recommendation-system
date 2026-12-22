@@ -15,6 +15,9 @@ from scripts.compare_olist_review_queues import (
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
+from scripts.compare_olist_review_shifts import (
+    audit as shift_audit, compare_shifts, queued_reviews, simulate_shift,
+)
 
 
 class DailyDataContractTests(unittest.TestCase):
@@ -245,6 +248,62 @@ class DailyDataContractTests(unittest.TestCase):
         text = markdown(report)
         self.assertIn('| 隨機平均 | 隨機範圍 |', text)
         self.assertIn('| 0.10 | 0 至 1 |', text)
+
+    def test_shift_positions_restart_each_day_and_preserve_rotating_order(self):
+        fri = date(2018, 4, 6)
+        batches = {fri + timedelta(days=i): tuple(keys) for i, keys in enumerate(('abc', 'd', 'ef', 'ghi'))}
+        expected = {'oldest_first': 'abcde', 'newest_first': 'efdab',
+                    'round_robin_oldest_first': 'adebf', 'round_robin_newest_first': 'edafb'}
+        for order, monday in expected.items():
+            plan = review_plan(batches, 540, [5, 3, 0, 0, 0], order)
+            queue = sorted(queued_reviews(batches, plan, order), key=lambda row: (row[1], row[2]))
+            self.assertEqual(''.join(k for k, _, _ in queue), monday + 'ghi')
+            self.assertEqual([i for _, _, i in queue], [0, 1, 2, 3, 4, 0, 1, 2])
+            self.assertEqual({k: t for k, t, _ in queue}, reviewed_orders(batches, plan))
+
+    def test_shift_includes_unknown_work_and_partitions_ties_and_unfinished_tasks(self):
+        start = pd.Timestamp('2018-04-09 09:00')
+        queue = [(i, start, i) for i in range(7)]
+        handoffs = {1: start + timedelta(minutes=1), 2: start + timedelta(minutes=3),
+                    3: start + timedelta(minutes=4, seconds=1), 4: start, 5: start + timedelta(days=1)}
+        self.assertEqual(simulate_shift(queue, handoffs, 240, 60, 1), {
+            'scheduled': 7, 'completed': 4, 'unfinished': 3, 'initial_hits': 4,
+            'lost_unfinished': 1, 'lost_waiting': 1, 'lost_processing': 1, 'before_handoff': 1,
+        })
+        parallel = simulate_shift(queue, handoffs, 240, 60, 2)
+        self.assertEqual(parallel['completed'], 7)
+        self.assertEqual(parallel['lost_waiting'], 0)
+        self.assertEqual(parallel['lost_processing'], 1)
+        self.assertEqual(parallel['before_handoff'], 3)
+        short = simulate_shift(queue, handoffs, 59, 60, 10)
+        self.assertEqual(short['completed'], 0)
+        self.assertEqual(short['lost_unfinished'], 4)
+
+    def test_shift_uses_the_same_fixed_approval_lists_and_preserves_all_known_late_orders(self):
+        times = pd.date_range('2018-04-06', periods=20, freq='min')
+        approvals = pd.DataFrame({'order_id': [f'private-{n:02}' for n in range(20)],
+                                  'prediction_time': times, 'order_purchase_timestamp': times})
+        outcomes = approvals.loc[[0, 1, 3, 10]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-09 09:01', '2018-04-09 09:04', None, '2018-04-09 09:05']
+        outcomes[PROMISE] = '2018-04-08'
+        args = dict(start=540, end=542, slots=[2] * 5, durations=[60], reviewers=[1])
+        data = compare_shifts(approvals, outcomes, **args)
+        self.assertEqual(data['known_late'], 4)
+        self.assertEqual(data['required_for_30_percent'], 2)
+        self.assertNotIn('private-', str(data))
+        groups = data['scenarios'][0]['rankings']
+        self.assertEqual(groups['earliest_approval']['oldest_first']['before_handoff'], 1)
+        self.assertEqual(groups['longest_approval_wait']['newest_first']['shortfall'], 1)
+        self.assertEqual(groups['latest_approval']['oldest_first']['shortfall'], 2)
+        empty = compare_shifts(approvals, outcomes.iloc[:0], **args)
+        self.assertIsNone(empty['scenarios'][0]['rankings']['latest_approval']['oldest_first']['shortfall'])
+
+    def test_shift_rejects_ill_defined_schedules_before_loading_sources(self):
+        for invalid in ({'start': -1}, {'end': 1441}, {'start': 540, 'end': 540}, {'slots': [1] * 4},
+                        {'slots': [-1] * 5}, {'reviewers': []}, {'reviewers': [True]},
+                        {'durations': [0]}, {'durations': [1.5]}, {'durations': []}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                shift_audit(self.root, **invalid)
 
     def test_review_window_uses_strict_clocks_and_ties_at_the_ninety_percent_boundary(self):
         start = pd.Timestamp('2018-04-09 09:00').to_pydatetime()

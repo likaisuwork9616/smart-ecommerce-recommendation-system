@@ -1653,6 +1653,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 加上 [`--review-window`](docs/OLIST_WEEKDAY_REVIEW.md#review-window) 可查不換席位時，保留原命中的最晚時刻。在上述排班下，等核准最久的名單到 10:54 仍保留原本 148 張，10:55 首次少一張。至少保留其中九成的最晚時刻為 19:05。六種排班的 6,912 組時限均已從原始訂單逐分鐘核對。
 
+用 [`scripts.compare_olist_review_shifts`](docs/OLIST_WEEKDAY_REVIEW.md#review-shifts) 代入人數和逐張耗時。在上述名單和排班下，假設一人從 9 點到 17 點連續處理，每張 10 分鐘，1,628 張可以全部做完，仍有 2 張在排隊或處理中交運。每張 15 分鐘則有 105 張做不完，確定能趕上交運的晚到單剩 136 張。這些人力和耗時是假設值。
+
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
 | --- | ---: | ---: | ---: |
 | 2017 年 12 月 | 134／446 | 138 小時 13 分 | 138 小時 52 分 46 秒 |
