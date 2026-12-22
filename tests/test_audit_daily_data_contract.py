@@ -11,7 +11,7 @@ from scripts.audit_daily_close_timing import (
 )
 from scripts.compare_olist_review_queues import (
     audit as compare_queue_audit, candidate_ceiling, compare_queues, evaluate_review, freeze_lists, markdown, review_plan,
-    reviewed_orders, time_change,
+    review_window, reviewed_orders, time_change,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
@@ -245,6 +245,52 @@ class DailyDataContractTests(unittest.TestCase):
         text = markdown(report)
         self.assertIn('| 隨機平均 | 隨機範圍 |', text)
         self.assertIn('| 0.10 | 0 至 1 |', text)
+
+    def test_review_window_uses_strict_clocks_and_ties_at_the_ninety_percent_boundary(self):
+        start = pd.Timestamp('2018-04-09 09:00').to_pydatetime()
+        reviewed = {i: start + timedelta(days=i) for i in range(14)}
+        late = {i: (reviewed[i] + timedelta(days=1), None) for i in range(10)}
+        late[0] = (start + timedelta(minutes=10, seconds=1), None)
+        late[1] = (reviewed[1] + timedelta(hours=1), None)
+        late[2] = (reviewed[2] + timedelta(minutes=59, seconds=59), None)
+        late[10] = (reviewed[10], None)
+        late[11] = (None, None)
+        late[12] = (reviewed[12] - timedelta(seconds=1), None)
+        self.assertEqual(review_window(reviewed, late), {
+            'initial_hits': 10, 'last_minute_retaining_all': 550, 'first_loss_minute': 551,
+            'lost_at_first_minute': 1, 'last_minute_retaining_90_percent': 599, 'hits_at_2359': 7,
+        })
+        del late[0]
+        tied = review_window(reviewed, late)
+        self.assertEqual(tied['first_loss_minute'], 600)
+        self.assertEqual(tied['lost_at_first_minute'], 2)
+        self.assertEqual(tied['last_minute_retaining_90_percent'], 599)
+
+    def test_review_window_ends_at_2359_and_omits_deadlines_without_hits(self):
+        start = pd.Timestamp('2018-04-09 23:59')
+        for seconds in (1, 60, 86400):
+            result = review_window({'a': start}, {'a': (start + timedelta(seconds=seconds), None)})
+            self.assertEqual(result['last_minute_retaining_all'], 1439)
+            self.assertIsNone(result['first_loss_minute'])
+            self.assertEqual(result['hits_at_2359'], 1)
+        self.assertEqual(review_window({}, {}), {
+            'initial_hits': 0, 'last_minute_retaining_all': None, 'first_loss_minute': None,
+            'lost_at_first_minute': 0, 'last_minute_retaining_90_percent': None, 'hits_at_2359': 0,
+        })
+
+    def test_review_window_includes_only_reviewed_orders_and_reports_local_minutes_after_rollover(self):
+        approvals = pd.DataFrame({'order_id': list('abcdefghij'),
+                                  'prediction_time': [pd.Timestamp('2018-04-08')] * 10})
+        outcomes = approvals.loc[[0, 1]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-13'))
+        outcomes[CARRIER] = ['2018-04-10 10:00', '2018-04-10 09:01']
+        outcomes[PROMISE] = '2018-04-11'
+        data = compare_queues(approvals, outcomes, minutes=[1980], schedule=[0, 1, 0, 0, 0], with_window=True)
+        report = {'months': {}, 'totals': data, 'slots_monday_to_friday': [0, 1, 0, 0, 0],
+                  'review_window_method': 'test'}
+        text = markdown(report)
+        self.assertIn('| 合計 | 先舊單 | 早單 | 1 | 09:59 | 10:00 | 1 | 09:59 | 0 |', text)
+        self.assertIn('| 合計 | 先新單 | 晚單 | 1 | 09:59 | 10:00 | 1 | 09:59 | 0 |', text)
+        self.assertNotIn('等最久', text)
 
     def test_compare_times_splits_clock_changes_from_changes_in_seats(self):
         early = pd.Timestamp('2018-04-09 09:00')

@@ -15,6 +15,7 @@ from scripts.olist_queue_reference import random_reference
 
 ORDERS = ('oldest_first', 'newest_first', 'round_robin_oldest_first', 'round_robin_newest_first')
 RANKINGS = ('earliest_approval', 'latest_approval')
+RANK_LABELS = {'earliest_approval': '早單', 'latest_approval': '晚單', 'longest_approval_wait': '等最久'}
 
 
 def freeze_lists(approvals, ranking):
@@ -175,6 +176,32 @@ def expanded_pool(lists, waiting, plans, confirmed, possible, required, original
     return result
 
 
+def review_window(reviewed, late):
+    """Find the latest whole minute on each fixed review date retaining all or 90% of hits."""
+    # A handoff at 10:00 is already too late at 10:00. At 10:00:01, 10:00 still works.
+    expiries = []
+    for key in reviewed.keys() & late.keys():
+        carrier = late[key][0]
+        if carrier is not None and carrier > reviewed[key]:
+            midnight = reviewed[key].replace(hour=0, minute=0, second=0, microsecond=0)
+            minutes, remainder = divmod(carrier - midnight, timedelta(minutes=1))
+            expiries.append(minutes + bool(remainder))
+    expiries.sort()
+    first = expiries[0] if expiries and expiries[0] < 1440 else None
+    # Up to floor(n / 10) hits can be lost while retaining at least 90%.
+    def latest(allowed):
+        return min(1439, expiries[allowed] - 1) if expiries else None
+
+    return {
+        'initial_hits': len(expiries),
+        'last_minute_retaining_all': latest(0),
+        'first_loss_minute': first,
+        'lost_at_first_minute': expiries.count(first) if first is not None else 0,
+        'last_minute_retaining_90_percent': latest(len(expiries) // 10),
+        'hits_at_2359': sum(t >= 1440 for t in expiries),
+    }
+
+
 def time_change(original, current, late):
     """Split changes in confirmed opportunities by review membership first, then by clock."""
     def confirmed(reviewed):
@@ -192,7 +219,7 @@ def time_change(original, current, late):
 
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
-                   compare_times=False):
+                   compare_times=False, with_window=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     populations = Counter(approvals['prediction_time'].dt.date) if with_reference else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
@@ -263,6 +290,11 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                         for name in lists
                     },
                 }
+        if with_window:
+            point['review_windows'] = {
+                rank: {order: review_window(reviewed, late) for order, reviewed in by_order.items()}
+                for rank, by_order in reviews_by_rank.items()
+            }
         if compare_times:
             if first_reviews is None:
                 first_reviews = reviews_by_rank
@@ -280,7 +312,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
 
 
 def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
-          compare_times=False):
+          compare_times=False, with_window=False):
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
         raise ValueError('Expected five nonnegative weekday capacities')
     if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
@@ -290,7 +322,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_queues(
             a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
-            with_reference=with_reference, compare_times=compare_times,
+            with_reference=with_reference, compare_times=compare_times, with_window=with_window,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -311,6 +343,11 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             'Draw without replacement from all approvals in each original day using its assigned review seats. '
             'Report the mean and the 2.5th and 97.5th percentiles of the total count, conditional on these records.'
         )
+    if with_window:
+        report['review_window_method'] = (
+            'Hold the reviewed orders and dates fixed. Minutes are local minutes since midnight on each '
+            'review date, ending at 23:59. Retention is relative to confirmed hits at this offset.'
+        )
     if compare_times:
         report['time_comparison'] = {
             'baseline_minutes': min(minutes),
@@ -320,8 +357,32 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
     return report
 
 
+def window_table(rows, index, orders):
+    def clock(value):
+        return f'{value // 60:02}:{value % 60:02}' if value is not None else '—'
+
+    lines = [
+        '### 同一覆核日最晚能等到幾點？', '',
+        '固定本次排入覆核的訂單，只把當地時刻往後移到同一天的 23:59。'
+        '保留九成以起始命中數為分母。起始為零時不列最晚時間。'
+        '首次減少欄為「—」代表當天沒有再減少。', '',
+        '| 核准月 | 覆核順序 | 排序 | 起始命中 | 全數保留至 | 首次減少 | 首次少幾張 | 至少九成保留至 | 23:59 仍命中 |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, data in rows:
+        windows = data['cutoffs'][index]['review_windows']
+        for order, label in orders.items():
+            for rank, by_order in windows.items():
+                window = by_order[order]
+                cells = [month, label, RANK_LABELS[rank], window['initial_hits'],
+                         clock(window['last_minute_retaining_all']), clock(window['first_loss_minute']),
+                         window['lost_at_first_minute'], clock(window['last_minute_retaining_90_percent']),
+                         window['hits_at_2359']]
+                lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
+    return lines + ['']
+
+
 def time_table(rows, index, baseline, orders):
-    names = {'earliest_approval': '早單', 'latest_approval': '晚單', 'longest_approval_wait': '等最久'}
     lines = [
         f'### 與日結後 {baseline} 分鐘比較', '',
         '只比較已知晚到且趕得上交運的張數。先分出失去或新取得覆核席位的訂單，'
@@ -335,7 +396,7 @@ def time_table(rows, index, baseline, orders):
         for order, label in orders.items():
             for rank, by_order in changes.items():
                 diff = by_order[order]
-                cells = [month, label, names[rank], diff['original_hits'], diff['retained_hits'],
+                cells = [month, label, RANK_LABELS[rank], diff['original_hits'], diff['retained_hits'],
                          diff['lost_review_seat'], diff['gained_review_seat'], diff['lost_at_later_review'],
                          diff['gained_at_earlier_review'], diff['current_hits'], f"{diff['net_before_handoff']:+d}"]
                 lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
@@ -420,6 +481,8 @@ def markdown(report):
                 '| 核准月 | 覆核順序 | 新候選 | 新增機會 | 名額不足 | 可多涵蓋 | 三份合併上限 | 缺時間均有利 | 三成缺口 |',
                 '|---|---|---:|---:|---:|---:|---:|---:|---:|', *expanded, '',
             ])
+        if 'review_window_method' in report:
+            lines.extend(window_table(rows, index, orders))
         if index and 'time_comparison' in report:
             lines.extend(time_table(rows, index, report['time_comparison']['baseline_minutes'], orders))
     return '\n'.join(lines).rstrip()
@@ -434,6 +497,8 @@ def main():
                         help='Compare with independent uniform draws at the same seats per approval day')
     parser.add_argument('--compare-times', action='store_true',
                         help='Separate seat changes from clock changes relative to the smallest minute offset')
+    parser.add_argument('--review-window', action='store_true',
+                        help='Find the latest minute retaining all or 90 percent of current hits on the same dates')
     parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
                         default=[40] * 5)
     parser.add_argument('--markdown', action='store_true',
@@ -441,7 +506,8 @@ def main():
     args = parser.parse_args()
     try:
         result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait,
-                       with_reference=args.random_reference, compare_times=args.compare_times)
+                       with_reference=args.random_reference, compare_times=args.compare_times,
+                       with_window=args.review_window)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))
