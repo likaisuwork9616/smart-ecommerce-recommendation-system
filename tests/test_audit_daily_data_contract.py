@@ -17,7 +17,7 @@ from scripts.verify_olist_equal_capacity import batch_work, compare_allocations,
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.olist_candidate_gap import candidate_gap, expansion_limits
-from scripts.verify_olist_queue_inputs import calendar_coverage, compare_inputs, read_decision_rows
+from scripts.verify_olist_queue_inputs import calendar_coverage, compare_inputs, read_decision_rows, review_after_gaps
 from scripts.compare_olist_review_shifts import (
     audit as shift_audit, compare_shifts, markdown as shift_markdown, minimum_staff, queued_reviews, simulate_shift,
 )
@@ -297,6 +297,53 @@ class DailyDataContractTests(unittest.TestCase):
              'purchased_on_preceding_days_without_rows': 1},
         ])
         self.assertEqual(calendar_coverage(['2024-02'], {}, {})['calendar_days'], 29)
+
+    def test_post_gap_review_uses_original_dates_weekday_capacity_and_strict_clocks(self):
+        approvals = pd.DataFrame({
+            'order_id': [f'private-{i:03}' for i in range(420)],
+            'order_purchase_timestamp': [pd.Timestamp('2018-04-03')] * 419 + [pd.Timestamp('2018-04-06')],
+            'prediction_time': [pd.Timestamp('2018-04-06')] * 420,
+        })
+        observations = [{'approval_day': '2018-04-06', 'preceding_days_without_rows': 3,
+                         'eligible': 420, 'purchased_on_preceding_days_without_rows': 419}]
+        coverage = {'first_observation_after_gap_within_month': observations}
+        outcomes = approvals.loc[[0, 1, 40, 418]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-12'))
+        outcomes[CARRIER] = ['2018-04-09 09:00', '2018-04-09 09:01', '2018-04-10', None]
+        outcomes[PROMISE] = '2018-04-10'
+        result = review_after_gaps(approvals, outcomes, coverage)
+        self.assertNotIn('private-', str(result))
+        row = result['days'][0]
+        self.assertEqual(row['review_time'], '2018-04-09T09:00:00')
+        self.assertEqual(row['assigned_seats'], 40)
+        self.assertEqual(row['all_approvals']['orders'], 420)
+        self.assertEqual(row['all_approvals']['before_handoff'], 2)
+        self.assertEqual(row['purchased_during_gap']['orders'], 419)
+        self.assertEqual(row['pooled_candidates']['orders'], 42)
+        for rank in row['rankings'].values():
+            self.assertEqual(rank['selected']['orders'], 42)
+            self.assertEqual(rank['reviewed']['before_handoff'], 1)
+            self.assertEqual(rank['not_reviewed']['before_handoff'], 1)
+            for field in rank['selected']:
+                self.assertEqual(rank['selected'][field], rank['reviewed'][field] + rank['not_reviewed'][field])
+        observations[0]['eligible'] -= 1
+        with self.assertRaisesRegex(ValueError, 'snapshots differ'):
+            review_after_gaps(approvals, outcomes, coverage)
+
+    def test_post_gap_review_keeps_small_batches_with_no_seat(self):
+        approvals = pd.DataFrame({'order_id': ['a'], 'prediction_time': [pd.Timestamp('2018-04-06')],
+                                  'order_purchase_timestamp': [pd.Timestamp('2018-04-05')]})
+        outcomes = approvals.assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = '2018-04-10'
+        outcomes[PROMISE] = '2018-04-09'
+        observations = []
+        coverage = {'first_observation_after_gap_within_month': observations}
+        self.assertEqual(review_after_gaps(approvals, outcomes, coverage)['days'], [])
+        observations.append({'approval_day': '2018-04-06', 'preceding_days_without_rows': 1, 'eligible': 1,
+                             'purchased_on_preceding_days_without_rows': 1})
+        row = review_after_gaps(approvals, outcomes, coverage)['days'][0]
+        self.assertEqual(row['assigned_seats'], 0)
+        self.assertEqual(row['all_approvals']['before_handoff'], 1)
+        self.assertEqual(row['pooled_candidates']['orders'], 0)
 
     def test_daily_replacement_limits_match_exhaustive_allocations_and_boundary_cases(self):
         from itertools import product

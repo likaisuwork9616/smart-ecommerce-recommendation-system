@@ -1663,6 +1663,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 用 [`python -m scripts.verify_olist_queue_inputs`](docs/OLIST_WEEKDAY_REVIEW.md#queue-inputs) 只靠訂單編號、下單及核准時間重排，三份名單共 5,670 席逐一相符。三個月 89 個曆日中，2018 年 4 月 21 至 23 日沒有匯出核准紀錄。24 日共核准 990 張，其中 614 張在前三天下單。匯出檔不能證明前三天確實零單，也不能證明資料當時已收齊。
 
+加上 [`--review-after-gaps`](docs/OLIST_WEEKDAY_REVIEW.md#after-gaps) 可檢查月內缺日後首批訂單。4 月 24 日的 99 個名額中，隔天上午 9 點排進 40 席，59 張未排入。全批有 11 張已知晚到且確定尚未交運。早單、晚單和等最久三種排序的前 40 張各趕上 0、1、0 張，三份完整候選合併後也只涵蓋其中 6 張。
+
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
 | --- | ---: | ---: | ---: |
 | 2017 年 12 月 | 134／446 | 138 小時 13 分 | 138 小時 52 分 46 秒 |

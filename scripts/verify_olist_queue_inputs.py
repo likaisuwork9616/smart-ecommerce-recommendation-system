@@ -3,13 +3,13 @@
 import argparse
 from calendar import monthrange
 from collections import Counter, defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import json
 
 import pandas as pd
 
-from scripts.audit_daily_close_timing import CSV_FILES, MONTHS, RAW_DIR, ROOT, verified_snapshot
-from scripts.compare_olist_review_queues import RANK_LABELS, freeze_lists
+from scripts.audit_daily_close_timing import CSV_FILES, MONTHS, RAW_DIR, ROOT, late_clocks, verified_snapshot
+from scripts.compare_olist_review_queues import RANK_LABELS, freeze_lists, review_plan, review_time
 
 
 COLUMNS = ('order_id', 'order_purchase_timestamp', 'order_approved_at')
@@ -125,10 +125,62 @@ def compare_inputs(rows, approvals):
     return {'months': {m: summarize([m]) for m in MONTHS}, 'totals': summarize(MONTHS)}
 
 
-def verify(root=ROOT):
-    with verified_snapshot(root) as (receipt, _, approvals, _):
+def review_after_gaps(approvals, outcomes, calendar):
+    """Inspect the first exported day after each within-month gap without shifting approval dates."""
+    observations = calendar['first_observation_after_gap_within_month']
+    lists = {name: freeze_lists(approvals, name) for name in RANK_LABELS}
+    plan = review_plan(lists['earliest_approval'], 540, (40,) * 5, 'oldest_first')
+    clocks = late_clocks(outcomes.set_index('order_id'))
+    handoffs = clocks['carrier'].dropna().to_dict()
+    labelled = set(outcomes['order_id'])
+    rows = []
+    for observation in observations:
+        day = date.fromisoformat(observation['approval_day'])
+        earliest = day - timedelta(days=observation['preceding_days_without_rows'])
+        batch = approvals[approvals['prediction_time'].dt.date == day]
+        purchased = batch['order_purchase_timestamp'].dt.date
+        from_gap = set(batch.loc[(purchased >= earliest) & (purchased < day), 'order_id'])
+        if len(batch) != observation['eligible'] or len(from_gap) != observation['purchased_on_preceding_days_without_rows']:
+            raise ValueError('Gap and approval snapshots differ')
+        review, seats = plan.get(day, (review_time(day, 540), 0))
+
+        def counts(keys):
+            orders = set(keys)
+            hits = orders.intersection(clocks.index)
+            timely = {key for key in hits if key in handoffs and handoffs[key] > review}
+            return {
+                'orders': len(orders), 'purchased_during_gap': len(orders & from_gap),
+                'outcomes_unknown': len(orders - labelled), 'known_late': len(hits),
+                'before_handoff': len(timely), 'before_handoff_purchased_during_gap': len(timely & from_gap),
+            }
+
+        rankings = {}
+        for name, batches in lists.items():
+            selected = batches.get(day, ())
+            rankings[name] = {
+                'selected': counts(selected), 'reviewed': counts(selected[:seats]),
+                'not_reviewed': counts(selected[seats:]),
+            }
+        rows.append({
+            'approval_day': day.isoformat(), 'review_time': review.isoformat(), 'assigned_seats': seats,
+            'all_approvals': counts(batch['order_id']), 'purchased_during_gap': counts(from_gap),
+            'pooled_candidates': counts(set().union(*(b.get(day, ()) for b in lists.values()))),
+            'rankings': rankings,
+        })
+    return {
+        'method': 'First observed approval day after each gap within a development month. '
+                  'Review next weekday at 09:00, 40 seats, oldest approval day first, no backfill. '
+                  'Counts before handoff require a confirmed late outcome and a strictly later valid clock.',
+        'days': rows,
+    }
+
+
+def verify(root=ROOT, *, after_gaps=False):
+    with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         rows = read_decision_rows(root / RAW_DIR / CSV_FILES['orders'])
         result = compare_inputs(rows, approvals)
+        if after_gaps:
+            result['review_after_gaps'] = review_after_gaps(approvals, outcomes, result['totals']['calendar'])
     return {
         'status': 'verified', 'scope': 'olist_development', 'source_audit_sha256': receipt['sha256'],
         'selection_columns': list(COLUMNS), 'availability_at_decision': 'unverified',
@@ -140,9 +192,11 @@ def verify(root=ROOT):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument('--review-after-gaps', action='store_true',
+                        help='Compare selected and reviewed lists on the first exported day after each gap')
+    args = parser.parse_args()
     try:
-        result = verify()
+        result = verify(after_gaps=args.review_after_gaps)
     except (OSError, ValueError):
         parser.error('Cannot verify the source receipts, approval clocks or daily lists')
     print(json.dumps(result, indent=2))
