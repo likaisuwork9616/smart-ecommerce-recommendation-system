@@ -195,6 +195,31 @@ class DailyDataContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             freeze_lists(pd.concat([approvals, approvals]), 'earliest_approval')
 
+    def test_approval_wait_ranking_pairs_changes_at_identical_capacity_without_reading_future_labels(self):
+        times = pd.date_range('2018-04-06', periods=20, freq='min')
+        approvals = pd.DataFrame({'order_id': [f'order-{i:02}' for i in range(20)], 'prediction_time': times,
+                                  'order_purchase_timestamp': times})
+        approvals.loc[[0, 9, 10], 'order_purchase_timestamp'] -= pd.Timedelta(hours=3)
+        self.assertEqual(freeze_lists(approvals.iloc[::-1], 'longest_approval_wait'),
+                         {date(2018, 4, 6): ('order-00', 'order-09')})
+        outcomes = approvals.loc[[1, 9, 18]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-10', '2018-04-10', '2018-04-09 09:00']
+        outcomes[PROMISE] = '2018-04-08'
+        args = dict(minutes=(540,), schedule=(40,) * 5)
+        plain = compare_queues(approvals, outcomes, **args)
+        extra = compare_queues(approvals, outcomes, **args, compare_wait=True)
+        compared = extra['cutoffs'][0].pop('longest_approval_wait')['oldest_first']
+        self.assertEqual(extra, plain)
+        self.assertEqual(compared['before_handoff'], 1)
+        self.assertEqual(compared['change_from']['earliest_approval'], {
+            'kept': 1, 'replaced': 1, 'gained_before_handoff': 1, 'lost_before_handoff': 1,
+            'net_before_handoff': 0, 'added_outcome_unknown': 0, 'removed_outcome_unknown': 0,
+        })
+        self.assertEqual(compared['change_from']['latest_approval']['net_before_handoff'], 1)
+        approvals.loc[0, 'order_purchase_timestamp'] = times[-1]
+        with self.assertRaisesRegex(ValueError, 'precedes purchase'):
+            freeze_lists(approvals, 'longest_approval_wait')
+
     def test_approval_queue_review_respects_monday_order_and_strict_clocks(self):
         batches = {date(2018, 4, 8): ('c', 'd'), date(2018, 4, 6): ('a', 'b')}
         schedule = (2, 0, 0, 0, 0)

@@ -17,12 +17,19 @@ RANKINGS = ('earliest_approval', 'latest_approval')
 
 
 def freeze_lists(approvals, ranking):
-    """Only approval time and an immutable tie breaker can affect this daily ranking."""
-    ordered = approvals[['order_id', 'prediction_time']].sort_values(
-        ['prediction_time', 'order_id'], ascending=[ranking == 'earliest_approval', True],
-    )
-    if ordered['order_id'].duplicated().any() or ordered.isna().any().any() or ranking not in RANKINGS:
+    """Sort only by historical order clocks and a deterministic tie breaker."""
+    ordered = approvals[['order_id', 'prediction_time']].copy()
+    sort_key = 'prediction_time'
+    if ranking == 'longest_approval_wait':
+        sort_key = 'approval_wait'
+        ordered[sort_key] = ordered['prediction_time'] - approvals['order_purchase_timestamp']
+        if ordered[sort_key].lt(pd.Timedelta(0)).any():
+            raise ValueError('Approval precedes purchase')
+    elif ranking not in RANKINGS:
+        raise ValueError('Unknown approval ranking')
+    if ordered['order_id'].duplicated().any() or ordered.isna().any().any():
         raise ValueError('Expected one valid approval per order and a known ranking rule')
+    ordered = ordered.sort_values([sort_key, 'order_id'], ascending=[ranking == 'earliest_approval', True])
     batches = {}
     for day, frame in ordered.groupby(ordered['prediction_time'].dt.date):
         slots = len(frame) // 10
@@ -134,8 +141,23 @@ def coverage_by_group(groups, labelled, timing):
     return rows
 
 
-def compare_queues(approvals, outcomes, *, minutes, schedule):
+def review_change(baseline, candidate, labelled, timing):
+    """Count gains and losses on equal-sized lists without sharing order IDs."""
+    added, removed = candidate.keys() - baseline.keys(), baseline.keys() - candidate.keys()
+    if len(added) != len(removed):
+        raise ValueError('Compared reviews must spend the same number of seats')
+    gained = sum(timing.get(key) == 'before_handoff' for key in added)
+    lost = sum(timing.get(key) == 'before_handoff' for key in removed)
+    return {
+        'replaced': len(added), 'kept': len(candidate) - len(added),
+        'gained_before_handoff': gained, 'lost_before_handoff': lost, 'net_before_handoff': gained - lost,
+        'added_outcome_unknown': len(added - labelled), 'removed_outcome_unknown': len(removed - labelled),
+    }
+
+
+def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
+    waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
     seats = sum(map(len, lists['earliest_approval'].values()))
     labelled = set(outcomes['order_id'])
     groups = candidate_groups(approvals['order_id'], lists)
@@ -176,25 +198,37 @@ def compare_queues(approvals, outcomes, *, minutes, schedule):
                     'if_missing_clocks_favorable': candidate_ceiling(lists, plan, possible, required)}
             for order, plan in plans.items()
         }
-        points.append({'minutes_after_approval_day_end': minute, 'rankings': results,
-                       'coverage_by_group': coverage_by_group(groups, labelled, timing),
-                       'hindsight_ceilings': ceilings})
+        point = {'minutes_after_approval_day_end': minute, 'rankings': results,
+                 'coverage_by_group': coverage_by_group(groups, labelled, timing),
+                 'hindsight_ceilings': ceilings}
+        if waiting is not None:
+            point['longest_approval_wait'] = {}
+            for order, plan in plans.items():
+                candidate = reviewed_orders(waiting, plan)
+                point['longest_approval_wait'][order] = {
+                    **evaluate_review(candidate, labelled, late),
+                    'change_from': {
+                        name: review_change(reviewed_orders(batches, plan), candidate, labelled, timing)
+                        for name, batches in lists.items()
+                    },
+                }
+        points.append(point)
     return {
         'snapshot_approvals': len(approvals), 'daily_slots': seats, 'known_late': len(late),
         'required_for_30_percent': required, 'cutoffs': points,
     }
 
 
-def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5):
+def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False):
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
         raise ValueError('Expected five nonnegative weekday capacities')
     if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
         raise ValueError('Expected nonnegative offsets within the supported minute range')
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_queues(
-            a, o, minutes=sorted(set(minutes)), schedule=schedule,
+            a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
         ))
-    return {
+    report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
         'source_audit_sha256': receipt['sha256'], 'slots_monday_to_friday': list(schedule),
         'selection': 'Rank all snapshot approvals by time, then ascending order ID. Keep floor(10%) by approval day.',
@@ -202,16 +236,24 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5):
         'interpretation': 'Historical notification opportunities only. Operational eligibility and availability unverified.',
         'months': months, 'totals': totals,
     }
+    if compare_wait:
+        report['wait_comparison'] = (
+            'Rank by descending purchase-to-approval duration, then ascending order ID. '
+            'The original two-list hindsight ceilings do not include this third ranking.'
+        )
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--minutes', type=int, nargs='+', default=[540])
+    parser.add_argument('--compare-approval-wait', action='store_true',
+                        help='Compare the longest purchase-to-approval waits with each original ranking')
     parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
                         default=[40] * 5)
     args = parser.parse_args()
     try:
-        result = audit(minutes=args.minutes, schedule=args.weekday_slots)
+        result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2))
