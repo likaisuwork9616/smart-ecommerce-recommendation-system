@@ -1610,6 +1610,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 改挑[下單到核准等最久的訂單](docs/OLIST_WEEKDAY_REVIEW.md#approval-wait)時，三個開發月有 148 張已知晚到單在覆核時仍未交運。和先挑較晚核准的訂單相比，換進 142 張、換掉 130 張來得及的晚到單，合計多 12 張，但 2018 年 2 月少了 20 張。這個選項只用於回放比較。
 
+執行 `python -m scripts.compare_olist_review_queues --minutes 540 --compare-approval-wait --markdown` 可直接看[中文月別回放](docs/OLIST_WEEKDAY_REVIEW.md#queue-markdown)，分開列出三種事前排序、換入換出和事後上限。兩種顯示模式共 2,112 列都已核對原始 JSON。
+
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
 | --- | ---: | ---: | ---: |
 | 2017 年 12 月 | 134／446 | 138 小時 13 分 | 138 小時 52 分 46 秒 |

@@ -227,6 +227,18 @@ python -m scripts.compare_olist_review_queues --minutes 540 --weekday-slots 40 4
 
 表內只計已知晚到且當時還沒交運的訂單。兩種名單各排 1,628 席，只有 62 席相同。先挑等最久時另有 46 張結果未知，即使把缺交運時間者算到送達前，也只有 150 張已知晚到單可能來得及。2 月變差且各月仍低於三成，無法據此採用。已另從原始訂單驗算 1,056 組換入與換出結果。
 
+<a id="queue-markdown"></a>
+
+## 直接閱讀中文月報
+
+```powershell
+python -m scripts.compare_olist_review_queues --minutes 540 1380 --weekday-slots 40 40 40 40 40 --compare-approval-wait --markdown
+```
+
+每個時點先看第一張表。橫向比較同一月份、同一覆核順序的「早單、晚單、等最久」，再直向看不同月份能否維持相同方向。換入、換出和淨增減以晚單換成等最久計算。省略 `--compare-approval-wait` 只顯示早單和晚單。「—」代表沒有已知晚到單，無法計算三成目標。
+
+第二張表只回答事後重挑最多能涵蓋幾張，不納入等待時間排序。拿掉 `--markdown` 即可取得對應的 JSON，內含缺時間與結果未知的張數。兩種顯示模式各以 33 個時點核對 1,056 列。
+
 <a id="equal-capacity"></a>
 
 ## 同時固定每週和有單日容量，還能改善多少？

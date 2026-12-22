@@ -10,7 +10,7 @@ from scripts.audit_daily_close_timing import (
     CARRIER, PROMISE, minimum_review_limit, ordered_targets, review_allocations, summarize_handoff_budget,
 )
 from scripts.compare_olist_review_queues import (
-    audit as compare_queue_audit, candidate_ceiling, compare_queues, evaluate_review, freeze_lists, review_plan,
+    audit as compare_queue_audit, candidate_ceiling, compare_queues, evaluate_review, freeze_lists, markdown, review_plan,
     reviewed_orders,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
@@ -219,6 +219,31 @@ class DailyDataContractTests(unittest.TestCase):
         approvals.loc[0, 'order_purchase_timestamp'] = times[-1]
         with self.assertRaisesRegex(ValueError, 'precedes purchase'):
             freeze_lists(approvals, 'longest_approval_wait')
+
+    def test_queue_markdown_separates_ranking_changes_from_hindsight_and_omits_private_data(self):
+        approvals = pd.DataFrame({'order_id': [f'private-{i:02}' for i in range(10)],
+                                  'prediction_time': pd.date_range('2018-04-06', periods=10, freq='min'),
+                                  'order_purchase_timestamp': [pd.Timestamp('2018-04-06')] * 10})
+        outcomes = approvals.loc[[9]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = '2018-04-09 09:01'
+        outcomes[PROMISE] = '2018-04-08'
+        for wait in (False, True):
+            data = compare_queues(approvals, outcomes, minutes=[540, 541], schedule=[40] * 5, compare_wait=wait)
+            empty = compare_queues(approvals, outcomes.iloc[:0], minutes=[540, 541], schedule=[40] * 5,
+                                   compare_wait=wait)
+            report = {'months': {'2018-04': data, '2018-05': empty}, 'totals': data, 'slots_monday_to_friday': [40] * 5}
+            if wait:
+                report['wait_comparison'] = 'test'
+            text = markdown(report)
+            self.assertNotIn('private-', text)
+            self.assertEqual('換入命中' in text, wait)
+            self.assertEqual(text.count('### 早單與晚單的事後上限'), 2)
+            self.assertIn('| 2018-04 | 先舊單 | 1 | 1 | 1 | 0 | 1 |', text)
+            self.assertIn('| 2018-05 | 先舊單 | 1 | 0 | — | 0 | 0 |', text)
+            self.assertIn('| 合計 | 輪流先新 | 0 | 0 | 0 | 1 |', text)
+            empty['cutoffs'][0]['minutes_after_approval_day_end'] = 0
+            with self.assertRaisesRegex(ValueError, 'Inconsistent cutoff'):
+                markdown(report)
 
     def test_approval_queue_review_respects_monday_order_and_strict_clocks(self):
         batches = {date(2018, 4, 8): ('c', 'd'), date(2018, 4, 6): ('a', 'b')}

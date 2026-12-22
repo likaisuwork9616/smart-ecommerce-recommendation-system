@@ -244,6 +244,59 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False):
     return report
 
 
+def markdown(report):
+    """Render the in-memory development audit. Keep actual rankings separate from hindsight bounds."""
+    orders = dict(zip(ORDERS, ('先舊單', '先新單', '輪流先舊', '輪流先新'), strict=True))
+    caps = '、'.join(map(str, report['slots_monday_to_friday']))
+    wait = 'wait_comparison' in report
+    rows = [*report['months'].items(), ('合計', report['totals'])]
+    lines = [
+        '# Olist 每日 10% 提醒回放', '',
+        f'週一到週五每日覆核上限依序為 {caps} 席。週末順延到週一，不跨日補位。',
+        '每個核准日各取一成，無條件捨去。順序決定先覆核哪個核准日，早單、晚單則是在同一天內挑單的方式。',
+        '只計已知晚到且在覆核當下尚未交運的訂單。結果未知或缺交運時間都不列入命中。'
+        '這是開發資料回放，未發送通知，也未確認營運資料當時是否可用。', '',
+    ]
+    if wait:
+        lines.extend(['等最久是依下單至核准的時間由長至短挑單。淨增減以晚單名單為比較基準。', ''])
+    for index, point in enumerate(report['totals']['cutoffs']):
+        minutes = point['minutes_after_approval_day_end']
+        lines.extend([
+            f'## 日結後 {minutes} 分鐘', '',
+            '| 核准月 | 覆核順序 | 覆核席數 | 已知晚到 | 三成所需 | 早單 | 晚單 |'
+            + (' 等最久 | 換入命中 | 換出命中 | 淨增減 |' if wait else ''),
+            '|---|---|---:|---:|---:|---:|---:|' + ('---:|---:|---:|---:|' if wait else ''),
+        ])
+        bounds = []
+        for month, data in rows:
+            cutoff = data['cutoffs'][index]
+            if cutoff['minutes_after_approval_day_end'] != minutes:
+                raise ValueError('Inconsistent cutoff across months')
+            target = data['required_for_30_percent']
+            for order, label in orders.items():
+                early, late = (cutoff['rankings'][name][order] for name in RANKINGS)
+                cells = [month, label, early['reviewed'], data['known_late'], target if target is not None else '—',
+                         early['before_handoff'], late['before_handoff']]
+                if wait:
+                    candidate = cutoff['longest_approval_wait'][order]
+                    change = candidate['change_from']['latest_approval']
+                    cells.extend([candidate['before_handoff'], change['gained_before_handoff'],
+                                  change['lost_before_handoff'], f"{change['net_before_handoff']:+d}"])
+                lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
+                limit = cutoff['hindsight_ceilings'][order]['confirmed']
+                gap = limit['pooled_shortfall']
+                counts = [month, label, limit['best_prefix_per_approval_day'], limit['pooled_candidates'],
+                          limit['any_eligible'], gap if gap is not None else '—']
+                bounds.append('| ' + ' | '.join(map(str, counts)) + ' |')
+        lines.extend([
+            '', '### 早單與晚單的事後上限', '',
+            '這裡假設事先知道結果，但每個核准日仍受原分配席數限制。合併候選只用早單和晚單，重複入選只算一次。', '',
+            '| 核准月 | 覆核順序 | 每天挑一份 | 合併候選 | 全部合格單 | 合併後離三成還差 |',
+            '|---|---|---:|---:|---:|---:|', *bounds, '',
+        ])
+    return '\n'.join(lines).rstrip()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--minutes', type=int, nargs='+', default=[540])
@@ -251,12 +304,14 @@ def main():
                         help='Compare the longest purchase-to-approval waits with each original ranking')
     parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
                         default=[40] * 5)
+    parser.add_argument('--markdown', action='store_true',
+                        help='Show a Traditional Chinese comparison of the frozen lists and hindsight ceilings')
     args = parser.parse_args()
     try:
         result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait)
     except ValueError as exc:
         parser.error(str(exc))
-    print(json.dumps(result, indent=2))
+    print(markdown(result) if args.markdown else json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':
