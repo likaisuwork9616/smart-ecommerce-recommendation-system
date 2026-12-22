@@ -1,33 +1,14 @@
 # 電商智慧推薦系統
 
-一位訪客看完一件商品，接下來會點哪一件？現在可以在公開商品頁查瀏覽、加購和購買推薦，再用歷史交易對照模型猜中了什麼。專案最初只有十二階段規劃；目前推薦服務、Olist 商業 SQL 和 UCI 顧客分群都可重現。推薦正式採用仍等獨立名冊，每日延遲提醒則等營運對帳資料。[最初規劃與目前十二階段對照](docs/PORTFOLIO_GUIDE.md)
+一位訪客看完一件商品，接下來會點哪一件？從[公開商品頁](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)試看瀏覽、加購和購買推薦，或查[十二階段成果](docs/PORTFOLIO_GUIDE.md)、[目前進度](#目前進度)及[待驗收資料](#下一步與驗收證據)。
 
-**試跑每日 10% 延遲提醒**　啟用專案環境後，在根目錄執行 `python -m scripts.rehearse_daily_handoff`，會從六份範本產生三天合成資料並完成對帳。共 69 張訂單，每組每日名額依次是 2、1、3 張。兩張模擬成功收據中，只有一張早於交運。整個流程不需下載原始資料，也不會對外發送通知。[三天演練、驗收指令與預期數字](docs/templates/daily_data_handoff/README.md#synthetic-rehearsal)
-
-想直接看等待多久會來不及，可執行 `python -m scripts.rehearse_daily_handoff --output .runtime/examples/daily-wait --delay-minutes 0 11 12 17`。演練會先存檔再核對收據。三天合成名單在等 11 分鐘時有 3 張已知晚到單尚未交運，等 12 分鐘時全部來不及。[每月名額、實際回條與試算表](docs/templates/daily_data_handoff/README.md#synthetic-wait)
-
-演練完成後可直接用 `receipt_save.sha256` 核對整份收據，用 `evidence_sha256` 核對這批交接清單。程式已在輸出前重新讀回檔案，比對兩種指紋與月報格式。用 5 個不同的 Python 雜湊種子各跑一次預設演練和一次等待試算，560 個檔案都與各自的基準一致。兩種收據的內容因試算設定而異，交接清單相同。只看每月成功回條和目標缺口時，10 份中文覆核表逐位元組相同。
-
-覆核人員可用 [中文月報指令](docs/templates/daily_data_handoff/README.md#chinese-receipt) 讀取指紋核對過的收據。表格分月列出核對天數、每日名額加總、已知晚到、入選、交運前成功及三成目標缺口。61 天合成收據中有模型換版，報表會先提示限制，再分開呈現 4 月和 5 月的結果。
-
-在 `scripts.review_daily_receipt` 加上 `--show-waits`，可以[逐月查看等待損失](docs/templates/daily_data_handoff/README.md#review-waits)。4 月合成名單中，資料齊備時有 138 張晚到單來得及，等 10 分鐘剩 46 張，等 12 分鐘剩 0 張。這些是通知機會，實際成功數仍按原回條計算。
-
-等待表也會分開標出名額上限和原名單何時無法涵蓋三成已知晚到單。3 至 5 月的合成資料中，名額上限在等 10 分鐘時仍足夠，11 分鐘要看缺少的交運時間，12 分鐘即使最樂觀也不足。三個月的原名單不等就已經不足。
-
-離線覆核也會從日報重算 20 組凍結分數的月報，包含未拿來發通知的組別。用 14 天、61 天兩份合成日曆與本輪修改前的版本對照，收據逐位元組相同。另改動月報或日報製造 8 種矛盾，重新計算收據指紋後仍全部退回。
-
-在中文覆核指令加上 [`--show-selections`](docs/templates/daily_data_handoff/README.md#review-selections) 可比較各組的交運前機會和三成缺口。5 份合成收據共 10 個月份，199 組月度統計符合日報，另 1 組月內換版。4 月 20 組都只能確認有 138 張來得及，距離三成還差 268 張。相同張數不代表挑到同一批訂單。
-
-想演練各組挑到不同訂單時怎麼判讀，可加 [`--vary-selections`](docs/templates/daily_data_handoff/README.md#synthetic-selections)。在這份三天合成資料中，2 月有 2 組可涵蓋三成已知晚到單，3 月有 3 組。原通知名單、等待試算和成功回條都沒變。演練只移動名單起點，沒有訓練或評比模型。
-
-要確認不同分數是否挑到相同訂單，可用 [`--selection-overlap`](docs/templates/daily_data_handoff/README.md#selection-overlap) 重驗原始交接檔。75 天合成名冊中，20 組每天的入選名單都相同。3,395 張已知晚到單中，348 張每組都選到，3,047 張每組都漏掉。在這批資料上換組別無法增加涵蓋張數。
-
-名單重疊月報把固定一組、每日換組、合併候選及所有合格訂單的上限並列。合成 4 月前三者都是 138 張，所有合格訂單的上限為 777 張。若要達到 406 張，至少要在從未入選的訂單中多找到 268 張。六份合成日曆共 178 天、12 個月度區段，96 個上限和對應缺口均已從原始列核對。
-
-在 `scripts.review_daily_receipt` 加 `--compare-lists 日曆路徑`，可以直接讀[中文比較表](docs/templates/daily_data_handoff/README.md#compare-lists)。六份合成日曆的 24 列已核對，分開顯示時間已確認和缺時間均有利的情況。拿錯日曆或原始檔遭更動時，整份報表都會停止輸出。
+**每日延遲提醒**　每天只選核准訂單的 10%。在 Olist 三個開發月，上午 9 點覆核、工作日每天 40 席、跨日先舊單，三種排序中最多有 148 張已知晚到單趕得上交運。三成目標需 493 張。實際通知成效仍待營運名冊和成功回條。
 
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
+| 不下載資料，試跑三天提醒 | 在專案環境執行 `python -m scripts.rehearse_daily_handoff`。用 69 張合成訂單對帳，不會發送通知。[演練與結果](#daily-review-guide) |
+| 收到收據，想查缺口 | [只有收據，讀中文月報](docs/templates/daily_data_handoff/README.md#chinese-receipt) · [另有原始檔，核對候選重疊](docs/templates/daily_data_handoff/README.md#compare-lists) |
+| 用 Olist 驗證排序與排班 | [三種排序的中文月報](docs/OLIST_WEEKDAY_REVIEW.md#queue-markdown) · [四種覆核順序的最低名額](docs/OLIST_WEEKDAY_REVIEW.md#order-thresholds) |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
 | 商品頁比較購買補位 | [商品 11 的兩張購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&compare=coadd)會保留前八席，第 9、10 名從熱門購買的 20、21 換成共同加購的 02、39。切到[商品 B](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=B&mode=purchase&compare=coadd)，可看全靠熱門、兩榜相同的情況。 |
 | 跨類購買補進哪一席？ | [商品 21](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=21&mode=purchase&compare=cross)保留前六席共同購買，末四席各由兩位曾跨類購買的訓練訪客支持。[商品 94](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=94&mode=purchase&compare=cross&basis=same)沒有直接共同購買席，右榜前六席都靠跨類購買。左榜可切換現行購買或同類補位。 |
@@ -1194,17 +1175,59 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 從原始瀏覽事件重建 1,180,256 個訓練 session，並逐筆重現 166,897 筆八月成對結果。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。[資料重建與全量重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。279 項本機每日提醒測試通過。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
+| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。305 項本機每日提醒測試通過。[演練與中文判讀](#daily-review-guide)已用全新輸出資料夾重跑。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
 
 ### 下一步與驗收證據
 
 | 優先順序 | 已驗證 | 等待資料後要做的事 |
 |---|---|---|
-| 1. 每日 10% 提醒 | 75 天合成名冊已核對各日名額、等待時間與成功回條。僅靠縮短等待仍無法達到三成。 | 取得營運名冊與日結證據，確認核准、特徵和分數何時真正可用。用[交接清單](docs/templates/daily_data_handoff/README.md#handoff-check)重驗。 |
+| 1. 每日 10% 提醒 | 75 天合成名冊已核對每日名額、等待與回條。Olist 三個開發月另試了[三種核准排序](docs/OLIST_WEEKDAY_REVIEW.md#approval-wait)，均未達三成。 | 取得營運名冊與日結證據，確認核准、特徵和分數何時真正可用。用[交接清單](docs/templates/daily_data_handoff/README.md#handoff-check)重驗。 |
 | 2. 每月成效覆核 | [中文覆核表](docs/templates/daily_data_handoff/README.md#chinese-receipt)已能列出入選、交運前成功與缺口範圍。 | 用成熟結果和成功回條對帳，先分辨名單、時效和缺件的影響。確認模型適用範圍後再規劃 Dashboard。 |
 | 3. 推薦驗收 | 本機完整目錄、八月開發回測和公開頁面都已重現。 | 取得[獨立推薦名冊](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)，先核對來源與查詢範圍，再按既有驗收流程比較三種推薦。 |
 
 收到每日資料後，先按[日曆結果判讀順序](docs/templates/daily_data_handoff/README.md#daily-results-review)查缺件、名額、逐月召回、同分影響、交運時效及同日重開。把實測值與尚未確認的限制分開填入[營運覆核紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)。
+
+<a id="daily-review-guide"></a>
+
+#### 每日提醒的演練與查核
+
+第一次試跑可在已啟用專案環境的 PowerShell 執行以下兩行。輸出資料夾須為新路徑，重跑時請改用另一個名稱。
+
+```powershell
+$demo = python -m scripts.rehearse_daily_handoff --output .runtime/examples/first-review --vary-selections --delay-minutes 0 11 12 17 | ConvertFrom-Json
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256 --compare-lists $demo.calendar --show-selections --show-waits
+```
+
+先看各組挑單的上限，再看「原通知回條」。輪換名單的合成 2 月有 2 組可涵蓋 3 張晚到單，但原通知只有 1 張在交運前成功。若收到別人提供的資料，應使用交接時另存的核准指紋，勿自行從待驗檔案產生。
+
+<details>
+<summary>查看預設演練、等待試算、收據指紋和 20 組名單的驗算紀錄</summary>
+
+**試跑每日 10% 延遲提醒**　啟用專案環境後，在根目錄執行 `python -m scripts.rehearse_daily_handoff`，會從六份範本產生三天合成資料並完成對帳。共 69 張訂單，每組每日名額依次是 2、1、3 張。兩張模擬成功收據中，只有一張早於交運。整個流程不需下載原始資料，也不會對外發送通知。[三天演練、驗收指令與預期數字](docs/templates/daily_data_handoff/README.md#synthetic-rehearsal)
+
+想直接看等待多久會來不及，可執行 `python -m scripts.rehearse_daily_handoff --output .runtime/examples/daily-wait --delay-minutes 0 11 12 17`。演練會先存檔再核對收據。三天合成名單在等 11 分鐘時有 3 張已知晚到單尚未交運，等 12 分鐘時全部來不及。[每月名額、實際回條與試算表](docs/templates/daily_data_handoff/README.md#synthetic-wait)
+
+演練完成後可直接用 `receipt_save.sha256` 核對整份收據，用 `evidence_sha256` 核對這批交接清單。程式已在輸出前重新讀回檔案，比對兩種指紋與月報格式。用 5 個不同的 Python 雜湊種子各跑一次預設演練和一次等待試算，560 個檔案都與各自的基準一致。兩種收據的內容因試算設定而異，交接清單相同。只看每月成功回條和目標缺口時，10 份中文覆核表逐位元組相同。
+
+覆核人員可用 [中文月報指令](docs/templates/daily_data_handoff/README.md#chinese-receipt) 讀取指紋核對過的收據。表格分月列出核對天數、每日名額加總、已知晚到、入選、交運前成功及三成目標缺口。61 天合成收據中有模型換版，報表會先提示限制，再分開呈現 4 月和 5 月的結果。
+
+在 `scripts.review_daily_receipt` 加上 `--show-waits`，可以[逐月查看等待損失](docs/templates/daily_data_handoff/README.md#review-waits)。4 月合成名單中，資料齊備時有 138 張晚到單來得及，等 10 分鐘剩 46 張，等 12 分鐘剩 0 張。這些是通知機會，實際成功數仍按原回條計算。
+
+等待表也會分開標出名額上限和原名單何時無法涵蓋三成已知晚到單。3 至 5 月的合成資料中，名額上限在等 10 分鐘時仍足夠，11 分鐘要看缺少的交運時間，12 分鐘即使最樂觀也不足。三個月的原名單不等就已經不足。
+
+離線覆核也會從日報重算 20 組凍結分數的月報，包含未拿來發通知的組別。用 14 天、61 天兩份合成日曆與本輪修改前的版本對照，收據逐位元組相同。另改動月報或日報製造 8 種矛盾，重新計算收據指紋後仍全部退回。
+
+在中文覆核指令加上 [`--show-selections`](docs/templates/daily_data_handoff/README.md#review-selections) 可比較各組的交運前機會和三成缺口。5 份合成收據共 10 個月份，199 組月度統計符合日報，另 1 組月內換版。4 月 20 組都只能確認有 138 張來得及，距離三成還差 268 張。相同張數不代表挑到同一批訂單。
+
+想演練各組挑到不同訂單時怎麼判讀，可加 [`--vary-selections`](docs/templates/daily_data_handoff/README.md#synthetic-selections)。在這份三天合成資料中，2 月有 2 組可涵蓋三成已知晚到單，3 月有 3 組。原通知名單、等待試算和成功回條都沒變。演練只移動名單起點，沒有訓練或評比模型。
+
+要確認不同分數是否挑到相同訂單，可用 [`--selection-overlap`](docs/templates/daily_data_handoff/README.md#selection-overlap) 重驗原始交接檔。75 天合成名冊中，20 組每天的入選名單都相同。3,395 張已知晚到單中，348 張每組都選到，3,047 張每組都漏掉。在這批資料上換組別無法增加涵蓋張數。
+
+名單重疊月報把固定一組、每日換組、合併候選及所有合格訂單的上限並列。合成 4 月前三者都是 138 張，所有合格訂單的上限為 777 張。若要達到 406 張，至少要在從未入選的訂單中多找到 268 張。六份合成日曆共 178 天、12 個月度區段，96 個上限和對應缺口均已從原始列核對。
+
+在 `scripts.review_daily_receipt` 加 `--compare-lists 日曆路徑`，可以直接讀[中文比較表](docs/templates/daily_data_handoff/README.md#compare-lists)。六份合成日曆的 24 列已核對，分開顯示時間已確認和缺時間均有利的情況。拿錯日曆或原始檔遭更動時，整份報表都會停止輸出。
+
+</details>
 
 簽收時加上 `--summary --delay-minutes 0 5 10 15 30 60 120`，可把等候後仍有機會提醒的件數與成功回條分開判讀。下表是 75 個合成業務日的結果，僅統計當天入選且已確認晚到的訂單。最後一欄來自合成收據，沒有對外發送通知。
 
