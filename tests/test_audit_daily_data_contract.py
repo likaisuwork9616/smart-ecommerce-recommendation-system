@@ -16,6 +16,7 @@ from scripts.compare_olist_review_queues import (
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
+from scripts.olist_candidate_gap import candidate_gap, expansion_limits
 from scripts.compare_olist_review_shifts import (
     audit as shift_audit, compare_shifts, markdown as shift_markdown, minimum_staff, queued_reviews, simulate_shift,
 )
@@ -249,6 +250,60 @@ class DailyDataContractTests(unittest.TestCase):
         text = markdown(report)
         self.assertIn('| 隨機平均 | 隨機範圍 |', text)
         self.assertIn('| 0.10 | 0 至 1 |', text)
+
+    def test_daily_replacement_limits_match_exhaustive_allocations_and_boundary_cases(self):
+        from itertools import product
+
+        for caps in product(range(4), repeat=3):
+            plans = list(product(*(range(cap + 1) for cap in caps)))
+            for target in range(sum(caps) + 2):
+                limits = expansion_limits(dict(enumerate(caps)), target)
+                feasible = [plan for plan in plans if sum(plan) >= target]
+                if not feasible:
+                    self.assertEqual(limits, {'status': 'insufficient_even_with_all_approvals'})
+                    continue
+                minimum = min(map(max, feasible))
+                days = min(sum(n != 0 for n in plan) for plan in feasible)
+                spread = min(sum(n != 0 for n in plan) for plan in feasible if max(plan) == minimum)
+                self.assertEqual(limits['minimum_daily_limit'], minimum)
+                self.assertEqual(limits['minimum_days'], days)
+                self.assertEqual(limits['days_at_limit'], spread)
+                if target:
+                    self.assertGreaterEqual(limits['gain_at_limit'], target)
+                    self.assertLess(limits['gain_with_one_fewer'], target)
+        self.assertEqual(expansion_limits({}, None), {'status': 'no_known_late'})
+
+    def test_candidate_gap_never_transfers_unused_or_missing_seats_between_days(self):
+        a, b, c = (date(2018, 4, i) for i in range(1, 4))
+        lists = {'early': {a: ('a', 'b'), b: ('e', 'f')}, 'late': {a: ('a', 'd'), b: ('g', 'h')}}
+        plans = {'example': {a: (None, 2), b: (None, 2)}}
+        hits = {a: set('abc'), b: set('i'), c: set('jk')}
+        result = candidate_gap(lists, plans, hits, 4)['example']
+        self.assertEqual(result['pool_hits'], 2)
+        self.assertEqual(result['outside_reachable'], 4)
+        self.assertEqual(result['maximum_gain'], 1)
+        self.assertEqual(result['blocked_outside'], 3)
+        self.assertEqual(result['by_approval_day'][c.isoformat()]['assigned_seats'], 0)
+        self.assertEqual(result['limits']['status'], 'insufficient_even_with_all_approvals')
+
+    def test_candidate_gap_table_is_opt_in_and_uses_all_requested_lists(self):
+        times = pd.date_range('2018-04-06', periods=20, freq='min')
+        approvals = pd.DataFrame({'order_id': [f'private-{n:02}' for n in range(20)],
+                                  'prediction_time': times, 'order_purchase_timestamp': times})
+        approvals.loc[5, 'order_purchase_timestamp'] -= timedelta(days=1)
+        outcomes = approvals.loc[[5, 6, 8, 9]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = '2018-04-10'
+        outcomes[PROMISE] = '2018-04-08'
+        for wait in (False, True):
+            args = dict(minutes=[540], schedule=[2] * 5, compare_wait=wait)
+            data = compare_queues(approvals, outcomes, **args, with_gap=True)
+            text = markdown({'months': {}, 'totals': data, 'slots_monday_to_friday': [2] * 5,
+                             'candidate_gap_method': 'test', **({'wait_comparison': 'test'} if wait else {})})
+            self.assertNotIn('private-', text)
+            n = int(wait)
+            self.assertIn(f'| 合計 | 先舊單 | {n} | {2-n} | {4-n} | 2 | {2-n} | 需換入 | 1 | {2-n} | 1 |', text)
+            data['cutoffs'][0].pop('candidate_gap')
+            self.assertEqual(data, compare_queues(approvals, outcomes, **args))
 
     def test_unknown_outcome_endpoints_match_all_possible_completions_of_small_pools(self):
         from itertools import product

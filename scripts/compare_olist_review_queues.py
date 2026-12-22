@@ -10,6 +10,7 @@ import pandas as pd
 from scripts.audit_daily_close_timing import (
     MONTHS, ROOT, late_clocks, review_allocations, summarize_months, verified_snapshot,
 )
+from scripts.olist_candidate_gap import candidate_gap, gap_table
 from scripts.olist_queue_reference import random_reference
 from scripts.olist_queue_uncertainty import compare_unknowns
 
@@ -220,10 +221,11 @@ def time_change(original, current, late):
 
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
-                   compare_times=False, with_window=False, with_unknowns=False):
+                   compare_times=False, with_window=False, with_unknowns=False, with_gap=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     populations = Counter(approvals['prediction_time'].dt.date) if with_reference else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
+    all_lists = lists if waiting is None else {**lists, 'longest_approval_wait': waiting}
     seats = sum(map(len, lists['earliest_approval'].values()))
     labelled = set(outcomes['order_id'])
     unknown = set(approvals['order_id']) - labelled if with_unknowns else None
@@ -292,8 +294,9 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                         for name in lists
                     },
                 }
+        if with_gap:
+            point['candidate_gap'] = candidate_gap(all_lists, plans, confirmed, required)
         if with_unknowns:
-            all_lists = lists if waiting is None else {**lists, 'longest_approval_wait': waiting}
             point['outcome_bounds'] = compare_unknowns(all_lists, plans, confirmed, possible, unknown, len(late))
         if with_window:
             point['review_windows'] = {
@@ -317,7 +320,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
 
 
 def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
-          compare_times=False, with_window=False, with_unknowns=False):
+          compare_times=False, with_window=False, with_unknowns=False, with_gap=False):
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
         raise ValueError('Expected five nonnegative weekday capacities')
     if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
@@ -328,7 +331,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_queues(
             a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
             with_reference=with_reference, compare_times=compare_times, with_window=with_window,
-            with_unknowns=with_unknowns,
+            with_unknowns=with_unknowns, with_gap=with_gap,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -348,6 +351,11 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
         report['reference_method'] = (
             'Draw without replacement from all approvals in each original day using its assigned review seats. '
             'Report the mean and the 2.5th and 97.5th percentiles of the total count, conditional on these records.'
+        )
+    if with_gap:
+        report['candidate_gap_method'] = (
+            'Reserve confirmed hits from the pooled lists first. Count only additional confirmed hits that fit '
+            'the same approval day. Daily rows cover approval days with at least one confirmed opportunity.'
         )
     if with_unknowns:
         report['outcome_bounds_method'] = (
@@ -520,6 +528,8 @@ def markdown(report):
                 '| 核准月 | 覆核順序 | 新候選 | 新增機會 | 名額不足 | 可多涵蓋 | 三份合併上限 | 缺時間均有利 | 三成缺口 |',
                 '|---|---|---:|---:|---:|---:|---:|---:|---:|', *expanded, '',
             ])
+        if 'candidate_gap_method' in report:
+            lines.extend(gap_table(rows, index, orders))
         if 'outcome_bounds_method' in report:
             lines.extend(uncertainty_table(rows, index, orders))
         if 'review_window_method' in report:
@@ -542,6 +552,8 @@ def main():
                         help='Find the latest minute retaining all or 90 percent of current hits on the same dates')
     parser.add_argument('--outcome-bounds', action='store_true',
                         help='Bound coverage and the target shortfall when outcomes or handoff clocks are missing')
+    parser.add_argument('--candidate-gap', action='store_true',
+                        help='Find the fewest approval days and daily replacements needed beyond the candidate pool')
     parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
                         default=[40] * 5)
     parser.add_argument('--markdown', action='store_true',
@@ -550,7 +562,7 @@ def main():
     try:
         result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait,
                        with_reference=args.random_reference, compare_times=args.compare_times,
-                       with_window=args.review_window, with_unknowns=args.outcome_bounds)
+                       with_window=args.review_window, with_unknowns=args.outcome_bounds, with_gap=args.candidate_gap)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))
