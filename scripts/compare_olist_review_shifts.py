@@ -46,7 +46,35 @@ def simulate_shift(queue, handoffs, shift_seconds, seconds_per_order, reviewers)
     }
 
 
-def compare_shifts(approvals, outcomes, *, start, end, slots, durations, reviewers):
+def minimum_staff(queue, handoffs, shift_seconds, seconds_per_order):
+    """Find the smallest constant team for each target, without enumerating team sizes."""
+    rounds = shift_seconds // seconds_per_order
+    peak = max((position + 1 for _, _, position in queue), default=0)
+    finish_all = (peak + rounds - 1) // rounds if rounds else (None if peak else 0)
+    initial = impossible = required = 0
+    for key, start, position in queue:
+        carrier = handoffs.get(key)
+        if carrier is None or carrier <= start:
+            continue
+        initial += 1
+        allowed = rounds
+        if rounds:
+            full, remainder = divmod(carrier - start, timedelta(seconds=seconds_per_order))
+            # A finish exactly at handoff does not count, even at the end of the shift.
+            allowed = min(rounds, full if remainder else full - 1)
+        if not allowed:
+            impossible += 1
+        else:
+            # Position p (zero based) must be in one of the first allowed batches.
+            required = max(required, position // allowed + 1)
+    return {
+        'peak_scheduled': peak, 'minimum_to_finish_all': finish_all,
+        'initial_hits': initial, 'unavoidable_losses': impossible, 'maximum_hits': initial - impossible,
+        'minimum_to_keep_all_hits': None if impossible else required, 'minimum_for_maximum_hits': required,
+    }
+
+
+def compare_shifts(approvals, outcomes, *, start, end, slots, durations, reviewers, with_staffing=False):
     lists = {name: freeze_lists(approvals, name) for name in RANK_LABELS}
     plans = {order: review_plan(lists['earliest_approval'], start, slots, order) for order in ORDERS}
     queues = {
@@ -67,13 +95,24 @@ def compare_shifts(approvals, outcomes, *, start, end, slots, durations, reviewe
                     detail['shortfall'] = max(0, target - detail['before_handoff']) if target else None
                     results[rank][order] = detail
             scenarios.append({'reviewers': staff, 'seconds_per_order': seconds, 'rankings': results})
-    return {
+    summary = {
         'snapshot_approvals': len(approvals), 'daily_slots': sum(map(len, lists['earliest_approval'].values())),
         'known_late': len(clocks), 'required_for_30_percent': target, 'scenarios': scenarios,
     }
+    if with_staffing:
+        summary['staffing'] = []
+        for seconds in durations:
+            rankings = {
+                rank: {order: minimum_staff(queue, handoffs, (end - start) * 60, seconds)
+                       for order, queue in by_order.items()}
+                for rank, by_order in queues.items()
+            }
+            summary['staffing'].append({'seconds_per_order': seconds, 'rankings': rankings})
+    return summary
 
 
-def audit(root=ROOT, *, start=540, end=1020, slots=(40,) * 5, durations=(60, 300, 600, 900), reviewers=(1,)):
+def audit(root=ROOT, *, start=540, end=1020, slots=(40,) * 5, durations=(60, 300, 600, 900), reviewers=(1,),
+          with_staffing=False):
     if type(start) is not int or type(end) is not int or not 0 <= start < end <= 1440:
         raise ValueError('Expected start and end minutes within a single day, with start before end')
     if len(slots) != 5 or any(type(n) is not int or n < 0 for n in slots):
@@ -83,6 +122,7 @@ def audit(root=ROOT, *, start=540, end=1020, slots=(40,) * 5, durations=(60, 300
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_shifts(
             a, o, start=start, end=end, slots=slots, durations=sorted(set(durations)), reviewers=sorted(set(reviewers)),
+            with_staffing=with_staffing,
         ))
     return {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -96,6 +136,61 @@ def audit(root=ROOT, *, start=540, end=1020, slots=(40,) * 5, durations=(60, 300
     }
 
 
+ORDER_LABELS = dict(zip(ORDERS, ('先舊單', '先新單', '輪流先舊', '輪流先新'), strict=True))
+
+
+def markdown(report, order):
+    """Show one cross-day order at a time, with all three within-day rankings."""
+    def clock(m):
+        return f'{m // 60:02}:{m % 60:02}'
+
+    def row(values):
+        return '| ' + ' | '.join('無法達成' if x is None else str(x) for x in values) + ' |'
+
+    schedule = '、'.join(map(str, report['slots_monday_to_friday']))
+    months = [*report['months'].items(), ('合計', report['totals'])]
+    lines = [
+        f'# Olist 逐張覆核試算（{ORDER_LABELS[order]}）', '',
+        f"當地 {clock(report['start_minute'])} 開始，最晚 {clock(report['end_minute'])} 完成。"
+        f'週一至週五依序最多排入 {schedule} 張。週末順延到週一，不遞補、不跨日。',
+        '每天按核准件數取一成，無條件捨去。早單和晚單看核准時間，等最久看下單至核准的時間。'
+        '所有人同時上班，假設每張耗時相同，沒有休息。未知結果也占時間。', '',
+        '開工命中只計已知晚到且開工時尚未交運的訂單。先扣未完成，再扣排隊和處理期間交運的張數。'
+        '與交運同時完成也算錯過。三成缺口按全部已知晚到單計算，沒有已知晚到單時顯示「—」。'
+        '這是開發資料回放，未發送通知。', '',
+    ]
+    for index, scenario in enumerate(report['totals']['scenarios']):
+        lines.extend([
+            f"## {scenario['reviewers']} 人，每張 {scenario['seconds_per_order']} 秒", '',
+            '| 核准月 | 排序 | 排入 | 完成 | 未完成 | 開工命中 | 未完成損失 | 排隊損失 | 處理損失 | 趕上交運 | 三成缺口 |',
+            '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+        ])
+        for month, data in months:
+            for rank, label in RANK_LABELS.items():
+                d = data['scenarios'][index]['rankings'][rank][order]
+                lines.append(row([month, label, d['scheduled'], d['completed'], d['unfinished'], d['initial_hits'],
+                                  d['lost_unfinished'], d['lost_waiting'], d['lost_processing'], d['before_handoff'],
+                                  d['shortfall'] if d['shortfall'] is not None else '—']))
+        lines.append('')
+    if 'staffing' in report['totals']:
+        lines.extend([
+            '## 固定人數的下限', '',
+            '做完全部排入的工作和保留開工命中是兩個不同目標。先到交運時點或班次太短時，'
+            '即使每張都能立刻開始，也可能無法保留全部命中。沒有工作或命中要保留時，人數下限為 0。'
+            '下限由這批歷史資料推算，不限於上面列出的人數。', '',
+            '| 每張秒數 | 核准月 | 排序 | 單日最多排入 | 全做完最少人數 | 開工命中 | 全保留最少人數 | 必失 | 最多保留 | 達上限最少人數 |',
+            '|---:|---|---|---:|---:|---:|---:|---:|---:|---:|',
+        ])
+        for index, scenario in enumerate(report['totals']['staffing']):
+            for month, data in months:
+                for rank, label in RANK_LABELS.items():
+                    d = data['staffing'][index]['rankings'][rank][order]
+                    lines.append(row([scenario['seconds_per_order'], month, label, d['peak_scheduled'],
+                                      d['minimum_to_finish_all'], d['initial_hits'], d['minimum_to_keep_all_hits'],
+                                      d['unavoidable_losses'], d['maximum_hits'], d['minimum_for_maximum_hits']]))
+    return '\n'.join(lines).rstrip()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--start-minute', type=int, default=540, help='Local minutes after midnight, default 09:00')
@@ -104,13 +199,16 @@ def main():
                         default=[40] * 5)
     parser.add_argument('--seconds-per-order', type=int, nargs='+', default=[60, 300, 600, 900])
     parser.add_argument('--reviewers', type=int, nargs='+', default=[1])
+    parser.add_argument('--staffing', action='store_true', help='Find the minimum constant team sizes for each goal')
+    parser.add_argument('--markdown', nargs='?', const='oldest_first', choices=ORDERS, metavar='ORDER',
+                        help='Show a Chinese table for one queue order, default oldest_first')
     args = parser.parse_args()
     try:
         result = audit(start=args.start_minute, end=args.end_minute, slots=args.weekday_slots,
-                       durations=args.seconds_per_order, reviewers=args.reviewers)
+                       durations=args.seconds_per_order, reviewers=args.reviewers, with_staffing=args.staffing)
     except ValueError as exc:
         parser.error(str(exc))
-    print(json.dumps(result, indent=2))
+    print(markdown(result, args.markdown) if args.markdown else json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':

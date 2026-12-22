@@ -16,7 +16,7 @@ from scripts.compare_olist_review_queues import (
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 from scripts.compare_olist_review_shifts import (
-    audit as shift_audit, compare_shifts, queued_reviews, simulate_shift,
+    audit as shift_audit, compare_shifts, markdown as shift_markdown, minimum_staff, queued_reviews, simulate_shift,
 )
 
 
@@ -297,6 +297,48 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(groups['latest_approval']['oldest_first']['shortfall'], 2)
         empty = compare_shifts(approvals, outcomes.iloc[:0], **args)
         self.assertIsNone(empty['scenarios'][0]['rankings']['latest_approval']['oldest_first']['shortfall'])
+
+    def test_minimum_staff_agrees_with_enumeration_at_handoff_and_shift_boundaries(self):
+        start = pd.Timestamp('2018-04-09 09:00')
+        queue = [(i, start + timedelta(days=i // 7), i % 7) for i in range(12)]
+        handoffs = {i: date + timedelta(seconds=60 * position + (i % 3))
+                    for i, date, position in queue if i not in (3, 8)}
+        for duration in (1, 59, 60, 61, 120, 121, 300, 600, 601):
+            for shift in (30, 120, 600):
+                staff = minimum_staff(queue, handoffs, shift, duration)
+                trials = [simulate_shift(queue, handoffs, shift, duration, n) for n in range(1, 8)]
+                best = max(row['before_handoff'] for row in trials)
+                original = trials[0]['initial_hits']
+                needed = next((n for n, row in enumerate(trials, 1) if row['unfinished'] == 0), None)
+                hits = next((n for n, row in enumerate(trials, 1) if row['before_handoff'] == best), 0) if best else 0
+                self.assertEqual(staff, {
+                    'peak_scheduled': 7, 'minimum_to_finish_all': needed, 'initial_hits': original,
+                    'unavoidable_losses': original - best, 'maximum_hits': best,
+                    'minimum_to_keep_all_hits': hits if best == original else None, 'minimum_for_maximum_hits': hits,
+                })
+        self.assertEqual(minimum_staff([], {}, 60, 120)['minimum_to_finish_all'], 0)
+        self.assertEqual(minimum_staff(queue, {}, 60, 120)['minimum_to_keep_all_hits'], 0)
+
+    def test_shift_table_distinguishes_impossible_from_no_target_and_prints_one_order(self):
+        approvals = pd.DataFrame({'order_id': [f'private-{i:02}' for i in range(20)],
+                                  'prediction_time': [pd.Timestamp('2018-04-06')] * 20,
+                                  'order_purchase_timestamp': [pd.Timestamp('2018-04-06')] * 20})
+        outcomes = approvals.loc[[0, 1]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-09 09:01', '2018-04-09 09:01:01']
+        outcomes[PROMISE] = '2018-04-08'
+        args = dict(start=540, end=541, slots=[2] * 5, durations=[60], reviewers=[1], with_staffing=True)
+        data = compare_shifts(approvals, outcomes, **args)
+        empty = compare_shifts(approvals, outcomes.iloc[:0], **args)
+        report = {'months': {'2018-04': empty}, 'totals': data,
+                  'start_minute': 540, 'end_minute': 541, 'slots_monday_to_friday': [2] * 5}
+        text = shift_markdown(report, 'round_robin_newest_first')
+        self.assertIn('輪流先新', text)
+        self.assertNotIn('private-', text)
+        self.assertIn('| 2018-04 | 早單 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | — |', text)
+        self.assertIn('| 60 | 合計 | 早單 | 2 | 2 | 2 | 無法達成 | 1 | 1 | 2 |', text)
+        self.assertIn('| 60 | 2018-04 | 早單 | 2 | 2 | 0 | 0 | 0 | 0 | 0 |', text)
+        data.pop('staffing')
+        self.assertNotIn('固定人數的下限', shift_markdown(report, 'oldest_first'))
 
     def test_shift_rejects_ill_defined_schedules_before_loading_sources(self):
         for invalid in ({'start': -1}, {'end': 1441}, {'start': 540, 'end': 540}, {'slots': [1] * 4},

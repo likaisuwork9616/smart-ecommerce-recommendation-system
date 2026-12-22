@@ -1655,6 +1655,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 用 [`scripts.compare_olist_review_shifts`](docs/OLIST_WEEKDAY_REVIEW.md#review-shifts) 代入人數和逐張耗時。在上述名單和排班下，假設一人從 9 點到 17 點連續處理，每張 10 分鐘，1,628 張可以全部做完，仍有 2 張在排隊或處理中交運。每張 15 分鐘則有 105 張做不完，確定能趕上交運的晚到單剩 136 張。這些人力和耗時是假設值。
 
+同一指令加入 [`--staffing --markdown`](docs/OLIST_WEEKDAY_REVIEW.md#staffing)，可分開看做完全部工作和保留原有命中的人數下限。一人連續 8 小時每張 720 秒，剛好做完單日最多的 40 張。若要保留三個月原有的 148 張命中，需要兩人。這兩個下限均按原來的排序和名額計算。
+
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
 | --- | ---: | ---: | ---: |
 | 2017 年 12 月 | 134／446 | 138 小時 13 分 | 138 小時 52 分 46 秒 |
