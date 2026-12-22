@@ -1175,7 +1175,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 從原始瀏覽事件重建 1,180,256 個訓練 session，並逐筆重現 166,897 筆八月成對結果。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。[資料重建與全量重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。305 項本機每日提醒測試通過。[演練與中文判讀](#daily-review-guide)已用全新輸出資料夾重跑。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
+| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。10 個每日提醒測試模組共 334 項通過。[演練與中文判讀](#daily-review-guide)已用全新輸出資料夾重跑。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
 
 ### 下一步與驗收證據
 
@@ -2047,6 +2047,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 `c10c037` 已在 Windows 各建一份 LF 和 CRLF 乾淨複本。兩邊各通過 470 項應用測試，13 份 JSON 結果相同，3 份中文覆核表及 234 個演練檔案分別逐位元組一致。核對範圍包括原名單、輪換名單、交運等待、重疊月報與推薦預檢，均未使用本機既有推薦索引。[同版 GitHub 雙平台驗證](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50948845651)也已通過。
 
 加入逐張覆核試算後，`e35e22d` 的 Windows 乾淨複本以 LF 和 CRLF 各通過 489 項應用測試。17 份 JSON 的內容相同，236 個演練檔案和 3 份中文表均逐位元組一致。兩份複本都用 `--save-review` 保存原名單及輪換名單的覆核表，再用 `--check-review` 重查交接檔案和報表指紋，分別得到相同的 3,973 與 4,454 位元組。沒有使用既有本機推薦索引。[同版 Ubuntu 和 Windows 工作流](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50958594485)也已通過。
+
+`531a70f` 的兩份乾淨 Windows 複本都未放入 Olist CSV、Retailrocket 來源 ZIP 或現成本機推薦索引。以 LF 與 CRLF 各通過 31 個模組的 504 項應用測試，含 334 項每日提醒測試。來源盤點的 JSON 和中文表均正確列出 6 份缺檔並回傳 2，合成名冊仍可完成演練。兩邊共核對 18 份 JSON、4 份中文表和 236 個演練檔案。中文表及演練檔案均逐位元組相同。[同版 Ubuntu 和 Windows 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50966131384)已通過。
 
 整合版 `d7a6f90` 在另一份乾淨 Windows 複本通過 347 項應用、交接與量測測試。用 `--verify-payloads` 同時指定完整日期及原證據指紋，14 天與 61 天合成日曆的 252、1,098 處檔案引用都通過。61 天的盤點、交付、結果和通知四份報告也與工作目錄核對相同。另比對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個公開檔案，本機可重現 1,890 個商品推薦席位及 12 組 HTTP 範例。
 
