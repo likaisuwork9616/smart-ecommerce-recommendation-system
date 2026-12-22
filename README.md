@@ -2044,6 +2044,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 12 月 22 日第二輪在 `1d5ed55` 的乾淨 Windows 複本執行 4,722 項研究測試，用時 1,526.664 秒，涵蓋逐張覆核、人數下限及中文研究比對。與第一輪比多 35 項，逐案核對、`--summary` 和 `--markdown` 都顯示沒有新增或消失的問題。45 個錯誤仍為缺檔 22、缺來源憑證 15、缺封存指紋鍵值 6、拒絕重測 2，另有 1 項略過。完整套件仍回傳 1。[同版應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50959763548)已通過。
 
+第三輪改用 LF 乾淨複本 `fc53619`，納入未知結果的上下限、名單外換入需求與缺日後核准單。4,732 項研究測試共 1,581.876 秒。相較第二輪增加 10 項，逐案比對和分類比對均無新增或消失的錯誤。仍有相同的 45 個封存錯誤及 1 項略過。[同版應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50963857236)通過。
+
 `c10c037` 已在 Windows 各建一份 LF 和 CRLF 乾淨複本。兩邊各通過 470 項應用測試，13 份 JSON 結果相同，3 份中文覆核表及 234 個演練檔案分別逐位元組一致。核對範圍包括原名單、輪換名單、交運等待、重疊月報與推薦預檢，均未使用本機既有推薦索引。[同版 GitHub 雙平台驗證](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50948845651)也已通過。
 
 加入逐張覆核試算後，`e35e22d` 的 Windows 乾淨複本以 LF 和 CRLF 各通過 489 項應用測試。17 份 JSON 的內容相同，236 個演練檔案和 3 份中文表均逐位元組一致。兩份複本都用 `--save-review` 保存原名單及輪換名單的覆核表，再用 `--check-review` 重查交接檔案和報表指紋，分別得到相同的 3,973 與 4,454 位元組。沒有使用既有本機推薦索引。[同版 Ubuntu 和 Windows 工作流](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50958594485)也已通過。
