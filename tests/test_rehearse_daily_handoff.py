@@ -56,6 +56,34 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(totals["notification_outcomes"]["before_handoff_gap"]["selected_observed_misses"], 2)
         self.assertEqual(result["model_applicability"], "not_checked")
 
+    def test_rotated_rehearsal_preserves_dispatch_and_respects_each_daily_budget(self):
+        original = rehearse(self.folder, delay_minutes=[0, 12])
+        varied = self.folder.with_name("varied")
+        args = [sys.executable, "-B", "-m", "scripts.rehearse_daily_handoff", "--output", str(varied),
+                "--vary-selections", "--delay-minutes", "0", "12"]
+        example = json.loads(subprocess.check_output(args))
+        self.assertNotIn("selection_example", original)
+        self.assertEqual(example["selection_example"], "rotated_non_dispatch_runs")
+        self.assertNotEqual(example["evidence_sha256"], EXAMPLE_DIGEST)
+        self.assertEqual(example["monthly_rehearsal"], original["monthly_rehearsal"])
+        self.assertEqual(example["notifications_sent"], 0)
+        for day, slots, distinct in (("2024-02-28", 2, 20), ("2024-02-29", 1, 19), ("2024-03-01", 3, 20)):
+            with self.subTest(day=day):
+                for filename in ("successful-notifications.jsonl", "outcomes.jsonl", "local-approvals.jsonl"):
+                    self.assertEqual((varied / day / filename).read_bytes(), (self.folder / day / filename).read_bytes())
+                selected = {}
+                for line in (varied / day / "frozen-scores.jsonl").read_bytes().splitlines():
+                    row = json.loads(line)
+                    if row["alert"]:
+                        selected.setdefault((row["version"], row["seed"]), set()).add(row["order_id"])
+                self.assertEqual(len(selected), 20)
+                self.assertEqual({len(v) for v in selected.values()}, {slots})
+                self.assertEqual(len(set(map(frozenset, selected.values()))), distinct)
+        report = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)
+        feb = report["selection_summary"]["months"]["2024-02"]["before_handoff_target_on_known"]
+        self.assertEqual({g["before_handoff"]: len(g["runs"]) for g in feb}, {0: 14, 1: 1, 2: 3, 3: 2})
+        self.assertIn("base08（73、101）", review(report, show_selections=True))
+
     def test_delay_rehearsal_reports_only_checked_monthly_counts_and_strict_handoff_boundary(self):
         command = [sys.executable, "-B", "-m", "scripts.rehearse_daily_handoff", "--output", str(self.folder)]
         run = subprocess.run([*command, "--delay-minutes", "12", "0", "11", "12"],

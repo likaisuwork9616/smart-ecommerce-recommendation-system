@@ -95,6 +95,19 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 原始三天演練的 2 月需要 3 張，20 組各有 2 張來得及，缺口都是 1 張。實際成功回條另計。月內換版的組別只列名稱，無法合併通知回條的月份仍可看通過核對的名單。
 
+<a id="synthetic-selections"></a>
+
+### 演練各組挑到不同訂單
+
+```powershell
+$varied = python -m scripts.rehearse_daily_handoff --output .runtime/examples/daily-varied --vary-selections --delay-minutes 0 11 12 17 | ConvertFrom-Json
+python -m scripts.review_daily_receipt --check-receipt $varied.receipt --expect-receipt-sha256 $varied.receipt_save.sha256 --show-selections --show-waits
+```
+
+保留 `base08/11` 配發通知的名單和同分情境。其他 19 組按預先固定的組別順序平移名冊起點，繞到末端就從頭接續，再填入合成分數。每日各組仍只選 2、1、3 張。這三天分別產生 20、19、20 份不同名單，2 月有 14 組沒抓到任何晚到單，另有 2 組各抓到 3 張，剛好達到三成門檻。
+
+使用三個不同的 Python 雜湊種子重跑兩種模式，每種模式的 56 個檔案都能逐位元組重現。兩種模式的交接指紋不同，請用各自回傳的值核對。
+
 <a id="review-waits"></a>
 
 ### 在中文表格看等待損失

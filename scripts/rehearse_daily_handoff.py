@@ -54,23 +54,31 @@ def manifest(folder, template, filename, payloads, **fields):
     return digest(folder / filename)
 
 
-def example_scores(orders):
+def example_scores(orders, *, vary_selections=False):
     # Fictional model identities and a tie spanning the last slot. No model is loaded.
     slots = len(orders) // 10
     runs, scores = [], []
-    for version, seed in RUNS:
+    for index, (version, seed) in enumerate(RUNS):
         colsample, candidate = VERSION_SOURCE[version]
         model = f"synthetic-{version}-{seed}"
+        # Preserve the dispatch run and its boundary tie. Rotate the other lists
+        # using only roster positions, before any outcome labels are created.
+        rotated = vary_selections and (version, seed) != ("base08", 11)
+        ranked = orders
+        if rotated:
+            offset = index % len(orders) if orders else 0
+            ranked = orders[offset:] + orders[:offset]
+            model += "-rotated"
         identity = dict(version=version, seed=seed, model_version=model,
                         model_sha256=sha256(model.encode()).hexdigest())
         runs.append(dict(identity, candidate=candidate, colsample_bytree=colsample))
-        for rank, order in enumerate(orders, 1):
-            score = (100 - (slots if rank == slots + 1 else rank)) / 100
+        for rank, order in enumerate(ranked, 1):
+            score = (100 - (slots if not rotated and rank == slots + 1 else rank)) / 100
             scores.append(dict(identity, **order, rank=rank, score=score, alert=rank <= slots))
     return runs, scores
 
 
-def build_day(folder, day, count, index):
+def build_day(folder, day, count, index, *, vary_selections=False):
     folder.mkdir()
     start = datetime.combine(day, time(), timezone(timedelta(hours=8)))
     end = start + timedelta(days=1)
@@ -109,7 +117,7 @@ def build_day(folder, day, count, index):
                                  queryable_at="2024-02-02T03:04:00Z", available_to="open")],
         "used_events": [dict(row, events=[["synthetic-event", "r1"]]) for row in orders],
     })
-    runs, scores = example_scores(orders)
+    runs, scores = example_scores(orders, vary_selections=vary_selections)
     manifest(folder, "score_delivery", CHECKS["frozen_score_delivery"][0], {"frozen_scores": scores},
              runs=runs, check_saved_ranks=True,
              input_manifest_sha256=dict(feature_versions=features, historical_event_usage=events),
@@ -127,14 +135,14 @@ def build_day(folder, day, count, index):
              run=dict(version="base08", seed=11), observed_through=after(60))
 
 
-def rehearse(output, *, delay_minutes=()):
+def rehearse(output, *, delay_minutes=(), vary_selections=False):
     delay_minutes = tuple(delay_minutes)
     if any(type(minutes) is not int or minutes < 0 for minutes in delay_minutes):
         raise ValueError("--delay-minutes requires nonnegative integers")
     output.mkdir(parents=True, exist_ok=False)
     dates = [FIRST + timedelta(days=i) for i in range(len(SIZES))]
     for index, (day, count) in enumerate(zip(dates, SIZES, strict=True)):
-        build_day(output / str(day), day, count, index)
+        build_day(output / str(day), day, count, index, vary_selections=vary_selections)
     path = output / "calendar.json"
     write_json(path, {"days": [{"date": str(day), "directory": str(day)} for day in dates]})
     receipt = verify_delivery_calendar(path, verify_payloads=True, expected_range=(dates[0], dates[-1]),
@@ -153,6 +161,8 @@ def rehearse(output, *, delay_minutes=()):
         "orders": sum(SIZES), "slots_per_run": sum(n // 10 for n in SIZES),
         "model_applicability": "not_checked", "notifications_sent": 0,
     }
+    if vary_selections:
+        result["selection_example"] = "rotated_non_dispatch_runs"
     if delay_minutes:
         # Show only the values independently checked in the saved receipt.
         result["delay_minutes"] = verified["delay_minutes"]
@@ -171,9 +181,12 @@ def main():
                         help="New directory for synthetic data. Existing directories are never overwritten.")
     parser.add_argument("--delay-minutes", type=int, nargs="+", default=(), metavar="MIN",
                         help="Include monthly opportunities after each wait in the saved receipt and output")
+    parser.add_argument("--vary-selections", action="store_true",
+                        help="Rotate synthetic rankings while preserving the original notification run")
     args = parser.parse_args()
     try:
-        print(json.dumps(rehearse(args.output, delay_minutes=args.delay_minutes), indent=2))
+        result = rehearse(args.output, delay_minutes=args.delay_minutes, vary_selections=args.vary_selections)
+        print(json.dumps(result, indent=2))
     except FileExistsError:
         parser.error("Output already exists. Choose a new folder with --output")
     except (ValueError, OSError) as error:

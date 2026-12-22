@@ -18,6 +18,8 @@
 
 在中文覆核指令加上 [`--show-selections`](docs/templates/daily_data_handoff/README.md#review-selections) 可比較各組的交運前機會和三成缺口。5 份合成收據共 10 個月份，199 組月度統計符合日報，另 1 組月內換版。4 月 20 組都只能確認有 138 張來得及，距離三成還差 268 張。相同張數不代表挑到同一批訂單。
 
+想演練各組挑到不同訂單時怎麼判讀，可加 [`--vary-selections`](docs/templates/daily_data_handoff/README.md#synthetic-selections)。在這份三天合成資料中，2 月有 2 組可涵蓋三成已知晚到單，3 月有 3 組。原通知名單、等待試算和成功回條都沒變。演練只移動名單起點，沒有訓練或評比模型。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
