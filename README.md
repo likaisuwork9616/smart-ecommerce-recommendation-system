@@ -2131,6 +2131,8 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 12 月 21 日以 `d21ca41` 在未放入原始資料 ZIP 的乾淨複本還原當天兩份備份。三類訓練檢查和 52 筆 HTTP 回應的核對結果與重建端完全相同。再執行 `python -m scripts.benchmark_rebuilt_browse_cache --check-catalog`，確認 198,946 件商品的 1,989,460 席、3,909,778 筆正向候選及 179 件目錄外查詢與原環境相符，完整榜單指紋不變。另跑 8 筆合成查詢，瀏覽、加購、購買各 2 筆能計分，保留測試維持封存。
 
+12 月 22 日以 `f662930` 還原當天重建的兩份備份，執行前後都確認複本沒有原始 ZIP。三類訓練檢查、52 筆 HTTP 回應指紋和重建端逐位元組相同。另以 `scripts.rehearse_recommendation_handoff` 產生 8 筆合成查詢。先核對預檢收據 SHA-256，確認預檢沒有計分，再按同一份收據計分。瀏覽、加購、購買各有 2 筆可評分，預檢收據與完整計分輸出都與 12 月 21 日相同。正式名冊未計分。
+
 **同時查詢的量測方式**
 
 `python -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 3 --warm-cycles 5 --warm-clients 3 --output .runtime/benchmarks/rebuilt-3-clients.json` 會依序開 3 個新服務程序。每個程序先循序測 3 筆首次請求，再讓 3 個本機用戶端同時起跑。每個用戶端獨立打亂順序，跑 5 輪各 10 種請求，一次只送一筆。`--warm-clients` 可用 1 至 8，舊報告和預設值都是 1。比較前後報告時，用戶端數必須相同。
