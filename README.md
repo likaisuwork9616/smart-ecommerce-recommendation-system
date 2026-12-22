@@ -22,6 +22,8 @@
 
 要確認不同分數是否挑到相同訂單，可用 [`--selection-overlap`](docs/templates/daily_data_handoff/README.md#selection-overlap) 重驗原始交接檔。75 天合成名冊中，20 組每天的入選名單都相同。3,395 張已知晚到單中，348 張每組都選到，3,047 張每組都漏掉。在這批資料上換組別無法增加涵蓋張數。
 
+名單重疊月報把固定一組、每日換組、合併候選及所有合格訂單的上限並列。合成 4 月前三者都是 138 張，所有合格訂單的上限為 777 張。若要達到 406 張，至少要在從未入選的訂單中多找到 268 張。六份合成日曆共 178 天、12 個月度區段，96 個上限和對應缺口均已從原始列核對。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |

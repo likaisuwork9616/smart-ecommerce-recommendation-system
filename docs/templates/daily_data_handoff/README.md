@@ -124,6 +124,12 @@ python -m scripts.verify_daily_delivery_calendar --calendar $varied.calendar --e
 
 三天輪換範例中，第三天共有 22 張不同候選，涵蓋 4 張已知晚到單。當天 30 張合格訂單只有 3 席，即使預先知道結果，合併候選最多也只能挑中 3 張。
 
+`months` 只合併核准範圍和晚到規則一致、日期時段不重疊的日報。只提供部分日期時，請對照 `checked_days` 和 `calendar_days`。`days_with_identical_lists` 是當天全部組別選到同一批訂單的天數。
+
+月報的 `opportunities` 和 `shortfall` 分別回答交運前最多能涵蓋幾張、離三成還差幾張。`fixed_run` 從整月未換版的組別挑一組，沒有可比組別時為 `null`。`daily_best` 允許每天事後挑一組，`pooled_candidates` 允許每天從所有入選訂單中重挑，`any_eligible` 則連沒入選的都可選。每種做法都先套用當日名額，再累加張數。`additional_opportunities` 列出每一步相對前一步多出的機會，不能把它當成實際提升。
+
+在 32 天缺時間演練的 2 月，合併候選只有 8 張來得及。把所有缺時間的情況往有利方向算也只有 25 張，仍未達三成所需的 30 張。
+
 <a id="review-waits"></a>
 
 ### 在中文表格看等待損失

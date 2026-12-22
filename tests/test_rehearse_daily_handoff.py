@@ -12,7 +12,7 @@ from unittest.mock import patch
 from scripts.rehearse_daily_handoff import rehearse
 from scripts.review_daily_receipt import review
 from scripts.check_daily_approval_handoff import HandoffError
-from scripts.daily_selection_overlap import daily_overlap
+from scripts.daily_selection_overlap import daily_overlap, monthly_overlap, overlap_report
 from scripts.verify_daily_delivery_calendar import (
     bind_day_reports, check_receipt, delivery_summary, receipt_shortfall_bounds, save_receipt, verify_delivery_calendar,
 )
@@ -103,6 +103,57 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(empty["known_late_by_readiness"]["before_handoff"]["no_list"], 3)
         self.assertEqual(set(empty["if_missing_clocks_favorable"].values()), {0})
 
+    def test_monthly_overlap_never_pools_slots_across_days_or_credits_a_replaced_model(self):
+        def day(lists, early, missing):
+            return daily_overlap(dict(enumerate(lists)), {
+                "before_handoff": early, "missing_handoff": missing, "already_handed_off": set(),
+                "missing_ready_after_freeze": set(),
+            }, len(lists[0]))
+
+        days = [
+            day([{"a", "u"}, {"b", "u"}], {"a", "b", "c", "d"}, set()),
+            day([{"u"}, {"e"}], {"f"}, {"e"}),
+            day([{"u"}, {"v"}], set(), set()),
+        ]
+        first = {"status": "summarized", "selected_late_at_readiness": {
+            "before_handoff": 1, "missing_handoff": 0, "missing_ready_after_freeze": 0,
+        }}
+        changed = {"version": "age08", "seed": 11, "status": "models_changed"}
+        month = {"checked_days": 3, "calendar_days": 30, "known_late": 6, "unknown_outcomes": 0,
+                 "hits_needed_for_30_percent_on_known": 2, "runs": [first, changed]}
+        result = monthly_overlap(days, month)
+        self.assertEqual(result["models_changed"], ["age08/11"])
+        self.assertEqual(result["daily_slots_total"], 4)
+        self.assertEqual(result["confirmed"]["opportunities"],
+                         {"fixed_run": 1, "daily_best": 1, "pooled_candidates": 2, "any_eligible": 3})
+        self.assertEqual(result["confirmed"]["shortfall"]["pooled_candidates"], 0)
+        self.assertEqual(result["if_missing_clocks_favorable"]["additional_opportunities"],
+                         {"change_list_daily": 1, "combine_lists": 1, "include_never_selected": 0})
+        month["runs"] = [changed]
+        for scenario in ("confirmed", "if_missing_clocks_favorable"):
+            scenario_result = monthly_overlap(days, month)[scenario]
+            self.assertIsNone(scenario_result["opportunities"]["fixed_run"])
+            self.assertIsNone(scenario_result["shortfall"]["fixed_run"])
+            self.assertIsNone(scenario_result["additional_opportunities"]["change_list_daily"])
+        empty = monthly_overlap([day([set(), set()], set(), set())],
+                                {**month, "known_late": 0, "checked_days": 1, "hits_needed_for_30_percent_on_known": None})
+        self.assertEqual(set(empty["confirmed"]["shortfall"].values()), {None})
+
+    def test_monthly_overlap_respects_approval_and_label_scope(self):
+        example = rehearse(self.folder)
+        report = verify_delivery_calendar(Path(example["calendar"]), expected_evidence_sha256=EXAMPLE_DIGEST,
+                                          include_overlap=True)
+        feb = overlap_report(report)["months"]["2024-02"]
+        self.assertEqual(feb["days_with_identical_lists"], 2)
+        self.assertEqual(feb["confirmed"]["shortfall"],
+                         {"fixed_run": 1, "daily_best": 1, "pooled_candidates": 1, "any_eligible": 0})
+        for status in ("different_label_rules", "different_approval_scopes", "overlapping_business_days"):
+            report["checks"]["outcomes"].update(totals_status=status, totals=None)
+            result = overlap_report(report)
+            self.assertEqual(result["totals_status"], status)
+            self.assertIsNone(result["months"])
+            self.assertEqual(len(result["days"]), 3)
+
     def test_overlap_requires_a_live_pinned_calendar_and_suppresses_metrics_after_mismatch(self):
         example = rehearse(self.folder, vary_selections=True)
         args = [sys.executable, "-B", "-m", "scripts.verify_daily_delivery_calendar",
@@ -115,6 +166,8 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(result["report_scope"], "selection_overlap")
         self.assertEqual([d["distinct_lists"] for d in result["days"].values()], [20, 19, 20])
         self.assertEqual([d["confirmed"]["pooled_candidates"] for d in result["days"].values()], [2, 1, 3])
+        self.assertEqual(result["months"]["2024-02"]["confirmed"]["opportunities"]["fixed_run"], 3)
+        self.assertEqual(result["months"]["2024-03"]["days_with_identical_lists"], 0)
         other = subprocess.check_output(args + ["--compare-with-receipt", example["receipt"],
                                                 "--expect-receipt-sha256", example["receipt_save"]["sha256"]])
         self.assertEqual(json.loads(other)["days"], result["days"])
