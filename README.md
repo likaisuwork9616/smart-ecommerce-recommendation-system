@@ -1704,6 +1704,8 @@ python3.12 -m venv .venv
 
 在指令末尾加上 `--pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/`，可用 HTTPS 比對實際部署。這次核對的 71 個檔案全數相符，包含 11 張頁面、27 份 JSON、18 份 JavaScript 與樣式表及 15 張圖。文字會先統一 Windows 與 Linux 的換行，圖片則逐位元組比對。[GitHub Pages 公開展示](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
 
+12 月 22 日以 `9796666` 再次連線核對 71 份公開檔案。11 張頁面引用的作品、63 張商品卡的 189 份榜單共 1,890 席、12 個 HTTP 範例及 6 個 README 章節入口均通過。移除僅線上檢查才有的 `deployed_files` 計數後，驗證報告與本機、LF 及 CRLF 三次離線結果相同。
+
 | 可重現的公開內容 | 核對項目 |
 | --- | --- |
 | 原商品與熱門榜 | 63 張商品卡的 189 張榜、1,890 席推薦，另含熱門三榜 30 席、12 個 HTTP 範例、5 條 OpenAPI 路由及首頁連結 |
