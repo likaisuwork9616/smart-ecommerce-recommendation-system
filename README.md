@@ -1179,11 +1179,12 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 ### 下一步與驗收證據
 
-| 優先順序 | 已驗證 | 等待資料後要做的事 |
+| 優先順序 | 已驗證 | 待補證據與下一步 |
 |---|---|---|
-| 1. 每日 10% 提醒 | 75 天合成名冊已核對每日名額、等待與回條。Olist 三個開發月另試了[三種核准排序](docs/OLIST_WEEKDAY_REVIEW.md#approval-wait)，均未達三成。 | 取得營運名冊與日結證據，確認核准、特徵和分數何時真正可用。用[交接清單](docs/templates/daily_data_handoff/README.md#handoff-check)重驗。 |
-| 2. 每月成效覆核 | [中文覆核表](docs/templates/daily_data_handoff/README.md#chinese-receipt)已能列出入選、交運前成功與缺口範圍。 | 用成熟結果和成功回條對帳，先分辨名單、時效和缺件的影響。確認模型適用範圍後再規劃 Dashboard。 |
-| 3. 推薦驗收 | 本機完整目錄、八月開發回測和公開頁面都已重現。 | 取得[獨立推薦名冊](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)，先核對來源與查詢範圍，再按既有驗收流程比較三種推薦。 |
+| 1. 每日 10% 提醒 | 75 天合成名冊已核對名額、等待與回條。Olist 三個開發月的[三種核准排序](docs/OLIST_WEEKDAY_REVIEW.md#approval-wait)均未達三成。即使排入 2 月全部 658 席，三份候選合併的[最有利上限](docs/OLIST_WEEKDAY_REVIEW.md#unknown-outcome-bounds)仍差 29 張。 | 先查[4 月 21 至 23 日沒有匯出核准紀錄](docs/OLIST_WEEKDAY_REVIEW.md#queue-inputs)的原因。取得營運日曆、日結總數、原始入庫時間與版本，再按[交接清單](docs/templates/daily_data_handoff/README.md#handoff-check)查核 20 組分數是否齊全。 |
+| 2. 每月成效覆核 | [中文覆核表](docs/templates/daily_data_handoff/README.md#chinese-receipt)可分開查入選名單、交運前機會和成功通知，也能[核對保存檔和指紋](docs/templates/daily_data_handoff/README.md#check-review)。 | 取得成熟結果、逐筆成功回條和實際處理時間。按月核對漏選、排隊與耗時損失，確認模型適用範圍後再規劃 Dashboard。 |
+| 3. 推薦驗收 | 本機目錄、八月開發回放及[公開展示](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)皆已核對。 | 取得[獨立推薦名冊](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)，先核對來源與查詢範圍，再按既有流程比較瀏覽、加購和購買。九月保留測試維持封存。 |
+| 4. 研究封存 | [應用層雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50966131384)通過，完整研究套件仍有 45 個舊錯誤。 | 查找[原始封存證據](tests/README.md#archived-k1-source-dec10)，核對原收據和來源指紋。已有正式結果的案例不重開量測。用[中文比對表](tests/README.md#compare-research-logs)追蹤原因變化。 |
 
 收到每日資料後，先按[日曆結果判讀順序](docs/templates/daily_data_handoff/README.md#daily-results-review)查缺件、名額、逐月召回、同分影響、交運時效及同日重開。把實測值與尚未確認的限制分開填入[營運覆核紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)。
 
@@ -1726,7 +1727,7 @@ python3.12 -m venv .venv
 
 在指令末尾加上 `--pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/`，可用 HTTPS 比對實際部署。這次核對的 71 個檔案全數相符，包含 11 張頁面、27 份 JSON、18 份 JavaScript 與樣式表及 15 張圖。文字會先統一 Windows 與 Linux 的換行，圖片則逐位元組比對。[GitHub Pages 公開展示](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)
 
-12 月 22 日以 `9796666` 再次連線核對 71 份公開檔案。11 張頁面引用的作品、63 張商品卡的 189 份榜單共 1,890 席、12 個 HTTP 範例及 6 個 README 章節入口均通過。移除僅線上檢查才有的 `deployed_files` 計數後，驗證報告與本機、LF 及 CRLF 三次離線結果相同。
+12 月 22 日以 `9796666` 再次連線核對 71 份公開檔案。11 張頁面引用的作品、63 張商品卡的 189 份榜單共 1,890 席、12 個 HTTP 範例及 6 個 README 章節入口均通過。移除僅線上檢查才有的 `deployed_files` 計數後，驗證報告與本機、LF 及 CRLF 三次離線結果相同。中午再用 `30a81b6` 核對，線上驗證報告與上午逐位元組一致，去除同一欄位後亦與 `531a70f` 在兩種換行格式的乾淨複本產生的結果相符。
 
 | 可重現的公開內容 | 核對項目 |
 | --- | --- |
