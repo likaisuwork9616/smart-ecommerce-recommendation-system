@@ -11,6 +11,7 @@ from scripts.audit_daily_close_timing import (
     MONTHS, ROOT, late_clocks, review_allocations, summarize_months, verified_snapshot,
 )
 from scripts.olist_queue_reference import random_reference
+from scripts.olist_queue_uncertainty import compare_unknowns
 
 
 ORDERS = ('oldest_first', 'newest_first', 'round_robin_oldest_first', 'round_robin_newest_first')
@@ -219,12 +220,13 @@ def time_change(original, current, late):
 
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
-                   compare_times=False, with_window=False):
+                   compare_times=False, with_window=False, with_unknowns=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     populations = Counter(approvals['prediction_time'].dt.date) if with_reference else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
     seats = sum(map(len, lists['earliest_approval'].values()))
     labelled = set(outcomes['order_id'])
+    unknown = set(approvals['order_id']) - labelled if with_unknowns else None
     groups = candidate_groups(approvals['order_id'], lists)
     clocks = late_clocks(outcomes.set_index('order_id'))
     late = {
@@ -290,6 +292,9 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                         for name in lists
                     },
                 }
+        if with_unknowns:
+            all_lists = lists if waiting is None else {**lists, 'longest_approval_wait': waiting}
+            point['outcome_bounds'] = compare_unknowns(all_lists, plans, confirmed, possible, unknown, len(late))
         if with_window:
             point['review_windows'] = {
                 rank: {order: review_window(reviewed, late) for order, reviewed in by_order.items()}
@@ -312,7 +317,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
 
 
 def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
-          compare_times=False, with_window=False):
+          compare_times=False, with_window=False, with_unknowns=False):
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
         raise ValueError('Expected five nonnegative weekday capacities')
     if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
@@ -323,6 +328,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_queues(
             a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
             with_reference=with_reference, compare_times=compare_times, with_window=with_window,
+            with_unknowns=with_unknowns,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -343,6 +349,12 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             'Draw without replacement from all approvals in each original day using its assigned review seats. '
             'Report the mean and the 2.5th and 97.5th percentiles of the total count, conditional on these records.'
         )
+    if with_unknowns:
+        report['outcome_bounds_method'] = (
+            'Stress scenarios conditional on a positive late count. All unknowns late and missed versus only '
+            'reachable unknowns late and hit, allowing favorable missing clocks. Unknown eligibility is unverified. '
+            'The pooled hindsight row may replace orders within each approval day at its assigned capacity.'
+        )
     if with_window:
         report['review_window_method'] = (
             'Hold the reviewed orders and dates fixed. Minutes are local minutes since midnight on each '
@@ -355,6 +367,33 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
                       'membership first, then timing changes among orders reviewed in both plans.',
         }
     return report
+
+
+def uncertainty_table(rows, index, orders):
+    def percent(value):
+        return f'{value:.2%}' if value is not None else '—'
+
+    labels = {**RANK_LABELS, 'pooled_hindsight': '合併事後上限'}
+    lines = [
+        '### 結果未知時，三成目標還差多少？', '',
+        '不利情境假設所有未知結果都晚到且沒趕上。最有利情境先把缺交運時間的已知晚到單計到送達前，'
+        '再假設只有能排進去的未知訂單晚到且趕得上，同時增加命中數和晚到總數。'
+        '只在晚到總數大於零時比較。全部沒有晚到可能時以「—」表示。', '',
+        '各份名單沿用原來的覆核順序。合併列假設事後知道結果，可在每天的完整候選內重新挑單，'
+        '仍不能超出該核准日分到的席數。這些是假設範圍，不能把未知結果當成已確認的命中。', '',
+        '| 核准月 | 覆核順序 | 排序 | 未知候選 | 能補入 | 不利涵蓋率 | 最有利命中 | 最有利晚到總數 | 最有利涵蓋率 | 三成所需 | 三成缺口 |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, data in rows:
+        bounds = data['cutoffs'][index]['outcome_bounds']
+        for order, label in orders.items():
+            for rank, by_order in bounds.items():
+                d = by_order[order]
+                cells = [month, label, labels[rank], d['unknown_candidates'], d['unknown_fitting'],
+                         percent(d['adverse_recall']), d['favorable_hits'], d['favorable_late'],
+                         percent(d['favorable_recall']), d['favorable_required_for_30_percent'], d['favorable_shortfall']]
+                lines.append('| ' + ' | '.join('—' if x is None else str(x) for x in cells) + ' |')
+    return lines + ['']
 
 
 def window_table(rows, index, orders):
@@ -481,6 +520,8 @@ def markdown(report):
                 '| 核准月 | 覆核順序 | 新候選 | 新增機會 | 名額不足 | 可多涵蓋 | 三份合併上限 | 缺時間均有利 | 三成缺口 |',
                 '|---|---|---:|---:|---:|---:|---:|---:|---:|', *expanded, '',
             ])
+        if 'outcome_bounds_method' in report:
+            lines.extend(uncertainty_table(rows, index, orders))
         if 'review_window_method' in report:
             lines.extend(window_table(rows, index, orders))
         if index and 'time_comparison' in report:
@@ -499,6 +540,8 @@ def main():
                         help='Separate seat changes from clock changes relative to the smallest minute offset')
     parser.add_argument('--review-window', action='store_true',
                         help='Find the latest minute retaining all or 90 percent of current hits on the same dates')
+    parser.add_argument('--outcome-bounds', action='store_true',
+                        help='Bound coverage and the target shortfall when outcomes or handoff clocks are missing')
     parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
                         default=[40] * 5)
     parser.add_argument('--markdown', action='store_true',
@@ -507,7 +550,7 @@ def main():
     try:
         result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait,
                        with_reference=args.random_reference, compare_times=args.compare_times,
-                       with_window=args.review_window)
+                       with_window=args.review_window, with_unknowns=args.outcome_bounds)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))

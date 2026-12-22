@@ -1657,6 +1657,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 同一指令加入 [`--staffing --markdown`](docs/OLIST_WEEKDAY_REVIEW.md#staffing)，可分開看做完全部工作和保留原有命中的人數下限。一人連續 8 小時每張 720 秒，剛好做完單日最多的 40 張。若要保留三個月原有的 148 張命中，需要兩人。這兩個下限均按原來的排序和名額計算。
 
+排序比較指令加 [`--outcome-bounds`](docs/OLIST_WEEKDAY_REVIEW.md#unknown-outcome-bounds) 可查未知結果對三成目標的影響。上午 9 點、每天 40 席、跨日先舊單，等最久的名單即使用最有利假設也只有 196／1,688。再假設事先知道結果並合併三份候選，最多 500／1,760，仍差 28 張。即使排進 2 月全部 658 席，該月最有利的合併上限也只有 250／930，差 29 張。
+
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
 | --- | ---: | ---: | ---: |
 | 2017 年 12 月 | 134／446 | 138 小時 13 分 | 138 小時 52 分 46 秒 |

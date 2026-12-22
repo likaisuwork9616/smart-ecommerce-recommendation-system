@@ -15,6 +15,7 @@ from scripts.compare_olist_review_queues import (
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
+from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.compare_olist_review_shifts import (
     audit as shift_audit, compare_shifts, markdown as shift_markdown, minimum_staff, queued_reviews, simulate_shift,
 )
@@ -248,6 +249,66 @@ class DailyDataContractTests(unittest.TestCase):
         text = markdown(report)
         self.assertIn('| 隨機平均 | 隨機範圍 |', text)
         self.assertIn('| 0.10 | 0 至 1 |', text)
+
+    def test_unknown_outcome_endpoints_match_all_possible_completions_of_small_pools(self):
+        from itertools import product
+
+        lists = {'early': {1: ('a', 'c'), 2: ('e', 'f')}, 'late': {1: ('b', 'd'), 2: ('f', 'g')}}
+        unknown = set('cdefx')
+        confirmed = {1: {'a'}}
+        possible = {1: {'a', 'b'}}
+        for seats in product(range(3), repeat=2):
+            plans = {'order': {day: (None, seats[day - 1]) for day in (1, 2)}}
+            bounds = compare_unknowns(lists, plans, confirmed, possible, unknown, 4)
+            for rank in bounds:
+                pools = [set('abcd'), set('efg')] if rank == 'pooled_hindsight' else [
+                    set(lists[rank][day][:seats[day - 1]]) for day in (1, 2)
+                ]
+                rates = []
+                gaps = []
+                for states in product(range(3), repeat=len(unknown)):
+                    # Each unknown may be on time, late and missed, or late and reachable.
+                    total = 4 + sum(state > 0 for state in states)
+                    reachable = {k for k, state in zip(sorted(unknown), states) if state == 2}
+                    for known in ({'a'}, {'a', 'b'}):
+                        hits = sum(min(limit, len(pool & (reachable | known))) for limit, pool in zip(seats, pools))
+                        rates.append(hits / total)
+                        gaps.append(max(0, (total * 3 + 9) // 10 - hits))
+                result = bounds[rank]['order']
+                self.assertEqual(result['adverse_recall'], min(rates))
+                self.assertEqual(result['favorable_recall'], max(rates))
+                self.assertEqual(result['favorable_shortfall'], min(gaps))
+
+    def test_unknown_outcome_bounds_recalculate_the_target_and_preserve_empty_denominators(self):
+        result = opportunity_bounds(10, 4, 1, 2, 4, 1)
+        self.assertEqual(result['adverse_recall'], 1 / 14)
+        self.assertEqual(result['favorable_recall'], 3 / 11)
+        self.assertEqual(result['favorable_required_for_30_percent'], 4)
+        self.assertEqual(result['favorable_shortfall'], 1)
+        empty = opportunity_bounds(0, 0, 0, 0, 0, 0)
+        for key in ('adverse_recall', 'favorable_recall', 'favorable_shortfall', 'favorable_required_for_30_percent'):
+            self.assertIsNone(empty[key])
+        self.assertEqual(opportunity_bounds(0, 2, 0, 0, 0, 0)['favorable_recall'], 0)
+        self.assertEqual(opportunity_bounds(0, 2, 0, 0, 1, 1)['favorable_recall'], 1)
+
+    def test_unknown_outcome_table_preserves_seats_and_does_not_relabel_unknowns(self):
+        times = pd.date_range('2018-04-06', periods=20, freq='min')
+        approvals = pd.DataFrame({'order_id': [f'private-{n:02}' for n in range(20)],
+                                  'prediction_time': times, 'order_purchase_timestamp': times})
+        outcomes = approvals.loc[[0, 1]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-10', None]
+        outcomes[PROMISE] = '2018-04-08'
+        for wait in (False, True):
+            args = dict(minutes=[540], schedule=[2] * 5, compare_wait=wait)
+            extra = compare_queues(approvals, outcomes, **args, with_unknowns=True)
+            text = markdown({'months': {}, 'totals': extra, 'slots_monday_to_friday': [2] * 5,
+                             'outcome_bounds_method': 'test', **({'wait_comparison': 'test'} if wait else {})})
+            self.assertIn('| 合計 | 先舊單 | 晚單 | 2 | 2 | 0.00% | 2 | 4 | 50.00% | 2 | 0 |', text)
+            self.assertIn('| 合計 | 先舊單 | 合併事後上限 | 2 | 0 | 5.00% | 2 | 2 | 100.00% | 1 | 0 |', text)
+            self.assertNotIn('private-', text)
+            bounds = extra['cutoffs'][0].pop('outcome_bounds')
+            self.assertEqual('longest_approval_wait' in bounds, wait)
+            self.assertEqual(extra, compare_queues(approvals, outcomes, **args))
 
     def test_shift_positions_restart_each_day_and_preserve_rotating_order(self):
         fri = date(2018, 4, 6)
