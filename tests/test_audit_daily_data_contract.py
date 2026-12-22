@@ -9,6 +9,9 @@ from scripts import audit_daily_data_contract as audit
 from scripts.audit_daily_close_timing import (
     CARRIER, PROMISE, minimum_review_limit, ordered_targets, review_allocations, summarize_handoff_budget,
 )
+from scripts.compare_olist_review_queues import (
+    audit as compare_queue_audit, compare_queues, evaluate_review, freeze_lists, reviewed_orders,
+)
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 
 
@@ -176,6 +179,56 @@ class DailyDataContractTests(unittest.TestCase):
         del counts[monday]
         with self.assertRaisesRegex(ValueError, 'active weekdays'):
             compare_allocations(work, 1)
+
+    def test_approval_queue_resolves_ties_by_id_and_never_uses_labels_for_admission(self):
+        day = pd.Timestamp('2018-04-06')
+        approvals = pd.DataFrame({
+            'order_id': [f'id-{i:02}' for i in range(29)],
+            'prediction_time': [day] * 3 + [day + timedelta(hours=1)] * 17 + [day + timedelta(days=1)] * 9,
+            'delayed': [1] * 15 + [0] * 14,
+        })
+        for ranking, expected in (('earliest_approval', ('id-00', 'id-01')), ('latest_approval', ('id-03', 'id-04'))):
+            self.assertEqual(freeze_lists(approvals, ranking), {day.date(): expected})
+            changed = approvals.iloc[::-1].assign(delayed=0)
+            self.assertEqual(freeze_lists(changed, ranking), {day.date(): expected})
+        with self.assertRaises(ValueError):
+            freeze_lists(pd.concat([approvals, approvals]), 'earliest_approval')
+
+    def test_approval_queue_review_respects_monday_order_and_strict_clocks(self):
+        batches = {date(2018, 4, 8): ('c', 'd'), date(2018, 4, 6): ('a', 'b')}
+        schedule = (2, 0, 0, 0, 0)
+        newest = reviewed_orders(batches, 540, schedule, 'newest_first')
+        self.assertEqual(set(newest), {'c', 'd'})
+        reviewed = reviewed_orders(batches, 540, schedule, 'round_robin_oldest_first')
+        self.assertEqual(set(reviewed), {'a', 'c'})
+        ready = pd.Timestamp('2018-04-09 09:00')
+        self.assertEqual(set(reviewed.values()), {ready})
+        tomorrow = ready + timedelta(days=1)
+        late = {'a': (ready, tomorrow), 'c': (None, tomorrow), 'b': (None, ready)}
+        counts = evaluate_review(reviewed, set(late), late)
+        self.assertEqual(counts, {'reviewed': 2, 'known_late': 2, 'before_handoff': 0,
+                                  'at_or_after_handoff': 1, 'missing_handoff': 1, 'outcome_unknown': 0,
+                                  'possible_if_missing_clocks_favorable': 1, 'shortfall': 1, 'optimistic_shortfall': 0})
+        self.assertEqual(evaluate_review(newest, set(late), late)['outcome_unknown'], 1)
+        self.assertEqual(evaluate_review({'b': ready}, set(late), late)['possible_if_missing_clocks_favorable'], 0)
+        self.assertIsNone(evaluate_review(reviewed, set(), {})['shortfall'])
+
+    def test_queue_comparison_spends_slots_on_unlabelled_approvals_without_backfill(self):
+        times = pd.date_range('2018-04-06', periods=20, freq='min')
+        approvals = pd.DataFrame({'order_id': [f'order-{i}' for i in range(20)], 'prediction_time': times})
+        outcomes = approvals.loc[[2, 18, 19]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-10', '2018-04-09 09:01', None]
+        outcomes[PROMISE] = '2018-04-08'
+        result = compare_queues(approvals, outcomes, minutes=[540, 541], schedule=[2] * 5)
+        self.assertEqual(result['daily_slots'], 2)
+        early, later = [row['rankings'] for row in result['cutoffs']]
+        self.assertEqual(early['earliest_approval']['oldest_first']['outcome_unknown'], 2)
+        self.assertEqual(early['latest_approval']['oldest_first']['before_handoff'], 1)
+        self.assertEqual(later['latest_approval']['oldest_first']['before_handoff'], 0)
+        self.assertEqual(later['latest_approval']['oldest_first']['possible_if_missing_clocks_favorable'], 1)
+        for options in ({'schedule': [0] * 4}, {'schedule': [-1] * 5}, {'minutes': []}, {'minutes': [-1]}):
+            with self.assertRaises(ValueError):
+                compare_queue_audit(**options)
 
     def test_equal_capacity_checks_each_order_without_changing_the_set_of_schedules(self):
         monday = date(2018, 4, 9)

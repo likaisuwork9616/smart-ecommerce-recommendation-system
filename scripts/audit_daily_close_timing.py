@@ -27,11 +27,12 @@ PROMISE = 'order_estimated_delivery_date'
 def late_clocks(outcomes):
     late = outcomes.loc[outcomes['delayed'].eq(1)]
     delivery = late['label_available_time']
-    carrier = pd.to_datetime(late[CARRIER], errors='coerce')
+    # An ISO date in the first row must not discard later timestamps containing a time.
+    carrier = pd.to_datetime(late[CARRIER], errors='coerce', format='ISO8601')
     consistent_carrier = carrier.ge(late['prediction_time']) & carrier.le(delivery)
     return pd.DataFrame({
         'approval_day': late['prediction_time'].dt.normalize(),
-        'promise_deadline': pd.to_datetime(late[PROMISE]).dt.normalize() + pd.Timedelta(days=1),
+        'promise_deadline': pd.to_datetime(late[PROMISE], format='ISO8601').dt.normalize() + pd.Timedelta(days=1),
         'delivery': delivery, 'carrier': carrier.where(consistent_carrier),
     })
 

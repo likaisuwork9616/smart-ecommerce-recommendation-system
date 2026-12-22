@@ -1,0 +1,131 @@
+"""Replay approval-time lists on the three Olist development months, without sending alerts."""
+
+import argparse
+from collections import defaultdict
+from datetime import datetime, time, timedelta
+import json
+
+import pandas as pd
+
+from scripts.audit_daily_close_timing import (
+    MONTHS, ROOT, late_clocks, review_allocations, summarize_months, verified_snapshot,
+)
+
+
+ORDERS = ('oldest_first', 'newest_first', 'round_robin_oldest_first', 'round_robin_newest_first')
+RANKINGS = ('earliest_approval', 'latest_approval')
+
+
+def freeze_lists(approvals, ranking):
+    """Only approval time and an immutable tie breaker can affect this daily ranking."""
+    ordered = approvals[['order_id', 'prediction_time']].sort_values(
+        ['prediction_time', 'order_id'], ascending=[ranking == 'earliest_approval', True],
+    )
+    if ordered['order_id'].duplicated().any() or ordered.isna().any().any() or ranking not in RANKINGS:
+        raise ValueError('Expected one valid approval per order and a known ranking rule')
+    batches = {}
+    for day, frame in ordered.groupby(ordered['prediction_time'].dt.date):
+        slots = len(frame) // 10
+        if slots:
+            batches[day] = tuple(frame['order_id'].iloc[:slots])
+    return batches
+
+
+def reviewed_orders(batches, minute, schedule, order):
+    """Apply the actual review weekday's capacity without spilling work into another day."""
+    by_review = defaultdict(list)
+    for day in sorted(batches, reverse=order.endswith('newest_first')):
+        review = datetime.combine(day, time()) + timedelta(days=1, minutes=minute)
+        if review.weekday() >= 5:
+            review += timedelta(days=7 - review.weekday())
+        by_review[review].append(batches[day])
+    admitted = {}
+    for review, lists in by_review.items():
+        due = [len(batch) for batch in lists]
+        counts = review_allocations(due, schedule[review.weekday()], rotate=order.startswith('round_robin'))
+        for batch, count in zip(lists, counts, strict=True):
+            admitted.update(dict.fromkeys(batch[:count], review))
+    return admitted
+
+
+def evaluate_review(reviewed, labelled, late):
+    """Apply the observed labels only after the list and the review seats are frozen."""
+    hits = reviewed.keys() & late.keys()
+    early = missing = possible = 0
+    for key in hits:
+        carrier, delivery = late[key]
+        if carrier is None:
+            missing += 1
+            possible += delivery > reviewed[key]
+        else:
+            early += carrier > reviewed[key]
+    required = (3 * len(late) + 9) // 10
+    return {
+        'reviewed': len(reviewed), 'outcome_unknown': len(reviewed.keys() - labelled),
+        'known_late': len(hits), 'before_handoff': early,
+        'at_or_after_handoff': len(hits) - early - missing, 'missing_handoff': missing,
+        'possible_if_missing_clocks_favorable': early + possible,
+        'shortfall': max(0, required - early) if required else None,
+        'optimistic_shortfall': max(0, required - early - possible) if required else None,
+    }
+
+
+def compare_queues(approvals, outcomes, *, minutes, schedule):
+    lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
+    seats = sum(map(len, lists['earliest_approval'].values()))
+    labelled = set(outcomes['order_id'])
+    clocks = late_clocks(outcomes.set_index('order_id'))
+    late = {
+        row.Index: (row.carrier.to_pydatetime() if pd.notna(row.carrier) else None,
+                    row.delivery.to_pydatetime())
+        for row in clocks.itertuples()
+    }
+    points = []
+    for minute in minutes:
+        results = {}
+        for rank, batches in lists.items():
+            results[rank] = {
+                order: evaluate_review(reviewed_orders(batches, minute, schedule, order), labelled, late)
+                for order in ORDERS
+            }
+        points.append({'minutes_after_approval_day_end': minute, 'rankings': results})
+    return {
+        'snapshot_approvals': len(approvals), 'daily_slots': seats, 'known_late': len(late),
+        'required_for_30_percent': (3 * len(late) + 9) // 10 if late else None, 'cutoffs': points,
+    }
+
+
+def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5):
+    if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
+        raise ValueError('Expected five nonnegative weekday capacities')
+    if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
+        raise ValueError('Expected nonnegative offsets within the supported minute range')
+    with verified_snapshot(root) as (receipt, _, approvals, outcomes):
+        months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_queues(
+            a, o, minutes=sorted(set(minutes)), schedule=schedule,
+        ))
+    return {
+        'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
+        'source_audit_sha256': receipt['sha256'], 'slots_monday_to_friday': list(schedule),
+        'selection': 'Rank all snapshot approvals by time, then ascending order ID. Keep floor(10%) by approval day.',
+        'review': 'Defer weekend reviews to Monday at the same local time. No holidays, carryover or backfill.',
+        'interpretation': 'Historical notification opportunities only. Operational eligibility and availability unverified.',
+        'months': months, 'totals': totals,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--minutes', type=int, nargs='+', default=[540])
+    parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
+                        default=[40] * 5)
+    args = parser.parse_args()
+    try:
+        result = audit(minutes=args.minutes, schedule=args.weekday_slots)
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == '__main__':
+    main()
