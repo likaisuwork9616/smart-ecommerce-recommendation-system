@@ -9,7 +9,7 @@ from scripts import audit_daily_data_contract as audit
 from scripts.audit_daily_close_timing import (
     CARRIER, PROMISE, minimum_review_limit, review_allocations, summarize_handoff_budget,
 )
-from scripts.verify_olist_equal_capacity import compare_allocations, review_work
+from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 
 
 class DailyDataContractTests(unittest.TestCase):
@@ -176,6 +176,24 @@ class DailyDataContractTests(unittest.TestCase):
         del counts[monday]
         with self.assertRaisesRegex(ValueError, 'active weekdays'):
             compare_allocations(work, 1)
+
+    def test_equal_capacity_checks_each_order_without_changing_the_set_of_schedules(self):
+        monday = date(2018, 4, 9)
+        batches = {monday + timedelta(days=i): [(2, 1, 1)] for i in (1, 2, 3, 4, 7)}
+        batches[monday] = [(3, 0, 0), (2, 1, 2), (1, 1, 1)]
+        reference = compare_allocations(batch_work(batches), 2)
+        result = compare_orders(batches, 2, reference)
+        self.assertEqual(reference['allocations_checked'], 165)
+        self.assertEqual(result['oldest_first']['loss_vs_flexible_review']['maximum_late_orders'], 2)
+        self.assertEqual(result['newest_first']['loss_vs_flexible_review']['maximum_late_orders'], 0)
+        self.assertEqual(result['round_robin_oldest_first']['loss_vs_flexible_review']['maximum_late_orders'], 1)
+        self.assertEqual(result['round_robin_newest_first']['loss_vs_flexible_review']['maximum_late_orders'], 0)
+        for row in result.values():
+            self.assertEqual(row['uniform']['slots_processed'], reference['uniform']['slots_processed'])
+            self.assertEqual(row['maxima']['slots_processed'], reference['maxima']['slots_processed'])
+        batches[monday + timedelta(days=1)].append((1, 1, 1))
+        with self.assertRaisesRegex(ValueError, 'fixed Monday'):
+            compare_orders(batches, 2, reference)
 
     def test_independent_weekday_check_caps_before_grouping_and_excludes_handoff_ties(self):
         base = dict(order_purchase_timestamp='2018-04-05', order_status='delivered',

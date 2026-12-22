@@ -15,9 +15,10 @@ from scripts.audit_daily_close_timing import MONTHS, RAW_DIR, ROOT, summarize_ha
 
 
 METRICS = ('slots_processed', 'maximum_late_orders', 'maximum_if_missing_handoffs_were_later')
+ORDERS = ('oldest_first', 'newest_first', 'round_robin_oldest_first', 'round_robin_newest_first')
 
 
-def review_work(rows):
+def review_batches(rows):
     """Independently reconstruct the 09:00 workload from the original order columns."""
     approvals, certain, possible = Counter(), Counter(), Counter()
     reviews = {}
@@ -49,13 +50,37 @@ def review_work(rows):
         elif delivered > review:
             possible[day] += 1
 
-    work = [Counter() for _ in METRICS]
-    for day, count in approvals.items():
-        cap = count // 10
+    batches = {}
+    for day in sorted(approvals):
+        cap = approvals[day] // 10
         if cap:
-            for totals, n in zip(work, (cap, certain[day], possible[day]), strict=True):
-                totals[reviews[day]] += min(cap, n)
+            batches.setdefault(reviews[day], []).append((cap, min(cap, certain[day]), min(cap, possible[day])))
+    return batches
+
+
+def batch_work(batches, *, order=None, monday_limit=None):
+    """Build actual queues seat by seat, independently of the production allocation routine."""
+    work = [Counter() for _ in METRICS]
+    for day, groups in batches.items():
+        slots, confirmed, optimistic = map(sum, zip(*groups))
+        if order is not None and len(groups) > 1:
+            if day.weekday() != 0:
+                raise ValueError('Only the fixed Monday may have multiple batches')
+            sequence = reversed(groups) if order.endswith('newest_first') else groups
+            queue = [(rank, rank < known, rank < possible)
+                     for n, known, possible in sequence for rank in range(n)]
+            if order.startswith('round_robin'):
+                queue.sort(key=lambda row: row[0])
+            admitted = queue[:monday_limit]
+            confirmed = sum(known for _, known, _ in admitted)
+            optimistic = sum(possible for _, _, possible in admitted)
+        for counts, n in zip(work, (slots, confirmed, optimistic), strict=True):
+            counts[day] = n
     return work
+
+
+def review_work(rows):
+    return batch_work(review_batches(rows))
 
 
 def compare_allocations(work, daily):
@@ -111,11 +136,28 @@ def compare_allocations(work, daily):
     }
 
 
-def verify(root=ROOT):
+def compare_orders(batches, daily, reference):
+    """Only the Monday contribution can change. Check that the same schedules remain optimal."""
+    result = {}
+    for order in ORDERS:
+        work = batch_work(batches, order=order, monday_limit=daily)
+        comparison = compare_allocations(work, daily)
+        loss = {k: reference['uniform'][k] - comparison['uniform'][k] for k in METRICS}
+        if (any(comparison[k] != reference[k] for k in reference if k not in ('uniform', 'maxima'))
+                or any(loss[k] < 0 or loss[k] != reference['maxima'][k] - comparison['maxima'][k] for k in METRICS)):
+            raise ValueError('Review order should change only the fixed Monday contribution')
+        result[order] = {'uniform': comparison['uniform'], 'maxima': comparison['maxima'],
+                         'loss_vs_flexible_review': loss}
+    return result
+
+
+def verify(root=ROOT, *, compare_order=False):
     with verified_snapshot(root) as (_, _, approvals, outcomes):
         with (root / RAW_DIR / 'olist_orders_dataset.csv').open(encoding='utf-8-sig', newline='') as stream:
-            work = review_work(csv.DictReader(stream))
-        result = compare_allocations(work, 40)
+            batches = review_batches(csv.DictReader(stream))
+        result = compare_allocations(batch_work(batches), 40)
+        if compare_order:
+            result['approval_day_order'] = compare_orders(batches, 40, result)
         schedules = [[40] * 5]
         if result['joint_example_monday_to_friday'] is not None:
             schedules.append(result['joint_example_monday_to_friday'])
@@ -127,10 +169,17 @@ def verify(root=ROOT):
             if (row['capacity_on_review_dates_with_slots'] != result['capacity_on_review_dates_with_slots']
                     or any(row[k] != value for k, value in expected.items())):
                 raise ValueError('Independent counts differ from the weekday review report')
+            for name, values in result.get('approval_day_order', {}).items():
+                target = values['maxima' if index else 'uniform']
+                if any(row['approval_day_order'][name][k] != target[k] for k in METRICS):
+                    raise ValueError('Independent queue differs from the weekday review report')
     return {'status': 'verified', 'scope': 'olist_development', 'months': list(MONTHS),
             'minutes_after_approval_day_end': 540, **result}
 
 
 if __name__ == '__main__':
-    argparse.ArgumentParser(description=__doc__).parse_args()
-    print(json.dumps(verify(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--compare-order', action='store_true',
+                        help='Compare four approval day queues with the Monday limit held constant')
+    args = parser.parse_args()
+    print(json.dumps(verify(compare_order=args.compare_order), indent=2))
