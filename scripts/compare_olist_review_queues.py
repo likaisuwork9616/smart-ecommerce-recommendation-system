@@ -110,10 +110,35 @@ def candidate_ceiling(lists, plan, available, required):
     }
 
 
+def candidate_groups(order_ids, lists):
+    """Partition every approval once, including days too small to have any seats."""
+    early, late = ({key for batch in lists[rank].values() for key in batch} for rank in RANKINGS)
+    return {
+        'earliest_only': early - late,
+        'latest_only': late - early,
+        'both': early & late,
+        'neither': set(order_ids) - (early | late),
+    }
+
+
+def coverage_by_group(groups, labelled, timing):
+    rows = {}
+    for name, members in groups.items():
+        clocks = Counter(timing[k] for k in members.intersection(timing))
+        rows[name] = {
+            'approvals': len(members), 'outcome_unknown': len(members - labelled),
+            'known_on_time': len(members & labelled) - sum(clocks.values()), 'known_late': sum(clocks.values()),
+            'before_handoff': clocks['before_handoff'], 'at_or_after_handoff': clocks['at_or_after_handoff'],
+            'missing_handoff': clocks['missing_handoff'],
+        }
+    return rows
+
+
 def compare_queues(approvals, outcomes, *, minutes, schedule):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     seats = sum(map(len, lists['earliest_approval'].values()))
     labelled = set(outcomes['order_id'])
+    groups = candidate_groups(approvals['order_id'], lists)
     clocks = late_clocks(outcomes.set_index('order_id'))
     late = {
         row.Index: (row.carrier.to_pydatetime() if pd.notna(row.carrier) else None,
@@ -152,6 +177,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule):
             for order, plan in plans.items()
         }
         points.append({'minutes_after_approval_day_end': minute, 'rankings': results,
+                       'coverage_by_group': coverage_by_group(groups, labelled, timing),
                        'hindsight_ceilings': ceilings})
     return {
         'snapshot_approvals': len(approvals), 'daily_slots': seats, 'known_late': len(late),

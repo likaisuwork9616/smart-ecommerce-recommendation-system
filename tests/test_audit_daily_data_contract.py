@@ -223,6 +223,13 @@ class DailyDataContractTests(unittest.TestCase):
         result = compare_queues(approvals, outcomes, minutes=[540, 541], schedule=[2] * 5)
         self.assertEqual(result['daily_slots'], 2)
         early, later = [row['rankings'] for row in result['cutoffs']]
+        coverage = result['cutoffs'][0]['coverage_by_group']
+        self.assertEqual(coverage['neither'], {
+            'approvals': 16, 'outcome_unknown': 15, 'known_on_time': 0, 'known_late': 1,
+            'before_handoff': 1, 'at_or_after_handoff': 0, 'missing_handoff': 0,
+        })
+        self.assertEqual(coverage['earliest_only']['outcome_unknown'], 2)
+        self.assertEqual(coverage['latest_only']['missing_handoff'], 1)
         self.assertEqual(early['earliest_approval']['oldest_first']['outcome_unknown'], 2)
         missed = early['earliest_approval']['oldest_first']['known_late_flow']
         self.assertEqual(missed['not_selected'], {'before_handoff': 2, 'at_or_after_handoff': 0, 'missing_handoff': 1})
@@ -251,6 +258,25 @@ class DailyDataContractTests(unittest.TestCase):
             'pooled_shortfall': 1, 'gap_outside_pool_with_same_seats': 1,
         })
         self.assertIsNone(candidate_ceiling(lists, plan, {}, None)['pooled_shortfall'])
+
+    def test_full_boundary_tie_counts_shared_orders_only_once_even_across_a_zero_slot_day(self):
+        day = pd.Timestamp('2018-04-06')
+        approvals = pd.DataFrame({'order_id': [f'order-{i:02}' for i in range(21)],
+                                  'prediction_time': [day] * 20 + [day + timedelta(days=1)]})
+        outcomes = approvals.loc[[0, 1, 4, 20]].assign(delayed=[0, 1, 0, 1],
+                                                       label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = '2018-04-09 09:00'
+        outcomes[PROMISE] = '2018-04-08'
+        result = compare_queues(approvals, outcomes, minutes=[540], schedule=[0] * 5)
+        point = result['cutoffs'][0]
+        coverage = point['coverage_by_group']
+        self.assertEqual(coverage['both']['approvals'], 2)
+        self.assertEqual(coverage['both']['known_on_time'], 1)
+        self.assertEqual(coverage['neither']['approvals'], 19)
+        self.assertEqual(coverage['neither']['at_or_after_handoff'], 1)
+        self.assertEqual(sum(r['approvals'] for r in coverage.values()), 21)
+        self.assertEqual(sum(r['outcome_unknown'] for r in coverage.values()), 17)
+        self.assertEqual(point['rankings']['earliest_approval']['oldest_first']['reviewed'], 0)
 
     def test_queue_flow_keeps_late_orders_from_approval_days_with_no_slots(self):
         approvals = pd.DataFrame({'order_id': ['a'], 'prediction_time': [pd.Timestamp('2018-04-06')]})
