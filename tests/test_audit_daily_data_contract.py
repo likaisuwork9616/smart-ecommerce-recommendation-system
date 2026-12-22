@@ -219,6 +219,37 @@ class DailyDataContractTests(unittest.TestCase):
             if key != 'slots_per_review_date':
                 self.assertEqual(same[key], value)
 
+    def test_review_order_spends_slots_before_looking_for_late_orders_inside_each_batch(self):
+        fri, sat, sun, mon = pd.date_range('2018-03-30', periods=4)
+        # Intentionally unsorted. Friday has the most slots but its only handoff ties the Monday review.
+        approvals = pd.DataFrame({'prediction_time': [sat] * 20 + [mon] * 20 + [fri] * 30 + [sun] * 10})
+        outcomes = pd.DataFrame({
+            'prediction_time': [fri, sat, sat, sun, mon, mon], 'delayed': [1] * 6,
+            'label_available_time': pd.to_datetime(['2018-04-06'] * 6),
+            CARRIER: ['2018-04-02 09:00:00', None, '2018-04-03 00:00:00',
+                      '2018-04-03 00:00:00', '2018-04-05 00:00:00', '2018-04-03 09:00:00'],
+            PROMISE: ['2018-04-02'] * 6,
+        })
+        plans = [[2, 1, 0, 0, 0], [3, 0, 0, 0, 0], [6, 2, 0, 0, 0], [0] * 5]
+        result = summarize_handoff_budget(approvals, outcomes, minutes=(540,), weekday_slots=plans)
+        cases = result['cutoffs'][0]['weekday_deferral']['weekday_scenarios']
+        first, second, full, none = [case['approval_day_order'] for case in cases]
+        self.assertEqual(first['oldest_first'], {
+            'slots_processed': 3, 'approval_days_skipped': 2, 'approval_days_partially_reviewed': 2,
+            'maximum_late_orders': 1, 'maximum_if_missing_handoffs_were_later': 1,
+            'shortfall_on_consistent_clocks': 1, 'optimistic_shortfall': 1,
+        })
+        self.assertEqual(first['newest_first']['maximum_late_orders'], 3)
+        self.assertEqual(first['newest_first']['shortfall_on_consistent_clocks'], 0)
+        self.assertEqual(second['newest_first']['maximum_late_orders'], 2)
+        self.assertEqual(second['newest_first']['maximum_if_missing_handoffs_were_later'], 3)
+        self.assertEqual(full['oldest_first'], full['newest_first'])
+        self.assertEqual(none['oldest_first']['approval_days_skipped'], 4)
+        for case in cases:
+            for order in case['approval_day_order'].values():
+                self.assertEqual(order['slots_processed'], case['slots_processed'])
+                self.assertLessEqual(order['maximum_late_orders'], case['maximum_late_orders'])
+
     def test_weekday_slots_require_offsets_and_five_nonnegative_integer_caps(self):
         for minutes, plan in ((None, [1] * 5), ((0,), [1] * 4), ((0,), [1] * 6),
                               ((0,), [0, 0, 0, 0, -1]), ((0,), [True] * 5), ((0,), [1.5] * 5)):

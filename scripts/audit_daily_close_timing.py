@@ -207,7 +207,31 @@ def review_limit_scenarios(limits, slots, confirmed, optimistic, required):
     ]
 
 
-def weekday_scenario(schedule, slots, confirmed, optimistic, required):
+def ordered_review(limits, batches, required):
+    """Spend all assigned slots in approval-day order, without seeing the outcomes of later batches."""
+    remaining = limits.copy()
+    processed = confirmed = possible = skipped = partial_days = 0
+    for review, slots, known, optimistic in batches:
+        used = min(remaining[review], slots)
+        remaining[review] -= used
+        processed += used
+        skipped += used == 0
+        partial_days += 0 < used < slots
+        # Even within the admitted part of one batch this remains a hindsight ceiling.
+        confirmed += min(used, known)
+        possible += min(used, optimistic)
+    return {
+        'slots_processed': processed,
+        'approval_days_skipped': skipped,
+        'approval_days_partially_reviewed': partial_days,
+        'maximum_late_orders': confirmed,
+        'maximum_if_missing_handoffs_were_later': possible,
+        'shortfall_on_consistent_clocks': max(0, required - confirmed) if required else None,
+        'optimistic_shortfall': max(0, required - possible) if required else None,
+    }
+
+
+def weekday_scenario(schedule, slots, confirmed, optimistic, required, batches):
     """Use the actual review weekday, including reviews after the approval month."""
     limits = {day: schedule[day.weekday()] for day in slots}
     details = {}
@@ -225,6 +249,10 @@ def weekday_scenario(schedule, slots, confirmed, optimistic, required):
         'capacity_per_full_week': sum(schedule),
         'capacity_on_review_dates_with_slots': sum(limits.values()),
         'by_weekday': details,
+        'approval_day_order': {
+            'oldest_first': ordered_review(limits, batches, required),
+            'newest_first': ordered_review(limits, reversed(batches), required),
+        },
         **capped_review(limits, slots, confirmed, optimistic, required),
     }
 
@@ -268,8 +296,12 @@ def weekday_deferral(late, midnight, capacity, offset, reachable, best, review_l
     if review_limits:
         result['review_limit_scenarios'] = review_limit_scenarios(review_limits, slots, confirmed, possible, required)
     if weekday_slots:
+        batches = [
+            (reviews[day], int(capacity.at[day]), int(capped.at[day]), int(optimistic.at[day]))
+            for day in sorted(capacity.index) if capacity.at[day]
+        ]
         result['weekday_scenarios'] = [
-            weekday_scenario(schedule, slots, confirmed, possible, required) for schedule in weekday_slots
+            weekday_scenario(schedule, slots, confirmed, possible, required, batches) for schedule in weekday_slots
         ]
     return result
 
@@ -392,6 +424,11 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
                 method['weekday_scenarios'] = (
                     'Apply Monday to Friday limits after weekend deferral. No work carries over. '
                     'Only dates with at least one approval-day slot count toward active capacity.'
+                )
+                method['approval_day_order'] = (
+                    'Spend review capacity in approval-date order, even if a batch contains no reachable late orders. '
+                    'Only positive-slot approval dates count as skipped or partially reviewed. '
+                    'The within-batch selection assumes perfect hindsight.'
                 )
             method['weekday_deferral'] = (
                 'If the simulated review falls on a Saturday or Sunday, move it to Monday at the same '

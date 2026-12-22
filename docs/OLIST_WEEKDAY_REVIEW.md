@@ -85,6 +85,27 @@ python -m scripts.audit_daily_close_timing --handoff-budget --minutes 540 --week
 
 12 月 21 日用原始 CSV 另算 33 個等待時點、10 種排法、三個月份與合計共 1,320 組，與指令結果一致。未指定 `--weekday-slots` 時維持原有輸出。
 
+<a id="review-order"></a>
+
+## 固定每天 40 席，先處理哪一天的訂單？
+
+```powershell
+python -m scripts.audit_daily_close_timing --handoff-budget --minutes 540 --weekday-slots 40 40 40 40 40
+```
+
+在 `weekday_scenarios` 內查看 `approval_day_order`。各核准日仍按核准件數的 10% 無條件捨去，週末順延至週一後，依核准日由舊到新或由新到舊分配當天可處理的席數。前一批即使已沒有來得及的晚到單，也會用掉排給它的名額，超量不移到隔天。各批內仍假設事後選得最準。
+
+| 核准月 | 可處理席數 | 跨批挑選上限 | 先舊單 | 先新單 |
+|---|---:|---:|---:|---:|
+| 2017 年 12 月 | 508 | 345 | 340 | 333 |
+| 2018 年 2 月 | 571 | 502 | 493 | 488 |
+| 2018 年 4 月 | 549 | 252 | 235 | 247 |
+| 三個月合計 | 1,628 | 1,099 | 1,068 | 1,068 |
+
+上表只計交運時間可靠的晚到單。先舊單有 7 個原核准日完全分不到名額，先新單有 3 個。兩者的合計上限相同，各月方向卻相反，無法據此選定固定處理順序。`approval_days_skipped` 只計原有名額的核准日，`approval_days_partially_reviewed` 代表只處理部分名額的核准日。
+
+另從原始 CSV 逐席重算 33 個時間點、10 種排班、三個月及合計、兩種順序共 2,640 組，結果一致。未指定 `--weekday-slots` 時維持原本輸出。
+
 <a id="equal-capacity"></a>
 
 ## 同時固定每週和有單日容量，還能改善多少？
