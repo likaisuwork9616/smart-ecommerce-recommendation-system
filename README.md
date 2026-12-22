@@ -8,7 +8,7 @@
 | --- | --- |
 | 不下載資料，試跑三天提醒 | 在專案環境執行 `python -m scripts.rehearse_daily_handoff`。用 69 張合成訂單對帳，不會發送通知。[演練與結果](#daily-review-guide) |
 | 收到收據，想查缺口 | [只有收據，讀中文月報](docs/templates/daily_data_handoff/README.md#chinese-receipt) · [另有原始檔，核對候選重疊](docs/templates/daily_data_handoff/README.md#compare-lists) |
-| 用 Olist 驗證排序與排班 | [三種排序的中文月報](docs/OLIST_WEEKDAY_REVIEW.md#queue-markdown) · [四種覆核順序的最低名額](docs/OLIST_WEEKDAY_REVIEW.md#order-thresholds) |
+| 用 Olist 驗證排序與排班 | [用四個指令重跑](docs/OLIST_WEEKDAY_REVIEW.md#start-here) · [查核准缺日](docs/OLIST_WEEKDAY_REVIEW.md#queue-inputs) · [比較排班人數](docs/OLIST_WEEKDAY_REVIEW.md#staffing) · [查候選缺口](docs/OLIST_WEEKDAY_REVIEW.md#candidate-gap) |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |
 | 商品頁比較購買補位 | [商品 11 的兩張購買榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=purchase&compare=coadd)會保留前八席，第 9、10 名從熱門購買的 20、21 換成共同加購的 02、39。切到[商品 B](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=B&mode=purchase&compare=coadd)，可看全靠熱門、兩榜相同的情況。 |
 | 跨類購買補進哪一席？ | [商品 21](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=21&mode=purchase&compare=cross)保留前六席共同購買，末四席各由兩位曾跨類購買的訓練訪客支持。[商品 94](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=94&mode=purchase&compare=cross&basis=same)沒有直接共同購買席，右榜前六席都靠跨類購買。左榜可切換現行購買或同類補位。 |

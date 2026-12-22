@@ -2,6 +2,34 @@
 
 2018 年 2 月的 Olist 開發資料有 890 張已知晚到單。若每天上午 9 點覆核，週末順延到週一，即使事先知道每張訂單的結果，每個覆核日也要能處理至少 14 席，才有機會涵蓋三成。把三個月合併看只要 9 席，會掩蓋 2 月的缺口。
 
+<a id="start-here"></a>
+
+## 先確認這份名單能做到什麼
+
+**每天排 40 席仍然無法靠現有三種排序涵蓋三成晚到單。** 以上午 9 點覆核、週末順延、跨日先舊單為例，19,316 張核准單按每天一成取整，得到 1,890 個名額。實際能排入 1,628 張。三種名單分別有 112、136、148 張已知晚到單趕得上交運。三成目標要 493 張。試算沒有發出通知。
+
+| 想確認的問題 | 先看哪裡 | 這一步能判斷什麼 |
+|---|---|---|
+| 每日分母可靠嗎？ | [三欄重排](#queue-inputs)和[缺日後首批訂單](#after-gaps) | 匯出檔有 86 個核准日。4 月有三個曆日沒有核准紀錄，仍缺上游日結證明。 |
+| 挑單順序有幫助嗎？ | [比較排序](#approval-wait)和[同席數隨機抽取](#random-reference) | 等核准最久的名單合計較高，但 2 月少於先挑晚單，不能只看合計。 |
+| 調整時間或加人能補多少？ | [時間變化](#compare-times)、[最晚時刻](#review-window)和[人數下限](#staffing) | 可以減少排隊和未完成的損失，無法補回沒有入選的訂單。 |
+| 候選範圍夠嗎？ | [未知結果的影響](#unknown-outcome-bounds)和[逐日換入下限](#candidate-gap) | 2 月即使排入全部名額、假設能事先知道結果，三份候選合併的最有利上限仍低於三成。 |
+
+### 從哪個指令開始
+
+尚未下載 Olist 時，可先用[三天合成資料演練](../README.md#daily-review-guide)。已有原始資料時，在專案根目錄啟用專案環境。下列指令依序核對來源和歷史報告、查缺日、比較名單、試算人力。它們只讀取資料並在終端輸出報告。
+
+```powershell
+python -m scripts.audit_daily_close_timing --check-all
+python -m scripts.verify_olist_queue_inputs --review-after-gaps
+python -m scripts.compare_olist_review_queues --minutes 540 1020 --compare-approval-wait --random-reference --compare-times --review-window --outcome-bounds --candidate-gap --markdown
+python -m scripts.compare_olist_review_shifts --seconds-per-order 600 900 --reviewers 1 2 --staffing --markdown
+```
+
+前三種排序在挑單時只使用訂單編號和時間。事後上限則可以利用實際晚到、交運結果來計算理論上最多能涵蓋多少。未知結果的最有利情境還會改變分母。這三組數字不能混用。要查正式通知成效，另看[交接資料與成功回條](templates/daily_data_handoff/README.md#handoff-check)。
+
+12 月 22 日在 Windows 逐條重跑本頁 22 個不同的指令，全部成功。9 份中文輸出共 1,404 列資料，逐列對回先前分別核對過的結果。另查核 23 張文件表格的欄數及 39 個本機連結。
+
 ## 重跑試算
 
 在已備妥 Olist 資料的專案根目錄執行下列指令。第一行比對已公布的三份開發報告，第二行以日結後第 540 和 1,380 分鐘試算，僅輸出結果。
