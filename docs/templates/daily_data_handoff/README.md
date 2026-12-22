@@ -60,6 +60,8 @@ python -m scripts.verify_daily_delivery_calendar --check-receipt $demo.receipt -
 
 想快速看通知結果時，可將 `--problems-only` 換成 `--summary`。兩者執行相同的完整檢查。`--summary` 保留追件資訊、指紋、跨日限制和 `notification_summary.months`，不會列出每張訂單。兩種畫面都可搭配 `--save-receipt` 另存完整收據。
 
+拿到原始檔和收據後，可用[中文候選比較表](#compare-lists)先查每月限制，再把逐日重查的結果填進[名單重疊與三成缺口紀錄](acceptance_record.template.md#candidate-review)。只有收據時，仍能核對已記錄的入選張數及成功回條，無法確認有哪些訂單重複入選。
+
 <a id="chinese-receipt"></a>
 
 ### 直接讀中文覆核表

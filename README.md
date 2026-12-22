@@ -1187,6 +1187,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 收到每日資料後，先按[日曆結果判讀順序](docs/templates/daily_data_handoff/README.md#daily-results-review)查缺件、名額、逐月召回、同分影響、交運時效及同日重開。把實測值與尚未確認的限制分開填入[營運覆核紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)。
 
+新增[多組名單覆核欄](docs/templates/daily_data_handoff/acceptance_record.template.md#candidate-review)，分開記錄各組漏選、不同時間假設下的事後上限，以及實際交運前成功回條。缺少原始交接檔時不填重疊數，沒有已知晚到單時不填零缺口。
+
 <a id="daily-review-guide"></a>
 
 #### 每日提醒的演練與查核
