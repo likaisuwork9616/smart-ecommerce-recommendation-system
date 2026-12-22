@@ -38,18 +38,22 @@ def review_time(day, minute):
     return review
 
 
-def reviewed_orders(batches, minute, schedule, order):
+def review_plan(batches, minute, schedule, order):
     """Apply the actual review weekday's capacity without spilling work into another day."""
     by_review = defaultdict(list)
     for day in sorted(batches, reverse=order.endswith('newest_first')):
-        by_review[review_time(day, minute)].append(batches[day])
+        by_review[review_time(day, minute)].append(day)
     admitted = {}
-    for review, lists in by_review.items():
-        due = [len(batch) for batch in lists]
+    for review, days in by_review.items():
+        due = [len(batches[day]) for day in days]
         counts = review_allocations(due, schedule[review.weekday()], rotate=order.startswith('round_robin'))
-        for batch, count in zip(lists, counts, strict=True):
-            admitted.update(dict.fromkeys(batch[:count], review))
+        for day, count in zip(days, counts, strict=True):
+            admitted[day] = review, count
     return admitted
+
+
+def reviewed_orders(batches, plan):
+    return {key: review for day, (review, count) in plan.items() for key in batches[day][:count]}
 
 
 def handoff_status(carrier, review):
@@ -90,6 +94,22 @@ def late_flow(clocks, selected, reviewed):
     return flow
 
 
+def candidate_ceiling(lists, plan, available, required):
+    """Keep the seats allocated to each original day fixed, even when choosing with hindsight."""
+    daily_best = pooled = eligible = 0
+    for day, (_, capacity) in plan.items():
+        early, late = (batches[day] for batches in lists.values())
+        reachable = available.get(day, set())
+        daily_best += max(len(reachable.intersection(early[:capacity])), len(reachable.intersection(late[:capacity])))
+        pooled += min(capacity, len(reachable.intersection(set(early).union(late))))
+        eligible += min(capacity, len(reachable))
+    return {
+        'best_prefix_per_approval_day': daily_best, 'pooled_candidates': pooled, 'any_eligible': eligible,
+        'pooled_shortfall': max(0, required - pooled) if required else None,
+        'gap_outside_pool_with_same_seats': eligible - pooled,
+    }
+
+
 def compare_queues(approvals, outcomes, *, minutes, schedule):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     seats = sum(map(len, lists['earliest_approval'].values()))
@@ -101,26 +121,41 @@ def compare_queues(approvals, outcomes, *, minutes, schedule):
         for row in clocks.itertuples()
     }
     approval_days = clocks['approval_day'].dt.date.to_dict()
+    required = (3 * len(late) + 9) // 10 if late else None
     points = []
     for minute in minutes:
         reviews = {day: review_time(day, minute) for day in set(approval_days.values())}
         timing = {
             key: handoff_status(late[key][0], reviews[day]) for key, day in approval_days.items()
         }
+        confirmed, possible = defaultdict(set), defaultdict(set)
+        for key, day in approval_days.items():
+            if timing[key] == 'before_handoff':
+                confirmed[day].add(key)
+                possible[day].add(key)
+            elif timing[key] == 'missing_handoff' and late[key][1] > reviews[day]:
+                possible[day].add(key)
+        plans = {order: review_plan(lists['earliest_approval'], minute, schedule, order) for order in ORDERS}
         results = {}
         for rank, batches in lists.items():
             selected = {key for batch in batches.values() for key in batch}
             results[rank] = {}
-            for order in ORDERS:
-                reviewed = reviewed_orders(batches, minute, schedule, order)
+            for order, plan in plans.items():
+                reviewed = reviewed_orders(batches, plan)
                 results[rank][order] = {
                     **evaluate_review(reviewed, labelled, late),
                     'known_late_flow': late_flow(timing, selected, reviewed),
                 }
-        points.append({'minutes_after_approval_day_end': minute, 'rankings': results})
+        ceilings = {
+            order: {'confirmed': candidate_ceiling(lists, plan, confirmed, required),
+                    'if_missing_clocks_favorable': candidate_ceiling(lists, plan, possible, required)}
+            for order, plan in plans.items()
+        }
+        points.append({'minutes_after_approval_day_end': minute, 'rankings': results,
+                       'hindsight_ceilings': ceilings})
     return {
         'snapshot_approvals': len(approvals), 'daily_slots': seats, 'known_late': len(late),
-        'required_for_30_percent': (3 * len(late) + 9) // 10 if late else None, 'cutoffs': points,
+        'required_for_30_percent': required, 'cutoffs': points,
     }
 
 

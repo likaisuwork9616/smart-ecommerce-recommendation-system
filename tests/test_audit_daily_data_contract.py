@@ -10,7 +10,8 @@ from scripts.audit_daily_close_timing import (
     CARRIER, PROMISE, minimum_review_limit, ordered_targets, review_allocations, summarize_handoff_budget,
 )
 from scripts.compare_olist_review_queues import (
-    audit as compare_queue_audit, compare_queues, evaluate_review, freeze_lists, reviewed_orders,
+    audit as compare_queue_audit, candidate_ceiling, compare_queues, evaluate_review, freeze_lists, review_plan,
+    reviewed_orders,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 
@@ -197,9 +198,9 @@ class DailyDataContractTests(unittest.TestCase):
     def test_approval_queue_review_respects_monday_order_and_strict_clocks(self):
         batches = {date(2018, 4, 8): ('c', 'd'), date(2018, 4, 6): ('a', 'b')}
         schedule = (2, 0, 0, 0, 0)
-        newest = reviewed_orders(batches, 540, schedule, 'newest_first')
+        newest = reviewed_orders(batches, review_plan(batches, 540, schedule, 'newest_first'))
         self.assertEqual(set(newest), {'c', 'd'})
-        reviewed = reviewed_orders(batches, 540, schedule, 'round_robin_oldest_first')
+        reviewed = reviewed_orders(batches, review_plan(batches, 540, schedule, 'round_robin_oldest_first'))
         self.assertEqual(set(reviewed), {'a', 'c'})
         ready = pd.Timestamp('2018-04-09 09:00')
         self.assertEqual(set(reviewed.values()), {ready})
@@ -238,6 +239,18 @@ class DailyDataContractTests(unittest.TestCase):
         for options in ({'schedule': [0] * 4}, {'schedule': [-1] * 5}, {'minutes': []}, {'minutes': [-1]}):
             with self.assertRaises(ValueError):
                 compare_queue_audit(**options)
+
+    def test_pooled_ceiling_deduplicates_and_does_not_borrow_from_other_approval_days(self):
+        lists = {'early': {1: ('a', 'x', 'b'), 2: ('e', 'h'), 3: ('k',)},
+                 'late': {1: ('b', 'y', 'c'), 2: ('e', 'h'), 3: ('j',)}}
+        plan = {1: (None, 2), 2: (None, 2), 3: (None, 0)}
+        available = {1: {'a', 'b', 'c'}, 2: {'e', 'f'}, 3: {'j', 'k'}}
+        result = candidate_ceiling(lists, plan, available, 4)
+        self.assertEqual(result, {
+            'best_prefix_per_approval_day': 2, 'pooled_candidates': 3, 'any_eligible': 4,
+            'pooled_shortfall': 1, 'gap_outside_pool_with_same_seats': 1,
+        })
+        self.assertIsNone(candidate_ceiling(lists, plan, {}, None)['pooled_shortfall'])
 
     def test_queue_flow_keeps_late_orders_from_approval_days_with_no_slots(self):
         approvals = pd.DataFrame({'order_id': ['a'], 'prediction_time': [pd.Timestamp('2018-04-06')]})
