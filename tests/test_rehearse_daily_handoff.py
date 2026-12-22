@@ -705,6 +705,44 @@ class RehearsalTests(unittest.TestCase):
         failed = subprocess.run(args, capture_output=True)
         self.assertEqual((failed.returncode, failed.stdout), (1, b""))
 
+    def test_selection_review_can_combine_frozen_runs_with_waits_without_counting_as_receipts(self):
+        example = rehearse(self.folder, delay_minutes=[0, 12])
+        path = Path(example["receipt"])
+        digest = example["receipt_save"]["sha256"]
+        verified = check_receipt(path, digest, summary=True)
+        result = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", "-m", "scripts.review_daily_receipt",
+             "--check-receipt", str(path), "--expect-receipt-sha256", digest, "--show-selections", "--show-waits"],
+            capture_output=True, encoding="utf-8", check=True,
+        ).stdout
+        self.assertTrue(result.startswith(review(verified)))
+        self.assertNotIn("版本（種子）", review(verified))
+        self.assertIn("| 全部 20 組 | 2 | 0 | 0 | 0 | 1 |", result)
+        self.assertIn("| 2024-02 | 12 | 3／3 | 0／0 | 2 |", result)
+        self.assertNotIn(digest, result)
+        self.assertNotIn("synthetic-", result)
+
+    def test_selection_review_distinguishes_unknown_clocks_changed_models_and_missing_evidence(self):
+        example = rehearse(self.folder)
+        verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)
+        verified["notification_summary"] = None
+        selection = verified["selection_summary"]
+        row = selection["months"]["2024-02"]
+        group = row["before_handoff_target_on_known"][0]
+        row["models_changed"].append(group["runs"].pop(0))
+        group.update(missing_handoff=1, missing_ready_after_freeze=1, minimum_shortfall=0)
+        selection["months"]["2024-03"]["known_late"] = 0
+        result = review(verified, show_selections=True)
+        self.assertIn("base08（11）月內換版", result)
+        self.assertIn("| 其餘 19 組 | 2 至 4 | 0 | 1 | 1 | 0 至 1 |", result)
+        self.assertIn("沒有已知晚到單", result)
+        group["runs"][0] = "invalid|text"
+        with self.assertRaises(HandoffError):
+            review(verified, show_selections=True)
+        for status, message in (("not_recorded", "未記錄各組名單"), ("aggregation_limited", "名單範圍無法合併")):
+            verified["selection_summary"] = {"status": status, "months": None}
+            self.assertIn(message, review(verified, show_selections=True))
+
     def test_wait_table_shows_only_pinned_minutes_and_keeps_success_counts_separate(self):
         example = rehearse(self.folder, delay_minutes=[17, 12, 11, 0, 11])
         path = Path(example["receipt"])

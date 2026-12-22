@@ -6,6 +6,7 @@ import re
 import sys
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData
+from scripts.check_daily_frozen_scores import RUNS
 from scripts.verify_daily_delivery_calendar import check_receipt
 
 
@@ -92,7 +93,75 @@ def wait_table(months):
     ]
 
 
-def review(summary, *, show_waits=False):
+def month_label(value):
+    if not re.fullmatch(r"[0-9]{4}-(?:0[1-9]|1[0-2])", value):
+        raise HandoffError("Invalid receipt month")
+    return value
+
+
+def run_names(names):
+    """Group only predefined version/seed keys. Never emit arbitrary receipt strings."""
+    versions = {}
+    for version, seed in RUNS:
+        if f"{version}/{seed}" in names:
+            versions.setdefault(version, []).append(str(seed))
+    if not versions or sum(map(len, versions.values())) != len(names):
+        raise HandoffError("Invalid selection run names")
+    return "、".join(f"{version}（{'、'.join(seeds)}）" for version, seeds in versions.items())
+
+
+def selection_table(selection):
+    if selection["status"] == "not_recorded":
+        return ["舊收據未記錄各組名單的交運前機會。"]
+    if selection["status"] != "summarized":
+        return ["名單範圍無法合併，請查每日交接紀錄。"]
+    lines = [
+        "### 哪些名單有機會涵蓋三成晚到單？", "",
+        "每組都沿用每天 10% 的名額，只計已知晚到單。下限只計確認來得及的張數，上限再納入缺時間的張數。"
+        "機會不等於通知成功。各項張數相同時合併列出，入選訂單仍可能不同。", "",
+        "核對組別包含 " + run_names([f"{v}/{s}" for v, s in RUNS]) + "。", "",
+    ]
+    for month, row in sorted(selection["months"].items()):
+        known = count(row["known_late"])
+        required = f"{count(row['hits_needed_for_30_percent_on_known'])} 張" if known else "—"
+        lines.extend([
+            f"#### {month_label(month)}　核對 {count(row['checked_days'])}/{count(row['calendar_days'])} 天", "",
+            f"已知晚到 {known} 張，結果未知 {count(row['unknown_outcomes'])} 張，三成所需 {required}。", "",
+        ])
+        if row["models_changed"]:
+            lines.extend([f"{run_names(row['models_changed'])}月內換版，不合併計算。", ""])
+        if not known:
+            lines.extend(["沒有已知晚到單，暫不判斷三成目標。", ""])
+            continue
+        groups = row["before_handoff_target_on_known"]
+        if not groups:
+            continue
+        lines.extend([
+            "| 版本（種子） | 交運前機會 | 已交運 | 缺交運時間 | 缺齊備時間 | 三成缺口 |",
+            "|---|---:|---:|---:|---:|---:|",
+        ])
+        for group in groups:
+            low = count(group["before_handoff"])
+            late = count(group["already_handed_off"])
+            handoff = count(group["missing_handoff"])
+            ready = count(group["missing_ready_after_freeze"])
+            least = count(group["minimum_shortfall"])
+            most = count(group["maximum_shortfall"])
+            chances = span(low, low + handoff + ready)
+            name = run_names(group["runs"])
+            if len(groups) == 1:
+                scope = "其餘" if row["models_changed"] else "全部"
+                name = f"{scope} {len(group['runs'])} 組"
+            lines.append(f"| {name} | {chances} | {late} | {handoff} | {ready} | {span(least, most)} |")
+        lines.append("")
+    return lines
+
+
+def span(low, high):
+    return str(low) if low == high else f"{low} 至 {high}"
+
+
+def review(summary, *, show_waits=False, show_selections=False):
     """Render only verified aggregate counts and fixed labels, never raw order data."""
     if summary["report_scope"] != "receipt_summary" or summary["status"] != "saved_receipt_checked":
         raise HandoffError("Expected an offline receipt summary")
@@ -111,12 +180,13 @@ def review(summary, *, show_waits=False):
     if notifications is None:
         lines.append("舊收據未記錄通知月報。" if "archived_notification_totals" in summary
                      else "通知範圍無法合併，請查每日交接紀錄。")
-        return "\n".join(lines)
+        if show_selections:
+            lines.extend(["", *selection_table(summary["selection_summary"])])
+        return "\n".join(lines).rstrip()
 
     rows, notes = [], []
     for month, row in sorted(notifications["months"].items()):
-        if not re.fullmatch(r"[0-9]{4}-(?:0[1-9]|1[0-2])", month):
-            raise HandoffError("Invalid receipt month")
+        month_label(month)
         if row["status"] != "summarized":
             reason = MONTH_STATUS.get(row["status"], "統計範圍不一致")
             notes.append(f"- {month} 因{reason}，不合併。")
@@ -138,7 +208,7 @@ def review(summary, *, show_waits=False):
             required = count(row["hits_needed_for_30_percent_on_known"])
             deficit = count(row["receipt_shortfall"])
             low, high = count(bounds["minimum"]), count(bounds["maximum"])
-            cells.extend([str(required), str(deficit), str(low) if low == high else f"{low} 至 {high}"])
+            cells.extend([str(required), str(deficit), span(low, high)])
             parts = [(label, count(row["target_shortfall_breakdown"][key])) for key, label in GAPS]
             if sum(n for _, n in parts) != deficit:
                 raise HandoffError("The monthly gap does not reconcile")
@@ -155,6 +225,8 @@ def review(summary, *, show_waits=False):
             "入選和交運前成功只計已知晚到單。缺口範圍固定現有成功回條，考慮未知結果及缺交運時間的影響。", "",
         ])
     lines.extend(notes)
+    if show_selections:
+        lines.extend(["", *selection_table(summary["selection_summary"])])
     if show_waits:
         lines.extend(["", *wait_table(notifications["months"])])
     return "\n".join(lines).rstrip()
@@ -167,11 +239,13 @@ def main():
     parser.add_argument("--expect-evidence-sha256")
     parser.add_argument("--show-waits", action="store_true",
                         help="Include monthly wait scenarios already checked in the receipt")
+    parser.add_argument("--show-selections", action="store_true",
+                        help="Compare readiness and target gaps for all checked frozen runs")
     args = parser.parse_args()
     try:
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
                                 args.expect_evidence_sha256, summary=True)
-        content = review(checked, show_waits=args.show_waits)
+        content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections)
     except PendingData:
         print("收據或必要資料不完整，請先補件。", file=sys.stderr)
         return 2

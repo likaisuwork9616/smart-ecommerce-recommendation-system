@@ -16,6 +16,8 @@
 
 離線覆核也會從日報重算 20 組凍結分數的月報，包含未拿來發通知的組別。用 14 天、61 天兩份合成日曆與本輪修改前的版本對照，收據逐位元組相同。另改動月報或日報製造 8 種矛盾，重新計算收據指紋後仍全部退回。
 
+在中文覆核指令加上 [`--show-selections`](docs/templates/daily_data_handoff/README.md#review-selections) 可比較各組的交運前機會和三成缺口。5 份合成收據共 10 個月份，199 組月度統計符合日報，另 1 組月內換版。4 月 20 組都只能確認有 138 張來得及，距離三成還差 268 張。相同張數不代表挑到同一批訂單。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |

@@ -81,6 +81,20 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 若有完整名單月報，離線 `--summary` 和中文覆核都會依版本、種子配對日報，從每日 10% 名額、結果分類和入選晚到單的交運時間重算。任一組別對不上就不輸出摘要，包含當天未採用的組別。月內換版的組別只核對換版狀態和模型數。舊收據缺少整套時點資料時仍標註未記錄，不能由成功回條倒推。
 
+<a id="review-selections"></a>
+
+### 比較名單的交運前機會
+
+用前面演練回傳的 `$demo` 產生表格。若要一起看通知用的原名單能等幾分鐘，再加 `--show-waits`。
+
+```powershell
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256 --show-selections
+```
+
+每組分數獨立使用當天的 10% 名額。交運前機會的下限只計時間明確的入選晚到單，上限再加入缺時間的入選晚到單。三成缺口只使用已知晚到單計算。日期未涵蓋整月時，核對天數會小於曆日。
+
+原始三天演練的 2 月需要 3 張，20 組各有 2 張來得及，缺口都是 1 張。實際成功回條另計。月內換版的組別只列名稱，無法合併通知回條的月份仍可看通過核對的名單。
+
 <a id="review-waits"></a>
 
 ### 在中文表格看等待損失
