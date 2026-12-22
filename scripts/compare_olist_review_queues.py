@@ -10,6 +10,7 @@ import pandas as pd
 from scripts.audit_daily_close_timing import (
     MONTHS, ROOT, late_clocks, review_allocations, summarize_months, verified_snapshot,
 )
+from scripts.olist_queue_reference import random_reference
 
 
 ORDERS = ('oldest_first', 'newest_first', 'round_robin_oldest_first', 'round_robin_newest_first')
@@ -174,8 +175,9 @@ def expanded_pool(lists, waiting, plans, confirmed, possible, required, original
     return result
 
 
-def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False):
+def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
+    populations = Counter(approvals['prediction_time'].dt.date) if with_reference else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
     seats = sum(map(len, lists['earliest_approval'].values()))
     labelled = set(outcomes['order_id'])
@@ -220,6 +222,12 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
         point = {'minutes_after_approval_day_end': minute, 'rankings': results,
                  'coverage_by_group': coverage_by_group(groups, labelled, timing),
                  'hindsight_ceilings': ceilings}
+        if with_reference:
+            point['random_reference'] = {
+                order: {'confirmed': random_reference(populations, plan, confirmed),
+                        'if_missing_clocks_favorable': random_reference(populations, plan, possible)}
+                for order, plan in plans.items()
+            }
         if waiting is not None:
             point['expanded_pool'] = expanded_pool(lists, waiting, plans, confirmed, possible, required, ceilings)
             point['longest_approval_wait'] = {}
@@ -239,7 +247,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
     }
 
 
-def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False):
+def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False):
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
         raise ValueError('Expected five nonnegative weekday capacities')
     if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
@@ -247,6 +255,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False):
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_queues(
             a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
+            with_reference=with_reference,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -262,6 +271,11 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False):
             'The original two-list hindsight ceilings do not include this third ranking. '
             'The separate expanded pool takes the union of all three before applying the same daily limits.'
         )
+    if with_reference:
+        report['reference_method'] = (
+            'Draw without replacement from all approvals in each original day using its assigned review seats. '
+            'Report the mean and the 2.5th and 97.5th percentiles of the total count, conditional on these records.'
+        )
     return report
 
 
@@ -270,6 +284,7 @@ def markdown(report):
     orders = dict(zip(ORDERS, ('先舊單', '先新單', '輪流先舊', '輪流先新'), strict=True))
     caps = '、'.join(map(str, report['slots_monday_to_friday']))
     wait = 'wait_comparison' in report
+    reference = 'reference_method' in report
     rows = [*report['months'].items(), ('合計', report['totals'])]
     lines = [
         '# Olist 每日 10% 提醒回放', '',
@@ -280,13 +295,19 @@ def markdown(report):
     ]
     if wait:
         lines.extend(['等最久是依下單至核准的時間由長至短挑單。淨增減以晚單名單為比較基準。', ''])
+    if reference:
+        lines.extend(['隨機對照保留各核准日實際分到的席數，從當天全部核准單不重複抽取。'
+                      '範圍是固定這批訂單後，隨機命中總數的第 2.5 和 97.5 百分位。'
+                      '只計時間已確認的機會，不能用來推估未來月份。', ''])
     for index, point in enumerate(report['totals']['cutoffs']):
         minutes = point['minutes_after_approval_day_end']
         lines.extend([
             f'## 日結後 {minutes} 分鐘', '',
             '| 核准月 | 覆核順序 | 覆核席數 | 已知晚到 | 三成所需 | 早單 | 晚單 |'
-            + (' 等最久 | 換入命中 | 換出命中 | 淨增減 |' if wait else ''),
-            '|---|---|---:|---:|---:|---:|---:|' + ('---:|---:|---:|---:|' if wait else ''),
+            + (' 等最久 | 換入命中 | 換出命中 | 淨增減 |' if wait else '')
+            + (' 隨機平均 | 隨機範圍 |' if reference else ''),
+            '|---|---|---:|---:|---:|---:|---:|' + ('---:|---:|---:|---:|' if wait else '')
+            + ('---:|---:|' if reference else ''),
         ])
         bounds, expanded = [], []
         for month, data in rows:
@@ -303,6 +324,9 @@ def markdown(report):
                     change = candidate['change_from']['latest_approval']
                     cells.extend([candidate['before_handoff'], change['gained_before_handoff'],
                                   change['lost_before_handoff'], f"{change['net_before_handoff']:+d}"])
+                if reference:
+                    ref = cutoff['random_reference'][order]['confirmed']
+                    cells.extend([f"{ref['expected_hits']:.2f}", f"{ref['p025']} 至 {ref['p975']}"])
                 lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
                 limit = cutoff['hindsight_ceilings'][order]['confirmed']
                 gap = limit['pooled_shortfall']
@@ -341,13 +365,16 @@ def main():
     parser.add_argument('--minutes', type=int, nargs='+', default=[540])
     parser.add_argument('--compare-approval-wait', action='store_true',
                         help='Compare the longest purchase-to-approval waits with each original ranking')
+    parser.add_argument('--random-reference', action='store_true',
+                        help='Compare with independent uniform draws at the same seats per approval day')
     parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
                         default=[40] * 5)
     parser.add_argument('--markdown', action='store_true',
                         help='Show a Traditional Chinese comparison of the frozen lists and hindsight ceilings')
     args = parser.parse_args()
     try:
-        result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait)
+        result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait,
+                       with_reference=args.random_reference)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))

@@ -14,6 +14,7 @@ from scripts.compare_olist_review_queues import (
     reviewed_orders,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
+from scripts.olist_queue_reference import draw_weights, random_reference, reference_values
 
 
 class DailyDataContractTests(unittest.TestCase):
@@ -180,6 +181,42 @@ class DailyDataContractTests(unittest.TestCase):
         del counts[monday]
         with self.assertRaisesRegex(ValueError, 'active weekdays'):
             compare_allocations(work, 1)
+
+    def test_random_reference_matches_exhaustive_draws_and_keeps_individual_seat_budgets(self):
+        from itertools import combinations, product
+
+        groups = ((4, 3, 1), (6, 2, 3), (3, 0, 2))
+        draws = [[sum(i < hits for i in sample) for sample in combinations(range(n), seats)]
+                 for n, hits, seats in groups]
+        reference = sorted(sum(t) for t in product(*draws))
+        self.assertEqual(reference_values(groups), (
+            round(sum(reference) / len(reference), 6), reference[(len(reference) - 1) // 40],
+            reference[(39 * len(reference) - 1) // 40],
+        ))
+        self.assertEqual(reference_values(()), (0, 0, 0))
+        self.assertEqual(reference_values(((10, 2, 10), (5, 3, 0))), (2, 2, 2))
+        self.assertEqual(reference_values(((40, 1, 1),)), (0.025, 0, 0))
+        self.assertEqual(reference_values(((40, 39, 1),)), (0.975, 0, 1))
+        for values in ((10, -1, 1), (1, 2, 1), (1, 1, 2)):
+            with self.assertRaises(ValueError):
+                draw_weights(*values)
+        plan = {1: (None, 1), 2: (None, 0)}
+        self.assertEqual(random_reference({1: 20, 2: 10}, plan, {1: {'x'}, 2: {'y', 'z'}}),
+                         {'expected_hits': 0.05, 'p025': 0, 'p975': 1})
+
+    def test_reference_uses_all_approvals_including_unknown_outcomes_and_only_reachable_late_orders(self):
+        approvals = pd.DataFrame({'order_id': list('abcdefghij'), 'prediction_time': [pd.Timestamp('2018-04-06')] * 10})
+        outcomes = approvals.loc[[0, 1, 2]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-10', '2018-04-09 09:00', None]
+        outcomes[PROMISE] = '2018-04-08'
+        data = compare_queues(approvals, outcomes, minutes=(540,), schedule=[1] * 5, with_reference=True)
+        baseline = data['cutoffs'][0]['random_reference']['oldest_first']
+        self.assertEqual(baseline['confirmed']['expected_hits'], 0.1)
+        self.assertEqual(baseline['if_missing_clocks_favorable']['expected_hits'], 0.2)
+        report = {'reference_method': 'test', 'months': {}, 'totals': data, 'slots_monday_to_friday': [1] * 5}
+        text = markdown(report)
+        self.assertIn('| 隨機平均 | 隨機範圍 |', text)
+        self.assertIn('| 0.10 | 0 至 1 |', text)
 
     def test_approval_queue_resolves_ties_by_id_and_never_uses_labels_for_admission(self):
         day = pd.Timestamp('2018-04-06')
