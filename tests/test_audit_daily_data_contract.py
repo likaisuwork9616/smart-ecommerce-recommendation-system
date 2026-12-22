@@ -14,7 +14,7 @@ from scripts.compare_olist_review_queues import (
     reviewed_orders,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
-from scripts.olist_queue_reference import draw_weights, random_reference, reference_values
+from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 
 
 class DailyDataContractTests(unittest.TestCase):
@@ -203,6 +203,34 @@ class DailyDataContractTests(unittest.TestCase):
         plan = {1: (None, 1), 2: (None, 0)}
         self.assertEqual(random_reference({1: 20, 2: 10}, plan, {1: {'x'}, 2: {'y', 'z'}}),
                          {'expected_hits': 0.05, 'p025': 0, 'p975': 1})
+
+    def test_truncated_reference_keeps_full_denominator_and_falls_back_for_short_prefixes(self):
+        # Exactly 39/40 of outcomes have at most one hit. Dropping the tail
+        # from the denominator would also change the lower cutoff here.
+        weights = [[39, 1521, 40]]
+        self.assertEqual(central_range(weights, 1), (1, 1))
+        self.assertEqual(central_range(weights, 0), (1, 1))
+        self.assertEqual(central_range([[0, 0, 1], [0, 1]], 1), (3, 3))
+
+    def test_reference_matches_full_distribution_including_rare_and_certain_hits(self):
+        from collections import Counter
+
+        groups = ((0, 0, 0), (9, 9, 4), (120, 12, 11), (90, 2, 9), (200, 7, 20)) * 4
+        counts = {0: 1}
+        for day in groups:
+            updated = Counter()
+            for prior, n in counts.items():
+                for hits, choices in enumerate(draw_weights(*day)):
+                    updated[prior + hits] += n * choices
+            counts = updated
+        total = sum(counts.values())
+        mean = sum(hits * n for hits, n in counts.items()) / total
+        expected, low, high = reference_values(groups)
+        self.assertEqual(expected, round(mean, 6))
+        for k, bound in [(1, low), (39, high)]:
+            prefix = sum(n for h, n in counts.items() if h < bound)
+            self.assertLess(prefix * 40, k * total)
+            self.assertGreaterEqual((prefix + counts[bound]) * 40, k * total)
 
     def test_reference_uses_all_approvals_including_unknown_outcomes_and_only_reachable_late_orders(self):
         approvals = pd.DataFrame({'order_id': list('abcdefghij'), 'prediction_time': [pd.Timestamp('2018-04-06')] * 10})

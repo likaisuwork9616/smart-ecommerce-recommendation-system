@@ -1,7 +1,8 @@
 """Exact reference distribution for independent draws within each approval day."""
 
 from functools import lru_cache
-from math import comb
+from fractions import Fraction
+from math import ceil, comb, gcd, isqrt, prod
 
 
 def draw_weights(population, reachable, seats):
@@ -12,26 +13,25 @@ def draw_weights(population, reachable, seats):
             for hits in range(min(reachable, seats) + 1)]
 
 
-def combine_weights(counts, daily):
-    result = [0] * (len(counts) + len(daily) - 1)
-    for offset, coefficient in enumerate(daily):
-        if coefficient:
-            for hits, value in enumerate(counts):
-                result[offset + hits] += coefficient * value
-    return result
+def combine_weights(days, limit):
+    """Keep only sums up to limit. A later draw can never reduce a partial sum."""
+    counts = [1]
+    for daily in days:
+        result = [0] * min(len(counts) + len(daily) - 1, limit + 1)
+        for offset, coefficient in enumerate(daily[:limit + 1]):
+            if coefficient:
+                for hits, value in enumerate(counts[:limit + 1 - offset]):
+                    result[offset + hits] += coefficient * value
+        counts = result
+    return counts
 
 
-@lru_cache(maxsize=512)
-def reference_values(batches):
-    """Combine independent daily draws. Keep all counts integral through the quantile cutoffs."""
-    weights = [1]
-    for population, reachable, seats in batches:
-        daily = draw_weights(population, reachable, seats)
-        # A day with no possible hit has a constant factor in every count.
-        if len(daily) > 1:
-            weights = combine_weights(weights, daily)
-    total = sum(weights)
-    expected = sum(hits * n for hits, n in enumerate(weights)) / total
+def central_range(days, limit):
+    """Require exact coverage of 39/40 of *all* outcomes before reading either cutoff."""
+    total = prod(sum(day) for day in days)
+    weights = combine_weights(days, limit)
+    if sum(weights) * 40 < 39 * total:
+        weights = combine_weights(days, sum(len(day) - 1 for day in days))
 
     def quantile(fortieths):
         cumulative = 0
@@ -41,7 +41,26 @@ def reference_values(batches):
                 return hits
         raise ValueError("Empty reference distribution")
 
-    return round(expected, 6), quantile(1), quantile(39)
+    return quantile(1), quantile(39)
+
+
+@lru_cache(maxsize=512)
+def reference_values(batches):
+    """Combine independent daily draws. Keep counts integral through both cutoffs."""
+    days = []
+    expected = Fraction()
+    for population, reachable, seats in batches:
+        daily = draw_weights(population, reachable, seats)
+        if len(daily) > 1:
+            # Scale the entire day equally to keep products small.
+            divisor = gcd(*daily)
+            days.append([weight // divisor for weight in daily])
+            expected += Fraction(reachable * seats, population)
+
+    # This estimate only sets the first pass size. Both quantiles use exact counts.
+    limit = ceil(expected) + 3 * isqrt(ceil(expected))
+    low, high = central_range(days, limit)
+    return round(float(expected), 6), low, high
 
 
 def random_reference(populations, plan, available):
