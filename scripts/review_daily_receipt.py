@@ -32,6 +32,35 @@ def count(value):
     return value
 
 
+def wait_limits(months):
+    """Print only thresholds preserved and reconciled against the daily wait records."""
+    rows = []
+    for month, row in sorted(months.items()):
+        target = row.get("dispatch_delay_target_on_known")
+        if (row["status"] != "summarized" or "target_shortfall_breakdown" not in row
+                or not target or target["status"] != "evaluated"):
+            continue
+        for key, label in (("daily_slot_ceiling", "名額上限"), ("selected_before_handoff", "原名單")):
+            limits = target[key]
+            values = [limits[name] for name in (
+                "last_tested_meeting_with_confirmed_clocks",
+                "first_tested_depending_on_clocks",
+                "first_tested_below_even_if_favorable",
+            )]
+            cells = ["—" if value is None else str(count(value)) for value in values]
+            rows.append("| " + " | ".join([month, label, *cells]) + " |")
+    if not rows:
+        return []
+    return [
+        "### 哪些等待時間還有機會涵蓋三成晚到單？", "",
+        "只看已試算的分鐘數。0 代表不等，「—」代表沒有符合該條件的試算點。"
+        "名額上限假設事先知道誰會晚到，原名單則固定已入選的訂單。", "",
+        "| 月份 | 範圍 | 時間紀錄足夠且可達標的最晚一點 | 首次取決於缺件 | 首次最樂觀仍不足 |",
+        "|---|---|---:|---:|---:|",
+        *rows, "",
+    ]
+
+
 def wait_table(months):
     """Keep the archived minute grid and the actual receipt counts separate."""
     rows = []
@@ -53,6 +82,7 @@ def wait_table(months):
     if not rows:
         return ["收據沒有可列出的逐月等待試算。"]
     return [
+        *wait_limits(months),
         "### 等待多久還來得及？", "",
         "從名冊和分數都可用時起算。每格依序列出時間已確認與最樂觀的張數，缺少的估計用「—」表示。",
         "最後一欄只計原名單中時間齊全、因等待而錯過交運的已知晚到單。試算不改變成功回條。", "",

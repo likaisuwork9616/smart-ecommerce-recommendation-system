@@ -12,6 +12,8 @@
 
 在 `scripts.review_daily_receipt` 加上 `--show-waits`，可以[逐月查看等待損失](docs/templates/daily_data_handoff/README.md#review-waits)。4 月合成名單中，資料齊備時有 138 張晚到單來得及，等 10 分鐘剩 46 張，等 12 分鐘剩 0 張。這些是通知機會，實際成功數仍按原回條計算。
 
+等待表也會分開標出名額上限和原名單何時無法涵蓋三成已知晚到單。3 至 5 月的合成資料中，名額上限在等 10 分鐘時仍足夠，11 分鐘要看缺少的交運時間，12 分鐘即使最樂觀也不足。三個月的原名單不等就已經不足。
+
 | 想看什麼 | 從這裡開始 |
 | --- | --- |
 | 實際操作推薦 | [首頁熱門商品](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)可點任一席，再切換該商品的瀏覽、加購或購買推薦。也可直接看[商品 11 的加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/products/?item=11&mode=cart&from=cart)。 |

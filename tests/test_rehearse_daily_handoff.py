@@ -674,6 +674,8 @@ class RehearsalTests(unittest.TestCase):
                    "--show-waits"]
         text = subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
         self.assertTrue(text.startswith(basic + "\n"))
+        self.assertIn("| 2024-02 | 名額上限 | 12 | — | 17 |", text)
+        self.assertIn("| 2024-03 | 原名單 | — | — | 0 |", text)
         self.assertEqual(text.count("| 2024-02 | 11 | 3／3 | 2／2 | 0 |"), 1)
         self.assertIn("| 2024-02 | 12 | 3／3 | 0／0 | 2 |", text)
         self.assertIn("| 2024-03 | 17 | 0／0 | 0／0 | 1 |", text)
@@ -681,6 +683,18 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(data, path.read_bytes())
         rejected = subprocess.run([*command, "--delay-minutes", "13"], capture_output=True)
         self.assertEqual((rejected.returncode, rejected.stdout), (2, b""))
+
+    def test_review_does_not_interpolate_thresholds_or_claim_a_target_for_missing_months(self):
+        example = rehearse(self.folder, delay_minutes=[0, 11, 17])
+        verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)
+        months = verified["notification_summary"]["months"]
+        del months["2024-02"]["dispatch_delay_target_on_known"]
+        text = review(verified, show_waits=True)
+        self.assertNotIn("| 2024-02 | 名額上限 |", text)
+        self.assertIn("| 2024-03 | 名額上限 | 11 | — | 17 |", text)
+        self.assertIn("| 2024-02 | 11 | 3／3 | 2／2 | 0 |", text)
+        months["2024-03"]["dispatch_delay_target_on_known"] = {"status": "no_known_late"}
+        self.assertNotIn("首次取決於缺件", review(verified, show_waits=True))
 
     def test_review_without_recorded_waits_does_not_create_opportunities(self):
         example = rehearse(self.folder)
