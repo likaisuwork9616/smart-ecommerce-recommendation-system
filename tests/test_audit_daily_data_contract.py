@@ -262,6 +262,10 @@ class DailyDataContractTests(unittest.TestCase):
             text = markdown(report)
             self.assertNotIn('private-', text)
             self.assertEqual('換入命中' in text, wait)
+            self.assertEqual('三份合併上限' in text, wait)
+            if wait:
+                self.assertIn('| 2018-04 | 先舊單 | 0 | 0 | 0 | 0 | 1 | 1 | 0 |', text)
+                self.assertIn('| 2018-05 | 先舊單 | 0 | 0 | 0 | 0 | 0 | 0 | — |', text)
             self.assertEqual(text.count('### 早單與晚單的事後上限'), 2)
             self.assertIn('| 2018-04 | 先舊單 | 1 | 1 | 1 | 0 | 1 |', text)
             self.assertIn('| 2018-05 | 先舊單 | 1 | 0 | — | 0 | 0 |', text)

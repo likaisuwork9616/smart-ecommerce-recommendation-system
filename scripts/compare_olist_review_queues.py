@@ -288,7 +288,7 @@ def markdown(report):
             + (' 等最久 | 換入命中 | 換出命中 | 淨增減 |' if wait else ''),
             '|---|---|---:|---:|---:|---:|---:|' + ('---:|---:|---:|---:|' if wait else ''),
         ])
-        bounds = []
+        bounds, expanded = [], []
         for month, data in rows:
             cutoff = data['cutoffs'][index]
             if cutoff['minutes_after_approval_day_end'] != minutes:
@@ -309,12 +309,30 @@ def markdown(report):
                 counts = [month, label, limit['best_prefix_per_approval_day'], limit['pooled_candidates'],
                           limit['any_eligible'], gap if gap is not None else '—']
                 bounds.append('| ' + ' | '.join(map(str, counts)) + ' |')
+                if wait:
+                    pool = cutoff['expanded_pool']
+                    timing = pool['confirmed']
+                    row = timing['by_order'][order]
+                    possible = pool['if_missing_clocks_favorable']['by_order'][order]
+                    gap = row['pooled_shortfall']
+                    values = [month, label, pool['additional_candidates'], timing['newly_reachable'],
+                              row['blocked_by_daily_limits'], row['additional_hits'], row['pooled_candidates'],
+                              possible['pooled_candidates'], gap if gap is not None else '—']
+                    expanded.append('| ' + ' | '.join(map(str, values)) + ' |')
         lines.extend([
             '', '### 早單與晚單的事後上限', '',
             '這裡假設事先知道結果，但每個核准日仍受原分配席數限制。合併候選只用早單和晚單，重複入選只算一次。', '',
             '| 核准月 | 覆核順序 | 每天挑一份 | 合併候選 | 全部合格單 | 合併後離三成還差 |',
             '|---|---|---:|---:|---:|---:|', *bounds, '',
         ])
+        if expanded:
+            lines.extend([
+                '### 加入等最久的名單後，事後上限增加多少？', '',
+                '先扣掉早單與晚單已選到的訂單。新增機會只計確定還來得及的晚到單，'
+                '再扣掉受每日名額限制的張數。三成缺口以時間已確認的三份合併上限計算。', '',
+                '| 核准月 | 覆核順序 | 新候選 | 新增機會 | 名額不足 | 可多涵蓋 | 三份合併上限 | 缺時間均有利 | 三成缺口 |',
+                '|---|---|---:|---:|---:|---:|---:|---:|---:|', *expanded, '',
+            ])
     return '\n'.join(lines).rstrip()
 
 
