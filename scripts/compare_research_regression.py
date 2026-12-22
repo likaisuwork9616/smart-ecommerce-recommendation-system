@@ -117,20 +117,62 @@ def compare_logs(previous, current, *, summary=False):
     }
 
 
+def markdown_summary(result):
+    """Report only aggregate counts. Never interpolate names, paths or arbitrary error messages."""
+    statuses = {"FAILED": "未通過", "OK": "通過"}
+    reasons = {
+        "missing_file": "缺少封存檔案", "required_anchor": "缺少既有來源憑證",
+        "missing_key": "缺少封存指紋鍵值", "repeat_measurement_blocked": "拒絕重複量測",
+        "unclassified": "未分類",
+    }
+    lines = [
+        f"# 完整研究測試比對（本次{statuses[result['current']['status']]}）", "",
+        "| 紀錄 | 結果 | 測試數 | 錯誤 | 斷言失敗 | 略過 | 預期失敗 |",
+        "|---|---|---:|---:|---:|---:|---:|",
+    ]
+    for key, label in (("previous", "上次"), ("current", "本次")):
+        entry = result[key]
+        counts = [entry.get(field, 0) for field in ("tests", "errors", "failures", "skipped", "expected failures")]
+        lines.append(f"| {label} | {statuses[entry['status']]} | " + " | ".join(map(str, counts)) + " |")
+    lines.extend([
+        "", f"按用例、子案例、例外類型和出現次數比較，新增 {result['added_count']} 次，"
+        f"消失 {result['removed_count']} 次。", "",
+        "| 原因 | 上次 | 本次 | 新增 | 消失 |", "|---|---:|---:|---:|---:|",
+    ])
+    columns = []
+    for name in ("previous_reasons", "current_reasons", "added_by_reason", "removed_by_reason"):
+        counts = Counter()
+        for reason, number in result[name].items():
+            counts[reason.partition(":")[0]] += number
+        columns.append(counts)
+    for category, label in reasons.items():
+        lines.append(f"| {label} | " + " | ".join(str(c[category]) for c in columns) + " |")
+    lines.extend([
+        "", "表格先逐一比對每個用例的原因，再加總出現次數。同一用例改為缺另一份檔案時，"
+        "會各新增和消失一次。同一份缺檔也可能影響多個用例。",
+    ])
+    if any(c["unclassified"] for c in columns):
+        lines.append("未分類只比對到例外類型，請在本機查閱原始紀錄確認原因。")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path)
     parser.add_argument("current", type=Path)
-    parser.add_argument("--summary", action="store_true",
-                        help="Count known archive blockers without emitting case names, paths or exception messages")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--summary", action="store_true",
+                      help="Count known archive blockers without emitting case names, paths or exception messages")
+    mode.add_argument("--markdown", action="store_true", help="Show the aggregate comparison in Traditional Chinese")
     args = parser.parse_args(argv)
+    summary = args.summary or args.markdown
     try:
-        result = compare_logs(args.previous, args.current, summary=args.summary)
+        result = compare_logs(args.previous, args.current, summary=summary)
     except (OSError, ValueError) as error:
-        if args.summary and isinstance(error, OSError):
+        if summary and isinstance(error, OSError):
             parser.error("Cannot read a regression log")
         parser.error(str(error))
-    print(json.dumps(result, indent=2))
+    print(markdown_summary(result) if args.markdown else json.dumps(result, indent=2))
     return int(result["current"]["status"] != "OK")
 
 

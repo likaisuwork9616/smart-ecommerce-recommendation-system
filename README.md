@@ -2006,6 +2006,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 `python -m scripts.compare_research_regression previous.log current.log --summary` 可在不列出用例參數、錯誤原文或本機路徑的情況下，核對每個用例是否仍因相同的封存資料受阻。前後兩份完整紀錄的 45 個錯誤均能分類，缺檔 22 個、要求既有指紋 15 個、缺指紋鍵值 6 個、禁止重測 2 個。比對相符仍回傳失敗，不會重開測量。[如何判讀分類](tests/README.md#compare-research-logs)
 
+改用 [`--markdown`](tests/README.md#compare-research-logs) 可直接讀中文比對表。表格分開列出新增或消失的用例問題，以及同一用例的原因變化。用 12 月 21 日三份和 12 月 22 日首份完整紀錄交叉比對 16 次，45 個錯誤和分類都一致，指令均回傳 1。摘要不列用例名稱、參數、例外原文或本機路徑。
+
 推薦名冊存檔、等待試算及離線摘要整合後，Windows 乾淨複本 `ec10bc0` 共跑 4,603 項，新增 8 項。與前一輪的 45 個錯誤逐項對照，例外類型、封存原因和次數均相符，仍有 1 項略過。[Windows 和 Ubuntu 應用測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49998185087)通過。
 
 `3ecd912` 加入合成推薦名冊、逐月營業日、日結名單等待上限和多用戶端量測後，乾淨 Windows 複本跑完 4,615 項完整研究測試。比前次多 12 項，45 個錯誤的用例、例外類型和封存原因相同，仍有 1 項略過。[同版雙平台應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50008193967)通過。

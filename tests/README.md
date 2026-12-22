@@ -12,6 +12,8 @@
 
 需要簡短摘要時，執行 `python -m scripts.compare_research_regression previous.log current.log --summary`。`added_count`、`removed_count` 比較用例與例外類型。`same_problems_and_reasons` 再把各用例已識別的原因納入比對，兩個用例互換缺檔原因也會列在 `added_by_reason` 和 `removed_by_reason`。計數單位是錯誤或失敗出現次數，同一檔案可能影響多個測試。
 
+需要中文報表時，執行 `python -m scripts.compare_research_regression previous.log current.log --markdown`。先看本次結果及錯誤、斷言失敗、略過和預期失敗的數量。接著看各原因的新增與消失。若同一用例由缺少請求檔改為缺少測試日誌，缺檔列的新增和消失會各加一。未分類只比對到例外類型，原因仍要查原紀錄。兩份紀錄完全相同也可能是兩次都沒通過。指令在本次通過時回傳 0、未通過時回傳 1、檔案不完整或無法讀取時回傳 2。
+
 分類只顯示四種既有封存檔名、V75／V77／V80 的已知封存鍵值與禁止重測訊息的代碼。無法識別的例外訊息合併為 `unclassified`，其中的細節變化仍要查私有原始紀錄。摘要不列出用例、子案例、檔案路徑和例外原文，回傳碼與完整模式相同。
 
 2026 年 12 月 16 日以 `core.autocrlf=true` 的短路徑 Windows 複本 `1898f15` 執行，測試計時 1,439.550 秒。與 12 月 15 日的 4,563 項紀錄比較，測試數增至 4,571 項，略過數仍為 1，`added` 與 `removed` 均空。45 個錯誤包含 22 個 `FileNotFoundError`、15 個 `SourceAuthorityError`、6 個 `KeyError`、2 個 `FileExistsError`。測試與比對指令均回傳 `1`。未重開封存窗口。[歷史來源與缺件](#archived-k1-source-dec10)
