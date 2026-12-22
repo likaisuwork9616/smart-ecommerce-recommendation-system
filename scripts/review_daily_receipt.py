@@ -293,6 +293,20 @@ def save_review(path, content):
     return {"status": "saved", "bytes": len(data), "sha256": sha256(data).hexdigest()}
 
 
+def check_review(path, content, expected_sha256=None):
+    """Check both the regenerated text and, when supplied, the separately recorded file digest."""
+    data = review_bytes(content)
+    with path.open("rb") as stream:
+        actual = stream.read(len(data) + 1)
+    if actual != data:
+        raise HandoffError("Saved review differs from the verified receipt")
+    digest = sha256(actual).hexdigest()
+    if expected_sha256 is not None and expected_sha256 != digest:
+        raise HandoffError("Saved review differs from the approved file digest")
+    return {"status": "review_verified", "bytes": len(actual), "sha256": digest,
+            "file_pin_checked": expected_sha256 is not None}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-receipt", type=Path, required=True, metavar="FILE")
@@ -304,9 +318,15 @@ def main():
                         help="Compare readiness and target gaps for all checked frozen runs")
     parser.add_argument("--compare-lists", type=Path, metavar="CALENDAR",
                         help="Recheck live files against this receipt and compare the monthly candidate pools")
-    parser.add_argument("--save-review", type=Path, metavar="FILE",
-                        help="Save the verified Markdown as UTF-8 with LF and print its digest without overwriting")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--save-review", type=Path, metavar="FILE",
+                      help="Save the verified Markdown as UTF-8 with LF and print its digest without overwriting")
+    mode.add_argument("--check-review", type=Path, metavar="FILE",
+                      help="Compare a saved review with the text regenerated from the pinned receipt")
+    parser.add_argument("--expect-review-sha256", help="Also check the approved Markdown file digest")
     args = parser.parse_args()
+    if args.expect_review_sha256 is not None and args.check_review is None:
+        parser.error("--expect-review-sha256 requires --check-review")
     try:
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
                                 args.expect_evidence_sha256, summary=True)
@@ -322,7 +342,14 @@ def main():
     except (OSError, KeyError, TypeError, ValueError):
         print("無法核對收據。請用原驗收指令檢查指紋與逐日紀錄。", file=sys.stderr)
         return 1
-    if args.save_review is not None:
+    if args.check_review is not None:
+        try:
+            result = check_review(args.check_review, content, args.expect_review_sha256)
+        except (HandoffError, OSError):
+            print("無法核對覆核表。請確認檔案、原指令選項及報表指紋。", file=sys.stderr)
+            return 1
+        print(json.dumps({**result, "payloads_rechecked": overlap is not None}))
+    elif args.save_review is not None:
         try:
             saved = save_review(args.save_review, content)
         except FileExistsError:

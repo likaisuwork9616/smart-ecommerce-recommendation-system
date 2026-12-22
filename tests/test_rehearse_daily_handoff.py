@@ -861,6 +861,30 @@ class RehearsalTests(unittest.TestCase):
                 save_review(output.with_name("changed.md"), "未完成")
         self.assertEqual(list(output.parent.iterdir()), [output])
 
+    def test_saved_review_matches_both_regeneration_and_the_optional_markdown_pin(self):
+        example = rehearse(self.folder, delay_minutes=[0, 12])
+        output = self.folder / "month.md"
+        args = [sys.executable, "-B", "-X", "utf8", "-m", "scripts.review_daily_receipt",
+                "--check-receipt", example["receipt"], "--expect-receipt-sha256", example["receipt_save"]["sha256"]]
+        saved = json.loads(subprocess.check_output(args + ["--show-waits", "--save-review", str(output)]))
+        check = ["--check-review", str(output)]
+        pin = ["--expect-review-sha256", saved["sha256"]]
+        command = [*args, "--show-waits", *check]
+        result = json.loads(subprocess.check_output(command + pin))
+        self.assertEqual(result, {**saved, "status": "review_verified", "file_pin_checked": True,
+                                  "payloads_rechecked": False})
+        self.assertFalse(json.loads(subprocess.check_output(command))["file_pin_checked"])
+        for bad, code in ((args + check + pin, 1), (command + [pin[0], "0" * 64], 1),
+                          (args + pin, 2), (command + ["--save-review", str(output)], 2)):
+            rejected = subprocess.run(bad, capture_output=True)
+            self.assertEqual((rejected.returncode, rejected.stdout), (code, b""))
+        data = output.read_bytes()
+        for bad in (data[:-1], data + b" ", data.replace(b"\n", b"\r\n")):
+            output.write_bytes(bad)
+            result = subprocess.run(command + pin, capture_output=True)
+            self.assertEqual((result.returncode, result.stdout), (1, b""))
+            self.assertEqual(output.read_bytes(), bad)
+
     def test_live_chinese_comparison_requires_the_same_evidence_and_prints_no_partial_review(self):
         example = rehearse(self.folder, delay_minutes=[0, 12])
         varied = rehearse(self.folder.with_name("varied"), vary_selections=True)

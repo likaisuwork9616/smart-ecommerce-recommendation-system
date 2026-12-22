@@ -77,6 +77,18 @@ $review.sha256
 
 `$review.sha256` 用於核對這份中文檔。請另外保管收據指紋、證據指紋和當時的指令選項。保存摘要不代表來源已獲核准，未帶 `--compare-lists` 時也沒有重查原始資料。
 
+<a id="check-review"></a>
+
+### 核對保存的中文覆核表
+
+```powershell
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --show-selections --show-waits --check-review .runtime/examples/review/monthly.md --expect-review-sha256 $review.sha256
+```
+
+保留存檔時使用的選項。如曾指定 `--compare-lists`，請再次提供相符的日曆。程式先從收據重算中文內容，再逐位元組核對報表，不改寫檔案。即使只改換行也會被退回。
+
+成功時 `status` 為 `review_verified`。只有提供獨立保存的報表指紋並通過核對，`file_pin_checked` 才是 `true`。只有重驗交接檔案時，`payloads_rechecked` 才是 `true`。報表內只列彙總數字，若兩份收據的顯示內容完全相同，仍須靠原收據指紋辨別來源。
+
 <a id="chinese-receipt"></a>
 
 ### 直接讀中文覆核表

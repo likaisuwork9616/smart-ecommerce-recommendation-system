@@ -1204,6 +1204,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 要把畫面留給覆核人員，可在第二行加上 [`--save-review 新檔名.md`](docs/templates/daily_data_handoff/README.md#save-review)。16 種報表存檔都和原文字一致。三輪各四個程序同時寫同一路徑，每輪只有一個程序成功，留下的內容均完整。
 
+重驗時將 `--save-review` 換成 [`--check-review`](docs/templates/daily_data_handoff/README.md#check-review)，其他選項保持一致。16 份報表都與重算內容相符，其中 8 份同時重查了原始交接檔案。另以錯誤指紋和不同顯示選項試了 32 次，全部退回。
+
 <details>
 <summary>查看預設演練、等待試算、收據指紋和 20 組名單的驗算紀錄</summary>
 
