@@ -11,7 +11,7 @@ from scripts.audit_daily_close_timing import (
 )
 from scripts.compare_olist_review_queues import (
     audit as compare_queue_audit, candidate_ceiling, compare_queues, evaluate_review, freeze_lists, markdown, review_plan,
-    reviewed_orders,
+    reviewed_orders, time_change,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
@@ -245,6 +245,47 @@ class DailyDataContractTests(unittest.TestCase):
         text = markdown(report)
         self.assertIn('| 隨機平均 | 隨機範圍 |', text)
         self.assertIn('| 0.10 | 0 至 1 |', text)
+
+    def test_compare_times_splits_clock_changes_from_changes_in_seats(self):
+        early = pd.Timestamp('2018-04-09 09:00')
+        later = early + timedelta(minutes=1)
+        before = dict.fromkeys('abcdex', early)
+        before['e'] = later
+        after = dict.fromkeys('abcefx', later)
+        after['e'] = early
+        late = {key: (later, None) for key in 'bdef'}
+        late.update(a=(later + timedelta(hours=1), None), c=(None, None))
+        after['f'] = early
+        self.assertEqual(time_change(before, after, late), {
+            'original_hits': 3, 'current_hits': 3, 'retained_hits': 1,
+            'lost_review_seat': 1, 'gained_review_seat': 1,
+            'lost_at_later_review': 1, 'gained_at_earlier_review': 1, 'net_before_handoff': 0,
+        })
+        with self.assertRaisesRegex(ValueError, 'distinct'):
+            compare_queue_audit(self.root, minutes=[540, 540], compare_times=True)
+
+    def test_weekend_review_can_move_earlier_and_free_a_seat_when_offset_increases(self):
+        times = [pd.Timestamp('2018-04-06')] * 10 + [pd.Timestamp('2018-04-08')] * 10
+        approvals = pd.DataFrame({'order_id': [f'private-{i:02}' for i in range(20)],
+                                  'prediction_time': times, 'order_purchase_timestamp': times})
+        outcomes = approvals.loc[[0, 10]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-12'))
+        outcomes[CARRIER] = ['2018-04-09 12:00', '2018-04-10 12:00']
+        outcomes[PROMISE] = '2018-04-09'
+        options = dict(minutes=[1380, 1440, 1980], schedule=[1] * 5, compare_wait=True)
+        result = compare_queues(approvals, outcomes, **options, compare_times=True)
+        report = {'months': {}, 'totals': result, 'slots_monday_to_friday': [1] * 5, 'wait_comparison': 'test',
+                  'time_comparison': {'baseline_minutes': 1380}}
+        text = markdown(report)
+        self.assertEqual(text.count('### 與日結後 1380 分鐘比較'), 2)
+        self.assertIn('| 合計 | 先舊單 | 等最久 | 0 | 0 | 0 | 1 | 0 | 1 | 2 | +2 |', text)
+        self.assertNotIn('private-', text)
+        for point in result['cutoffs'][1:]:
+            comparison = point.pop('change_from_first')
+            for rank in ('earliest_approval', 'latest_approval', 'longest_approval_wait'):
+                self.assertEqual(comparison[rank]['oldest_first']['gained_at_earlier_review'], 1)
+                self.assertEqual(comparison[rank]['oldest_first']['gained_review_seat'], 1)
+                self.assertEqual(comparison[rank]['newest_first']['retained_hits'], 1)
+        self.assertEqual(result, compare_queues(approvals, outcomes, **options))
 
     def test_approval_queue_resolves_ties_by_id_and_never_uses_labels_for_admission(self):
         day = pd.Timestamp('2018-04-06')

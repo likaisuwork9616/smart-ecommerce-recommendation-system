@@ -175,7 +175,24 @@ def expanded_pool(lists, waiting, plans, confirmed, possible, required, original
     return result
 
 
-def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False):
+def time_change(original, current, late):
+    """Split changes in confirmed opportunities by review membership first, then by clock."""
+    def confirmed(reviewed):
+        return {key for key in reviewed.keys() & late.keys()
+                if handoff_status(late[key][0], reviewed[key]) == 'before_handoff'}
+
+    before, after = confirmed(original), confirmed(current)
+    return {
+        'original_hits': len(before), 'current_hits': len(after), 'retained_hits': len(before & after),
+        'lost_review_seat': len(before - current.keys()), 'gained_review_seat': len(after - original.keys()),
+        'lost_at_later_review': len((before - after) & current.keys()),
+        'gained_at_earlier_review': len((after - before) & original.keys()),
+        'net_before_handoff': len(after) - len(before),
+    }
+
+
+def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
+                   compare_times=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     populations = Counter(approvals['prediction_time'].dt.date) if with_reference else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
@@ -191,6 +208,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
     approval_days = clocks['approval_day'].dt.date.to_dict()
     required = (3 * len(late) + 9) // 10 if late else None
     points = []
+    first_reviews = None
     for minute in minutes:
         reviews = {day: review_time(day, minute) for day in set(approval_days.values())}
         timing = {
@@ -204,12 +222,15 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
             elif timing[key] == 'missing_handoff' and late[key][1] > reviews[day]:
                 possible[day].add(key)
         plans = {order: review_plan(lists['earliest_approval'], minute, schedule, order) for order in ORDERS}
+        reviews_by_rank = {
+            rank: {order: reviewed_orders(batches, plan) for order, plan in plans.items()}
+            for rank, batches in lists.items()
+        }
         results = {}
         for rank, batches in lists.items():
             selected = {key for batch in batches.values() for key in batch}
             results[rank] = {}
-            for order, plan in plans.items():
-                reviewed = reviewed_orders(batches, plan)
+            for order, reviewed in reviews_by_rank[rank].items():
                 results[rank][order] = {
                     **evaluate_review(reviewed, labelled, late),
                     'known_late_flow': late_flow(timing, selected, reviewed),
@@ -231,14 +252,25 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
         if waiting is not None:
             point['expanded_pool'] = expanded_pool(lists, waiting, plans, confirmed, possible, required, ceilings)
             point['longest_approval_wait'] = {}
-            for order, plan in plans.items():
-                candidate = reviewed_orders(waiting, plan)
+            reviews_by_rank['longest_approval_wait'] = {
+                order: reviewed_orders(waiting, plan) for order, plan in plans.items()
+            }
+            for order, candidate in reviews_by_rank['longest_approval_wait'].items():
                 point['longest_approval_wait'][order] = {
                     **evaluate_review(candidate, labelled, late),
                     'change_from': {
-                        name: review_change(reviewed_orders(batches, plan), candidate, labelled, timing)
-                        for name, batches in lists.items()
+                        name: review_change(reviews_by_rank[name][order], candidate, labelled, timing)
+                        for name in lists
                     },
+                }
+        if compare_times:
+            if first_reviews is None:
+                first_reviews = reviews_by_rank
+            else:
+                point['change_from_first'] = {
+                    rank: {order: time_change(first_reviews[rank][order], reviewed, late)
+                           for order, reviewed in by_order.items()}
+                    for rank, by_order in reviews_by_rank.items()
                 }
         points.append(point)
     return {
@@ -247,15 +279,18 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
     }
 
 
-def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False):
+def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
+          compare_times=False):
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
         raise ValueError('Expected five nonnegative weekday capacities')
     if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
         raise ValueError('Expected nonnegative offsets within the supported minute range')
+    if compare_times and len(set(minutes)) < 2:
+        raise ValueError('--compare-times requires at least two distinct --minutes values')
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_queues(
             a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
-            with_reference=with_reference,
+            with_reference=with_reference, compare_times=compare_times,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -276,7 +311,35 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             'Draw without replacement from all approvals in each original day using its assigned review seats. '
             'Report the mean and the 2.5th and 97.5th percentiles of the total count, conditional on these records.'
         )
+    if compare_times:
+        report['time_comparison'] = {
+            'baseline_minutes': min(minutes),
+            'method': 'Compare confirmed hits at each offset to the smallest offset. Attribute changes in review '
+                      'membership first, then timing changes among orders reviewed in both plans.',
+        }
     return report
+
+
+def time_table(rows, index, baseline, orders):
+    names = {'earliest_approval': '早單', 'latest_approval': '晚單', 'longest_approval_wait': '等最久'}
+    lines = [
+        f'### 與日結後 {baseline} 分鐘比較', '',
+        '只比較已知晚到且趕得上交運的張數。先分出失去或新取得覆核席位的訂單，'
+        '再看兩次都覆核的訂單中，有幾張因改晚而錯過交運，或因改早而趕上。'
+        '週末順延到週一時保留原時分，日結後的分鐘數較大，實際覆核仍可能較早。', '',
+        '| 核准月 | 覆核順序 | 排序 | 原命中 | 仍命中 | 失去席位 | 新增席位 | 改晚錯過 | 改早趕上 | 現命中 | 淨增減 |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, data in rows:
+        changes = data['cutoffs'][index]['change_from_first']
+        for order, label in orders.items():
+            for rank, by_order in changes.items():
+                diff = by_order[order]
+                cells = [month, label, names[rank], diff['original_hits'], diff['retained_hits'],
+                         diff['lost_review_seat'], diff['gained_review_seat'], diff['lost_at_later_review'],
+                         diff['gained_at_earlier_review'], diff['current_hits'], f"{diff['net_before_handoff']:+d}"]
+                lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
+    return lines + ['']
 
 
 def markdown(report):
@@ -357,6 +420,8 @@ def markdown(report):
                 '| 核准月 | 覆核順序 | 新候選 | 新增機會 | 名額不足 | 可多涵蓋 | 三份合併上限 | 缺時間均有利 | 三成缺口 |',
                 '|---|---|---:|---:|---:|---:|---:|---:|---:|', *expanded, '',
             ])
+        if index and 'time_comparison' in report:
+            lines.extend(time_table(rows, index, report['time_comparison']['baseline_minutes'], orders))
     return '\n'.join(lines).rstrip()
 
 
@@ -367,6 +432,8 @@ def main():
                         help='Compare the longest purchase-to-approval waits with each original ranking')
     parser.add_argument('--random-reference', action='store_true',
                         help='Compare with independent uniform draws at the same seats per approval day')
+    parser.add_argument('--compare-times', action='store_true',
+                        help='Separate seat changes from clock changes relative to the smallest minute offset')
     parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
                         default=[40] * 5)
     parser.add_argument('--markdown', action='store_true',
@@ -374,7 +441,7 @@ def main():
     args = parser.parse_args()
     try:
         result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait,
-                       with_reference=args.random_reference)
+                       with_reference=args.random_reference, compare_times=args.compare_times)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))
