@@ -6,7 +6,9 @@ import unittest
 import pandas as pd
 
 from scripts import audit_daily_data_contract as audit
-from scripts.audit_daily_close_timing import CARRIER, PROMISE, minimum_review_limit, summarize_handoff_budget
+from scripts.audit_daily_close_timing import (
+    CARRIER, PROMISE, minimum_review_limit, review_allocations, summarize_handoff_budget,
+)
 from scripts.verify_olist_equal_capacity import compare_allocations, review_work
 
 
@@ -219,6 +221,18 @@ class DailyDataContractTests(unittest.TestCase):
             if key != 'slots_per_review_date':
                 self.assertEqual(same[key], value)
 
+    def test_round_robin_spends_one_slot_per_unfinished_batch_and_never_reuses_a_completed_batch(self):
+        from itertools import product
+
+        for slots in product(range(5), repeat=3):
+            queue = [j for i in range(max(slots)) for j, n in enumerate(slots) if i < n]
+            for limit in range(sum(slots) + 2):
+                expected = [queue[:limit].count(i) for i in range(3)]
+                self.assertEqual(review_allocations(slots, limit, rotate=True), expected)
+        self.assertEqual(review_allocations([10**9, 1, 10**9], 10**9, rotate=True), [500000000, 1, 499999999])
+        self.assertEqual(review_allocations([], 5, rotate=True), [])
+        self.assertEqual(review_allocations([3, 5, 3], 6, rotate=False), [3, 3, 0])
+
     def test_review_order_spends_slots_before_looking_for_late_orders_inside_each_batch(self):
         fri, sat, sun, mon = pd.date_range('2018-03-30', periods=4)
         # Intentionally unsorted. Friday has the most slots but its only handoff ties the Monday review.
@@ -240,6 +254,12 @@ class DailyDataContractTests(unittest.TestCase):
             'shortfall_on_consistent_clocks': 1, 'optimistic_shortfall': 1,
         })
         self.assertEqual(first['newest_first']['maximum_late_orders'], 3)
+        self.assertEqual(first['round_robin_oldest_first']['maximum_late_orders'], 2)
+        self.assertEqual(first['round_robin_newest_first']['maximum_late_orders'], 3)
+        self.assertEqual(first['round_robin_oldest_first']['approval_days_skipped'], 1)
+        self.assertEqual(second['round_robin_oldest_first']['approval_days_skipped'], 1)
+        self.assertEqual(second['round_robin_oldest_first']['maximum_late_orders'], 2)
+        self.assertEqual(second['round_robin_oldest_first'], second['round_robin_newest_first'])
         self.assertEqual(first['newest_first']['shortfall_on_consistent_clocks'], 0)
         self.assertEqual(second['newest_first']['maximum_late_orders'], 2)
         self.assertEqual(second['newest_first']['maximum_if_missing_handoffs_were_later'], 3)

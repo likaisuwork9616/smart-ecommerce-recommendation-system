@@ -207,19 +207,35 @@ def review_limit_scenarios(limits, slots, confirmed, optimistic, required):
     ]
 
 
-def ordered_review(limits, batches, required):
-    """Spend all assigned slots in approval-day order, without seeing the outcomes of later batches."""
-    remaining = limits.copy()
-    processed = confirmed = possible = skipped = partial_days = 0
+def review_allocations(slots, limit, *, rotate):
+    """Allocate seats without outcomes. Skip whole rounds, resolving any remainder in input order."""
+    assigned = [0] * len(slots)
+    active = [i for i, n in enumerate(slots) if n]
+    while active and limit:
+        chunk = max(1, limit // len(active)) if rotate else limit
+        for i in active:
+            used = min(slots[i] - assigned[i], chunk, limit)
+            assigned[i] += used
+            limit -= used
+        active = [i for i in active if assigned[i] < slots[i]]
+    return assigned
+
+
+def ordered_review(limits, batches, required, *, rotate=False):
+    """Allocate the shared review capacity before counting late orders inside each batch."""
+    by_date = {}
     for review, slots, known, optimistic in batches:
-        used = min(remaining[review], slots)
-        remaining[review] -= used
-        processed += used
-        skipped += used == 0
-        partial_days += 0 < used < slots
-        # Even within the admitted part of one batch this remains a hindsight ceiling.
-        confirmed += min(used, known)
-        possible += min(used, optimistic)
+        by_date.setdefault(review, []).append((slots, known, optimistic))
+    processed = confirmed = possible = skipped = partial_days = 0
+    for review, rows in by_date.items():
+        assigned = review_allocations([row[0] for row in rows], limits[review], rotate=rotate)
+        for used, (slots, known, optimistic) in zip(assigned, rows, strict=True):
+            processed += used
+            skipped += used == 0
+            partial_days += 0 < used < slots
+            # Even within the admitted part of one batch this remains a hindsight ceiling.
+            confirmed += min(used, known)
+            possible += min(used, optimistic)
     return {
         'slots_processed': processed,
         'approval_days_skipped': skipped,
@@ -252,6 +268,8 @@ def weekday_scenario(schedule, slots, confirmed, optimistic, required, batches):
         'approval_day_order': {
             'oldest_first': ordered_review(limits, batches, required),
             'newest_first': ordered_review(limits, reversed(batches), required),
+            'round_robin_oldest_first': ordered_review(limits, batches, required, rotate=True),
+            'round_robin_newest_first': ordered_review(limits, reversed(batches), required, rotate=True),
         },
         **capped_review(limits, slots, confirmed, optimistic, required),
     }
@@ -428,6 +446,7 @@ def summarize_audit(receipt, sources, approvals, outcomes, *, budget=False, hand
                 method['approval_day_order'] = (
                     'Spend review capacity in approval-date order, even if a batch contains no reachable late orders. '
                     'Only positive-slot approval dates count as skipped or partially reviewed. '
+                    'Round robin assigns one slot per unfinished batch on each pass in the indicated order. '
                     'The within-batch selection assumes perfect hindsight.'
                 )
             method['weekday_deferral'] = (
