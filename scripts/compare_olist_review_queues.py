@@ -1,7 +1,7 @@
 """Replay approval-time lists on the three Olist development months, without sending alerts."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
 import json
 
@@ -31,14 +31,18 @@ def freeze_lists(approvals, ranking):
     return batches
 
 
+def review_time(day, minute):
+    review = datetime.combine(day, time()) + timedelta(days=1, minutes=minute)
+    if review.weekday() >= 5:
+        review += timedelta(days=7 - review.weekday())
+    return review
+
+
 def reviewed_orders(batches, minute, schedule, order):
     """Apply the actual review weekday's capacity without spilling work into another day."""
     by_review = defaultdict(list)
     for day in sorted(batches, reverse=order.endswith('newest_first')):
-        review = datetime.combine(day, time()) + timedelta(days=1, minutes=minute)
-        if review.weekday() >= 5:
-            review += timedelta(days=7 - review.weekday())
-        by_review[review].append(batches[day])
+        by_review[review_time(day, minute)].append(batches[day])
     admitted = {}
     for review, lists in by_review.items():
         due = [len(batch) for batch in lists]
@@ -48,26 +52,42 @@ def reviewed_orders(batches, minute, schedule, order):
     return admitted
 
 
+def handoff_status(carrier, review):
+    if carrier is None:
+        return 'missing_handoff'
+    return 'before_handoff' if carrier > review else 'at_or_after_handoff'
+
+
 def evaluate_review(reviewed, labelled, late):
     """Apply the observed labels only after the list and the review seats are frozen."""
     hits = reviewed.keys() & late.keys()
-    early = missing = possible = 0
+    timing = Counter()
+    possible = 0
     for key in hits:
         carrier, delivery = late[key]
-        if carrier is None:
-            missing += 1
-            possible += delivery > reviewed[key]
-        else:
-            early += carrier > reviewed[key]
+        timing[handoff_status(carrier, reviewed[key])] += 1
+        possible += carrier is None and delivery > reviewed[key]
+    early = timing['before_handoff']
     required = (3 * len(late) + 9) // 10
     return {
         'reviewed': len(reviewed), 'outcome_unknown': len(reviewed.keys() - labelled),
         'known_late': len(hits), 'before_handoff': early,
-        'at_or_after_handoff': len(hits) - early - missing, 'missing_handoff': missing,
+        'at_or_after_handoff': timing['at_or_after_handoff'], 'missing_handoff': timing['missing_handoff'],
         'possible_if_missing_clocks_favorable': early + possible,
         'shortfall': max(0, required - early) if required else None,
         'optimistic_shortfall': max(0, required - early - possible) if required else None,
     }
+
+
+def late_flow(clocks, selected, reviewed):
+    """Partition all known late orders, including days with no slot and orders never reviewed."""
+    groups = ('not_selected', 'selected_not_reviewed', 'reviewed')
+    buckets = ('before_handoff', 'at_or_after_handoff', 'missing_handoff')
+    flow = {group: dict.fromkeys(buckets, 0) for group in groups}
+    for key, status in clocks.items():
+        stage = 'reviewed' if key in reviewed else 'selected_not_reviewed' if key in selected else 'not_selected'
+        flow[stage][status] += 1
+    return flow
 
 
 def compare_queues(approvals, outcomes, *, minutes, schedule):
@@ -80,14 +100,23 @@ def compare_queues(approvals, outcomes, *, minutes, schedule):
                     row.delivery.to_pydatetime())
         for row in clocks.itertuples()
     }
+    approval_days = clocks['approval_day'].dt.date.to_dict()
     points = []
     for minute in minutes:
+        reviews = {day: review_time(day, minute) for day in set(approval_days.values())}
+        timing = {
+            key: handoff_status(late[key][0], reviews[day]) for key, day in approval_days.items()
+        }
         results = {}
         for rank, batches in lists.items():
-            results[rank] = {
-                order: evaluate_review(reviewed_orders(batches, minute, schedule, order), labelled, late)
-                for order in ORDERS
-            }
+            selected = {key for batch in batches.values() for key in batch}
+            results[rank] = {}
+            for order in ORDERS:
+                reviewed = reviewed_orders(batches, minute, schedule, order)
+                results[rank][order] = {
+                    **evaluate_review(reviewed, labelled, late),
+                    'known_late_flow': late_flow(timing, selected, reviewed),
+                }
         points.append({'minutes_after_approval_day_end': minute, 'rankings': results})
     return {
         'snapshot_approvals': len(approvals), 'daily_slots': seats, 'known_late': len(late),

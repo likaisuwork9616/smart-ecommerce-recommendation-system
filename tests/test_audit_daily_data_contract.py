@@ -223,12 +223,37 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(result['daily_slots'], 2)
         early, later = [row['rankings'] for row in result['cutoffs']]
         self.assertEqual(early['earliest_approval']['oldest_first']['outcome_unknown'], 2)
+        missed = early['earliest_approval']['oldest_first']['known_late_flow']
+        self.assertEqual(missed['not_selected'], {'before_handoff': 2, 'at_or_after_handoff': 0, 'missing_handoff': 1})
+        self.assertEqual(sum(missed['reviewed'].values()), 0)
         self.assertEqual(early['latest_approval']['oldest_first']['before_handoff'], 1)
         self.assertEqual(later['latest_approval']['oldest_first']['before_handoff'], 0)
         self.assertEqual(later['latest_approval']['oldest_first']['possible_if_missing_clocks_favorable'], 1)
+        skipped = compare_queues(approvals, outcomes, minutes=[541], schedule=[0] * 5)
+        flow = skipped['cutoffs'][0]['rankings']['latest_approval']['oldest_first']['known_late_flow']
+        self.assertEqual(flow['not_selected']['before_handoff'], 1)
+        self.assertEqual(flow['selected_not_reviewed'],
+                         {'before_handoff': 0, 'at_or_after_handoff': 1, 'missing_handoff': 1})
+        self.assertEqual(sum(flow['reviewed'].values()), 0)
         for options in ({'schedule': [0] * 4}, {'schedule': [-1] * 5}, {'minutes': []}, {'minutes': [-1]}):
             with self.assertRaises(ValueError):
                 compare_queue_audit(**options)
+
+    def test_queue_flow_keeps_late_orders_from_approval_days_with_no_slots(self):
+        approvals = pd.DataFrame({'order_id': ['a'], 'prediction_time': [pd.Timestamp('2018-04-06')]})
+        outcomes = approvals.assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = '2018-04-09 09:00'
+        outcomes[PROMISE] = '2018-04-08'
+        for frame in (outcomes, outcomes.iloc[:0]):
+            result = compare_queues(approvals, frame, minutes=(539, 540), schedule=[40] * 5)
+            self.assertEqual(result['daily_slots'], 0)
+            for point, status in zip(result['cutoffs'], ['before_handoff', 'at_or_after_handoff'], strict=True):
+                for policies in point['rankings'].values():
+                    for summary in policies.values():
+                        flow = summary['known_late_flow']
+                        self.assertEqual(flow['not_selected'][status], len(frame))
+                        self.assertEqual(sum(sum(values.values()) for values in flow.values()), len(frame))
+                        self.assertEqual(summary['reviewed'], 0)
 
     def test_equal_capacity_checks_each_order_without_changing_the_set_of_schedules(self):
         monday = date(2018, 4, 9)
