@@ -1192,7 +1192,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 用 [`--show-dispatch-days`](docs/templates/daily_data_handoff/README.md#review-dispatch-days) 追到每個業務日，可分開看交運前成功、成功太晚、觀察未結束和缺交運時間等六種結果。從合成名單、交運和成功回條重算 100 列、1,000 個數字，與報表相符。需補查的日期可填入[逐日回條紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#dispatch-evidence)。
 
-[逐日覆核重跑](docs/templates/daily_data_handoff/README.md#repeat-daily-review)在 `22d426e` 的乾淨副本完成。16 組合成演練共 136 天，離線讀取與重查原始檔的 272 列逐日結果相同。改用只有月報的選項核對逐日檔案，16 次都正確拒絕。
+[逐日覆核重跑](docs/templates/daily_data_handoff/README.md#repeat-daily-review)擴大到 32 組合成演練、272 個業務日。兩份不同換行設定的乾淨副本各自比對離線與重查原始檔的 952 列逐日資料。跨副本比較 4,960 對交接檔案及 64 對中文覆核表，內容逐位元組相同。
 
 新增[多組名單覆核欄](docs/templates/daily_data_handoff/acceptance_record.template.md#candidate-review)，分開記錄各組漏選、不同時間假設下的事後上限，以及實際交運前成功回條。缺少原始交接檔時不填重疊數，沒有已知晚到單時不填零缺口。
 
