@@ -10,6 +10,44 @@ from scripts.verify_public_portfolio import static_files, verify_deployed_files
 
 
 class PortfolioLinksTests(unittest.TestCase):
+    def test_static_page_references_resolve_forward_and_allow_reuse_on_other_pages(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            docs = root / 'docs'
+            docs.mkdir()
+            (root / 'README.md').write_text('# Demo', encoding='utf8')
+            (docs / 'index.html').write_text(
+                '<label for="pick">Pick one</label><select id="pick" aria-controls="first second" '
+                'aria-describedby="hint" aria-labelledby="heading"></select><p id="hint">Tip</p>'
+                '<section id="first"></section><h1 id="heading">All</h1><div id="second"></div>'
+                '<a href="other.html#first">More</a>', encoding='utf8')
+            (docs / 'other.html').write_text('<h1 id="first">Other</h1>', encoding='utf8')
+            result = static_files(root)
+            self.assertEqual((result['html_ids'], result['aria_references'], result['label_targets']), (6, 4, 1))
+
+    def test_static_page_references_reject_missing_and_ambiguous_targets_on_the_same_page(self):
+        cases = (
+            ('<p id="pick"></p><a id="pick"></a>', 'Duplicate HTML ID'),
+            ('<p id=" "></p>', 'Invalid HTML ID'),
+            ('<button aria-controls="pick other"></button>', 'aria-controls'),
+            ('<p aria-labelledby="text"></p>', 'aria-labelledby'),
+            ('<p aria-describedby=""></p>', 'aria-describedby'),
+            ('<label for="pick">Title</label>', 'for reference'),
+            ('<label for="hidden"></label><input type="HIDDEN" id="hidden">', 'for reference'),
+        )
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            docs = root / 'docs'
+            docs.mkdir()
+            (root / 'README.md').write_text('', encoding='utf8')
+            (docs / 'other.html').write_text('<p id="other"></p><p id="text"></p>', encoding='utf8')
+            for markup, error in cases:
+                with self.subTest(markup=markup):
+                    (docs / 'index.html').write_text(
+                        '<a href="other.html"></a><div id="pick"></div>' + markup, encoding='utf8')
+                    with self.assertRaisesRegex(ValueError, error):
+                        static_files(root)
+
     def test_offline_check_follows_page_json_and_its_report(self):
         with TemporaryDirectory() as temp:
             root = Path(temp).resolve()

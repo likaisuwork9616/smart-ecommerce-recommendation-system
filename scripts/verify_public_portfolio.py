@@ -89,14 +89,38 @@ class Links(HTMLParser):
         super().__init__()
         self.urls = []
         self.ids = set()
+        self.references = []
+        self.label_targets = set()
+        self.duplicate_ids = set()
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
         if 'id' in values:
-            self.ids.add(values['id'])
+            key = values['id']
+            if key in self.ids:
+                self.duplicate_ids.add(key)
+            self.ids.add(key)
+            if tag in ('button', 'meter', 'output', 'progress', 'select', 'textarea') or (
+                    tag == 'input' and (values.get('type') or '').lower() != 'hidden'):
+                self.label_targets.add(key)
+        if tag == 'label' and 'for' in values:
+            self.references.append(('for', values['for']))
+        for attribute in ('aria-labelledby', 'aria-controls', 'aria-describedby'):
+            if attribute in values:
+                tokens = (values[attribute] or '').split()
+                self.references.extend((attribute, key) for key in tokens or [''])
         key = {'a': 'href', 'link': 'href', 'script': 'src', 'img': 'src'}.get(tag)
         if key in values:
             self.urls.append(values[key])
+
+    def check_references(self, page):
+        """Resolve forward references within the same static page, including every ID in an ARIA list."""
+        require(not self.duplicate_ids, f'Duplicate HTML ID on {page}: {self.duplicate_ids}')
+        for key in self.ids:
+            require(key and not re.search(r'[\t\n\f\r ]', key), f'Invalid HTML ID on {page}')
+        for attribute, key in self.references:
+            targets = self.label_targets if attribute == 'for' else self.ids
+            require(key in targets, f'Invalid {attribute} reference on {page}: {key}')
 
 
 def fetch_deployed_file(url, path):
@@ -140,6 +164,7 @@ def static_files(root, pages_url=None):
     visited, assets, reports, readme_fragments = set(), set(), set(), set()
     referenced_ids = []
     page_ids = {}
+    reference_counts = Counter()
     while pending:
         page = pending.pop()
         if page in visited:
@@ -147,6 +172,9 @@ def static_files(root, pages_url=None):
         visited.add(page)
         links = Links()
         links.feed(page.read_text(encoding='utf-8'))
+        links.close()
+        links.check_references(page.relative_to(docs))
+        reference_counts.update(name for name, _ in links.references)
         page_ids[page] = links.ids
         for raw in links.urls:
             url = urlsplit(raw)
@@ -198,7 +226,9 @@ def static_files(root, pages_url=None):
     counts = Counter(p.suffix for p in assets)
     result = {'reachable_html_pages': len(visited), 'javascript_files': counts['.js'], 'stylesheets': counts['.css'],
               'images': counts['.png'], 'public_json_files': counts['.json'], 'linked_report_json_files': len(reports),
-              'repository_readme_fragments': len(readme_fragments)}
+              'repository_readme_fragments': len(readme_fragments),
+              'html_ids': sum(map(len, page_ids.values())), 'label_targets': reference_counts['for'],
+              'aria_references': sum(n for name, n in reference_counts.items() if name.startswith('aria-'))}
     if pages_url is not None:
         result['deployed_files'] = verify_deployed_files(docs, visited | assets, pages_url)
     return result
