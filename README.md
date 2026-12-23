@@ -1746,6 +1746,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [若交運紀錄漏登](docs/OLIST_CANDIDATE_REVIEW.md#missing-scans)，即使其他紀錄立即可查，2 月仍有 6 筆紀錄各自漏掉一筆就可能少命中 2 張，增益由 19 張降到 17 張。驗收時需同時確認入庫延遲和紀錄完整性。
 
+若[誤把還能處理的訂單排除](docs/OLIST_CANDIDATE_REVIEW.md#scan-errors)，按每張 15 分鐘、交運即時可查試算，最多錯 5 張時，僅誤排除仍至少多中 46 張。若這 5 張也可能是漏登，下限降到 45 張，低於保留九成增益所需的 46 張。這是三個開發月合計的最差組合，沒有估算實際錯誤率。
+
 真實交接可以另附[交運首次可查證據](docs/templates/daily_data_handoff/README.md#carrier-visibility)。核對 100 個合成業務日、2,108 張訂單，1,976 筆交運紀錄中有 1,580 筆能算入庫等待、396 筆時間未知。加上這些欄位沒有改變各日 20 組入選名單、通知統計和原覆核表。
 
 執行[交運可查時間演練](docs/templates/daily_data_handoff/README.md#rehearse-visibility)可核對兩個時點的差別。14 天合成資料中有 279 筆交運，其中 57 筆可查時間未知。3 月 5 日有一筆恰於凍結時可查，凍結前只能查到 1 筆，等分數就緒時可查到 2 筆。演練不發送通知。

@@ -11,7 +11,9 @@ from scripts.audit_daily_close_timing import CARRIER, PROMISE
 from scripts.compare_olist_visible_handoffs import (
     approval_breakdown, audit, compare, markdown, select_once, timed_selection, visible_handoffs,
 )
-from scripts.olist_visibility_limits import gain_limits, missing_scan_bounds, omission_costs, visible_delay_limits
+from scripts.olist_visibility_limits import (
+    gain_limits, missing_scan_bounds, omission_costs, scan_error_bounds, visible_delay_limits,
+)
 
 
 class VisibleHandoffTests(unittest.TestCase):
@@ -129,6 +131,59 @@ class VisibleHandoffTests(unittest.TestCase):
                               lag_comparison={}))
         self.assertIn('| 合計 | 1440 | 1 | 1 | 0 | 0 | 0 | 0 |', table)
         self.assertIn('| none | 0 | 0 | — | 0 | 0 | 0 | — |', table)
+        self.assertNotIn('private-', table)
+
+    def test_wrong_exclusions_can_be_absorbed_or_remove_a_baseline_hit(self):
+        grouped = {1: ('a', 'b', 'c', 'd')}
+        slots = {1: (1, 1)}
+        deadlines = dict(a=2, b=2, c=2, d=2)
+        result = scan_error_bounds(grouped, slots, {}, deadlines, 0, 2, 0, allow_missing=False)
+        self.assertEqual(result['minimum_errors_by_lost_hit_count'], [0, 3, 4])
+        self.assertEqual(result['net_with_one_error'], 0)
+        self.assertEqual(result['net_with_five_errors'], -2)
+        self.assertIsNone(result['minimum_errors_below_90_percent'])
+        self.assertEqual(result['minimum_errors_without_advantage'], 0)
+
+    def test_mixed_scan_errors_match_every_order_flag_combination_across_days(self):
+        groups = {1: ('a', 'b', 'c', 'd', 'e'), 2: ('f', 'g', 'h', 'i'), 3: ('j',)}
+        slots = {1: (1, 2), 2: (1, 1, 2), 3: ()}
+        deadlines = dict(b=2, c=3, d=2, e=4, g=2, h=3, i=2, j=5)
+        limits = dict(a=1, f=0)
+        keys = tuple('abcdefghij')
+        for lag, mixed in product(range(3), (False, True)):
+            visible = {key for key, limit in limits.items() if limit >= lag}
+            observed = {}
+            for flags in product((False, True), repeat=len(keys)):
+                skipped = {key for key, skip in zip(keys, flags) if skip}
+                if not mixed and visible - skipped:
+                    continue
+                errors = len(skipped ^ visible)
+                hits = sum(t < deadlines.get(key, 0) for day, orders in groups.items()
+                           for t, key in zip(slots[day], (k for k in orders if k not in skipped)))
+                observed[errors] = min(observed.get(errors, hits), hits)
+            reference = gain_limits(groups, slots, limits, deadlines)
+            baseline, gain = reference['baseline_hits'], reference['immediate_gain']
+            result = scan_error_bounds(groups, slots, limits, deadlines, lag, baseline, gain, allow_missing=mixed)
+            self.assertEqual(result['clean_hits'], observed[0])
+            costs = [min(n for n, hits in observed.items() if observed[0] - hits >= loss)
+                     for loss in range(observed[0] + 1)]
+            self.assertEqual(result['minimum_errors_by_lost_hit_count'], costs)
+            self.assertEqual(result['minimum_errors_without_advantage'],
+                             min(n for n, hits in observed.items() if hits <= baseline))
+            self.assertEqual(result['minimum_errors_below_90_percent'],
+                             min(n for n, hits in observed.items() if (hits - baseline) * 10 < 9 * gain))
+            for field, count in [('net_with_one_error', 1), ('net_with_five_errors', 5)]:
+                self.assertEqual(result[field], min(hits for n, hits in observed.items() if n <= count) - baseline)
+
+    def test_error_report_is_opt_in_and_uses_actual_completion_deadlines(self):
+        args = dict(minute=540, slots=[2] * 5, lags=[0, 1440], shift=(1800, 900, 1))
+        baseline = compare(self.data, self.outcomes, self.events, **args)
+        self.assertNotIn('scan_errors', baseline)
+        report = compare(self.data, self.outcomes, self.events, **args, scan_errors=True)
+        self.assertEqual(report['by_policy'], baseline['by_policy'])
+        self.assertEqual([row['clean_hits'] for row in report['scan_errors']], [0] * 4)
+        table = markdown(dict(minute=540, weekday_slots=[2] * 5, months={}, totals=report))
+        self.assertIn('| 合計 | 0 | 誤排除或漏登 | 0 | 0 | 0 | — | 0 |', table)
         self.assertNotIn('private-', table)
 
     def test_missing_outcome_still_screened_and_missing_scan_still_eligible(self):
