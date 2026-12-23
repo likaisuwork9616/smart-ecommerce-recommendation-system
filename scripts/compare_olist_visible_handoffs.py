@@ -13,7 +13,7 @@ from scripts.compare_olist_review_shifts import processing_config, queued_review
 from scripts.compare_olist_review_queues import (
     RANK_LABELS, daily_rankings, evaluate_review, review_plan, reviewed_orders,
 )
-from scripts.olist_scan_rechecks import prefix_checks, prefix_table
+from scripts.olist_scan_rechecks import charge_checks, check_cost_table, prefix_checks, prefix_table
 from scripts.olist_visibility_limits import (
     error_table, gain_limits, limits_table, missing_scan_bounds, missing_table, scan_error_bounds, visible_delay_limits,
 )
@@ -81,7 +81,8 @@ def approval_breakdown(rankings, inconsistent, before, selected, prior_hits, hit
 
 
 def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, show_days=False, lag_limits=False,
-            missing_scans=False, scan_errors=False, check_prefix=False):
+            missing_scans=False, scan_errors=False, check_prefix=False, check_ranks=(), check_seconds=()):
+    check_prefix = check_prefix or bool(check_ranks)
     scan_errors = scan_errors or check_prefix
     projection = approvals[['order_id', 'prediction_time', 'order_purchase_timestamp']]
     rankings = {name: daily_rankings(projection, name) for name in RANK_LABELS}
@@ -190,14 +191,27 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
                         raise ValueError('Scan error bounds disagree with the frozen simulation')
                     report['scan_errors'].append(result)
                     if mixed and check_prefix:
-                        report['prefix_checks'].append(prefix_checks(
-                            rankings[DAILY_RANK], finishes, cutoffs, handoffs, minute, result, limits['immediate_gain']))
+                        checks = prefix_checks(rankings[DAILY_RANK], finishes, cutoffs, handoffs, minute, result,
+                                               limits['immediate_gain'])
+                        if check_ranks:
+                            checks['check_times'] = charge_checks(
+                                rankings[DAILY_RANK], finishes, cutoffs, handoffs, minute, shift,
+                                result, checks, check_ranks, check_seconds)
+                        report['prefix_checks'].append(checks)
     return report
 
 
 def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
           seconds=None, reviewers=None, end=None, show_days=False, lag_limits=False, missing_scans=False,
-          scan_errors=False, check_prefix=False):
+          scan_errors=False, check_prefix=False, check_ranks=(), check_seconds=()):
+    if bool(check_ranks) != bool(check_seconds) or (check_ranks and seconds is None):
+        raise ValueError('Use --check-ranks and --seconds-per-check together with --seconds-per-order')
+    if any(type(n) is not int or n < 0 for n in (*check_ranks, *check_seconds)):
+        raise ValueError('Expected nonnegative rank limits and seconds per check')
+    if check_ranks:
+        check_ranks = sorted(set(check_ranks))
+        check_seconds = sorted({0, *check_seconds})
+        check_prefix = True
     scan_errors = scan_errors or check_prefix
     if type(minute) is not int or not 0 <= minute < 1440:
         raise ValueError('Expected local review minute between 0 and 1439')
@@ -213,7 +227,8 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
         scans = pd.to_datetime(source.loc[approvals['order_id'], CARRIER], format='ISO8601', errors='coerce')
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare(
             a, o, scans, minute=minute, slots=slots, lags=lags, shift=shift, show_days=show_days,
-            lag_limits=lag_limits, missing_scans=missing_scans, scan_errors=scan_errors, check_prefix=check_prefix))
+            lag_limits=lag_limits, missing_scans=missing_scans, scan_errors=scan_errors, check_prefix=check_prefix,
+            check_ranks=check_ranks, check_seconds=check_seconds))
     report = {
         'scope': 'olist_development', 'source_audit_sha256': receipt['sha256'],
         'minute': minute, 'weekday_slots': list(slots), 'lag_minutes': lags,
@@ -253,6 +268,12 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
                 'Verify a prefix of each original approval ranking before selection, stopping when usable '
                 'positions are filled. Assumes an independent source resolves each checked flag without delay. '
                 'All remaining wrong flags share a single error allowance across dates.')
+        if check_ranks:
+            report['check_workload'] = {
+                'check_ranks': check_ranks, 'seconds_per_check': check_seconds,
+                'method': 'One serial batch per review shift. All reviewers wait for completion. '
+                          'Lookup depth and reference visibility are frozen at opening. No overtime or carryover.',
+            }
     return report
 
 
@@ -350,6 +371,8 @@ def markdown(report):
         lines.extend(error_table(report))
     if 'prefix_checks' in report['totals']:
         lines.extend(prefix_table(report))
+    if 'check_workload' in report:
+        lines.extend(check_cost_table(report))
     if 'daily_comparison' in report:
         lines.extend(day_table(report))
     lines.append('只用開發資料。未確認掃描何時可查、是否涵蓋全單或有無漏登。未發送通知。')
@@ -372,13 +395,18 @@ def main():
                         help='Bound losses after wrong exclusions alone or combined with missed scans')
     parser.add_argument('--check-prefix', action='store_true',
                         help='Find how far a second source would need to recheck each fixed daily ranking')
+    parser.add_argument('--check-ranks', type=int, nargs='+', default=(),
+                        help='Charge a serial batch of rechecks up to each rank limit before the shift reviews')
+    parser.add_argument('--seconds-per-check', type=int, nargs='+', default=(), dest='check_seconds',
+                        help='Seconds per lookup for --check-ranks. A zero-second control is always included')
     parser.add_argument('--markdown', action='store_true')
     args = parser.parse_args()
     try:
         report = audit(minute=args.minute, slots=args.weekday_slots, lags=args.lag_minutes,
                        seconds=args.seconds_per_order, reviewers=args.reviewers, end=args.end_minute,
                        show_days=args.show_days, lag_limits=args.lag_limits, missing_scans=args.missing_scans,
-                       scan_errors=args.scan_errors, check_prefix=args.check_prefix)
+                       scan_errors=args.scan_errors, check_prefix=args.check_prefix,
+                       check_ranks=args.check_ranks, check_seconds=args.check_seconds)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(markdown(report) if args.markdown else json.dumps(report, indent=2))

@@ -1750,6 +1750,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 用第二個來源[從原排序前段複查交運](docs/OLIST_CANDIDATE_REVIEW.md#prefix-checks)，即時可查且整期最多錯 5 張時，每日要查到第 24 名或提早排滿，共查 1,571 張，才把合計淨增下限從 45 提到 46 張。分月看，2 月需查到第 46 名才保住該月九成增益。先向來源方追查 2 月 28 日的登錄差異和查詢成本。
 
+若[複查占用班內時間](docs/OLIST_CANDIDATE_REVIEW.md#check-seconds)，每張只花 1 秒也會失去原本剛好能在下班時完成的 16 席。即時可查、整期最多錯 5 張時，查前 24 名的淨增下限從 46 降為 44 張，比不複查少 1 張。查前 46 名、每張 15 秒則下限為 48 張，但 2 月仍少 1 張才保住該月九成增益。
+
 真實交接可以另附[交運首次可查證據](docs/templates/daily_data_handoff/README.md#carrier-visibility)。核對 100 個合成業務日、2,108 張訂單，1,976 筆交運紀錄中有 1,580 筆能算入庫等待、396 筆時間未知。加上這些欄位沒有改變各日 20 組入選名單、通知統計和原覆核表。
 
 執行[交運可查時間演練](docs/templates/daily_data_handoff/README.md#rehearse-visibility)可核對兩個時點的差別。14 天合成資料中有 279 筆交運，其中 57 筆可查時間未知。3 月 5 日有一筆恰於凍結時可查，凍結前只能查到 1 筆，等分數就緒時可查到 2 筆。演練不發送通知。

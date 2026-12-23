@@ -1,6 +1,7 @@
 """How much of a fixed candidate ranking would need an independent scan check?"""
 
 from collections import Counter
+from datetime import timedelta
 
 from scripts.compare_olist_review_queues import review_time
 
@@ -58,6 +59,60 @@ def combine_days(curves, prefix, budget=MAX_ERRORS):
         day = rows[min(prefix, len(rows) - 1)]
         minimum = [min(day[i] + minimum[e - i] for i in range(e + 1)) for e in range(budget + 1)]
     return minimum
+
+
+def check_depth(keys, visible, positions):
+    """How many ranks would fill the planned positions before any cost is charged?"""
+    if not positions:
+        return 0
+    for rank, key in enumerate(keys, 1):
+        positions -= int(key not in visible)
+        if not positions:
+            return rank
+    return len(keys)
+
+
+def charge_checks(rankings, finishes, scan_limits, handoffs, minute, shift, reference, checks, ranks, seconds):
+    """Freeze the lookup workload before evaluating labels. All reviewers wait for one serial lookup batch."""
+    lag = reference['max_lag_minutes']
+    baseline = reference['clean_hits'] - reference['clean_net']
+    visible = {key for key, limit in scan_limits.items() if lag <= limit}
+    starts = {day: review_time(day, minute) for day in rankings}
+    depth = {day: check_depth(keys, visible, len(finishes.get(day, ()))) for day, keys in rankings.items()}
+    duration = shift[0]
+    output = []
+    for cap in ranks:
+        planned = Counter()
+        for day, width in depth.items():
+            planned[starts[day]] += min(cap, width)
+        target = checks['curve'][min(cap, len(checks['curve']) - 1)]
+        if (sum(planned.values()) != target['orders_checked']
+                or max(planned.values(), default=0) != target['peak_checks_per_shift']):
+            raise ValueError('Check workload disagrees with the frozen plan')
+        for cost in seconds:
+            curves = []
+            available = 0
+            for day, keys in rankings.items():
+                start = starts[day]
+                delay = min(duration, planned[start] * cost)
+                moved = [t + timedelta(seconds=delay) for t in finishes.get(day, ())
+                         if (t - start).total_seconds() + delay <= duration]
+                available += len(moved)
+                curves.append(daily_prefix_hits(keys, moved, visible, handoffs))
+            minimum = combine_days(curves, cap)
+            if not cost and (minimum[0] != reference['clean_hits']
+                             or minimum[1] - baseline != target['net_with_one_error']
+                             or minimum[5] - baseline != target['net_with_five_errors']):
+                raise ValueError('Zero-time checks must preserve the original bounds')
+            output.append({
+                'daily_rank_limit': cap, 'seconds_per_check': cost, 'planned_checks': sum(planned.values()),
+                'peak_lookup_seconds': max(planned.values(), default=0) * cost,
+                'shifts_with_unfinished_checks': sum(n * cost > duration for n in planned.values()),
+                'usable_finishes': available, 'clean_hits': minimum[0],
+                'net_with_one_error': minimum[1] - baseline, 'net_with_five_errors': minimum[5] - baseline,
+                'change_vs_no_checks_with_five_errors': minimum[5] - baseline - reference['net_with_five_errors'],
+            })
+    return output
 
 
 def prefix_checks(rankings, finishes, scan_limits, handoffs, minute, reference, immediate_gain):
@@ -134,3 +189,24 @@ def prefix_table(report):
                       '| 核准日 | 延遲分鐘 | 最多少中 | 避免損失需查到第幾名 |',
                       '|---|---:|---:|---:|', *alerts, ''])
     return lines
+
+
+def check_cost_table(report):
+    lines = [
+        '## 查詢占用班內時間，還值得多查嗎？', '',
+        '每班先逐張查，查完才開始覆核。週末累積到同一班的訂單共用查詢時間。'
+        '查詢量按原班次可用位置先排定，沒有利用延後開工才出現的交運資訊。', '',
+        '| 核准月 | 延遲分鐘 | 每日查到第幾名 | 每張查幾秒 | 預計查幾張 | 最忙一班需幾秒 | 查不完的班次 | '
+        '可完工位置 | 無錯命中 | 錯 1 張淨增下限 | 錯 5 張淨增下限 | 錯 5 張時比不查多中 |',
+        '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, scope in [*report['months'].items(), ('合計', report['totals'])]:
+        for data in scope['prefix_checks']:
+            for row in data['check_times']:
+                values = [month, data['lag_minutes'], row['daily_rank_limit'], row['seconds_per_check'],
+                          row['planned_checks'], row['peak_lookup_seconds'], row['shifts_with_unfinished_checks'],
+                          row['usable_finishes'], row['clean_hits'], row['net_with_one_error'],
+                          row['net_with_five_errors'], row['change_vs_no_checks_with_five_errors']]
+                lines.append('| ' + ' | '.join(map(str, values)) + ' |')
+    return [*lines, '', '淨增相對於不看交運的原名單。最右欄則對照相同延遲下只查第一來源的下限。'
+            '錯誤筆數為整期上限。尚未實測查詢速度。', '']

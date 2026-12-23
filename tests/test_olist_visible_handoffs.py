@@ -11,7 +11,7 @@ from scripts.audit_daily_close_timing import CARRIER, PROMISE
 from scripts.compare_olist_visible_handoffs import (
     approval_breakdown, audit, compare, markdown, select_once, timed_selection, visible_handoffs,
 )
-from scripts.olist_scan_rechecks import combine_days, daily_prefix_hits, prefix_checks
+from scripts.olist_scan_rechecks import charge_checks, combine_days, daily_prefix_hits, prefix_checks
 from scripts.olist_visibility_limits import (
     gain_limits, missing_scan_bounds, omission_costs, scan_error_bounds, visible_delay_limits,
 )
@@ -237,6 +237,45 @@ class VisibleHandoffTests(unittest.TestCase):
         self.assertIn('延遲已超限', table)
         self.assertIn('無增益', table)
         self.assertNotIn('private-', str(result))
+
+    def test_serial_checks_delay_both_weekend_queues_and_preserve_the_original_cutoff(self):
+        fri, sat = date(2018, 4, 6), date(2018, 4, 7)
+        orders = {fri: ('a', 'b'), sat: ('c',)}
+        slots = {fri: [self.start + timedelta(seconds=10)], sat: [self.start + timedelta(seconds=20)]}
+        limits = dict(a=0)
+        # The first order is excluded. The second is a hit only before the exact 16-second boundary.
+        deadlines = dict(b=self.start + timedelta(seconds=16), c=self.start + timedelta(seconds=60))
+        ref = scan_error_bounds(orders, slots, limits, deadlines, 0, 1, 1, allow_missing=True)
+        checks = prefix_checks(orders, slots, limits, deadlines, 540, ref, 1)
+        result = charge_checks(orders, slots, limits, deadlines, 540, (26, 10, 1), ref, checks,
+                               [2], [0, 1, 2, 3, 10, 10**12])
+        self.assertEqual([r['planned_checks'] for r in result], [3] * 6)
+        self.assertEqual([r['peak_lookup_seconds'] for r in result], [0, 3, 6, 9, 30, 3 * 10**12])
+        self.assertEqual([r['usable_finishes'] for r in result], [2, 2, 2, 1, 0, 0])
+        self.assertEqual([r['clean_hits'] for r in result], [2, 2, 1, 0, 0, 0])
+        self.assertEqual([r['shifts_with_unfinished_checks'] for r in result], [0, 0, 0, 0, 1, 1])
+        self.assertEqual([r['net_with_five_errors'] for r in result], [1, 1, 0, -1, -1, -1])
+
+    def test_check_costs_require_a_shift_and_both_nonnegative_option_lists(self):
+        for args in [dict(seconds=900, check_ranks=[5]), dict(seconds=900, check_seconds=[1]),
+                     dict(check_ranks=[2], check_seconds=[1]), dict(seconds=900, check_ranks=[-1], check_seconds=[1]),
+                     dict(seconds=900, check_ranks=[2], check_seconds=[True])]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                audit(**args)
+
+    def test_check_cost_report_with_zero_ranks_preserves_original_timing_and_no_error_bounds(self):
+        args = dict(minute=540, slots=[2] * 5, lags=[0], shift=(1800, 30, 2))
+        base = compare(self.data, self.outcomes, self.events, **args, scan_errors=True)
+        report = compare(self.data, self.outcomes, self.events, **args,
+                         check_ranks=(0, 24), check_seconds=(0, 30, 1200))
+        self.assertEqual(report['by_policy'], base['by_policy'])
+        rows = report['prefix_checks'][0]['check_times']
+        self.assertTrue(all(r['change_vs_no_checks_with_five_errors'] == 0 for r in rows[:3]))
+        self.assertEqual(rows[3]['planned_checks'], 3)
+        self.assertEqual(rows[4]['clean_hits'], 0)
+        table = markdown(dict(minute=540, weekday_slots=[2] * 5, months={}, totals=report, check_workload={}))
+        self.assertIn('查詢占用班內時間', table)
+        self.assertNotIn('private-', table)
 
     def test_missing_outcome_still_screened_and_missing_scan_still_eligible(self):
         outcomes = self.outcomes.iloc[1:]
