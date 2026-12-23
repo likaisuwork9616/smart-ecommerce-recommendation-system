@@ -54,6 +54,9 @@
 | 版本 | 換行設定 | 測試數 | 錯誤 | 斷言失敗 | 略過 | 測試秒數 |
 |---|---|---:|---:|---:|---:|---:|
 | `b7e91ba` | CRLF | 4,737 | 45 | 0 | 1 | 1,530.219 |
+| `68d5107` | LF | 4,744 | 45 | 0 | 1 | 1,338.788 |
+
+第二輪包含同分、交運與通知查核、中文通知明細和六天演練。分別與第一輪和 `531a70f` 逐項比對，用例及已識別原因均相同。[第二輪的應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51219743409)另行通過。
 
 完整研究測試與 `compare_research_regression --markdown` 均回傳 1。對照昨日最後一輪，缺封存檔案 22 次、缺既有來源憑證 15 次、缺封存指紋鍵值 6 次、拒絕重複量測 2 次。逐一核對用例與原因，新增和消失各 0 次。應用回歸另見[同版 GitHub 測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51215095889)。
 
