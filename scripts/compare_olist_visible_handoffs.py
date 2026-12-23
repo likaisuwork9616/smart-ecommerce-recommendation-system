@@ -53,7 +53,41 @@ def timed_selection(selected, original, plan, policy, handoffs, shift):
     return simulate_shift(queue, handoffs, *shift, with_hits=True)
 
 
-def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None):
+DAILY_POLICY = 'weighted_oldest_first'
+DAILY_RANK = 'longest_approval_wait'
+
+
+def approval_breakdown(rankings, inconsistent, before, selected, prior_hits, hits):
+    """Attribute gains to original approval dates. Do not rerank or move seats when excluding dates."""
+    days = {}
+    if not prior_hits <= hits:
+        raise ValueError('Unexpected loss of an existing pre-handoff hit')
+    gained = hits - prior_hits
+    for day, orders in sorted(rankings.items()):
+        group = set(orders)
+        old = group & before.keys()
+        new = group & selected.keys()
+        days[day.isoformat()] = {
+            'approvals': len(orders), 'daily_slots': len(orders) // 10,
+            'preapproval_scans': len(group & inconsistent),
+            'baseline_reviewed': len(old), 'excluded': len(old - new), 'added': len(new - old),
+            'baseline_hits': len(group & prior_hits), 'hits': len(group & hits),
+            'added_hits': len(gained & (new - old)), 'retained_gains': len(gained & old),
+            'net': len(group & gained),
+        }
+    rows = list(days.values())
+    affected = [r for r in rows if r['preapproval_scans']]
+    best = max((r['net'] for r in rows), default=0)
+    return {
+        'approval_dates': len(rows), 'dates_with_gains': sum(r['net'] > 0 for r in rows),
+        'largest_daily_gain': best, 'net_without_one_largest_day': len(gained) - best,
+        'dates_with_preapproval_scans': len(affected), 'preapproval_scans': len(inconsistent),
+        'net_without_affected_dates': len(gained) - sum(r['net'] for r in affected),
+        'by_approval_date': days,
+    }
+
+
+def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, show_days=False):
     projection = approvals[['order_id', 'prediction_time', 'order_purchase_timestamp']]
     rankings = {name: daily_rankings(projection, name) for name in RANK_LABELS}
     baseline = {name: select_once(values, set()) for name, values in rankings.items()}
@@ -62,6 +96,10 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None):
     excluded = {lag: visible_handoffs(projection, events, minute, lag) for lag in lags}
     frozen = {lag: {name: select_once(values, seen) for name, values in rankings.items()}
               for lag, seen in excluded.items()}
+    if show_days:
+        approval_times = projection.set_index('order_id')['prediction_time']
+        early = events.reindex(approval_times.index).lt(approval_times)
+        inconsistent = set(early.index[early])
 
     labelled = set(outcomes['order_id'])
     late = {row.Index: (None if pd.isna(row.carrier) else row.carrier, row.delivery)
@@ -101,6 +139,12 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None):
                         'net': len(hits) - len(prior_hits),
                         'shortfall': max(0, required - len(hits)) if required else None,
                     }
+                if show_days and policy == DAILY_POLICY and rank == DAILY_RANK:
+                    if shift is None:
+                        prior_hits = {k for k, t in before.items() if k in handoffs and t < handoffs[k]}
+                        hits = {k for k, t in selected.items() if k in handoffs and t < handoffs[k]}
+                    detail['daily'] = approval_breakdown(
+                        rankings[rank], inconsistent, before, selected, prior_hits, hits)
                 scenarios.append({
                     'lag_minutes': lag, 'visible_scans': len(excluded[lag]), 'excluded': len(removed),
                     'added': len(added), 'unused': len(before) - len(selected),
@@ -113,7 +157,7 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None):
 
 
 def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
-          seconds=None, reviewers=None, end=None):
+          seconds=None, reviewers=None, end=None, show_days=False):
     if type(minute) is not int or not 0 <= minute < 1440:
         raise ValueError('Expected local review minute between 0 and 1439')
     if len(slots) != 5 or any(type(n) is not int or n < 0 for n in slots):
@@ -127,7 +171,7 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
         source = pd.read_csv(root / RAW_DIR / CSV_FILES['orders'], usecols=['order_id', CARRIER], index_col='order_id')
         scans = pd.to_datetime(source.loc[approvals['order_id'], CARRIER], format='ISO8601', errors='coerce')
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare(
-            a, o, scans, minute=minute, slots=slots, lags=lags, shift=shift))
+            a, o, scans, minute=minute, slots=slots, lags=lags, shift=shift, show_days=show_days))
     report = {
         'scope': 'olist_development', 'source_audit_sha256': receipt['sha256'],
         'minute': minute, 'weekday_slots': list(slots), 'lag_minutes': lags,
@@ -141,7 +185,46 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
     }
     if shift is not None:
         report['processing'] = config
+    if show_days:
+        report['daily_comparison'] = {
+            'policy': DAILY_POLICY, 'ranking': DAILY_RANK, 'measure': 'completion' if shift else 'opening',
+            'method': 'Only approval dates in the snapshot. Subtract gains without reallocating any positions. '
+                      'Flag dates with any recorded handoff before approval, including unselected orders.',
+        }
     return report
+
+
+def day_table(report):
+    when = '班內完成' if 'processing' in report else '定案'
+    lines = [
+        '## 新增命中集中在哪些核准日？', '',
+        f'加權先舊、等最久。以下按{when}時的命中計算。按原核准日歸屬，同一週一覆核的批次分開列。'
+        '只列有合格核准紀錄的日子，包含零名額日。', '',
+        '異常日指當天至少有一筆交運早於核准，包含未入選者。兩個扣除欄各自從淨增出發，'
+        '只扣掉指定日期的貢獻，不重排其他訂單。最大增幅並列時只扣一天。', '',
+        '| 核准月 | 延遲分鐘 | 核准日數 | 有增益日 | 淨增 | 單日最多 | 扣最大日後 | 早於核准 | 異常日數 | 扣全部異常日後 |',
+        '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, scope in [*report['months'].items(), ('合計', report['totals'])]:
+        for data in scope['by_policy'][DAILY_POLICY][DAILY_RANK]['scenarios']:
+            row = data['daily']
+            net = data['shift']['net'] if 'shift' in data else data['net_before_handoff']
+            values = [month, data['lag_minutes'], row['approval_dates'], row['dates_with_gains'], net,
+                      row['largest_daily_gain'], row['net_without_one_largest_day'], row['preapproval_scans'],
+                      row['dates_with_preapproval_scans'], row['net_without_affected_dates']]
+            lines.append('| ' + ' | '.join(map(str, values)) + ' |')
+    for data in report['totals']['by_policy'][DAILY_POLICY][DAILY_RANK]['scenarios']:
+        lines.extend([
+            '', f"### 入庫延遲 {data['lag_minutes']} 分鐘", '',
+            '| 核准日 | 核准數 | 名額 | 早於核准 | 原排入 | 排除 | 換入 | 原命中 | 新命中 | 換入命中 | 保留提前 | 淨增 |',
+            '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+        ])
+        for date, day in data['daily']['by_approval_date'].items():
+            values = [date, day['approvals'], day['daily_slots'], day['preapproval_scans'], day['baseline_reviewed'],
+                      day['excluded'], day['added'], day['baseline_hits'], day['hits'], day['added_hits'],
+                      day['retained_gains'], day['net']]
+            lines.append('| ' + ' | '.join(map(str, values)) + ' |')
+    return [*lines, '']
 
 
 def shift_table(report):
@@ -197,6 +280,8 @@ def markdown(report):
         lines.append('')
     if 'processing' in report:
         lines.extend(shift_table(report))
+    if 'daily_comparison' in report:
+        lines.extend(day_table(report))
     lines.append('只用開發資料。未確認掃描何時可查、是否涵蓋全單或有無漏登。未發送通知。')
     return '\n'.join(lines)
 
@@ -209,11 +294,13 @@ def main():
     parser.add_argument('--seconds-per-order', type=int, help='Also compare results at completion')
     parser.add_argument('--reviewers', type=int, help='Simultaneous reviewers, default 1')
     parser.add_argument('--end-minute', type=int, help='Inclusive finish deadline, default 1020')
+    parser.add_argument('--show-days', action='store_true', help='Trace weighted longest-wait gains by approval date')
     parser.add_argument('--markdown', action='store_true')
     args = parser.parse_args()
     try:
         report = audit(minute=args.minute, slots=args.weekday_slots, lags=args.lag_minutes,
-                       seconds=args.seconds_per_order, reviewers=args.reviewers, end=args.end_minute)
+                       seconds=args.seconds_per_order, reviewers=args.reviewers, end=args.end_minute,
+                       show_days=args.show_days)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(markdown(report) if args.markdown else json.dumps(report, indent=2))

@@ -8,7 +8,7 @@ import pandas as pd
 
 from scripts.audit_daily_close_timing import CARRIER, PROMISE
 from scripts.compare_olist_visible_handoffs import (
-    audit, compare, markdown, select_once, timed_selection, visible_handoffs,
+    approval_breakdown, audit, compare, markdown, select_once, timed_selection, visible_handoffs,
 )
 
 
@@ -139,3 +139,40 @@ class VisibleHandoffTests(unittest.TestCase):
             self.assertEqual(data['net_before_handoff'], 1)
             self.assertEqual(data['shift']['lost_processing'], 1)
             self.assertEqual(data['shift']['net'], 0)
+
+    def test_daily_attribution_keeps_tied_best_days_and_flags_unselected_scans(self):
+        days = [date(2018, 4, day) for day in (6, 7, 8)]
+        groups = {days[0]: tuple(range(20)), days[1]: tuple(range(20, 40)), days[2]: (40,)}
+        initial, changed = dict.fromkeys([0, 1, 20, 21]), dict.fromkeys([1, 2, 21, 22])
+        detail = approval_breakdown(groups, {18, 19, 40}, initial, changed, {1}, {1, 2, 21})
+        self.assertEqual(detail['approval_dates'], 3)
+        self.assertEqual(detail['dates_with_gains'], 2)
+        self.assertEqual(detail['largest_daily_gain'], 1)
+        self.assertEqual(detail['net_without_one_largest_day'], 1)
+        self.assertEqual(detail['dates_with_preapproval_scans'], 2)
+        self.assertEqual(detail['net_without_affected_dates'], 1)
+        daily = detail['by_approval_date']
+        self.assertEqual(daily['2018-04-06']['added_hits'], 1)
+        self.assertEqual(daily['2018-04-07']['retained_gains'], 1)
+        self.assertEqual(daily['2018-04-08']['daily_slots'], 0)
+        self.assertEqual(daily['2018-04-08']['preapproval_scans'], 1)
+        empty = approval_breakdown({}, set(), {}, {}, set(), set())
+        self.assertEqual(empty['net_without_one_largest_day'], 0)
+
+    def test_day_report_is_optional_and_changes_from_opening_to_completion(self):
+        inputs = self.data, self.outcomes, self.events
+        kwargs = dict(minute=540, slots=[2] * 5, lags=[0])
+        self.events.iloc[-1] = self.data['prediction_time'].iloc[-1] - timedelta(microseconds=1)
+        report = dict(minute=540, weekday_slots=[2] * 5, months={}, daily_comparison={})
+        for shift, value in [(None, 1), ((60, 60, 2), 0)]:
+            original = compare(*inputs, **kwargs, shift=shift)
+            result = compare(*inputs, **kwargs, shift=shift, show_days=True)
+            if shift:
+                report['processing'] = dict(reviewers=2, seconds_per_order=60, end_minute=541)
+            table = markdown(dict(report, totals=result))
+            self.assertIn(f'| 2018-04-06 | 20 | 2 | 1 | 2 | 1 | 1 | 0 | {value} | {value} | 0 | {value} |', table)
+            self.assertNotIn('private-', table)
+            daily = result['by_policy']['weighted_oldest_first']['longest_approval_wait']['scenarios'][0].pop('daily')
+            self.assertEqual(daily['net_without_affected_dates'], 0)
+            self.assertEqual(daily['largest_daily_gain'], value)
+            self.assertEqual(result, original)
