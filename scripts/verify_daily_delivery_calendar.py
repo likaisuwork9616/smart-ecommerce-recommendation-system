@@ -23,6 +23,7 @@ from scripts.check_daily_notifications import (
     recall_before_handoff, stage_slot_changes, sum_handoff_stages, sum_readiness, summarize_dispatch_delays,
     summarize_observations,
 )
+from scripts.daily_receipt_durations import check_daily_waits, check_period_waits
 from scripts.daily_selection_overlap import overlap_report
 from scripts.evaluate_daily_handoff_outcomes import (
     OUTCOME_LABELS, READINESS_COUNTS, SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary,
@@ -404,6 +405,7 @@ def check_saved_window(date, reports):
             or timestamp(dispatch["notification_outcomes"], "evaluation_cutoff_utc", date) != cutoff
             or not same_recorded_counts(dispatch["observation"], window)):
         raise HandoffError(f"Saved notification observation window differs on {date}")
+    check_daily_waits(date, dispatch, start, end, frozen, ready, observed)
 
 
 def check_saved_shortfalls(receipt, months):
@@ -432,6 +434,7 @@ def check_saved_shortfalls(receipt, months):
 
     notification_totals = checks["notifications"]["totals"]
     if len(comparable) == len(checks["notifications"]["days"]) and comparable:
+        check_period_waits(notification_totals, comparable.values())
         expected_window = summarize_observations(list(comparable.values()))
         if not same_recorded_counts(notification_totals["observation"], expected_window):
             raise HandoffError("Saved observation totals differ from daily evidence")

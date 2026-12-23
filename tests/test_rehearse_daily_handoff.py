@@ -12,6 +12,7 @@ from unittest.mock import patch
 from scripts.rehearse_daily_handoff import rehearse
 from scripts.review_daily_receipt import review, save_review
 from scripts.check_daily_approval_handoff import HandoffError
+from scripts.daily_receipt_durations import check_duration, check_pooled_duration
 from scripts.daily_selection_overlap import daily_overlap, monthly_overlap, overlap_report
 from scripts.verify_daily_delivery_calendar import (
     bind_day_reports, check_receipt, check_saved_window, delivery_summary, receipt_shortfall_bounds,
@@ -801,6 +802,7 @@ class RehearsalTests(unittest.TestCase):
                 if not has_clock:
                     handoff["frozen_score_delivery"]["score_timing"] = {"status": "not_declared"}
                     dispatch["roster_and_scores_ready_at_utc"] = None
+                    dispatch["ready_to_sent_seconds"] = None
                 start = ready if has_clock else frozen
                 dispatch["observed_through_utc"] = start
                 reports["outcomes"]["evaluation_cutoff_utc"] = start
@@ -811,6 +813,59 @@ class RehearsalTests(unittest.TestCase):
                 observation["ready_to_observation_end_seconds"] = None if has_clock else 0.0
                 with self.assertRaises(HandoffError):
                     check_saved_window(date, reports)
+
+    def test_saved_dispatch_waits_must_fit_the_observation_and_period(self):
+        path = Path(rehearse(self.folder)["receipt"])
+        original = json.loads(path.read_bytes())
+        for issue in ("negative", "overrun", "approval", "different", "median", "empty", "boolean",
+                      "days", "count", "range", "pooled_median"):
+            with self.subTest(issue=issue):
+                receipt = deepcopy(original)
+                notifications = receipt["checks"]["notifications"]
+                daily = notifications["days"]["2024-02-28"]
+                totals = notifications["totals"]
+                waits = daily["ready_to_sent_seconds"]
+                if issue == "negative":
+                    waits.update(dict.fromkeys(waits, -1.0))
+                elif issue == "overrun":
+                    waits.update(dict.fromkeys(waits, daily["observation"]["ready_to_observation_end_seconds"] + 1))
+                elif issue == "approval":
+                    daily["approval_to_sent_seconds"].update(dict.fromkeys(waits, 0.0))
+                elif issue == "different":
+                    daily["approval_to_sent_seconds"].update(dict.fromkeys(waits, 800.0))
+                elif issue == "median":
+                    waits["median"] -= 0.1
+                elif issue == "empty":
+                    notifications["days"]["2024-03-01"]["ready_to_sent_seconds"] = waits
+                elif issue == "boolean":
+                    waits.update(dict.fromkeys(waits, False))
+                elif issue == "days":
+                    totals["ready_to_sent_days"] -= 1
+                elif issue == "count":
+                    totals["ready_to_sent_receipts"] += 1
+                elif issue == "range":
+                    totals["approval_to_sent_seconds"]["maximum"] += 1
+                else:
+                    totals["ready_to_sent_seconds"]["median"] += 1
+                path.write_bytes(json.dumps(receipt).encode())
+                with self.assertRaises(HandoffError):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+    def test_pooled_wait_median_is_not_the_median_of_daily_medians(self):
+        first = dict(minimum=1, median=6, maximum=10)
+        second = dict(minimum=2, median=3, maximum=4)
+        period = dict(minimum=1, median=4, maximum=10)
+        check_duration("test", first, 3, 1, 10)
+        check_duration("test", second, 2, 1, 10)
+        with self.assertRaises(HandoffError):
+            check_duration("test", first, 2, 1, 10)
+        check_pooled_duration("test", period, [(3, first), (2, second)])
+        with self.assertRaises(HandoffError):
+            check_pooled_duration("test", {**period, "median": 4.5}, [(3, first), (2, second)])
+        # With four observations the two central values cannot be recovered from their mean.
+        check_pooled_duration("test", {**period, "median": 3.5}, [(4, first), (2, second)])
+        with self.assertRaises(HandoffError):
+            check_pooled_duration("test", {**period, "maximum": 9}, [(4, first), (2, second)])
 
     def test_saved_stage_losses_are_recomputed_per_day_and_checked_before_aggregation(self):
         path = Path(rehearse(self.folder)["receipt"])
