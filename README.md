@@ -1716,6 +1716,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [每天最多排入 40、51 或 52 張](docs/OLIST_WEEKDAY_REVIEW.md#weighted-shift-capacity)時，若 1 人每張需 15 分鐘，三種排班合計都只能做完 1,523 張、命中 142 張。改為每張 10 分鐘，51 席比 40 席多做完 86 張、多命中 5 張。三種容量已逐月核對，排入量與完成量要分開評估。
 
+[候選要往後多看幾名？](docs/OLIST_CANDIDATE_REVIEW.md#depth) 固定每日 10%、工作日 40 席及加權先舊，上午 9 點三份名單各多看 5 名，合計的事後上限可達 505 張，2 月仍差 17 張、4 月差 7 張。各多看 7 名後，去重候選由 5,261 增至 6,694 張，這兩個月都必須挑對每一個可用機會才能達標。用 `python -m scripts.compare_olist_candidate_depth --markdown` 可重跑。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

@@ -25,7 +25,7 @@ RANKINGS = ('earliest_approval', 'latest_approval')
 RANK_LABELS = {'earliest_approval': '早單', 'latest_approval': '晚單', 'longest_approval_wait': '等最久'}
 
 
-def freeze_lists(approvals, ranking):
+def daily_rankings(approvals, ranking):
     """Sort only by historical order clocks and a deterministic tie breaker."""
     ordered = approvals[['order_id', 'prediction_time']].copy()
     sort_key = 'prediction_time'
@@ -39,12 +39,12 @@ def freeze_lists(approvals, ranking):
     if ordered['order_id'].duplicated().any() or ordered.isna().any().any():
         raise ValueError('Expected one valid approval per order and a known ranking rule')
     ordered = ordered.sort_values([sort_key, 'order_id'], ascending=[ranking == 'earliest_approval', True])
-    batches = {}
-    for day, frame in ordered.groupby(ordered['prediction_time'].dt.date):
-        slots = len(frame) // 10
-        if slots:
-            batches[day] = tuple(frame['order_id'].iloc[:slots])
-    return batches
+    return {day: tuple(frame['order_id']) for day, frame in ordered.groupby(ordered['prediction_time'].dt.date)}
+
+
+def freeze_lists(approvals, ranking):
+    """Spend only the original approval-day quota, irrespective of candidate search depth."""
+    return {day: keys[:len(keys) // 10] for day, keys in daily_rankings(approvals, ranking).items() if len(keys) >= 10}
 
 
 def review_time(day, minute):
