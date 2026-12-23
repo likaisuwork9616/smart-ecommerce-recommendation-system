@@ -1916,6 +1916,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 12 月 23 日在既有回歸中加入公開商品、熱門補位與排班組合的 13 項測試。用 `python -B -m unittest -q tests.test_public_recommendation_api tests.test_verify_public_fallback_tail tests.test_olist_weighted_capacity` 可單獨重跑。已在沒有 Olist 六份 CSV 與 Retailrocket 原始 ZIP 的乾淨副本通過。這些測試使用公開快照、記憶體內的合成交易和小型排班，真實訓練事件及 900 組開發回放另行核對。
 
+加入換單上下限、逐日交運及逐張加權排班後，`e5d4ade` 在全新 Windows 複本執行工作流程列出的 34 個測試模組，共 556 項通過，耗時 288.745 秒。無原始資料時，公開展示核對 63 張商品卡、189 張榜、1,890 席及 12 個 HTTP 範例。來源盤點列出 6 份缺檔，回傳 2。[同版 GitHub 雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51240671101)通過。
+
 公開站核對遇到暫時性連線中斷或伺服器錯誤時，每份檔案最多重試兩次。最終失敗會顯示檔名。8 項公開展示及回應核對測試通過，本機展示也已核對 1,890 席商品推薦。12 月 9 日直接連線一度中斷，改用隔離 Chrome 後完成 GitHub Pages 的逐檔查驗，71 份檔案均與本機指紋相符，含重試後確認的 13 張圖。[公開展示驗證指令](scripts/verify_public_portfolio.py)
 
 12 月 23 日以 `python -m scripts.verify_public_portfolio --pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/` 核對公開展示。兩次都確認 71 個檔案和本機內容一致。新增的靜態頁面檢查在 11 頁找到 203 個元素 ID，逐頁確認沒有重複，41 處 ARIA 關聯和 2 處表單標籤都找到同頁目標。若標籤指向隱藏欄位、說明位於另一頁或多個控制目標有一個缺失，檢查會指出頁面及欄位。這項檢查不涵蓋瀏覽器執行後才產生的內容，也未驗證螢幕閱讀器的實際操作。
@@ -2247,7 +2249,7 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 12 月 23 日用 `e36668d` 的 LF 複本從原始 ZIP 重建，CRLF 複本只用兩包備份還原。重建端從安裝來源檔到完成訓練核對耗時 35 分 51 秒，含讀取 1,885,064 筆訓練事件、建立 738,925 筆類別版本、重算 166,897 筆八月瀏覽查詢及打包。兩個 ZIP 和解壓後 16 個檔案與前一天逐位元組相同。還原端沒有原始 ZIP。兩端各自啟動商品與回放服務，三類訓練摘要及 52 筆 HTTP 回應的核對紀錄都相同。臨時服務退出後已確認連接埠關閉。
 
-兩份複本再各跑一次[推薦名冊演練](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)。10 個名冊、清單與收據檔，以及演練摘要、離線查核、重查摘要、錯誤指紋回報和計分結果 5 份輸出逐位元組相同。8 筆合成查詢中有 6 筆可計分，預檢階段沒有計分。故意填錯原收據指紋時，兩端均回傳 1 且未輸出計分結果。
+同日另以 `bca889b` 與 `34f47ef` 兩份無原始 ZIP 的複本還原相同備份。合計一份重建、三份還原，三種訓練摘要與每次 52 筆 HTTP 回應的核對檔均逐位元組相同。四份複本都跑過[推薦名冊演練](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)，10 個名冊、清單與收據檔，以及演練摘要、離線查核、重查摘要、錯誤指紋回報和計分結果 5 份輸出逐位元組相同。8 筆合成查詢中有 6 筆可計分，預檢階段沒有計分。故意填錯原收據指紋時，四次均回傳 1 且未輸出計分結果。
 
 [推薦名冊中文交接表](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#roster-zh)可在 `scripts.check_recommendation_handoff` 的計畫或離線收據指令加上 `--markdown`。三種場景會分開列出預檢、可評分查詢、計分及採用門檻。若只有收據，表格會標示尚未重查名冊。合成資料僅供演練。
 
