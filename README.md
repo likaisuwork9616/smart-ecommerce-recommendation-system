@@ -1710,6 +1710,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [每天 1 至 100 席與 9 個整點的比較](docs/OLIST_WEEKDAY_REVIEW.md#weighted-grid)顯示，固定 40 席時「等最久」改用加權先舊多命中 8 至 9 張。換成人力和時間都不同的 900 組試算，合計改善 428 組、持平 300 組、退步 172 組。只有 109 組每個月都改善，376 組至少一個月退步。先確認真實排班再判斷適用性。
 
+[考慮換入與換出的未確認結果](docs/OLIST_WEEKDAY_REVIEW.md#weighted-grid-bounds)後，「等最久」在不利假設下仍每月改善的有 18 組，集中在每天 51 或 52 席。上午 9 點兩組都能在交運前命中 166 張已知晚到單，離三成還差 327 張。這是同一批開發資料上的排班比較，不能據此決定增員。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

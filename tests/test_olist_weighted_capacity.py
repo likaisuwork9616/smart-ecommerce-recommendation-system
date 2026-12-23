@@ -2,7 +2,9 @@ from datetime import date, datetime, timedelta
 import unittest
 
 from scripts.compare_olist_review_queues import review_plan, reviewed_orders
-from scripts.compare_olist_weighted_capacity import RANK_LABELS, across_months, compare_grid, markdown, prefixes, summarize
+from scripts.compare_olist_weighted_capacity import (
+    RANK_LABELS, across_months, bound_counts, compare_grid, markdown, prefixes, summarize,
+)
 
 
 class TestWeightedCapacity(unittest.TestCase):
@@ -41,6 +43,43 @@ class TestWeightedCapacity(unittest.TestCase):
         totals = summarize(grid)
         self.assertEqual(totals['declined'] + totals['improved'] + totals['tied'], 27)
         self.assertLess(totals['unchanged_lists'], totals['tied'])
+
+    def test_swap_bounds_cancel_shared_unknowns_and_drop_missing_handoffs_at_delivery(self):
+        from itertools import product
+
+        args = dict(hours=(9, 10), limit=8)
+        previous = compare_grid(self.batches, {}, **args)
+        missing = {'e': self.monday + timedelta(hours=10)}
+        unknown = set('acdfh')
+        with self.assertRaisesRegex(ValueError, 'Both'):
+            compare_grid(self.batches, {}, unknown=unknown, **args)
+        grid = compare_grid(self.batches, {}, unknown=unknown, missing_clocks=missing, **args)
+        for row in grid:
+            index = row['capacity']
+            available = unknown | ({'e'} if row['hour'] == 9 else set())
+            differences = []
+            for assignment in product((False, True), repeat=len(available)):
+                reachable = {k for k, possible in zip(sorted(available), assignment) if possible}
+                differences.append(len(reachable.intersection('abecdfg'[:index]))
+                                   - len(reachable.intersection('abcdefg'[:index])))
+            self.assertEqual(row.pop('minimum_delta'), min(differences))
+            self.assertEqual(row.pop('maximum_delta'), max(differences))
+            self.assertEqual(row.pop('added_uncertain'), max(differences))
+            self.assertEqual(row.pop('removed_uncertain'), -min(differences))
+        self.assertEqual(grid, previous)
+
+    def test_capacity_must_improve_at_every_hour_and_in_every_month_under_adverse_outcomes(self):
+        def scope(deltas):
+            return {'rank': {'by_time_and_capacity': [
+                dict(hour=i // 2 + 9, capacity=i % 2 + 1, minimum_delta=d, maximum_delta=d+2)
+                for i, d in enumerate(deltas)]}}
+
+        months = {'first': scope([1, 1, 1, 0]), 'second': scope([1, -1, 2, 2])}
+        counts = bound_counts(months, scope([2, 0, 3, 2]), 'rank')
+        self.assertEqual(counts['improved_at_minimum'], 3)
+        self.assertEqual(counts['monthly_at_minimum']['improved_every_month'], 2)
+        self.assertEqual(counts['monthly_at_maximum']['improved_every_month'], 4)
+        self.assertEqual(counts['capacities_improved_every_hour_and_month_at_minimum'], [1])
 
     def test_absent_handoffs_and_no_seats_do_not_manufacture_hits(self):
         empty = summarize(compare_grid({}, {}))
