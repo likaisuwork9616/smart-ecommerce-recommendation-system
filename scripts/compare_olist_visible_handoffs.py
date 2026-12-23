@@ -13,7 +13,9 @@ from scripts.compare_olist_review_shifts import processing_config, queued_review
 from scripts.compare_olist_review_queues import (
     RANK_LABELS, daily_rankings, evaluate_review, review_plan, reviewed_orders,
 )
-from scripts.olist_visibility_limits import gain_limits, limits_table, visible_delay_limits
+from scripts.olist_visibility_limits import (
+    gain_limits, limits_table, missing_scan_bounds, missing_table, visible_delay_limits,
+)
 
 
 def visible_handoffs(approvals, events, minute, lag):
@@ -77,7 +79,8 @@ def approval_breakdown(rankings, inconsistent, before, selected, prior_hits, hit
     }
 
 
-def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, show_days=False, lag_limits=False):
+def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, show_days=False, lag_limits=False,
+            missing_scans=False):
     projection = approvals[['order_id', 'prediction_time', 'order_purchase_timestamp']]
     rankings = {name: daily_rankings(projection, name) for name in RANK_LABELS}
     baseline = {name: select_once(values, set()) for name, values in rankings.items()}
@@ -91,7 +94,7 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
         approval_times = projection.set_index('order_id')['prediction_time']
         early = events.reindex(approval_times.index).lt(approval_times)
         inconsistent = set(early.index[early])
-    if lag_limits:
+    if lag_limits or missing_scans:
         reference = plans[DAILY_POLICY]
         finishes = ({day: [when] * count for day, (when, count) in reference.items()} if shift is None
                     else completion_times(original, reference, DAILY_POLICY, shift))
@@ -148,7 +151,7 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
                 })
             by_rank[rank] = {'baseline': initial, 'scenarios': scenarios}
         report['by_policy'][policy] = by_rank
-    if lag_limits:
+    if lag_limits or missing_scans:
         limits = gain_limits(rankings[DAILY_RANK], finishes, cutoffs, handoffs)
         measured = report['by_policy'][DAILY_POLICY][DAILY_RANK]
         initial = measured['baseline']
@@ -161,11 +164,21 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
             if predicted != actual:
                 raise ValueError('The delay limits disagree with the simulated gain')
         report['lag_limits'] = limits
+        if missing_scans:
+            bounds = []
+            for row in measured['scenarios']:
+                bound = missing_scan_bounds(rankings[DAILY_RANK], finishes, cutoffs, handoffs,
+                                            row['lag_minutes'], limits['immediate_gain'])
+                actual = row['shift']['net'] if shift else row['net_before_handoff']
+                if bound['minimum_net'] != actual:
+                    raise ValueError('Missing scan bounds disagree with the uniform delay comparison')
+                bounds.append(bound)
+            report['missing_scans'] = bounds
     return report
 
 
 def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
-          seconds=None, reviewers=None, end=None, show_days=False, lag_limits=False):
+          seconds=None, reviewers=None, end=None, show_days=False, lag_limits=False, missing_scans=False):
     if type(minute) is not int or not 0 <= minute < 1440:
         raise ValueError('Expected local review minute between 0 and 1439')
     if len(slots) != 5 or any(type(n) is not int or n < 0 for n in slots):
@@ -180,7 +193,7 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
         scans = pd.to_datetime(source.loc[approvals['order_id'], CARRIER], format='ISO8601', errors='coerce')
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare(
             a, o, scans, minute=minute, slots=slots, lags=lags, shift=shift, show_days=show_days,
-            lag_limits=lag_limits))
+            lag_limits=lag_limits, missing_scans=missing_scans))
     report = {
         'scope': 'olist_development', 'source_audit_sha256': receipt['sha256'],
         'minute': minute, 'weekday_slots': list(slots), 'lag_minutes': lags,
@@ -200,12 +213,16 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
             'method': 'Only approval dates in the snapshot. Subtract gains without reallocating any positions. '
                       'Flag dates with any recorded handoff before approval, including unselected orders.',
         }
-    if lag_limits:
+    if lag_limits or missing_scans:
         report['lag_comparison'] = {
             'policy': DAILY_POLICY, 'ranking': DAILY_RANK, 'measure': 'completion' if shift else 'opening',
             'method': 'Last uniform integer delay in minutes retaining the requested share of incremental hits. '
                       'No deadline when the immediate gain is zero. Equal-time scans are unavailable.',
         }
+        if missing_scans:
+            report['lag_comparison']['missing_scans'] = (
+                'Variable lags up to each limit. Worst-case omissions across the entire scope. '
+                'Index j in the cost list gives the fewest missing scans that can remove at least j gains.')
     return report
 
 
@@ -297,6 +314,8 @@ def markdown(report):
         lines.extend(shift_table(report))
     if 'lag_comparison' in report:
         lines.extend(limits_table(report))
+    if 'missing_scans' in report['totals']:
+        lines.extend(missing_table(report))
     if 'daily_comparison' in report:
         lines.extend(day_table(report))
     lines.append('只用開發資料。未確認掃描何時可查、是否涵蓋全單或有無漏登。未發送通知。')
@@ -313,12 +332,14 @@ def main():
     parser.add_argument('--end-minute', type=int, help='Inclusive finish deadline, default 1020')
     parser.add_argument('--show-days', action='store_true', help='Trace weighted longest-wait gains by approval date')
     parser.add_argument('--lag-limits', action='store_true', help='Compute exact whole-minute limits for retaining gains')
+    parser.add_argument('--missing-scans', action='store_true',
+                        help='Include lag limits and bound lost gains under missing scans and variable delays')
     parser.add_argument('--markdown', action='store_true')
     args = parser.parse_args()
     try:
         report = audit(minute=args.minute, slots=args.weekday_slots, lags=args.lag_minutes,
                        seconds=args.seconds_per_order, reviewers=args.reviewers, end=args.end_minute,
-                       show_days=args.show_days, lag_limits=args.lag_limits)
+                       show_days=args.show_days, lag_limits=args.lag_limits, missing_scans=args.missing_scans)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(markdown(report) if args.markdown else json.dumps(report, indent=2))

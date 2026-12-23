@@ -11,7 +11,7 @@ from scripts.audit_daily_close_timing import CARRIER, PROMISE
 from scripts.compare_olist_visible_handoffs import (
     approval_breakdown, audit, compare, markdown, select_once, timed_selection, visible_handoffs,
 )
-from scripts.olist_visibility_limits import gain_limits, visible_delay_limits
+from scripts.olist_visibility_limits import gain_limits, missing_scan_bounds, omission_costs, visible_delay_limits
 
 
 class VisibleHandoffTests(unittest.TestCase):
@@ -85,6 +85,51 @@ class VisibleHandoffTests(unittest.TestCase):
                              daily_comparison={}, processing=dict(reviewers=2, seconds_per_order=60, end_minute=541)))
         self.assertIn('| 合計 | 0 | 0 | 90% | — | — | — | — |', text)
         self.assertNotIn('private-', text)
+
+    def test_one_omission_can_remove_multiple_gains_and_days_share_one_budget(self):
+        # Day one loses two gains at one missing scan. Day two loses one at three missing scans.
+        self.assertEqual(omission_costs([{1: 2}, {}, {3: 1}]), [0, 1, 1, 4])
+        self.assertEqual(omission_costs([{2: 1, 3: 2}, {1: 1}]), [0, 1, 3, 3, 4])
+        self.assertEqual(omission_costs([]), [0])
+
+    def test_every_subset_of_missing_scans_and_individual_delays_matches_worst_case(self):
+        groups = {1: ('a', 'b', 'g', 'h', 'c', 'i'), 2: ('d', 'e', 'j', 'f', 'k')}
+        slots = {1: (1, 2, 3), 2: (1, 2)}
+        limits = dict(a=2, b=0, c=1, d=1, e=2, f=2)
+        deadlines = dict(g=2, h=3, i=4, j=3, k=3)
+        maximum = gain_limits(groups, slots, limits, deadlines)['immediate_gain']
+        self.assertEqual(maximum, 5)
+        for lag in range(4):
+            bound = missing_scan_bounds(groups, slots, limits, deadlines, lag, maximum)
+            worst = [maximum] * (len(limits) + 1)
+            for lags in product([None, *range(lag + 1)], repeat=len(limits)):
+                exclude = {key for (key, limit), delay in zip(limits.items(), lags)
+                           if delay is not None and delay <= limit}
+                n = lags.count(None)
+                found = 0
+                for day, orders in groups.items():
+                    remaining = [k for k in orders if k not in exclude]
+                    found += sum(t < deadlines.get(k, 0) for t, k in zip(slots[day], remaining))
+                worst[n] = min(worst[n], found)
+            self.assertEqual((bound['minimum_net'], bound['net_with_one_missing'], bound['net_with_five_missing']),
+                             (worst[0], worst[1], worst[5]))
+            self.assertEqual(bound['minimum_missing_below_90_percent'], next(i for i, n in enumerate(worst) if n < 5))
+            for loss in range(worst[0] + 1):
+                self.assertEqual(bound['minimum_omissions_by_lost_hit_count'][loss],
+                                 next(i for i, n in enumerate(worst) if worst[0] - n >= loss))
+
+    def test_missing_scans_report_handles_no_gain_and_already_below_target(self):
+        args = dict(minute=540, slots=[2] * 5, lags=[0, 1440], missing_scans=True)
+        result = compare(self.data, self.outcomes, self.events, **args)
+        empty = compare(self.data, self.outcomes.iloc[:0], self.events, **args)
+        self.assertEqual(result['missing_scans'][0]['minimum_missing_below_90_percent'], 1)
+        self.assertEqual(result['missing_scans'][1]['minimum_missing_below_90_percent'], 0)
+        self.assertIsNone(empty['missing_scans'][0]['minimum_missing_below_90_percent'])
+        table = markdown(dict(minute=540, weekday_slots=[2] * 5, months={'none': empty}, totals=result,
+                              lag_comparison={}))
+        self.assertIn('| 合計 | 1440 | 1 | 1 | 0 | 0 | 0 | 0 |', table)
+        self.assertIn('| none | 0 | 0 | — | 0 | 0 | 0 | — |', table)
+        self.assertNotIn('private-', table)
 
     def test_missing_outcome_still_screened_and_missing_scan_still_eligible(self):
         outcomes = self.outcomes.iloc[1:]
