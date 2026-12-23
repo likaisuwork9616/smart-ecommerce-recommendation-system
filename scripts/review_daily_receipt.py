@@ -10,7 +10,7 @@ import sys
 from scripts.check_daily_approval_handoff import HandoffError, PendingData, publish_checked_bytes
 from scripts.check_daily_frozen_scores import RUNS
 from scripts.check_daily_handoff import business_date
-from scripts.check_daily_notifications import HANDOFF_STAGES, WAIT_STAGES
+from scripts.check_daily_notifications import DELIVERY_COUNTS, HANDOFF_STAGES, WAIT_STAGES
 from scripts.daily_selection_overlap import overlap_report
 from scripts.verify_daily_delivery_calendar import check_receipt, verify_delivery_calendar
 
@@ -210,11 +210,7 @@ def dispatch_table(months):
         run = row["run"]
         name = run_names([f"{run['version']}/{count(run['seed'])}"])
         delivery = row["selected_late_delivery"]
-        buckets = [count(delivery[key]) for key in (
-            "sent_before_handoff", "sent_at_or_after_handoff", "sent_missing_handoff",
-            "no_success_observed_through_handoff", "no_success_observation_ends_before_handoff",
-            "no_success_missing_handoff",
-        )]
+        buckets = [count(delivery[key]) for key in DELIVERY_COUNTS]
         selected = count(row["selected_known_late"])
         outside = count(row["unselected_known_late"])
         if (selected != sum(buckets) or selected + outside != count(row["known_late"])
@@ -315,8 +311,49 @@ def stage_day_table(months, stages, daily):
     ]
 
 
+def dispatch_day_table(months, daily):
+    """Reconcile all six outcomes for each day before showing a comparable month."""
+    rows = []
+    for month, row in sorted(months.items()):
+        if row["status"] != "summarized" or "target_shortfall_breakdown" not in row:
+            continue
+        days = sorted(day for day in daily if day.startswith(month + "-"))
+        if len(days) != count(row["checked_days"]):
+            raise HandoffError("Missing verified daily dispatch counts")
+        totals = [0] * (4 + len(DELIVERY_COUNTS))
+        for day in days:
+            try:
+                business_date(day)
+            except argparse.ArgumentTypeError:
+                raise HandoffError("Invalid dispatch date") from None
+            item = daily[day]
+            slots, successful, late, selected = (count(item[key]) for key in (
+                "daily_slots", "successful_receipts", "known_late", "selected_known_late"))
+            buckets = [count(item["selected_late_delivery"][key]) for key in DELIVERY_COUNTS]
+            if (selected > late or selected != sum(buckets) or sum(buckets[:3]) > successful
+                    or sum(buckets[3:]) > slots - successful):
+                raise HandoffError("The daily dispatch counts do not reconcile")
+            values = [slots, successful, late - selected, selected, *buckets]
+            totals = [a + b for a, b in zip(totals, values, strict=True)]
+            rows.append("| " + " | ".join(map(str, [day, *values])) + " |")
+        expected = [row["daily_slots_total"], row["successful_receipts"], row["unselected_known_late"],
+                    row["selected_known_late"], *(row["selected_late_delivery"][key] for key in DELIVERY_COUNTS)]
+        if totals != expected:
+            raise HandoffError("Daily dispatch counts differ from the monthly report")
+    if not rows:
+        return ["沒有可核對的逐日通知明細。"]
+    return [
+        "### 每個業務日有哪些通知結果？", "",
+        "名額與全部成功涵蓋所有結果。其餘只計已知晚到單，入選右側六欄逐日加總等於入選。"
+        "只列可核對月份，包含零名額日。未列日期不代表沒有通知。", "",
+        "| 業務日 | 名額 | 全部成功 | 未入選 | 入選 | 交運前成功 | 交運時或之後成功 | 成功但缺交運時間 | "
+        "至交運未見成功 | 觀察提早結束 | 未見成功且缺交運時間 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|", *rows,
+    ]
+
+
 def review(summary, *, show_waits=False, show_selections=False, show_dispatch=False, show_stages=False,
-           show_stage_days=False, overlap=None):
+           show_stage_days=False, show_dispatch_days=False, overlap=None):
     """Render only verified aggregate counts and fixed labels, never raw order data."""
     if summary["report_scope"] != "receipt_summary" or summary["status"] != "saved_receipt_checked":
         raise HandoffError("Expected an offline receipt summary")
@@ -393,8 +430,10 @@ def review(summary, *, show_waits=False, show_selections=False, show_dispatch=Fa
         lines.extend(["", *stage_table(notifications["months"], stages)])
         if show_stage_days:
             lines.extend(["", *stage_day_table(notifications["months"], stages, summary.get("daily_stage_capacity", {}))])
-    if show_dispatch:
+    if show_dispatch or show_dispatch_days:
         lines.extend(["", *dispatch_table(notifications["months"])])
+        if show_dispatch_days:
+            lines.extend(["", *dispatch_day_table(notifications["months"], summary.get("daily_dispatch", {}))])
     if show_selections:
         lines.extend(["", *selection_table(summary["selection_summary"])])
     if show_waits:
@@ -442,6 +481,8 @@ def main():
                         help="Compare readiness and target gaps for all checked frozen runs")
     parser.add_argument("--show-dispatch", action="store_true",
                         help="Show the six monthly receipt and handoff outcomes for the original notification run")
+    parser.add_argument("--show-dispatch-days", action="store_true",
+                        help="Include monthly dispatch and reconcile all six outcomes by business date")
     parser.add_argument("--show-stages", action="store_true",
                         help="Separate handoffs by stage and show reductions in the daily slot ceiling")
     parser.add_argument("--show-stage-days", action="store_true",
@@ -460,7 +501,7 @@ def main():
     try:
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
                                 args.expect_evidence_sha256, summary=True, include_stages=args.show_stages,
-                                include_stage_days=args.show_stage_days)
+                                include_stage_days=args.show_stage_days, include_dispatch_days=args.show_dispatch_days)
         overlap = None
         if args.compare_lists is not None:
             report = verify_delivery_calendar(args.compare_lists, expected_evidence_sha256=checked["evidence_sha256"],
@@ -468,7 +509,7 @@ def main():
             overlap = overlap_report(report)
         content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections,
                          show_dispatch=args.show_dispatch, show_stages=args.show_stages,
-                         show_stage_days=args.show_stage_days, overlap=overlap)
+                         show_stage_days=args.show_stage_days, show_dispatch_days=args.show_dispatch_days, overlap=overlap)
     except PendingData:
         print("收據或必要資料不完整，請先補件。", file=sys.stderr)
         return 2

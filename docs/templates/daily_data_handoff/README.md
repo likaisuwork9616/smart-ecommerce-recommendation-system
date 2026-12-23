@@ -170,6 +170,26 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 三天合成演練中，2 月入選兩張晚到單，一張在交運前成功，另一張在交運當下成功。3 月入選一張，觀察至交運仍未見成功。另測試把觀察截止調整到交運前一秒，這一張就歸入「觀察提早結束」。未記錄缺口拆分或無法跨日合併的月份不列入此表。
 
+<a id="review-dispatch-days"></a>
+
+### 從月報找到要補查的回條
+
+```powershell
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256 --show-dispatch-days
+```
+
+`--show-dispatch-days` 包含前面的六欄月表。加上 `--show-stage-days` 可把同一天的等待損失和通知結果分開看。儲存或重新查驗時請保留原本的選項，改用月表會得到不同的報表指紋。
+
+| 業務日 | 名額 | 全部成功 | 未入選晚到 | 入選晚到 | 逐日追查 |
+|---|---:|---:|---:|---:|---|
+| 2024-02-28 | 2 | 1 | 3 | 1 | 1 張交運前成功 |
+| 2024-02-29 | 1 | 1 | 3 | 1 | 1 張剛好交運時成功，回查發送時間 |
+| 2024-03-01 | 3 | 0 | 3 | 1 | 到交運時仍未見成功，回查發送及回條來源 |
+
+名額和全部成功含準時、晚到與結果未知的訂單。後面只看已知晚到。每一天的六種結果合計等於當日入選晚到張數，所有日期逐欄加總必須等於月報。零名額日照列，不能合併或舊收據缺少拆分的月份不列。用原始合成檔案另算 8 組演練，共 100 列、1,000 個數字均相符。
+
+[六天演練](#synthetic-dispatch)裡的 3 月 2 日是在交運之前就結束觀察，仍須補查後續回條。3 月 3 日雖有成功回條，卻缺交運時間，須先查交運證據。兩者都不能算成交運前成功。
+
 <a id="synthetic-dispatch"></a>
 
 ### 六天演練，逐一核對六種通知結果

@@ -1394,6 +1394,83 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(subprocess.run(verify, capture_output=True).returncode, 1)
         self.assertEqual(receipt.read_bytes(), original)
 
+    def test_dispatch_days_reconcile_six_buckets_and_suppress_incomparable_dates(self):
+        demo = rehearse(self.folder, vary_dispatch=True, vary_selections=True)
+        args = Path(demo["receipt"]), demo["receipt_save"]["sha256"]
+        with self.assertRaises(HandoffError):
+            check_receipt(*args, include_dispatch_days=True)
+        plain = check_receipt(*args, summary=True)
+        self.assertNotIn("daily_dispatch", plain)
+        with self.assertRaises(HandoffError):
+            review(plain, show_dispatch_days=True)
+        verified = check_receipt(*args, summary=True, include_dispatch_days=True, include_stage_days=True)
+        self.assertEqual(review(verified, show_dispatch=True), review(plain, show_dispatch=True))
+        text = review(verified, show_dispatch_days=True)
+        self.assertEqual(text, review(verified, show_dispatch=True, show_dispatch_days=True))
+        self.assertIn("| 2024-02 | base08（11） | 6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 |", text)
+        self.assertNotIn("synthetic-", text)
+        for day, n, success, bucket in (("02-28", 2, 1, 0), ("02-29", 1, 1, 1),
+                                        ("03-01", 3, 0, 3), ("03-02", 2, 0, 4),
+                                        ("03-03", 1, 1, 2), ("03-04", 3, 0, 5)):
+            values = " | ".join(str(int(i == bucket)) for i in range(6))
+            self.assertIn(f"| 2024-{day} | {n} | {success} | 3 | 1 | {values} |", text)
+        both = review(verified, show_stage_days=True, show_dispatch_days=True)
+        self.assertEqual(both.count("| 2024-02-28 |"), 2)
+        month = verified["notification_summary"]["months"]["2024-03"]
+        month["checked_days"] += 1
+        verified["daily_dispatch"]["2024-03-05"] = {
+            "daily_slots": 0, "successful_receipts": 0, "known_late": 0, "selected_known_late": 0,
+            "selected_late_delivery": dict.fromkeys(month["selected_late_delivery"], 0),
+        }
+        self.assertIn("| 2024-03-05 | " + "0 | " * 9 + "0 |", review(verified, show_dispatch_days=True))
+        months = verified["notification_summary"]["months"]
+        months["2024-03"]["status"] = "models_changed"
+        self.assertNotIn("2024-03-01", review(verified, show_dispatch_days=True))
+        del months["2024-02"]["target_shortfall_breakdown"]
+        self.assertIn("沒有可核對的逐日通知明細", review(verified, show_dispatch_days=True))
+
+    def test_dispatch_days_reject_missing_misdated_and_impossible_counts(self):
+        demo = rehearse(self.folder)
+        verified = check_receipt(Path(demo["receipt"]), demo["receipt_save"]["sha256"],
+                                 summary=True, include_dispatch_days=True)
+        for issue in ("date", "missing", "slots", "successful", "total", "boolean", "shift", "negative"):
+            with self.subTest(issue=issue):
+                copy = deepcopy(verified)
+                days = copy["daily_dispatch"]
+                item = days["2024-02-28"]
+                if issue == "date":
+                    days["2024-02-30"] = days.pop("2024-02-28")
+                elif issue == "missing":
+                    del days["2024-02-29"]
+                elif issue == "slots":
+                    item["daily_slots"] = 0
+                elif issue == "successful":
+                    item["successful_receipts"] = 0
+                elif issue == "total":
+                    item["known_late"] += 1
+                elif issue == "boolean":
+                    item["selected_known_late"] = True
+                elif issue == "shift":
+                    item["selected_late_delivery"].update(sent_before_handoff=0, sent_at_or_after_handoff=1)
+                else:
+                    item["selected_late_delivery"]["sent_missing_handoff"] = -1
+                with self.assertRaises(HandoffError):
+                    review(copy, show_dispatch_days=True)
+
+    def test_daily_dispatch_cli_rechecks_the_same_report_options(self):
+        example = rehearse(self.folder)
+        output = self.folder / "dispatch-days.md"
+        args = [sys.executable, "-B", "-m", "scripts.review_daily_receipt", "--check-receipt", example["receipt"],
+                "--expect-receipt-sha256", example["receipt_save"]["sha256"]]
+        saved = subprocess.run([*args, "--show-dispatch-days", "--save-review", str(output)],
+                               capture_output=True, check=True)
+        digest = json.loads(saved.stdout)["sha256"]
+        self.assertEqual(digest, sha256(output.read_bytes()).hexdigest())
+        self.assertIn("每個業務日有哪些通知結果", output.read_text(encoding="utf-8"))
+        verify = [*args, "--check-review", str(output), "--expect-review-sha256", digest]
+        subprocess.run([*verify, "--show-dispatch-days"], capture_output=True, check=True)
+        self.assertEqual(subprocess.run([*verify, "--show-dispatch"], capture_output=True).returncode, 1)
+
     def test_dispatch_table_reconciles_known_late_receipts_and_respects_unavailable_months(self):
         example = rehearse(self.folder, delay_minutes=[0, 10], vary_selections=True)
         verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)

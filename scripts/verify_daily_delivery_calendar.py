@@ -496,10 +496,10 @@ def check_saved_selections(outcomes):
 
 
 def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False,
-                  include_stages=False, include_stage_days=False):
+                  include_stages=False, include_stage_days=False, include_dispatch_days=False):
     """Verify only the archived bytes and embedded manifest inventory."""
-    if (include_stages or include_stage_days) and not summary:
-        raise HandoffError("Monthly handoff stages require full receipt verification")
+    if (include_stages or include_stage_days or include_dispatch_days) and not summary:
+        raise HandoffError("Detailed handoff tables require full receipt verification")
     if summary and notification_totals_only:
         raise HandoffError("Choose either a full receipt summary or only notification totals")
     if receipt_digest is None:
@@ -533,6 +533,17 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
             if months is not None:
                 comparable = check_saved_shortfalls(receipt, months["months"])
                 check_saved_delays(receipt, months["months"])
+                if include_dispatch_days:
+                    result["daily_dispatch"] = {
+                        date: {
+                            "daily_slots": day["daily_capacity"],
+                            "successful_receipts": day["successful_receipts"],
+                            "known_late": day["notification_outcomes"]["outcomes"]["late"],
+                            "selected_known_late": day["notification_outcomes"]["planned"]["true_positives"],
+                            "selected_late_delivery": day["notification_outcomes"]["selected_late_delivery"],
+                        }
+                        for date, day in comparable.items()
+                    }
                 if include_stages or include_stage_days:
                     grouped = defaultdict(list)
                     for date, day in comparable.items():

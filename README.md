@@ -1190,6 +1190,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 在中文覆核指令加上 [`--show-stage-days`](docs/templates/daily_data_handoff/README.md#review-stage-days) 可從月報追到每天等關帳、核准證據、名單凍結與分數時各少了幾席。8 組合成演練共 100 列、800 個數字已從來源時間重算核對。實際交接時，請在[逐日回查紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#stage-evidence)分列時間未明的席次和待補證據。
 
+用 [`--show-dispatch-days`](docs/templates/daily_data_handoff/README.md#review-dispatch-days) 追到每個業務日，可分開看交運前成功、成功太晚、觀察未結束和缺交運時間等六種結果。從合成名單、交運和成功回條重算 100 列、1,000 個數字，與報表相符。需補查的日期可填入[逐日回條紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#dispatch-evidence)。
+
 新增[多組名單覆核欄](docs/templates/daily_data_handoff/acceptance_record.template.md#candidate-review)，分開記錄各組漏選、不同時間假設下的事後上限，以及實際交運前成功回條。缺少原始交接檔時不填重疊數，沒有已知晚到單時不填零缺口。
 
 <a id="daily-review-guide"></a>
