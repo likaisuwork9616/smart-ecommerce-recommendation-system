@@ -1950,6 +1950,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 12 月 23 日以 `python -m scripts.verify_public_portfolio --pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/` 核對公開展示。兩次都確認 71 個檔案和本機內容一致。新增的靜態頁面檢查在 11 頁找到 203 個元素 ID，逐頁確認沒有重複，41 處 ARIA 關聯和 2 處表單標籤都找到同頁目標。若標籤指向隱藏欄位、說明位於另一頁或多個控制目標有一個缺失，檢查會指出頁面及欄位。這項檢查不涵蓋瀏覽器執行後才產生的內容，也未驗證螢幕閱讀器的實際操作。
 
+下午再核對 71 個公開檔案，結果與上午一致。`cdeebef` 本機副本的 63 張商品卡、189 張榜單、1,890 個推薦名次及其餘公開檢查均吻合。用兩包備份還原後另查 49 筆商品和 3 筆回放回應，與上午從原始 ZIP 重建的結果逐位元組一致。合成推薦名冊的 8 筆查詢有 6 筆可計分，三個場景各 2 筆，使用錯誤的名冊預檢指紋會停止計分。
+
 同日從[公開首頁](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)逐一點入瀏覽、加購、購買三榜的 30 席，共 22 件不同商品。每次進入後切換另外兩種推薦，再回首頁，30 次都還原原榜次序及計數。90 張榜各有 10 件互異商品，沒有推薦自己，同件商品從不同入口進入時名次和來源一致。按入口重複計算，畫面共顯示共同瀏覽 300 席、共同加購 99 席、共同購買 48 席和熱門補位 453 席，合計與公開資料相符。
 
 重驗鍵盤焦點可從[熱門加購榜](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/?ranking=cart)點進第 1 名商品 11，改選「購買」，再點第 10 名商品 21。按「回商品 11 · 購買榜第 10 名」後，已確認焦點落在商品 21 的連結，該榜仍有共同購買 8 席與熱門補位 2 席。最後按「回熱門加購榜」，第 1 名仍為商品 11，加購 160 次。這條路徑只抽查一個席位的焦點。
@@ -2163,6 +2165,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 `531a70f` 的兩份乾淨 Windows 複本都未放入 Olist CSV、Retailrocket 來源 ZIP 或現成本機推薦索引。以 LF 與 CRLF 各通過 31 個模組的 504 項應用測試，含 334 項每日提醒測試。來源盤點的 JSON 和中文表均正確列出 6 份缺檔並回傳 2，合成名冊仍可完成演練。兩邊共核對 18 份 JSON、4 份中文表和 236 個演練檔案。中文表及演練檔案均逐位元組相同。[同版 Ubuntu 和 Windows 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50966131384)已通過。
 
 12 月 23 日在 `e36668d` 的兩份乾淨 Windows 複本各通過 514 項應用測試。[GitHub 的 Ubuntu 與 Windows 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51217990307)也通過。LF 和 CRLF 複本重跑[八種演練組合](docs/templates/daily_data_handoff/README.md#dispatch-checkouts)共比對 680 對檔案，包括八份中文覆核表，全數相同。兩邊都能在缺少六個 Olist 原始檔的情況下核對合成收據。
+
+下午以 `cdeebef` 的 CRLF 乾淨副本通過 586 項應用測試，[同版雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51267057053)也已通過。沒有 Olist 原始資料時，來源檢查列出 6 份缺檔。另一份同版副本只補齊核對過的 6 份 CSV，兩份指南的 43 條指令和 `1fcc260` 的 LF 副本統一換行後完全相符，共 4,549 列表格資料。
 
 在 `bca889b` 的乾淨 LF 複本中，應用回歸加上公開商品服務與補位查核，共 531 項通過。8 組演練的 680 個檔案與 `e36668d` 相同。沒有原始 ZIP 時，雙備份還原後三種訓練摘要和 52 筆服務回應仍相符，亦能核對超出首頁的 7 席熱門補位。另以 8 筆合成查詢確認錯誤預檢指紋會停止計分，正確指紋下有 6 筆可評分。獨立推薦名冊仍待提供。
 
