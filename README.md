@@ -1694,6 +1694,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [Olist 覆核指南](docs/OLIST_WEEKDAY_REVIEW.md#start-here)現在可一次列出上午 9 點的同分、名單外換入與換入成本。逐條重跑 28 個指令，22 個原有輸出與前一天相同。新增合併報表的 364 列數字也與分開執行的結果一致。
 
+用 [`python -m scripts.verify_olist_queue_inputs --gap-report`](docs/OLIST_WEEKDAY_REVIEW.md#gap-report) 一次核對三個開發月的缺日、下單流向、交運時間和缺日後首次覆核。4 月 24 日核准單中，隔天 9 點仍有 11 張已知晚到單來得及。三份候選合併涵蓋 6 張，5 張都未入選。按核准時間由晚到早排，前 40 席涵蓋 1 張，另有 2 張入選卻排在 40 席之外。這是歷史試算，仍待核對原始資料何時可見。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

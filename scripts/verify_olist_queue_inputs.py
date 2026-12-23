@@ -255,9 +255,95 @@ def source_table(result):
     return '\n'.join(lines)
 
 
+def gap_table(result):
+    """Keep calendar coverage, clock evidence and fixed-budget review on the same verified snapshot."""
+    clocks = result['handoff_clocks']
+    lines = [
+        '# Olist 核准缺日與下一個工作日覆核試算', '',
+        '只看三個開發月。名額按每天合格核准單的一成取整。空白日期代表匯出檔沒有核准紀錄，不能認定零單或休業。', '',
+        '| 核准月 | 曆日 | 有合格單的天數 | 無核准紀錄 | 僅有排除單 | 合格單 | 名額 | 交運早於核准 | 已知晚到 | 其中交運早於核准 | 結果未知 |',
+        '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+
+    def add(label, *numbers):
+        lines.append('| ' + ' | '.join([label, *(f'{n:,}' for n in numbers)]) + ' |')
+
+    for month, group in [*result['months'].items(), ('合計', result['totals'])]:
+        calendar = group['calendar']
+        missing = len(calendar['days_without_exported_approvals'])
+        excluded = len(calendar['days_with_only_excluded_rows'])
+        evidence = clocks['totals'] if month == '合計' else clocks['months'][month]
+        all_orders, late = evidence['all_approvals'], evidence['known_late']
+        if (group['approval_days'] + missing + excluded != calendar['calendar_days']
+                or group['eligible'] != all_orders['orders']):
+            raise ValueError('Calendar and handoff coverage differ')
+        add(month, calendar['calendar_days'], group['approval_days'], missing, excluded, group['eligible'],
+            group['daily_slots'], all_orders['carrier_before_approval'], late['orders'],
+            late['carrier_before_approval'], evidence['unknown_outcome']['orders'])
+
+    gaps = result['purchases_during_gaps']['gaps']
+    if gaps:
+        lines.extend(['', '## 沒有核准紀錄的日期仍有多少訂單？', '',
+                      '| 下單日 | 下單 | 同月核准日與張數 | 月內未見核准 |', '|---|---:|---|---:|'])
+        for gap in gaps:
+            for row in gap['days']:
+                approvals = '、'.join(f"{day}（{n:,}）" for day, n in row['approval_days'].items()) or '—'
+                lines.append(f"| {row['purchase_day']} | {row['purchases']:,} | {approvals} | "
+                             f"{row['no_approval_observed_in_month']:,} |")
+        if any(gap['first_observation_in_month_after_gap'] is None for gap in gaps):
+            lines.extend(['', '缺日延續到月底時，只追到該月底，不把下月的核准回填到本月。'])
+    else:
+        lines.extend(['', '這批資料沒有完全缺少核准紀錄的日期。'])
+
+    observed = result['review_after_gaps']['days']
+    by_day = clocks['first_observation_after_gap']
+    if [row['approval_day'] for row in observed] != [
+            gap['first_observation_in_month_after_gap'] for gap in gaps
+            if gap['first_observation_in_month_after_gap'] is not None]:
+        raise ValueError('Approval gap dates differ from review dates')
+    for row in observed:
+        day = row['approval_day']
+        review = datetime.fromisoformat(row['review_time'])
+        lines.extend(['', f"## {day} 核准，{review:%Y-%m-%d %H:%M} 覆核", '',
+                      '工作日按週一至週五試算，每天上午 9 點共 40 席，先處理較早核准日。'
+                      f"本批分到 {row['assigned_seats']} 席，不補位。", '',
+                      '| 範圍 | 張數 | 交運早於核准 | 結果未知 | 已知晚到 | 晚到且交運早於核准 | 晚到且覆核時還來得及 |',
+                      '|---|---:|---:|---:|---:|---:|---:|'])
+        for key, title in (('all_approvals', '全部合格單'), ('purchased_during_gap', '其中缺日下單')):
+            group = row[key]
+            evidence = by_day[day] if key == 'all_approvals' else by_day[day][key]
+            late = evidence['known_late']
+            if (group['orders'] != evidence['all_approvals']['orders'] or group['known_late'] != late['orders']
+                    or group['outcomes_unknown'] != evidence['unknown_outcome']['orders']):
+                raise ValueError('Approval gap outcomes differ from handoff evidence')
+            add(title, group['orders'], evidence['all_approvals']['carrier_before_approval'], group['outcomes_unknown'],
+                group['known_late'], late['carrier_before_approval'], group['before_handoff'])
+        total = row['all_approvals']['before_handoff']
+        pooled = row['pooled_candidates']['before_handoff']
+        lines.extend(['', f'有 {total} 張已知晚到單在覆核時還來得及。三份候選合併去重後涵蓋 {pooled} 張，'
+                      f'另有 {total - pooled} 張不在任何一份名單。', '',
+                      '| 排序 | 入選 | 已覆核 | 已覆核且來得及 | 入選但未覆核且來得及 | 未入選且來得及 |',
+                      '|---|---:|---:|---:|---:|---:|'])
+        for key, title in RANK_LABELS.items():
+            rank = row['rankings'][key]
+            selected, reviewed, pending = rank['selected'], rank['reviewed'], rank['not_reviewed']
+            if (reviewed['orders'] != row['assigned_seats'] or not 0 <= selected['before_handoff'] <= pooled <= total
+                    or any(selected[k] != reviewed[k] + pending[k] for k in selected)):
+                raise ValueError('Approval gap review counts do not reconcile')
+            add(title, selected['orders'], reviewed['orders'], reviewed['before_handoff'], pending['before_handoff'],
+                total - selected['before_handoff'])
+        lines.extend(['', '最後三欄只計已知晚到且交運時間有效、嚴格晚於覆核時間的訂單。'
+                      '同一張單可能出現在不同排序，不可跨列相加。'])
+    lines.extend(['', '請核對來源方的營運日曆、逐日核准總數、時區、原始入庫時間與事件版本。'
+                  '這份試算無法確認當時可見的資料或實際通知成效。'])
+    return '\n'.join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--gap-report', action='store_true',
+                      help='Print one Chinese review of approval gaps, handoff clocks and next-weekday capacity')
     mode.add_argument('--audit-clocks', action='store_true',
                       help='Diagnose carrier clock inconsistencies after freezing all daily rankings')
     mode.add_argument('--trace-gaps', action='store_true',
@@ -272,6 +358,9 @@ def main():
             result = check_sources()
             print(source_table(result) if args.check_sources == 'markdown' else json.dumps(result, indent=2))
             return 1 if result['invalid'] else 2 if result['missing'] else 0
+        if args.gap_report:
+            print(gap_table(verify(after_gaps=True, trace_gaps=True, audit_clocks=True)))
+            return 0
         result = verify(after_gaps=args.review_after_gaps, trace_gaps=args.trace_gaps, audit_clocks=args.audit_clocks)
     except (OSError, ValueError):
         if args.check_sources:

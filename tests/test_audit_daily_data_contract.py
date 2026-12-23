@@ -22,7 +22,8 @@ from scripts.olist_outside_slots import outside_slots, tail_requirements
 from scripts.olist_queue_ties import prefix_bounds, tied_groups
 from scripts.olist_handoff_clocks import DELIVERY, audit_handoff_clocks
 from scripts.verify_olist_queue_inputs import (
-    calendar_coverage, check_sources, compare_inputs, inspect_source, read_decision_rows, review_after_gaps, source_table,
+    calendar_coverage, check_sources, compare_inputs, gap_table, inspect_source, read_decision_rows, review_after_gaps,
+    source_table,
 )
 from scripts.compare_olist_review_shifts import (
     audit as shift_audit, compare_shifts, markdown as shift_markdown, minimum_staff, queued_reviews, simulate_shift,
@@ -439,6 +440,36 @@ class DailyDataContractTests(unittest.TestCase):
         observations[0]['eligible'] -= 1
         with self.assertRaisesRegex(ValueError, 'snapshots differ'):
             review_after_gaps(approvals, outcomes, coverage)
+
+    def test_gap_report_keeps_month_end_separate_and_checks_selected_review_counts(self):
+        rows = [(f'private-{i:02}', '2018-04-05', '2018-04-06') for i in range(20)]
+        approvals = pd.DataFrame({
+            'order_id': [row[0] for row in rows], 'order_purchase_timestamp': pd.Timestamp('2018-04-05'),
+            'prediction_time': pd.Timestamp('2018-04-06'),
+        })
+        outcomes = approvals.assign(delayed=1, label_available_time=pd.Timestamp('2018-04-12'))
+        outcomes[CARRIER] = '2018-04-09 09:01'
+        outcomes[PROMISE] = '2018-04-10'
+        raw = outcomes[['order_id', CARRIER]].assign(**{DELIVERY: '2018-04-12'})
+        result = compare_inputs(rows, approvals)
+        calendar = result['totals']['calendar']
+        result['handoff_clocks'] = audit_handoff_clocks(approvals, outcomes, raw, calendar)
+        result['purchases_during_gaps'] = trace_purchases(rows + [('outside', '2018-04-30', '2018-05-01')], calendar)
+        result['review_after_gaps'] = review_after_gaps(approvals, outcomes, calendar)
+        table = gap_table(result)
+        self.assertIn('| 2018-04-30 | 1 | — | 1 |', table)
+        self.assertNotIn('2018-05-01', table)
+        self.assertNotIn('private-', table)
+        self.assertIn('2018-04-09 09:00', table)
+        self.assertIn('另有 18 張不在任何一份名單', table)
+        self.assertIn('| 早單 | 2 | 2 | 2 | 0 | 18 |', table)
+        self.assertIn('| 其中缺日下單 | 20 | 0 | 0 | 20 | 0 | 20 |', table)
+        result['review_after_gaps']['days'][0]['rankings']['earliest_approval']['reviewed']['before_handoff'] -= 1
+        with self.assertRaisesRegex(ValueError, 'do not reconcile'):
+            gap_table(result)
+        result['review_after_gaps']['days'].clear()
+        with self.assertRaisesRegex(ValueError, 'dates differ'):
+            gap_table(result)
 
     def test_post_gap_review_keeps_small_batches_with_no_seat(self):
         approvals = pd.DataFrame({'order_id': ['a'], 'prediction_time': [pd.Timestamp('2018-04-06')],
