@@ -1752,6 +1752,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 修訂時可用[逐張比對可查時間](docs/templates/daily_data_handoff/README.md#visibility-revisions)查出總數看不出的變動。以同一批 279 筆合成交運測兩種延遲和缺漏設定，可查時間由 224 筆變 222 筆，逐張看有 53 筆補齊、55 筆轉為未知、2 筆兩版都未知。其餘 169 筆才可比較等待長短。
 
+離線讀取收據摘要時也會[核對交運時間與張數](docs/templates/daily_data_handoff/README.md#visibility-archive)。9 份合成收據共 114 個業務日、2,406 張訂單通過。逐欄移除、把數值換成布林值或改錯筆數後，重新計算檔案指紋再讀，542 次不一致都被拒絕。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

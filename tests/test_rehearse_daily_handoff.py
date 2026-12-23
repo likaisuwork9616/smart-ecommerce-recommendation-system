@@ -768,6 +768,48 @@ class RehearsalTests(unittest.TestCase):
                 with self.assertRaises(HandoffError):
                     check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
 
+    def test_archived_visibility_rejects_bad_counts_clocks_and_impossible_transitions(self):
+        path = Path(rehearse(self.folder, vary_visibility=True, vary_stages=True)["receipt"])
+        saved = json.loads(path.read_bytes())
+        date = "2024-03-02"  # Day-end handoff is not queryable until the freeze.
+        day = saved["checks"]["outcomes"]["days"][date]
+        original = day["carrier_visibility"]
+        for field, value in [
+            ("eligible_orders", 21), ("recorded_handoffs", -1), ("missing_query_times", True),
+            ("source_review", "done"), ("selection_changed", 0), ("known_query_times", 14),
+            ("at_roster_freeze", {"status": "missing_ready_clock"}),
+            ("at_score_readiness", {"status": "outside_evaluation_window"}),
+            ("at_roster_freeze", dict(original["at_roster_freeze"], visible_before=True)),
+            ("at_score_readiness", dict(original["at_score_readiness"], unknown_query_time=2, visible_before=1)),
+            ("at_score_readiness", dict(original["at_score_readiness"], visible_before=0, queryable_at_or_after=2)),
+            ("at_score_readiness", dict(original["at_score_readiness"], handoff_at_or_after=17, visible_before=1)),
+            ("handoff_to_queryable_seconds", dict(minimum=0, median=0, maximum=0)),
+            ("handoff_to_queryable_seconds", dict(minimum=0, median=60, maximum=3 * 86400)),
+        ]:
+            with self.subTest(field=field, value=value):
+                day["carrier_visibility"] = dict(original, **{field: value})
+                path.write_bytes(json.dumps(saved).encode())
+                with self.assertRaises(HandoffError):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+        day["carrier_visibility"] = original
+        missing = saved["checks"]["outcomes"]["days"]["2024-03-08"]["carrier_visibility"]
+        missing["at_score_readiness"] = missing["at_roster_freeze"]
+        path.write_bytes(json.dumps(saved).encode())
+        with self.assertRaises(HandoffError):
+            check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+    def test_saved_visibility_uses_elapsed_time_between_freeze_and_ready(self):
+        path = Path(rehearse(self.folder, vary_visibility=True, vary_stages=True)["receipt"])
+        saved = json.loads(path.read_bytes())
+        visibility = saved["checks"]["outcomes"]["days"]["2024-03-03"]["carrier_visibility"]
+        self.assertEqual(visibility["at_roster_freeze"]["queryable_at_or_after"], 1)
+        self.assertEqual(visibility["at_score_readiness"], visibility["at_roster_freeze"])
+        # A scan strictly before freeze that is still unavailable at readiness must wait > 180 seconds.
+        visibility["handoff_to_queryable_seconds"]["maximum"] = 180
+        path.write_bytes(json.dumps(saved).encode())
+        with self.assertRaisesRegex(HandoffError, "carrier visibility"):
+            check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
     def test_saved_observation_uses_the_verified_day_freeze_scores_and_outcome_cutoff(self):
         path = Path(rehearse(self.folder)["receipt"])
         original = json.loads(path.read_bytes())

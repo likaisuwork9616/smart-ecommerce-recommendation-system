@@ -23,6 +23,7 @@ from scripts.check_daily_notifications import (
     recall_before_handoff, stage_slot_changes, sum_handoff_stages, sum_readiness, summarize_dispatch_delays,
     summarize_observations,
 )
+from scripts.daily_carrier_visibility import check_saved_visibility
 from scripts.daily_receipt_durations import check_daily_waits, check_period_waits
 from scripts.daily_selection_overlap import overlap_report
 from scripts.evaluate_daily_handoff_outcomes import (
@@ -406,6 +407,8 @@ def check_saved_window(date, reports):
             or not same_recorded_counts(dispatch["observation"], window)):
         raise HandoffError(f"Saved notification observation window differs on {date}")
     check_daily_waits(date, dispatch, start, end, frozen, ready, observed)
+    if "carrier_visibility" in outcomes:
+        check_saved_visibility(date, outcomes["carrier_visibility"], reports, start, frozen, ready, cutoff)
 
 
 def check_saved_shortfalls(receipt, months):
@@ -530,6 +533,7 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
             months = brief["notification_summary"]
             if months is not None and months["months"].keys() != {date[:7] for date in manifests}:
                 raise HandoffError("Saved notification months differ from the verified inventory")
+            comparable = {}
             if months is not None:
                 comparable = check_saved_shortfalls(receipt, months["months"])
                 check_saved_delays(receipt, months["months"])
@@ -559,6 +563,14 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
                             }
                             for date, day in comparable.items()
                         }
+            # A day can declare visibility even when its month has no comparable notification summary.
+            for date, day in receipt["checks"]["outcomes"]["days"].items():
+                if date not in comparable and "carrier_visibility" in day:
+                    reports = {name: receipt["checks"][name]["days"][date]
+                               for name in ("inventory", "handoff", "outcomes", "notifications")}
+                    if bind_day_reports(reports)["status"] != "revisions_matched":
+                        raise HandoffError(f"Saved daily evidence differs on {date}")
+                    check_saved_window(date, reports)
             if brief["selection_summary"]["status"] == "summarized":
                 check_saved_selections(receipt["checks"]["outcomes"])
         except HandoffError:

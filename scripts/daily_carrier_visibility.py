@@ -4,9 +4,12 @@ from __future__ import annotations
 from datetime import datetime
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData, duration_summary, timestamp
+from scripts.daily_receipt_durations import check_duration
 
 
 QUERYABLE = "carrier_handoff_queryable_at"
+TOTALS = ("eligible_orders", "without_recorded_handoff", "recorded_handoffs", "known_query_times", "missing_query_times")
+GROUPS = ("handoff_at_or_after", "visible_before", "queryable_at_or_after", "unknown_query_time")
 
 
 def read_query_time(row, where, handoff, cutoff, *, declared):
@@ -33,9 +36,7 @@ def at_checkpoint(handoffs, queryable, when, cutoff):
         return {"status": "missing_ready_clock"}
     if when > cutoff:
         return {"status": "outside_evaluation_window"}
-    groups = {
-        "handoff_at_or_after": 0, "visible_before": 0, "queryable_at_or_after": 0, "unknown_query_time": 0,
-    }
+    groups = dict.fromkeys(GROUPS, 0)
     for key, occurred in handoffs.items():
         if occurred >= when:
             field = "handoff_at_or_after"
@@ -66,6 +67,65 @@ def visibility_summary(verified, handoffs, queryable, cutoff):
         "at_score_readiness": at_checkpoint(handoffs, queryable, ready, cutoff),
         "selection_changed": False, "source_review": "required",
     }
+
+
+def check_saved_visibility(date, data, reports, start, frozen, ready, cutoff):
+    """Check what can be reconstructed from the archived daily aggregates, without reading order IDs."""
+    approval = reports["handoff"]["checks"]["approval_roster"]
+    notices = reports["notifications"]
+    outcomes = reports["outcomes"]
+    stages = notices["notification_outcomes"]["handoff_by_stage"]["all_known_late_orders"]
+    error = f"Saved carrier visibility differs from daily evidence on {date}"
+    if (not isinstance(data, dict) or data.keys() != {
+            *TOTALS, "status", "selection_changed", "source_review", "handoff_to_queryable_seconds",
+            "at_roster_freeze", "at_score_readiness"}
+            or data["status"] != "carrier_visibility_checked" or data["selection_changed"] is not False
+            or data["source_review"] != "required"):
+        raise HandoffError(error)
+    eligible, absent, recorded, known, missing = (data[key] for key in TOTALS)
+    sizes = [r["eligible_orders"] for r in (approval, notices, outcomes)]
+    counts = [*sizes, *stages.values(), *outcomes["outcomes"].values(), *(data[key] for key in TOTALS)]
+    if (any(type(value) is not int or value < 0 for value in counts)
+            or any(size != eligible for size in sizes)
+            or eligible != sum(outcomes["outcomes"].values()) or eligible != absent + recorded
+            or recorded != known + missing or absent < stages["missing_handoff"]
+            or recorded < sum(stages.values()) - stages["missing_handoff"]):
+        raise HandoffError(error)
+    waits = data["handoff_to_queryable_seconds"]
+    span = (cutoff - start).total_seconds()
+    check_duration(f"carrier query on {date}", waits, known, 0, span)
+    if known and waits["maximum"] >= span:
+        raise HandoffError(error)
+
+    def check_point(row, when, later_events):
+        if when is None:
+            if row != {"status": "missing_ready_clock"}:
+                raise HandoffError(error)
+            return
+        if not isinstance(row, dict) or row.keys() != {*GROUPS, "status"} or row["status"] != "checked":
+            raise HandoffError(error)
+        future, visible, pending, unknown = (row[key] for key in GROUPS)
+        if (any(type(row[key]) is not int or row[key] < 0 for key in GROUPS)
+                or future + visible + pending + unknown != recorded or future < later_events
+                or visible + pending > known or unknown > missing
+                or (pending and waits["maximum"] == 0)
+                or (when == cutoff and (future or pending))):
+            raise HandoffError(error)
+
+    first, second = data["at_roster_freeze"], data["at_score_readiness"]
+    after_freeze = stages["waiting_for_scores"] + stages["after_ready"] + stages["after_freeze_missing_ready"]
+    check_point(first, frozen, after_freeze)
+    check_point(second, ready, stages["after_ready"])
+    if ready is None:
+        return
+    # Handoffs before freeze remain before readiness. Known query times cannot become unknown.
+    added = first["handoff_at_or_after"] - second["handoff_at_or_after"]
+    added_unknown = second["unknown_query_time"] - first["unknown_query_time"]
+    still_waiting = first["queryable_at_or_after"] - (second["visible_before"] - first["visible_before"])
+    if (not 0 <= added_unknown <= added or second["visible_before"] < first["visible_before"]
+            or (ready == frozen and first != second)
+            or (still_waiting > 0 and waits["maximum"] <= (ready - frozen).total_seconds())):
+        raise HandoffError(error)
 
 
 def visibility_changes(previous, updated):
