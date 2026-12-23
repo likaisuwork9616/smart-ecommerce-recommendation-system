@@ -14,13 +14,36 @@
 | 交運時間能直接用嗎？ | [交運時序查核](#handoff-clocks) | 435 張交運早於核准，其中 8 張已知晚到，交運時間按未知處理。 |
 | 挑單順序有幫助嗎？ | [比較排序](#approval-wait)和[同席數隨機抽取](#random-reference) | 等核准最久的名單合計較高，但 2 月少於先挑晚單，不能只看合計。 |
 | 同分時換個順序有用嗎？ | [同分對入選與覆核的影響](#tie-impact) | 在上方排班下，早單最多多趕上 1 張。晚單與等最久的命中數不變。 |
+| 同樣人力，跨日改按名額分席呢？ | [換單與缺件](#review-order-bounds)和[逐月比較](#weighted-grid-bounds) | 等最久多命中 9 張，合計 157 張，離三成仍差 336 張。補齊缺件後，12 月可能少 1 張。 |
 | 調整時間或加人能補多少？ | [時間變化](#compare-times)、[最晚時刻](#review-window)和[人數下限](#staffing) | 可以減少排隊和未完成的損失，無法補回沒有入選的訂單。 |
 | 候選範圍夠嗎？ | [未知結果的影響](#unknown-outcome-bounds)和[逐日換入下限](#candidate-gap) | 2 月即使排入全部名額、假設能事先知道結果，三份候選合併的最有利上限仍低於三成。 |
 | 只抽換最後幾席呢？ | [隨機換入](#outside-slots)和[保留前段時的下限](#outside-requirements) | 2 月若維持晚單前段，至少要換 194 席才有機會達標。 |
 
-### 從哪個指令開始
+<a id="quick-check"></a>
 
-尚未下載 Olist 時，可先用[三天合成資料演練](../README.md#daily-review-guide)。已有原始資料時，在專案根目錄啟用專案環境。下列指令依序核對來源和歷史報告、查缺日、比較名單、試算人力。它們只讀取資料並在終端輸出報告。
+### 四步查核
+
+在專案根目錄啟用專案環境，先跑第一行。若有缺檔或版本不符，先看[來源檢查結果](#check-sources)。尚未下載 Olist 時，可改用[三天合成資料演練](../README.md#daily-review-guide)。
+
+```powershell
+python -m scripts.verify_olist_queue_inputs --check-sources markdown
+python -m scripts.verify_olist_queue_inputs --gap-report
+python -m scripts.compare_olist_review_queues --minutes 540 1020 --compare-approval-wait --weighted-review --compare-review-orders --outcome-bounds --markdown
+python -m scripts.compare_olist_weighted_capacity --outcome-bounds --markdown
+```
+
+| 步驟 | 預期看到的結果 | 如何判讀 |
+|---|---|---|
+| 1. 比對檔案 | 6 份 CSV 相符 | 可重跑開發試算。仍需查當時是否收到完整資料。 |
+| 2. 查缺日 | 4 月 21 至 23 日分別下單 156、200、285 張，合計 641 張，沒有核准紀錄 | 請來源方查日結、入庫與修訂，不能直接認定這三天沒有營業。 |
+| 3. 比較相同人力 | 上午 9 點等最久換入 107 席，換入命中 15 張、換出命中 6 張 | 淨增 9 張。缺資料時合計仍可能多 7 至 15 張，但單月可能退步。 |
+| 4. 查看不同排班 | 等最久的 900 種組合中，109 種每月都改善，不利時剩 18 種 | 各組只和同席數、同時點的先舊單比較。即使改善也要另查距離三成還差幾張。 |
+
+第三步的報表較長。先找到「日結後 540 分鐘」，在換單及補齊未知結果兩張表找 `合計 | 等最久 | 加權先舊`。第四步直接看最末一張表，第二欄是合計改善，第三欄才是每月都改善。
+
+### 需要追查分項時
+
+下列指令可分別核對歷史報告、缺日下單、交運時間、缺日後首批、候選差距與逐單處理時間。它們只讀取資料並在終端輸出報告。
 
 ```powershell
 python -m scripts.audit_daily_close_timing --check-all
@@ -67,7 +90,7 @@ python -m scripts.verify_olist_queue_inputs --check-sources markdown
 
 | 回傳碼 | 狀況 | 下一步 |
 |---:|---|---|
-| 0 | 六份來源都和收據相符 | 依上方四個指令重跑。仍需另查實際入庫與日結時間。 |
+| 0 | 六份來源都和收據相符 | 繼續[第二至四步](#quick-check)。仍需另查實際入庫與日結時間。 |
 | 2 | 有缺檔，其餘檔案均相符 | 依清單補原始檔，或先跑三天合成演練。 |
 | 1 | 有位置、讀取、大小、指紋或收據問題 | 先核對原始來源與版本。若同時有缺件，仍以異常回報。來源收據本身無法核對時，不使用其中的清單。 |
 
