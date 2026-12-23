@@ -61,6 +61,7 @@
 | `5d77a2d` | LF | 4,781 | 45 | 0 | 1 | 1,694.960 |
 | `e5d4ade` | CRLF | 4,783 | 45 | 0 | 1 | 1,654.394 |
 | `9000c40` | CRLF | 4,788 | 45 | 0 | 1 | 1,407.407 |
+| `1fcc260` | LF | 4,807 | 45 | 0 | 1 | 1,572.265 |
 
 第二輪包含同分、交運與通知查核、中文通知明細和六天演練。分別與第一輪和 `531a70f` 逐項比對，用例及已識別原因均相同。[第二輪的應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51219743409)另行通過。
 
@@ -75,6 +76,8 @@
 第七輪再加入 2 項逐張加權排班測試，核對同分分席順序、未知結果占用工時及交運邊界。與第六輪和前一天的 4,734 項分別逐案比對，兩次都沒有新增或消失的錯誤及原因。完整研究測試仍未通過。[同版 Ubuntu 及 Windows 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51240671101)已通過。
 
 下午第一輪涵蓋固定每日名額下的候選延伸。比上午最後一輪多 5 項，核對三份名單去重、名額上限、無名額日、時間界線及不使用送達結果排序。逐一比對 45 個錯誤，缺封存檔 22 個、缺來源憑證 15 個、缺封存指紋鍵值 6 個、拒絕重複量測 2 個，用例與原因均相同。完整研究測試仍未通過。[同版 Ubuntu 及 Windows 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51259050617)已通過。
+
+下午第二輪加入 19 項覆核測試，涵蓋時間挑單、班內完工上限、定案前交運可查時間及空席處理。與第一輪逐案比對，原 45 個錯誤和原因一致，無新增斷言失敗。[同版 Ubuntu 及 Windows 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51264121481)已通過。
 
 完整研究測試與 `compare_research_regression --markdown` 均回傳 1。對照昨日最後一輪，缺封存檔案 22 次、缺既有來源憑證 15 次、缺封存指紋鍵值 6 次、拒絕重複量測 2 次。逐一核對用例與原因，新增和消失各 0 次。應用回歸另見[同版 GitHub 測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51215095889)。
 

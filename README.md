@@ -1184,7 +1184,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 1. 每日 10% 提醒 | 75 天合成名冊已核對名額、等待與回條。Olist 三個開發月的[三種核准排序](docs/OLIST_WEEKDAY_REVIEW.md#approval-wait)均未達三成。即使排入 2 月全部 658 席，三份候選合併的[最有利上限](docs/OLIST_WEEKDAY_REVIEW.md#unknown-outcome-bounds)仍差 29 張。 | 4 月 21 至 23 日沒有核准紀錄，但有 [641 張下單](docs/OLIST_WEEKDAY_REVIEW.md#purchase-trace)。24 日有 [383 張交運早於核准](docs/OLIST_WEEKDAY_REVIEW.md#handoff-clocks)。需核對營運日曆、日結總數、原始入庫時間與版本，再按[交接清單](docs/templates/daily_data_handoff/README.md#handoff-check)查核 20 組分數。 |
 | 2. 每月成效覆核 | [中文覆核表](docs/templates/daily_data_handoff/README.md#chinese-receipt)可分開查入選名單、交運前機會和成功通知，從[逐日表](docs/templates/daily_data_handoff/README.md#review-stage-days)找出等待損失，再[核對保存檔和指紋](docs/templates/daily_data_handoff/README.md#check-review)。 | 取得成熟結果、逐筆成功回條和實際處理時間。按月核對漏選、排隊與耗時損失，確認模型適用範圍後再規劃 Dashboard。 |
 | 3. 推薦驗收 | 本機目錄、八月開發回放及[公開展示](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)皆已核對。 | 取得[獨立推薦名冊](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)，先核對來源與查詢範圍，再按既有流程比較瀏覽、加購和購買。九月保留測試維持封存。 |
-| 4. 研究封存 | [應用層雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51259050617)通過。同版 [4,788 項研究測試](tests/README.md#research-suite-dec23)仍有 45 個舊錯誤及 1 項略過。 | 查找[原始封存證據](tests/README.md#archived-k1-source-dec10)，核對原收據和來源指紋。已有正式結果的案例不重開量測。用[中文比對表](tests/README.md#compare-research-logs)追蹤原因變化。 |
+| 4. 研究封存 | [應用層雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51264121481)通過。同版 [4,807 項研究測試](tests/README.md#research-suite-dec23)仍有 45 個舊錯誤及 1 項略過。 | 查找[原始封存證據](tests/README.md#archived-k1-source-dec10)，核對原收據和來源指紋。已有正式結果的案例不重開量測。用[中文比對表](tests/README.md#compare-research-logs)追蹤原因變化。 |
 
 收到每日資料後，先按[日曆結果判讀順序](docs/templates/daily_data_handoff/README.md#daily-results-review)查缺件、名額、逐月召回、同分影響、交運時效及同日重開。把實測值與尚未確認的限制分開填入[營運覆核紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)。
 
@@ -2149,6 +2149,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 12 月 23 日上午在 7 份 Windows 乾淨複本執行完整研究測試，從 `b7e91ba` 的 4,737 項到 `e5d4ade` 的 4,783 項。比前一天的 `531a70f` 增加 49 項。最新一輪有 45 個錯誤、0 個斷言失敗、1 項略過。按用例和原因與前一天核對，出錯範圍不變。[研究測試明細](tests/README.md#research-suite-dec23)
 
 下午第一輪用 `9000c40` 的 Windows 乾淨複本跑完 4,788 項，新增 5 項候選延伸測試。逐案比對上午的 `e5d4ade`，原有 45 個錯誤都還在，沒有新增原因。另在 LF 複本重跑[工作日覆核指南](docs/OLIST_WEEKDAY_REVIEW.md)的 37 條指令，文字統一換行後與上午完全一致，共 4,141 列表格資料。
+
+下午第二輪用 `1fcc260` 的 LF 複本跑完 4,807 項研究測試，仍有 45 個相同原因的舊錯誤和 1 項略過。另用同版乾淨複本核對 [工作日](docs/OLIST_WEEKDAY_REVIEW.md)及[候選](docs/OLIST_CANDIDATE_REVIEW.md)兩份指南，共 43 條指令、4,549 列表格資料。與 `4eb3fa1` 共用的 41 條結果統一換行後逐字相符。
 
 `c10c037` 已在 Windows 各建一份 LF 和 CRLF 乾淨複本。兩邊各通過 470 項應用測試，13 份 JSON 結果相同，3 份中文覆核表及 234 個演練檔案分別逐位元組一致。核對範圍包括原名單、輪換名單、交運等待、重疊月報與推薦預檢，均未使用本機既有推薦索引。[同版 GitHub 雙平台驗證](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50948845651)也已通過。
 
