@@ -10,10 +10,13 @@
 
 | 想確認的問題 | 先看哪裡 | 這一步能判斷什麼 |
 |---|---|---|
-| 每日分母可靠嗎？ | [三欄重排](#queue-inputs)和[缺日後首批訂單](#after-gaps) | 匯出檔有 86 個核准日。4 月有三個曆日沒有核准紀錄，仍缺上游日結證明。 |
+| 每日分母可靠嗎？ | [三欄重排](#queue-inputs)、[缺日下單](#purchase-trace)和[缺日後首批](#after-gaps) | 匯出檔有 86 個核准日。4 月有三天沒有核准紀錄，這三天仍有人下單，日結依據待補。 |
+| 交運時間能直接用嗎？ | [交運時序查核](#handoff-clocks) | 435 張交運早於核准，其中 8 張已知晚到，交運時間按未知處理。 |
 | 挑單順序有幫助嗎？ | [比較排序](#approval-wait)和[同席數隨機抽取](#random-reference) | 等核准最久的名單合計較高，但 2 月少於先挑晚單，不能只看合計。 |
+| 同分時換個順序有用嗎？ | [同分對入選與覆核的影響](#tie-impact) | 在上方排班下，早單最多多趕上 1 張。晚單與等最久的命中數不變。 |
 | 調整時間或加人能補多少？ | [時間變化](#compare-times)、[最晚時刻](#review-window)和[人數下限](#staffing) | 可以減少排隊和未完成的損失，無法補回沒有入選的訂單。 |
 | 候選範圍夠嗎？ | [未知結果的影響](#unknown-outcome-bounds)和[逐日換入下限](#candidate-gap) | 2 月即使排入全部名額、假設能事先知道結果，三份候選合併的最有利上限仍低於三成。 |
+| 只抽換最後幾席呢？ | [隨機換入](#outside-slots)和[保留前段時的下限](#outside-requirements) | 2 月若維持晚單前段，至少要換 194 席才有機會達標。 |
 
 ### 從哪個指令開始
 
@@ -21,6 +24,8 @@
 
 ```powershell
 python -m scripts.audit_daily_close_timing --check-all
+python -m scripts.verify_olist_queue_inputs --trace-gaps
+python -m scripts.verify_olist_queue_inputs --audit-clocks
 python -m scripts.verify_olist_queue_inputs --review-after-gaps
 python -m scripts.compare_olist_review_queues --minutes 540 1020 --compare-approval-wait --random-reference --compare-times --review-window --outcome-bounds --candidate-gap --markdown
 python -m scripts.compare_olist_review_shifts --seconds-per-order 600 900 --reviewers 1 2 --staffing --markdown
@@ -28,7 +33,15 @@ python -m scripts.compare_olist_review_shifts --seconds-per-order 600 900 --revi
 
 前三種排序在挑單時只使用訂單編號和時間。事後上限則可以利用實際晚到、交運結果來計算理論上最多能涵蓋多少。未知結果的最有利情境還會改變分母。這三組數字不能混用。要查正式通知成效，另看[交接資料與成功回條](templates/daily_data_handoff/README.md#handoff-check)。
 
+要用同一個時點核對同分、候選範圍和換入成本，可在一份中文表看完。先讀原命中，再查末端換入會移除多少原命中，最後才看假設事先知道結果的上限。
+
+```powershell
+python -m scripts.compare_olist_review_queues --minutes 540 --compare-approval-wait --tie-sensitivity --candidate-gap --outside-slots 0 1 2 4 --markdown
+```
+
 12 月 22 日加入來源盤點前，在 Windows 逐條重跑本頁 22 個不同的指令，全部成功。9 份中文輸出共 1,404 列資料，逐列對回先前分別核對過的結果。另查核 23 張文件表格的欄數及 39 個本機連結。
+
+12 月 23 日重跑本頁 28 個不同的指令，包括文中兩種等容量比較方式。13 份中文輸出共 2,602 列資料。22 個舊指令的輸出按相同換行格式核對，和前一天一致。新增合併指令的 364 列與同時點分項報表逐列相符。另檢查本頁 29 張表格的欄數和 16 個相對連結。
 
 <a id="check-sources"></a>
 
