@@ -292,6 +292,23 @@ class ReconciledDay:
     summary: dict
 
 
+def roster_timing(start, end, closed_at, queryable_at, last_partition_at, frozen_at):
+    """Derive the recorded timeline from UTC instants without assuming 24-hour business days."""
+    approval_evidence_at = max(queryable_at, last_partition_at)
+    return {
+        "business_day_seconds": (end - start).total_seconds(),
+        "upstream_closed_at_utc": closed_at.isoformat(),
+        "close_queryable_at_utc": queryable_at.isoformat(),
+        "last_partition_queryable_at_utc": last_partition_at.isoformat(),
+        "approval_evidence_queryable_at_utc": approval_evidence_at.isoformat(),
+        "roster_frozen_at_utc": frozen_at.isoformat(),
+        "day_end_to_upstream_close_seconds": (closed_at - end).total_seconds(),
+        "close_to_approval_evidence_seconds": (approval_evidence_at - closed_at).total_seconds(),
+        "approval_evidence_to_roster_freeze_seconds": (frozen_at - approval_evidence_at).total_seconds(),
+        "day_end_to_roster_freeze_seconds": (frozen_at - end).total_seconds(),
+    }
+
+
 def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
     manifest_path = manifest_path.resolve()
     raw_manifest = read_bytes(manifest_path, "manifest", expected_digest)
@@ -336,7 +353,6 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
     if declared != ingested:
         raise HandoffError("Upstream and local partition sets, checkpoints or counts differ")
     last_partition_at = max(partition_queryable.values())
-    approval_evidence_at = max(queryable_at, last_partition_at)
 
     expected, _ = read_approvals(*descriptors["upstream_approvals"], "upstream_approvals", declared, day)
     actual, order_clocks = read_approvals(*descriptors["local_approvals"], "local_approvals", declared, day,
@@ -360,18 +376,7 @@ def reconcile(manifest_path, *, expected_digest=None, expected_date=None):
                 "start_utc": day.start.isoformat(), "end_utc": day.end.isoformat()},
         "approval_manifest_sha256": manifest_digest,
         "approval_scope_sha256": scope_digest,
-        "roster_timing": {
-            "business_day_seconds": (day.end - day.start).total_seconds(),
-            "upstream_closed_at_utc": closed_at.isoformat(),
-            "close_queryable_at_utc": queryable_at.isoformat(),
-            "last_partition_queryable_at_utc": last_partition_at.isoformat(),
-            "approval_evidence_queryable_at_utc": approval_evidence_at.isoformat(),
-            "roster_frozen_at_utc": frozen_at.isoformat(),
-            "day_end_to_upstream_close_seconds": (closed_at - day.end).total_seconds(),
-            "close_to_approval_evidence_seconds": (approval_evidence_at - closed_at).total_seconds(),
-            "approval_evidence_to_roster_freeze_seconds": (frozen_at - approval_evidence_at).total_seconds(),
-            "day_end_to_roster_freeze_seconds": (frozen_at - day.end).total_seconds(),
-        },
+        "roster_timing": roster_timing(day.start, day.end, closed_at, queryable_at, last_partition_at, frozen_at),
         "partitions": len(declared),
         "explicit_empty_partitions": sum(counts[1] == 0 for counts in declared.values()),
         "event_revisions": len(actual),

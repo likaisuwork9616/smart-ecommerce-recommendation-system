@@ -14,7 +14,8 @@ from scripts.review_daily_receipt import review, save_review
 from scripts.check_daily_approval_handoff import HandoffError
 from scripts.daily_selection_overlap import daily_overlap, monthly_overlap, overlap_report
 from scripts.verify_daily_delivery_calendar import (
-    bind_day_reports, check_receipt, delivery_summary, receipt_shortfall_bounds, save_receipt, verify_delivery_calendar,
+    bind_day_reports, check_receipt, check_saved_window, delivery_summary, receipt_shortfall_bounds,
+    save_receipt, verify_delivery_calendar,
 )
 
 
@@ -729,6 +730,87 @@ class RehearsalTests(unittest.TestCase):
                 path.write_bytes(json.dumps(receipt).encode())
                 with self.assertRaises(HandoffError):
                     check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+    def test_saved_observation_uses_the_verified_day_freeze_scores_and_outcome_cutoff(self):
+        path = Path(rehearse(self.folder)["receipt"])
+        original = json.loads(path.read_bytes())
+        date = "2024-02-28"
+        for issue in ("date", "day_end", "partition", "evidence", "roster_wait", "freeze", "score_receive",
+                      "score_clock", "score_wait", "ready", "before_ready", "after_cutoff", "cutoff",
+                      "observation", "ready_wait", "boolean", "totals", "offset"):
+            with self.subTest(issue=issue):
+                receipt = deepcopy(original)
+                checks = receipt["checks"]
+                reports = checks["handoff"]["days"][date]["checks"]
+                roster = reports["approval_roster"]["roster_timing"]
+                scores = reports["frozen_score_delivery"]["score_timing"]
+                day = checks["notifications"]["days"][date]
+                linked = day["notification_outcomes"]
+                if issue == "date":
+                    day["day"]["date"] = "2024-02-29"
+                elif issue == "day_end":
+                    checks["outcomes"]["days"][date]["day"]["end_utc"] = day["day"]["start_utc"]
+                elif issue == "partition":
+                    roster["last_partition_queryable_at_utc"] = day["observed_through_utc"]
+                elif issue == "evidence":
+                    roster["approval_evidence_queryable_at_utc"] = roster["upstream_closed_at_utc"]
+                elif issue == "roster_wait":
+                    roster["approval_evidence_to_roster_freeze_seconds"] -= 1
+                elif issue == "freeze":
+                    roster["roster_frozen_at_utc"] = day["day"]["end_utc"]
+                elif issue == "score_receive":
+                    scores["scores_received_at_utc"] = day["observed_through_utc"]
+                elif issue == "score_clock":
+                    scores["scores_queryable_at_utc"] = roster["roster_frozen_at_utc"]
+                elif issue == "score_wait":
+                    scores["roster_freeze_to_ready_seconds"] += 1
+                elif issue == "ready":
+                    day["roster_and_scores_ready_at_utc"] = scores["roster_and_scores_ready_at_utc"] = day["observed_through_utc"]
+                elif issue == "before_ready":
+                    day["observed_through_utc"] = roster["roster_frozen_at_utc"]
+                elif issue == "after_cutoff":
+                    day["observed_through_utc"] = "2024-03-03T00:00:00+00:00"
+                elif issue == "cutoff":
+                    linked["evaluation_cutoff_utc"] = day["observed_through_utc"]
+                elif issue == "observation":
+                    day["observation"]["roster_frozen_to_observation_end_seconds"] += 1
+                elif issue == "ready_wait":
+                    day["observation"]["ready_to_observation_end_seconds"] = None
+                elif issue == "boolean":
+                    day["observation"]["ready_to_observation_end_seconds"] = True
+                elif issue == "totals":
+                    checks["notifications"]["totals"]["observation"]["days_with_ready_clock"] -= 1
+                else:
+                    day["observed_through_utc"] = day["observed_through_utc"][:-6] + "-00:00"
+                path.write_bytes(json.dumps(receipt).encode())
+                with self.assertRaises(HandoffError):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+    def test_observation_window_allows_zero_duration_and_missing_score_time_is_not_zero(self):
+        path = Path(rehearse(self.folder)["receipt"])
+        checks = json.loads(path.read_bytes())["checks"]
+        date = "2024-03-01"
+        reports = {name: checks[name]["days"][date] for name in ("handoff", "notifications", "outcomes")}
+        handoff = reports["handoff"]["checks"]
+        frozen = handoff["approval_roster"]["roster_timing"]["roster_frozen_at_utc"]
+        dispatch = reports["notifications"]
+        ready = dispatch["roster_and_scores_ready_at_utc"]
+        observation = dispatch["observation"]
+        for has_clock in (True, False):
+            with self.subTest(has_clock=has_clock):
+                if not has_clock:
+                    handoff["frozen_score_delivery"]["score_timing"] = {"status": "not_declared"}
+                    dispatch["roster_and_scores_ready_at_utc"] = None
+                start = ready if has_clock else frozen
+                dispatch["observed_through_utc"] = start
+                reports["outcomes"]["evaluation_cutoff_utc"] = start
+                dispatch["notification_outcomes"]["evaluation_cutoff_utc"] = start
+                observation["roster_frozen_to_observation_end_seconds"] = 180.0 if has_clock else 0.0
+                observation["ready_to_observation_end_seconds"] = 0.0 if has_clock else None
+                check_saved_window(date, reports)
+                observation["ready_to_observation_end_seconds"] = None if has_clock else 0.0
+                with self.assertRaises(HandoffError):
+                    check_saved_window(date, reports)
 
     def test_saved_stage_losses_are_recomputed_per_day_and_checked_before_aggregation(self):
         path = Path(rehearse(self.folder)["receipt"])

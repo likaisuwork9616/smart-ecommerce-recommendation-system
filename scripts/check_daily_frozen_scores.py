@@ -141,6 +141,11 @@ def score_timing(manifest, approved):
     field(receipt, "receipt_ref", label, str)
     received, queryable = ordered_clock(receipt, label, ("received_at", "persisted_at", "queryable_at"))
     frozen = datetime.fromisoformat(approved.summary["roster_timing"]["roster_frozen_at_utc"])
+    return score_readiness(approved.day.end, frozen, received, queryable)
+
+
+def score_readiness(day_end, frozen, received, queryable):
+    """Use the later of roster freeze and score availability as the opening time."""
     ready = max(frozen, queryable)
     last = "simultaneous"
     if frozen != queryable:
@@ -148,7 +153,7 @@ def score_timing(manifest, approved):
     return {"status": "receipt_clocks_checked", "scores_received_at_utc": received.isoformat(),
             "scores_queryable_at_utc": queryable.isoformat(), "roster_and_scores_ready_at_utc": ready.isoformat(),
             "last_prerequisite": last, "score_receive_to_queryable_seconds": (queryable - received).total_seconds(),
-            "day_end_to_roster_and_scores_ready_seconds": (ready - approved.day.end).total_seconds(),
+            "day_end_to_roster_and_scores_ready_seconds": (ready - day_end).total_seconds(),
             "roster_freeze_to_ready_seconds": (ready - frozen).total_seconds()}
 
 

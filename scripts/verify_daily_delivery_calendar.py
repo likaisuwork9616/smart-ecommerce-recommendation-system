@@ -8,8 +8,10 @@ import json
 from pathlib import Path
 import re
 
-from scripts.check_daily_approval_handoff import HandoffError, field, parse_object, publish_receipt, read_bytes, report_cli
-from scripts.check_daily_frozen_scores import RUNS
+from scripts.check_daily_approval_handoff import (
+    HandoffError, field, parse_object, publish_receipt, read_bytes, report_cli, roster_timing, timestamp,
+)
+from scripts.check_daily_frozen_scores import RUNS, score_readiness
 from scripts.check_daily_handoff import (
     APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST, business_date, check_handoff_days,
     calendar_coverage, combined_status, date_ranges, inventory_problems, read_handoff_calendar,
@@ -19,6 +21,7 @@ from scripts.check_daily_notifications import (
     before_handoff_capacity_ceiling, before_handoff_gap, check_notification_days, delay_target_on_known,
     dispatch_delay_coverage, monthly_before_handoff, observed_receipt_recall_bounds, possible_before_handoff,
     recall_before_handoff, stage_slot_changes, sum_handoff_stages, sum_readiness, summarize_dispatch_delays,
+    summarize_observations,
 )
 from scripts.daily_selection_overlap import overlap_report
 from scripts.evaluate_daily_handoff_outcomes import (
@@ -362,6 +365,47 @@ def check_saved_successes(date, day):
         raise HandoffError(f"Saved recall differs from successful handoff counts on {date}")
 
 
+def check_saved_window(date, reports):
+    """Reconcile the three archived timelines using only recorded instants, without a live calendar."""
+    checks = reports["handoff"]["checks"]
+    approval = checks["approval_roster"]
+    dispatch = reports["notifications"]
+    outcomes = reports["outcomes"]
+    day = approval["day"]
+    if day["date"] != date or day != dispatch["day"] or day != outcomes["day"]:
+        raise HandoffError(f"Saved business days differ on {date}")
+    start = timestamp(day, "start_utc", date)
+    end = timestamp(day, "end_utc", date)
+    roster = approval["roster_timing"]
+    closed = timestamp(roster, "upstream_closed_at_utc", date)
+    queryable = timestamp(roster, "close_queryable_at_utc", date)
+    last = timestamp(roster, "last_partition_queryable_at_utc", date)
+    frozen = timestamp(roster, "roster_frozen_at_utc", date)
+    if (not start < end <= closed <= queryable <= frozen or last > frozen
+            or not same_recorded_counts(roster, roster_timing(start, end, closed, queryable, last, frozen))):
+        raise HandoffError(f"Saved approval timing differs on {date}")
+
+    timing = checks["frozen_score_delivery"]["score_timing"]
+    ready = None
+    if timing != {"status": "not_declared"}:
+        received = timestamp(timing, "scores_received_at_utc", date)
+        available = timestamp(timing, "scores_queryable_at_utc", date)
+        ready = max(frozen, available)
+        if received > available or not same_recorded_counts(timing, score_readiness(end, frozen, received, available)):
+            raise HandoffError(f"Saved score timing differs on {date}")
+
+    observed = timestamp(dispatch, "observed_through_utc", date)
+    cutoff = timestamp(outcomes, "evaluation_cutoff_utc", date)
+    window = {
+        "roster_frozen_to_observation_end_seconds": (observed - frozen).total_seconds(),
+        "ready_to_observation_end_seconds": (observed - ready).total_seconds() if ready else None,
+    }
+    if (not (ready or frozen) <= observed <= cutoff
+            or timestamp(dispatch["notification_outcomes"], "evaluation_cutoff_utc", date) != cutoff
+            or not same_recorded_counts(dispatch["observation"], window)):
+        raise HandoffError(f"Saved notification observation window differs on {date}")
+
+
 def check_saved_shortfalls(receipt, months):
     """Reconcile recorded target gaps, leaving receipts predating this breakdown untouched."""
     if not any("target_shortfall_breakdown" in month for month in months.values()):
@@ -375,6 +419,7 @@ def check_saved_shortfalls(receipt, months):
         reports = {name: checks[name]["days"][date] for name in ("inventory", "handoff", "outcomes", "notifications")}
         if bind_day_reports(reports)["status"] != "revisions_matched":
             raise HandoffError(f"Saved daily evidence differs on {date}")
+        check_saved_window(date, reports)
         outcomes = day["notification_outcomes"]
         delivery = outcomes["selected_late_delivery"]
         if (any(type(count) is not int or count < 0 for count in delivery.values())
@@ -385,7 +430,12 @@ def check_saved_shortfalls(receipt, months):
         check_saved_dispatch(date, day)
         comparable[date] = day
 
-    totals = checks["notifications"]["totals"]["notification_outcomes"]
+    notification_totals = checks["notifications"]["totals"]
+    if len(comparable) == len(checks["notifications"]["days"]) and comparable:
+        expected_window = summarize_observations(list(comparable.values()))
+        if not same_recorded_counts(notification_totals["observation"], expected_window):
+            raise HandoffError("Saved observation totals differ from daily evidence")
+    totals = notification_totals["notification_outcomes"]
     if totals["status"] == "summarized" and comparable and len(comparable) == len(checks["notifications"]["days"]):
         expected_stages = sum_handoff_stages([day["notification_outcomes"] for day in comparable.values()])
         if not same_recorded_counts(totals["handoff_by_stage"], expected_stages):

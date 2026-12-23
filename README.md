@@ -1270,6 +1270,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [離線核對每日成效](docs/templates/daily_data_handoff/README.md#daily-rate-check)會依張數重算各組名單、實際採用的名單與成功回條的精確率、召回率及結果未知時的上下限。8 組合成收據共 100 天、2,200 組數字相符。未宣告交運資料時，連沒有成功回條的晚到單也不能記成已知交運。
 
+[核對觀察時間](docs/templates/daily_data_handoff/README.md#receipt-window)會確認日結、分區可查、名單凍結、分數就緒、觀察結束和結果截止的先後。18 種時間矛盾均已攔下。缺少分數時間的日子不會誤報成等待零秒。
+
 用 [`--show-dispatch`](docs/templates/daily_data_handoff/README.md#review-dispatch) 可逐月確認原通知名單中的已知晚到單，分開看成功時間與沒有成功回條的原因。三份合成收據共有 100 張入選晚到單，18 張在交運前成功，另有 18 張在交運時或之後成功。觀察在交運前一秒結束的案例另列為待確認。
 
 離線重讀收據時，現在會用當天名額與各階段交運張數，重新計算每段等待實際減少的理想命中上限。整批可比較時，還會逐欄核對每日合計。12 月 23 日將每日上限、等待損失或整批合計改錯並更新測試指紋，11 種合成錯誤均被攔下。10 份既有合成收據共 121 天仍可核對，含 16 天缺齊備時間。離線核對只能確認收據內部一致，仍需另查原始交接證據。
