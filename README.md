@@ -2112,6 +2112,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 在 `bca889b` 的乾淨 LF 複本中，應用回歸加上公開商品服務與補位查核，共 531 項通過。8 組演練的 680 個檔案與 `e36668d` 相同。沒有原始 ZIP 時，雙備份還原後三種訓練摘要和 52 筆服務回應仍相符，亦能核對超出首頁的 7 席熱門補位。另以 8 筆合成查詢確認錯誤預檢指紋會停止計分，正確指紋下有 6 筆可評分。獨立推薦名冊仍待提供。
 
+加入交運階段後，在 `72d53b4` 兩個不同換行設定的乾淨 Windows 複本，各重跑 [16 組交接演練](docs/templates/daily_data_handoff/README.md#dispatch-checkouts)。共 2,512 對檔案逐一相符，含原有的 680 對。CRLF 複本另跑 536 項應用及公開服務測試，全數通過。[同版 GitHub 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51231329035)與[先前的 Linux 全量重建及還原](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51226424004)均已完成。
+
 整合版 `d7a6f90` 在另一份乾淨 Windows 複本通過 347 項應用、交接與量測測試。用 `--verify-payloads` 同時指定完整日期及原證據指紋，14 天與 61 天合成日曆的 252、1,098 處檔案引用都通過。61 天的盤點、交付、結果和通知四份報告也與工作目錄核對相同。另比對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個公開檔案，本機可重現 1,890 個商品推薦席位及 12 組 HTTP 範例。
 
 `88e5dd3` 的乾淨複本逐行執行三天演練的三個指令，得到相同的整批指紋。原入選晚到單在齊備後等待 0、10、12 分鐘的可提醒件數依序為 3、3、0。這份複本另通過 350 項應用測試，兩份推薦備份共還原並核對 12 個檔案。三種訓練資料摘要、合成名冊的固定預檢計分和 52 筆 HTTP 回應均與原紀錄相符。[跨平台檢查](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/49738954875)
