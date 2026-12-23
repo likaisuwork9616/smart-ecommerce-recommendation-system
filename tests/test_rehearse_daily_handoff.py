@@ -1030,6 +1030,39 @@ class RehearsalTests(unittest.TestCase):
         months["2024-03"]["dispatch_delay_target_on_known"] = {"status": "no_known_late"}
         self.assertNotIn("首次取決於缺件", review(verified, show_waits=True))
 
+    def test_dispatch_table_reconciles_known_late_receipts_and_respects_unavailable_months(self):
+        example = rehearse(self.folder, delay_minutes=[0, 10], vary_selections=True)
+        verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)
+        self.assertNotIn("至交運未見成功", review(verified))
+        text = review(verified, show_dispatch=True, show_waits=True, show_selections=True)
+        self.assertIn("| 2024-02 | base08（11） | 6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 |", text)
+        self.assertIn("| 2024-03 | base08（11） | 3 | 1 | 0 | 0 | 0 | 1 | 0 | 0 |", text)
+        self.assertNotIn("synthetic-", text)
+        months = verified["notification_summary"]["months"]
+        march = months["2024-03"]
+        march["selected_late_delivery"]["no_success_missing_handoff"] += 1
+        with self.assertRaisesRegex(HandoffError, "monthly dispatch"):
+            review(verified, show_dispatch=True)
+        march["status"] = "models_changed"
+        months["2024-02"].pop("target_shortfall_breakdown")
+        self.assertIn("沒有可核對的逐月通知明細", review(verified, show_dispatch=True))
+        verified["notification_summary"] = None
+        self.assertNotIn("至交運未見成功", review(verified, show_dispatch=True))
+
+    def test_dispatch_table_separates_observation_ending_before_or_exactly_at_handoff(self):
+        demo = rehearse(self.folder)
+        manifest = self.folder / "2024-03-01" / "notification-manifest.json"
+        data = json.loads(manifest.read_bytes())
+        for at, expected in (("00:24:59", "0 | 1 | 0"), ("00:25:00", "1 | 0 | 0")):
+            data["observed_through"] = f"2024-03-02T{at}+08:00"
+            manifest.write_bytes(json.dumps(data).encode())
+            report = verify_delivery_calendar(Path(demo["calendar"]), verify_payloads=True)
+            path = self.folder / f"window-{at.replace(':', '')}.json"
+            path.write_bytes(json.dumps(report).encode())
+            verified = check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+            text = review(verified, show_dispatch=True)
+            self.assertIn(f"| 2024-03 | base08（11） | 3 | 1 | 0 | 0 | 0 | {expected} |", text)
+
     def test_review_without_recorded_waits_does_not_create_opportunities(self):
         example = rehearse(self.folder)
         verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)

@@ -114,6 +114,26 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 離線查核會由每日時序重算名額上限、入選和通知缺口。例如，若某天沒有任何成功回條，卻在已齊備的入選晚到單中列報一張交運前成功，就會退回整份摘要。此時需比對當天的名冊、分數、交運紀錄及通知回條。只重算收據檔指紋無法解決紀錄不一致。
 
+<a id="review-dispatch"></a>
+
+### 原通知名單的六種結果
+
+沿用上方的 `$demo`。需要一起比較其他候選或等待時間時，可加上 `--show-selections` 或 `--show-waits`。保存和核對報表時應使用相同選項。
+
+```powershell
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256 --show-dispatch
+```
+
+先用「未入選＋入選」核對已知晚到總數，再把入選右側六欄加總，應等於入選張數。這裡只看實際採用的版本與種子，不把其他名單的模擬機會算進通知。
+
+| 交運時間 | 有成功回條 | 未見成功回條 |
+|---|---|---|
+| 已知，尚未交運 | 交運前成功，計入確認命中 | 觀察提早結束，待補後續回條 |
+| 已知，已到或超過交運時刻 | 交運時或之後成功，未趕上 | 追蹤至交運仍未見成功 |
+| 缺交運時間 | 成功，但無法確認是否趕上 | 未見成功且缺交運時間 |
+
+三天合成演練中，2 月入選兩張晚到單，一張在交運前成功，另一張在交運當下成功。3 月入選一張，觀察至交運仍未見成功。另測試把觀察截止調整到交運前一秒，這一張就歸入「觀察提早結束」。未記錄缺口拆分或無法跨日合併的月份不列入此表。
+
 <a id="review-selections"></a>
 
 ### 比較名單的交運前機會

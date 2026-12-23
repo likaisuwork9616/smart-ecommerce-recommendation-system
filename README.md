@@ -1262,6 +1262,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 離線讀取附有缺口拆分的收據時，也會核對「資料已齊且尚未交運」這批訂單的通知結果。當天若沒有成功回條，就不能在這批訂單中列報交運前成功。已重讀 32 天與 65 天的合成收據，另測試 8 種錯填情況，全部如預期退回。
 
+用 [`--show-dispatch`](docs/templates/daily_data_handoff/README.md#review-dispatch) 可逐月確認原通知名單中的已知晚到單，分開看成功時間與沒有成功回條的原因。三份合成收據共有 100 張入選晚到單，18 張在交運前成功，另有 18 張在交運時或之後成功。觀察在交運前一秒結束的案例另列為待確認。
+
 用 `--summary` 看新格式月報的 `receipt_shortfall_bounds`，可把未知結果和交運時間缺件一起算進三成目標。4 月合成資料只看已知晚到單差 338 張，把 1,142 張未知結果納入後，最有利仍差 296 張，最不利差 671 張。三個月份逐一驗算 2,870 種新增晚到張數，與原始列及離線讀回相符。277 項每日提醒測試通過。[缺口算法與三個月數據](docs/templates/daily_data_handoff/README.md#receipt-shortfall-bounds)
 
 上述 6 份合成舊檔可改用 `--check-receipt FILE --expect-receipt-sha256 SHA256 --notification-totals-only`。逐日核對名額與通知總數後，3 份 14 天檔案各有 370 席、247 筆成功紀錄，3 份 61 天檔案各有 1,583 席、1,057 筆成功紀錄。每組使用相同演練資料，不能跨檔加總。此模式不判讀月報或交運時效。100 項相關測試通過。

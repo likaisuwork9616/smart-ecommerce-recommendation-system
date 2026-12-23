@@ -170,6 +170,8 @@
 
 核對時，先從 `selection_summary.months` 找出通知當月所用的版本和種子，再查 `notification_summary.months` 的 `selected_late_delivery`。兩處各自的分類加總都應等於該組入選晚到總數。不要將兩處的件數相加，也不要把同一張訂單在 20 組的入選次數加總為實際通知。
 
+可用[原通知名單的六種結果](README.md#review-dispatch)逐月填寫。觀察提早結束的訂單另記補查日期，缺交運時間者需向來源方補證。
+
 離線讀回收據只代表已核對保存的內容。遇到 `not_recorded` 請保留缺項並註明需回查的原始證據，遇到 `aggregation_limited` 請列出無法合併的範圍。若等待補件，相關欄位繼續保留 `pending_data`。
 
 <a id="candidate-review"></a>

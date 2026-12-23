@@ -199,7 +199,44 @@ def overlap_table(overlap):
     return [*lines, "", *notes, "", "「—」表示沒有整月可比較的固定組別。缺時間均有利時，仍不計已確認來不及的訂單。"]
 
 
-def review(summary, *, show_waits=False, show_selections=False, overlap=None):
+def dispatch_table(months):
+    """Keep every selected known late order in exactly one receipt and handoff category."""
+    rows = []
+    for month, row in sorted(months.items()):
+        if row["status"] != "summarized" or "target_shortfall_breakdown" not in row:
+            continue
+        run = row["run"]
+        name = run_names([f"{run['version']}/{count(run['seed'])}"])
+        delivery = row["selected_late_delivery"]
+        buckets = [count(delivery[key]) for key in (
+            "sent_before_handoff", "sent_at_or_after_handoff", "sent_missing_handoff",
+            "no_success_observed_through_handoff", "no_success_observation_ends_before_handoff",
+            "no_success_missing_handoff",
+        )]
+        selected = count(row["selected_known_late"])
+        outside = count(row["unselected_known_late"])
+        if (selected != sum(buckets) or selected + outside != count(row["known_late"])
+                or buckets[0] != count(row["receipts_before_handoff"])
+                or buckets[2] != count(row["receipts_missing_handoff_clock"])
+                or sum(buckets[:3]) > count(row["successful_receipts"])
+                or sum(buckets[3:]) > count(row["daily_slots_total"]) - count(row["successful_receipts"])):
+            raise HandoffError("The monthly dispatch counts do not reconcile")
+        cells = [month_label(month), name, outside, selected, *buckets]
+        rows.append("| " + " | ".join(map(str, cells)) + " |")
+    if not rows:
+        return ["沒有可核對的逐月通知明細。"]
+    return [
+        "### 入選的晚到單後來收到哪些成功回條？", "",
+        "只看原通知名單與已知晚到單。未入選和入選合計為已知晚到總數。入選欄右側六類互不重複。", "",
+        "| 月份 | 版本（種子） | 未入選 | 入選 | 交運前成功 | 交運時或之後成功 | 成功但缺交運時間 | "
+        "至交運未見成功 | 觀察提早結束 | 未見成功且缺交運時間 |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|", *rows, "",
+        "「觀察提早結束」表示截至觀察結束還沒有成功回條，且交運時間更晚。"
+        "若缺交運時間也無法判斷是否趕上。只有交運前成功列入確認命中。",
+    ]
+
+
+def review(summary, *, show_waits=False, show_selections=False, show_dispatch=False, overlap=None):
     """Render only verified aggregate counts and fixed labels, never raw order data."""
     if summary["report_scope"] != "receipt_summary" or summary["status"] != "saved_receipt_checked":
         raise HandoffError("Expected an offline receipt summary")
@@ -271,6 +308,8 @@ def review(summary, *, show_waits=False, show_selections=False, overlap=None):
             "入選和交運前成功只計已知晚到單。缺口範圍固定現有成功回條，考慮未知結果及缺交運時間的影響。", "",
         ])
     lines.extend(notes)
+    if show_dispatch:
+        lines.extend(["", *dispatch_table(notifications["months"])])
     if show_selections:
         lines.extend(["", *selection_table(summary["selection_summary"])])
     if show_waits:
@@ -316,6 +355,8 @@ def main():
                         help="Include monthly wait scenarios already checked in the receipt")
     parser.add_argument("--show-selections", action="store_true",
                         help="Compare readiness and target gaps for all checked frozen runs")
+    parser.add_argument("--show-dispatch", action="store_true",
+                        help="Show the six monthly receipt and handoff outcomes for the original notification run")
     parser.add_argument("--compare-lists", type=Path, metavar="CALENDAR",
                         help="Recheck live files against this receipt and compare the monthly candidate pools")
     mode = parser.add_mutually_exclusive_group()
@@ -335,7 +376,8 @@ def main():
             report = verify_delivery_calendar(args.compare_lists, expected_evidence_sha256=checked["evidence_sha256"],
                                               include_overlap=True)
             overlap = overlap_report(report)
-        content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections, overlap=overlap)
+        content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections,
+                         show_dispatch=args.show_dispatch, overlap=overlap)
     except PendingData:
         print("收據或必要資料不完整，請先補件。", file=sys.stderr)
         return 2
