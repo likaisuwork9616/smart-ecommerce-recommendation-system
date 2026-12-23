@@ -1085,6 +1085,50 @@ class RehearsalTests(unittest.TestCase):
         months["2024-03"]["dispatch_delay_target_on_known"] = {"status": "no_known_late"}
         self.assertNotIn("首次取決於缺件", review(verified, show_waits=True))
 
+    def test_stage_review_requires_checked_daily_counts_and_preserves_the_default_summary(self):
+        example = rehearse(self.folder, vary_dispatch=True, vary_selections=True)
+        path = Path(example["receipt"])
+        pin = example["receipt_save"]["sha256"]
+        plain = check_receipt(path, pin, summary=True)
+        self.assertNotIn("monthly_handoff_stages", plain)
+        with self.assertRaisesRegex(HandoffError, "full receipt"):
+            check_receipt(path, pin, include_stages=True)
+        with self.assertRaisesRegex(HandoffError, "Missing verified"):
+            review(plain, show_stages=True)
+        verified = check_receipt(path, pin, summary=True, include_stages=True)
+        self.assertEqual(review(verified), review(plain))
+        body = review(verified, show_stages=True, show_dispatch=True)
+        self.assertIn("| 2024-02 | 未入選 | 6 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 0 |", body)
+        self.assertIn("| 2024-03 | 入選 | 4 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 |", body)
+        self.assertIn("| 2024-02 | 3 | 0 | 0 | 0 | 0 | 3 | 0 |", body)
+        self.assertNotIn("synthetic-", body)
+        counts = verified["monthly_handoff_stages"]["2024-02"]
+        for group, field in (("all_known_late_orders", "missing_handoff"),
+                             ("selected_known_late_orders", "after_ready"),
+                             ("daily_slot_ceiling_changes", "at_ready")):
+            counts[group][field] += 1
+            with self.assertRaises(HandoffError):
+                review(verified, show_stages=True)
+            counts[group][field] -= 1
+        months = verified["notification_summary"]["months"]
+        months["2024-02"]["status"] = "models_changed"
+        del months["2024-03"]["target_shortfall_breakdown"]
+        self.assertIn("沒有可核對的逐月交運階段", review(verified, show_stages=True))
+
+    def test_stage_review_round_trips_only_with_the_same_options(self):
+        demo = rehearse(self.folder)
+        receipt = Path(demo["receipt"])
+        original = receipt.read_bytes()
+        cmd = [sys.executable, "-B", "-m", "scripts.review_daily_receipt", "--check-receipt", str(receipt),
+               "--expect-receipt-sha256", demo["receipt_save"]["sha256"]]
+        report = self.folder / "stages.md"
+        saved = subprocess.run([*cmd, "--show-stages", "--save-review", str(report)], capture_output=True, check=True)
+        self.assertIn("等關帳減少", report.read_text(encoding="utf8"))
+        verify = [*cmd, "--check-review", str(report), "--expect-review-sha256", json.loads(saved.stdout)["sha256"]]
+        subprocess.run([*verify, "--show-stages"], capture_output=True, check=True)
+        self.assertEqual(subprocess.run(verify, capture_output=True).returncode, 1)
+        self.assertEqual(receipt.read_bytes(), original)
+
     def test_dispatch_table_reconciles_known_late_receipts_and_respects_unavailable_months(self):
         example = rehearse(self.folder, delay_minutes=[0, 10], vary_selections=True)
         verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"], summary=True)

@@ -116,6 +116,20 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 例如某天有 2 席，日結時有 4 張已知晚到單尚未交運。等關帳時先交運 1 張，仍有 3 張可填 2 席，名額上限損失為 0。等核准證據時又交運 2 張，剩 1 張，此段損失才是 1 席。離線摘要會逐日重算 `daily_slot_ceiling_changes`，整批可合併時再核對各欄合計。發現不符時，應回查當天核准名額、交運時點和資料齊備紀錄。
 
+<a id="review-stages"></a>
+
+### 分辨交運張數和實際少掉的名額
+
+```powershell
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256 --show-stages --show-dispatch
+```
+
+1. 先看「已知晚到單在哪個階段交運」。入選及未入選每一欄相加都應等於全部。交運時間等於關帳時點時，列入等關帳。缺交運時間的訂單另列，不能直接算成來不及。
+2. 再看「各段等待讓理想命中上限少了幾席」。日結上限只計有交運時間且日結後才交運的已知晚到單，逐日取與當日名額的較小值。四段等待損失加上齊備時仍可用、齊備時間未明，應等於日結上限。
+3. 最後看下方的六種通知結果。齊備時還有機會的訂單不一定入選，入選也不保證通知成功。遇到缺齊備時間的日期，先補名單凍結與分數可查時間。
+
+只彙整已通過逐日檢查且有完整缺口拆分的月份。加入這個選項不會修改收據，仍可搭配 `--show-selections`、`--show-waits` 與 `--compare-lists`。若要核對保存的報表，應沿用產生報表時的全部選項。
+
 <a id="review-dispatch"></a>
 
 ### 原通知名單的六種結果

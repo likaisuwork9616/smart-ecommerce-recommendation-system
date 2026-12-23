@@ -9,6 +9,7 @@ import sys
 
 from scripts.check_daily_approval_handoff import HandoffError, PendingData, publish_checked_bytes
 from scripts.check_daily_frozen_scores import RUNS
+from scripts.check_daily_notifications import HANDOFF_STAGES, WAIT_STAGES
 from scripts.daily_selection_overlap import overlap_report
 from scripts.verify_daily_delivery_calendar import check_receipt, verify_delivery_calendar
 
@@ -236,7 +237,47 @@ def dispatch_table(months):
     ]
 
 
-def review(summary, *, show_waits=False, show_selections=False, show_dispatch=False, overlap=None):
+def stage_table(months, stages):
+    """Separate orders handed over during a wait from actual reductions in daily capacity."""
+    orders, slots = [], []
+    for month, row in sorted(months.items()):
+        if row["status"] != "summarized" or "target_shortfall_breakdown" not in row:
+            continue
+        month_label(month)
+        if month not in stages:
+            raise HandoffError("Missing verified monthly handoff stages")
+        groups = stages[month]
+        total = [count(groups["all_known_late_orders"][key]) for key in HANDOFF_STAGES]
+        chosen = [count(groups["selected_known_late_orders"][key]) for key in HANDOFF_STAGES]
+        outside = [count(a - b) for a, b in zip(total, chosen, strict=True)]
+        for label, values, key in (("全部", total, "known_late"), ("入選", chosen, "selected_known_late"),
+                                   ("未入選", outside, "unselected_known_late")):
+            if sum(values) != count(row[key]):
+                raise HandoffError("The monthly handoff stages do not reconcile")
+            orders.append("| " + " | ".join(map(str, [month, label, sum(values), *values])) + " |")
+        changes = groups["daily_slot_ceiling_changes"]
+        values = [count(changes[key]) for key in ("at_day_end", *WAIT_STAGES, "at_ready", "missing_ready_clock")]
+        if values[0] != sum(values[1:]) or values[0] > count(row["daily_slots_total"]):
+            raise HandoffError("The monthly stage capacity does not reconcile")
+        slots.append("| " + " | ".join(map(str, [month, *values])) + " |")
+    if not orders:
+        return ["沒有可核對的逐月交運階段。"]
+    return [
+        "### 已知晚到單在哪個階段交運？", "",
+        "同月入選加未入選等於全部。每張只計一次，剛好在交界交運時，列入剛結束的階段。", "",
+        "| 月份 | 名單 | 合計 | 日結前或當下 | 等關帳 | 等核准證據 | 等名單凍結 | 等分數 | 齊備後 | "
+        "凍結後缺齊備時間 | 缺交運時間 |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|", *orders, "",
+        "### 各段等待讓理想命中上限少了幾席？", "",
+        "只計有交運時間的已知晚到單。每天先套用當日名額，再逐月加總。"
+        "若還有其他晚到單可補滿名額，該段的上限就不會減少。", "",
+        "| 月份 | 日結上限 | 等關帳減少 | 等核准證據減少 | 等名單凍結減少 | 等分數減少 | 齊備時仍可用 | 齊備時間未明 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|", *slots, "",
+        "日結上限等於四段減少的席數加上最後兩欄。齊備時間未明的席次無法確認能否趕上，實際通知仍以成功回條為準。",
+    ]
+
+
+def review(summary, *, show_waits=False, show_selections=False, show_dispatch=False, show_stages=False, overlap=None):
     """Render only verified aggregate counts and fixed labels, never raw order data."""
     if summary["report_scope"] != "receipt_summary" or summary["status"] != "saved_receipt_checked":
         raise HandoffError("Expected an offline receipt summary")
@@ -308,6 +349,8 @@ def review(summary, *, show_waits=False, show_selections=False, show_dispatch=Fa
             "入選和交運前成功只計已知晚到單。缺口範圍固定現有成功回條，考慮未知結果及缺交運時間的影響。", "",
         ])
     lines.extend(notes)
+    if show_stages:
+        lines.extend(["", *stage_table(notifications["months"], summary.get("monthly_handoff_stages", {}))])
     if show_dispatch:
         lines.extend(["", *dispatch_table(notifications["months"])])
     if show_selections:
@@ -357,6 +400,8 @@ def main():
                         help="Compare readiness and target gaps for all checked frozen runs")
     parser.add_argument("--show-dispatch", action="store_true",
                         help="Show the six monthly receipt and handoff outcomes for the original notification run")
+    parser.add_argument("--show-stages", action="store_true",
+                        help="Separate handoffs by stage and show reductions in the daily slot ceiling")
     parser.add_argument("--compare-lists", type=Path, metavar="CALENDAR",
                         help="Recheck live files against this receipt and compare the monthly candidate pools")
     mode = parser.add_mutually_exclusive_group()
@@ -370,14 +415,14 @@ def main():
         parser.error("--expect-review-sha256 requires --check-review")
     try:
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
-                                args.expect_evidence_sha256, summary=True)
+                                args.expect_evidence_sha256, summary=True, include_stages=args.show_stages)
         overlap = None
         if args.compare_lists is not None:
             report = verify_delivery_calendar(args.compare_lists, expected_evidence_sha256=checked["evidence_sha256"],
                                               include_overlap=True)
             overlap = overlap_report(report)
         content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections,
-                         show_dispatch=args.show_dispatch, overlap=overlap)
+                         show_dispatch=args.show_dispatch, show_stages=args.show_stages, overlap=overlap)
     except PendingData:
         print("收據或必要資料不完整，請先補件。", file=sys.stderr)
         return 2

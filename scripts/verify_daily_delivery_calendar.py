@@ -348,7 +348,7 @@ def check_saved_successes(date, day):
 def check_saved_shortfalls(receipt, months):
     """Reconcile recorded target gaps, leaving receipts predating this breakdown untouched."""
     if not any("target_shortfall_breakdown" in month for month in months.values()):
-        return
+        return {}
     check_saved_notification_totals(receipt)
     checks = receipt["checks"]
     comparable = {}
@@ -380,6 +380,7 @@ def check_saved_shortfalls(receipt, months):
         for key, value in expected.items():
             if key not in months[month] or not same_recorded_counts(months[month][key], value):
                 raise HandoffError(f"Saved {key} differs from daily evidence for {month}")
+    return comparable
 
 
 def ordered_saved_runs(report):
@@ -424,8 +425,11 @@ def check_saved_selections(outcomes):
             raise HandoffError(f"Saved selection month differs from daily evidence for {month}")
 
 
-def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False):
+def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False,
+                  include_stages=False):
     """Verify only the archived bytes and embedded manifest inventory."""
+    if include_stages and not summary:
+        raise HandoffError("Monthly handoff stages require full receipt verification")
     if summary and notification_totals_only:
         raise HandoffError("Choose either a full receipt summary or only notification totals")
     if receipt_digest is None:
@@ -457,8 +461,15 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
             if months is not None and months["months"].keys() != {date[:7] for date in manifests}:
                 raise HandoffError("Saved notification months differ from the verified inventory")
             if months is not None:
-                check_saved_shortfalls(receipt, months["months"])
+                comparable = check_saved_shortfalls(receipt, months["months"])
                 check_saved_delays(receipt, months["months"])
+                if include_stages:
+                    grouped = defaultdict(list)
+                    for date, day in comparable.items():
+                        grouped[date[:7]].append(day["notification_outcomes"])
+                    result["monthly_handoff_stages"] = {
+                        month: sum_handoff_stages(days) for month, days in grouped.items()
+                    }
             if brief["selection_summary"]["status"] == "summarized":
                 check_saved_selections(receipt["checks"]["outcomes"])
         except HandoffError:
