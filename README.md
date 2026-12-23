@@ -1184,7 +1184,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 1. 每日 10% 提醒 | 75 天合成名冊已核對名額、等待與回條。Olist 三個開發月的[三種核准排序](docs/OLIST_WEEKDAY_REVIEW.md#approval-wait)均未達三成。即使排入 2 月全部 658 席，三份候選合併的[最有利上限](docs/OLIST_WEEKDAY_REVIEW.md#unknown-outcome-bounds)仍差 29 張。 | 4 月 21 至 23 日沒有核准紀錄，但有 [641 張下單](docs/OLIST_WEEKDAY_REVIEW.md#purchase-trace)。24 日有 [383 張交運早於核准](docs/OLIST_WEEKDAY_REVIEW.md#handoff-clocks)。需核對營運日曆、日結總數、原始入庫時間與版本，再按[交接清單](docs/templates/daily_data_handoff/README.md#handoff-check)查核 20 組分數。 |
 | 2. 每月成效覆核 | [中文覆核表](docs/templates/daily_data_handoff/README.md#chinese-receipt)可分開查入選名單、交運前機會和成功通知，也能[核對保存檔和指紋](docs/templates/daily_data_handoff/README.md#check-review)。 | 取得成熟結果、逐筆成功回條和實際處理時間。按月核對漏選、排隊與耗時損失，確認模型適用範圍後再規劃 Dashboard。 |
 | 3. 推薦驗收 | 本機目錄、八月開發回放及[公開展示](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)皆已核對。 | 取得[獨立推薦名冊](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)，先核對來源與查詢範圍，再按既有流程比較瀏覽、加購和購買。九月保留測試維持封存。 |
-| 4. 研究封存 | [應用層雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51219743409)通過。同版 [4,744 項研究測試](tests/README.md#research-suite-dec23)仍有 45 個舊錯誤及 1 項略過。 | 查找[原始封存證據](tests/README.md#archived-k1-source-dec10)，核對原收據和來源指紋。已有正式結果的案例不重開量測。用[中文比對表](tests/README.md#compare-research-logs)追蹤原因變化。 |
+| 4. 研究封存 | [應用層雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51226424024)通過。同版 [4,751 項研究測試](tests/README.md#research-suite-dec23)仍有 45 個舊錯誤及 1 項略過。 | 查找[原始封存證據](tests/README.md#archived-k1-source-dec10)，核對原收據和來源指紋。已有正式結果的案例不重開量測。用[中文比對表](tests/README.md#compare-research-logs)追蹤原因變化。 |
 
 收到每日資料後，先按[日曆結果判讀順序](docs/templates/daily_data_handoff/README.md#daily-results-review)查缺件、名額、逐月召回、同分影響、交運時效及同日重開。把實測值與尚未確認的限制分開填入[營運覆核紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#operational-outcomes-receipt)。
 
@@ -2105,6 +2105,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 `531a70f` 的兩份乾淨 Windows 複本都未放入 Olist CSV、Retailrocket 來源 ZIP 或現成本機推薦索引。以 LF 與 CRLF 各通過 31 個模組的 504 項應用測試，含 334 項每日提醒測試。來源盤點的 JSON 和中文表均正確列出 6 份缺檔並回傳 2，合成名冊仍可完成演練。兩邊共核對 18 份 JSON、4 份中文表和 236 個演練檔案。中文表及演練檔案均逐位元組相同。[同版 Ubuntu 和 Windows 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50966131384)已通過。
 
 12 月 23 日在 `e36668d` 的兩份乾淨 Windows 複本各通過 514 項應用測試。[GitHub 的 Ubuntu 與 Windows 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51217990307)也通過。LF 和 CRLF 複本重跑[八種演練組合](docs/templates/daily_data_handoff/README.md#dispatch-checkouts)共比對 680 對檔案，包括八份中文覆核表，全數相同。兩邊都能在缺少六個 Olist 原始檔的情況下核對合成收據。
+
+在 `bca889b` 的乾淨 LF 複本中，應用回歸加上公開商品服務與補位查核，共 531 項通過。8 組演練的 680 個檔案與 `e36668d` 相同。沒有原始 ZIP 時，雙備份還原後三種訓練摘要和 52 筆服務回應仍相符，亦能核對超出首頁的 7 席熱門補位。另以 8 筆合成查詢確認錯誤預檢指紋會停止計分，正確指紋下有 6 筆可評分。獨立推薦名冊仍待提供。
 
 整合版 `d7a6f90` 在另一份乾淨 Windows 複本通過 347 項應用、交接與量測測試。用 `--verify-payloads` 同時指定完整日期及原證據指紋，14 天與 61 天合成日曆的 252、1,098 處檔案引用都通過。61 天的盤點、交付、結果和通知四份報告也與工作目錄核對相同。另比對 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/) 的 71 個公開檔案，本機可重現 1,890 個商品推薦席位及 12 組 HTTP 範例。
 
