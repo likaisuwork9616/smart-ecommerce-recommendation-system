@@ -15,7 +15,8 @@ from scripts.compare_olist_review_queues import (
 )
 from scripts.olist_scan_rechecks import charge_checks, check_cost_table, prefix_checks, prefix_table
 from scripts.olist_visibility_limits import (
-    error_table, gain_limits, limits_table, missing_scan_bounds, missing_table, scan_error_bounds, visible_delay_limits,
+    dispatch_comparison, dispatch_limits, error_table, gain_limits, limits_table,
+    missing_scan_bounds, missing_table, scan_error_bounds, visible_delay_limits,
 )
 
 
@@ -82,7 +83,9 @@ def approval_breakdown(rankings, inconsistent, before, selected, prior_hits, hit
 
 def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, show_days=False, lag_limits=False,
             missing_scans=False, scan_errors=False, check_prefix=False, check_ranks=(), check_seconds=(),
-            keep_finishes=False):
+            keep_finishes=False, dispatch_minutes=()):
+    if dispatch_minutes and shift is None:
+        raise ValueError('Dispatch delays require a processing shift')
     check_prefix = check_prefix or bool(check_ranks)
     scan_errors = scan_errors or check_prefix
     projection = approvals[['order_id', 'prediction_time', 'order_purchase_timestamp']]
@@ -98,7 +101,7 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
         approval_times = projection.set_index('order_id')['prediction_time']
         early = events.reindex(approval_times.index).lt(approval_times)
         inconsistent = set(early.index[early])
-    if lag_limits or missing_scans or scan_errors:
+    if lag_limits or missing_scans or scan_errors or dispatch_minutes:
         reference = plans[DAILY_POLICY]
         finishes = ({day: [when] * count for day, (when, count) in reference.items()} if shift is None
                     else completion_times(original, reference, DAILY_POLICY, shift))
@@ -119,6 +122,11 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
             initial = evaluate_review(before, labelled, late)
             if shift is not None:
                 initial['shift'], prior_hits = timed_selection(batches, batches, plan, policy, handoffs, shift)
+            trace_dispatch = dispatch_minutes and policy == DAILY_POLICY and rank == DAILY_RANK
+            if trace_dispatch:
+                prior = dispatch_limits(batches, finishes, handoffs)
+                if prior.keys() != prior_hits:
+                    raise ValueError('Original dispatch opportunities disagree with shift completion')
             scenarios = []
             for lag, lists in frozen.items():
                 selected = reviewed_orders(lists[rank], plan)
@@ -141,6 +149,11 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
                         'net': len(hits) - len(prior_hits),
                         'shortfall': max(0, required - len(hits)) if required else None,
                     }
+                if trace_dispatch:
+                    current = dispatch_limits(lists[rank], finishes, handoffs)
+                    if current.keys() != hits:
+                        raise ValueError('Revised dispatch opportunities disagree with shift completion')
+                    detail['dispatch'] = dispatch_comparison(prior, current, dispatch_minutes)
                 if show_days and policy == DAILY_POLICY and rank == DAILY_RANK:
                     if shift is None:
                         prior_hits = {k for k, t in before.items() if k in handoffs and t < handoffs[k]}
@@ -204,7 +217,12 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
 
 def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
           seconds=None, reviewers=None, end=None, show_days=False, lag_limits=False, missing_scans=False,
-          scan_errors=False, check_prefix=False, check_ranks=(), check_seconds=(), keep_finishes=False):
+          scan_errors=False, check_prefix=False, check_ranks=(), check_seconds=(), keep_finishes=False,
+          dispatch_minutes=()):
+    if dispatch_minutes:
+        if seconds is None or any(type(n) is not int or n < 0 for n in dispatch_minutes):
+            raise ValueError('Use nonnegative --dispatch-minutes with --seconds-per-order')
+        dispatch_minutes = sorted({0, *dispatch_minutes})
     if keep_finishes and not check_ranks:
         raise ValueError('Use --keep-finishes with --check-ranks and --seconds-per-check')
     if bool(check_ranks) != bool(check_seconds) or (check_ranks and seconds is None):
@@ -231,7 +249,8 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare(
             a, o, scans, minute=minute, slots=slots, lags=lags, shift=shift, show_days=show_days,
             lag_limits=lag_limits, missing_scans=missing_scans, scan_errors=scan_errors, check_prefix=check_prefix,
-            check_ranks=check_ranks, check_seconds=check_seconds, keep_finishes=keep_finishes))
+            check_ranks=check_ranks, check_seconds=check_seconds, keep_finishes=keep_finishes,
+            dispatch_minutes=dispatch_minutes))
     report = {
         'scope': 'olist_development', 'source_audit_sha256': receipt['sha256'],
         'minute': minute, 'weekday_slots': list(slots), 'lag_minutes': lags,
@@ -245,6 +264,13 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
     }
     if shift is not None:
         report['processing'] = config
+    if dispatch_minutes:
+        report['dispatch_comparison'] = {
+            'policy': DAILY_POLICY, 'ranking': DAILY_RANK, 'minutes': dispatch_minutes,
+            'method': 'Uniform asynchronous wait after each in-shift completion, including after hours. '
+                      'Strictly before handoff. No additional checks or scan errors. No delivery evidence. '
+                      '90% refers to all revised opportunities at completion, not the gain.',
+        }
     if show_days:
         report['daily_comparison'] = {
             'policy': DAILY_POLICY, 'ranking': DAILY_RANK, 'measure': 'completion' if shift else 'opening',
@@ -343,6 +369,27 @@ def shift_table(report):
     return [*lines, '']
 
 
+def dispatch_table(report):
+    lines = [
+        '## 覆核後還能等多久？', '',
+        '加權先舊、等最久。兩份名單都從每張班內完工時起算，假設背景通知可在下班後送達。'
+        '與交運同時就算錯過。重查第二來源的耗時與誤判另計，這裡沒有套用。', '',
+        '九成上限是新名單能保留至少九成完工命中的最長整數分鐘。沒有完工命中時留空。'
+        '淨增按兩份名單等待相同時間後的差距計算。這是機會試算，沒有成功回條。', '',
+        '| 核准月 | 入庫分鐘 | 通知等待分鐘 | 原名單仍及時 | 新名單仍及時 | 新名單完工後損失 | 淨增 | 九成上限分鐘 | 上限時 | 多等一分鐘 |',
+        '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, scope in [*report['months'].items(), ('合計', report['totals'])]:
+        for data in scope['by_policy'][DAILY_POLICY][DAILY_RANK]['scenarios']:
+            window = data['dispatch']
+            for row in window['delays']:
+                values = [month, data['lag_minutes'], row['minutes'], row['baseline'], row['remaining'],
+                          row['lost_after_completion'], row['net'], window['last_minutes_for_90_percent'],
+                          window['at_limit'], window['one_minute_later']]
+                lines.append('| ' + ' | '.join('—' if v is None else str(v) for v in values) + ' |')
+    return [*lines, '']
+
+
 def markdown(report):
     minute = report['minute']
     schedule = '、'.join(map(str, report['weekday_slots']))
@@ -371,6 +418,8 @@ def markdown(report):
         lines.append('')
     if 'processing' in report:
         lines.extend(shift_table(report))
+    if 'dispatch_comparison' in report:
+        lines.extend(dispatch_table(report))
     if 'lag_comparison' in report:
         lines.extend(limits_table(report))
     if 'missing_scans' in report['totals']:
@@ -395,6 +444,8 @@ def main():
     parser.add_argument('--seconds-per-order', type=int, help='Also compare results at completion')
     parser.add_argument('--reviewers', type=int, help='Simultaneous reviewers, default 1')
     parser.add_argument('--end-minute', type=int, help='Inclusive finish deadline, default 1020')
+    parser.add_argument('--dispatch-minutes', type=int, nargs='+', default=(),
+                        help='Compare hypothetical delivery waits after each completed review, including zero')
     parser.add_argument('--show-days', action='store_true', help='Trace weighted longest-wait gains by approval date')
     parser.add_argument('--lag-limits', action='store_true', help='Compute exact whole-minute limits for retaining gains')
     parser.add_argument('--missing-scans', action='store_true',
@@ -414,6 +465,7 @@ def main():
     try:
         report = audit(minute=args.minute, slots=args.weekday_slots, lags=args.lag_minutes,
                        seconds=args.seconds_per_order, reviewers=args.reviewers, end=args.end_minute,
+                       dispatch_minutes=args.dispatch_minutes,
                        show_days=args.show_days, lag_limits=args.lag_limits, missing_scans=args.missing_scans,
                        scan_errors=args.scan_errors, check_prefix=args.check_prefix,
                        check_ranks=args.check_ranks, check_seconds=args.check_seconds, keep_finishes=args.keep_finishes)

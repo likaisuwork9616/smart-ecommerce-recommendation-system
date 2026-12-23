@@ -1760,6 +1760,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 若[只用班內餘裕複查](docs/OLIST_CANDIDATE_REVIEW.md#keep-finishes)，每張查 15 秒，前 24 名共排入 1,038 次查詢。跳過沒有餘裕的 16 班，可保留 1,523 個完工位置。整期最多錯 5 張時，仍至少多中 46 張。每月分別容許錯 5 張時，三個月都未保住各自九成增益。
 
+[覆核後還能等多久？](docs/OLIST_CANDIDATE_REVIEW.md#dispatch-delay) 若交運立即可查、1 人每張覆核 15 分鐘，193 張完工時仍來得及的已知晚到單，假設通知再等 15 分鐘才送達，剩 192 張，等 60 分鐘剩 191 張。各月都要保留各自九成完工命中時，共同等待上限為 295 分鐘。這個上限只反映開發期的交運時間，沒有實際通知回條。
+
 真實交接可以另附[交運首次可查證據](docs/templates/daily_data_handoff/README.md#carrier-visibility)。核對 100 個合成業務日、2,108 張訂單，1,976 筆交運紀錄中有 1,580 筆能算入庫等待、396 筆時間未知。加上這些欄位沒有改變各日 20 組入選名單、通知統計和原覆核表。
 
 執行[交運可查時間演練](docs/templates/daily_data_handoff/README.md#rehearse-visibility)可核對兩個時點的差別。14 天合成資料中有 279 筆交運，其中 57 筆可查時間未知。3 月 5 日有一筆恰於凍結時可查，凍結前只能查到 1 筆，等分數就緒時可查到 2 筆。演練不發送通知。

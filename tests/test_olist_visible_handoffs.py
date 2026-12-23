@@ -15,7 +15,8 @@ from scripts.olist_scan_rechecks import (
     allocate_spare_checks, charge_checks, combine_days, daily_prefix_hits, prefix_checks,
 )
 from scripts.olist_visibility_limits import (
-    gain_limits, missing_scan_bounds, omission_costs, scan_error_bounds, visible_delay_limits,
+    dispatch_comparison, dispatch_limits, gain_limits, missing_scan_bounds, omission_costs,
+    scan_error_bounds, visible_delay_limits,
 )
 
 
@@ -32,6 +33,61 @@ class VisibleHandoffTests(unittest.TestCase):
                                   '2018-04-10 00:00', None]
         self.outcomes[PROMISE] = '2018-04-08'
         self.events.iloc[:5] = pd.to_datetime(self.outcomes[CARRIER], format='ISO8601').to_numpy()
+
+    def test_dispatch_limits_keep_idle_seats_and_strict_subsecond_boundaries(self):
+        first = self.start + timedelta(minutes=1)
+        second = first + timedelta(minutes=1)
+        third = second + timedelta(minutes=1)
+        orders = {1: (), 2: ('a', 'b', 'idle'), 3: ('c', 'd')}
+        times = {1: [first], 2: [second, third], 3: [second, third]}
+        handoffs = dict(a=second + timedelta(minutes=8), b=third + timedelta(minutes=8, microseconds=1),
+                        idle=third + timedelta(days=1), c=second)
+        limits = dispatch_limits(orders, times, handoffs)
+        self.assertEqual(limits, {'a': 7, 'b': 8})
+        row = dispatch_comparison({'a': 6}, limits, [0, 7, 8, 10**10])
+        self.assertEqual([r['remaining'] for r in row['delays']], [2, 2, 1, 0])
+        self.assertEqual([r['net'] for r in row['delays']], [1, 2, 1, 0])
+        self.assertEqual(row['last_minutes_for_90_percent'], 7)
+        self.assertEqual((row['at_limit'], row['one_minute_later']), (2, 1))
+
+    def test_dispatch_percent_rounds_up_with_ties_and_no_opportunities(self):
+        for n in range(35):
+            limits = {k: k // 3 for k in range(n)}
+            result = dispatch_comparison({}, limits, range(15))
+            good = [r for r in result['delays'] if n and 10 * r['remaining'] >= 9 * n]
+            self.assertEqual(result['last_minutes_for_90_percent'], good[-1]['minutes'] if good else None)
+            if n:
+                self.assertGreaterEqual(10 * result['at_limit'], 9 * n)
+                self.assertLess(10 * result['one_minute_later'], 9 * n)
+            else:
+                self.assertIsNone(result['at_limit'])
+                self.assertIsNone(result['one_minute_later'])
+        with self.assertRaises(ValueError):
+            dispatch_comparison({'a': 1}, {'a': 0}, [0])
+
+    def test_dispatch_requires_processing_and_valid_costs_before_loading(self):
+        with patch('scripts.compare_olist_visible_handoffs.verified_snapshot') as snapshot:
+            for args in [dict(dispatch_minutes=[0]), dict(dispatch_minutes=[-1], seconds=60),
+                         dict(dispatch_minutes=[True], seconds=60), dict(dispatch_minutes=[0.5], seconds=60)]:
+                with self.assertRaises(ValueError):
+                    audit(**args)
+            snapshot.assert_not_called()
+
+    def test_dispatch_report_preserves_other_results_and_contains_no_ids(self):
+        kwargs = dict(minute=540, slots=[2] * 5, lags=[0, 1440], shift=(60, 20, 1))
+        args = self.data, self.outcomes, self.events
+        expected = compare(*args, **kwargs)
+        result = compare(*args, **kwargs, dispatch_minutes=[0, 1])
+        text = markdown(dict(minute=540, weekday_slots=[2] * 5, months={}, totals=result, dispatch_comparison={},
+                             processing=dict(reviewers=1, seconds_per_order=20, end_minute=541)))
+        self.assertNotIn('private-', text)
+        self.assertIn('| 合計 | 0 | 0 | 0 | 1 | 0 | 1 | 0 | 1 | 0 |', text)
+        self.assertIn('| 合計 | 1440 | 1 | 0 | 0 | 0 | 0 | — | — | — |', text)
+        for data in result['by_policy']['weighted_oldest_first']['longest_approval_wait']['scenarios']:
+            window = data.pop('dispatch')
+            self.assertEqual(window['delays'][0]['remaining'], data['shift']['before_handoff'])
+            self.assertEqual(window['delays'][0]['net'], data['shift']['net'])
+        self.assertEqual(result, expected)
 
     def test_before_approval_missing_exact_cutoff_and_microsecond(self):
         approved = self.data['prediction_time'].iloc[0]

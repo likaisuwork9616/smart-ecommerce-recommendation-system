@@ -9,6 +9,45 @@ import pandas as pd
 from scripts.compare_olist_review_queues import review_time
 
 
+def last_whole_minute(elapsed):
+    """Largest integer minute strictly within a positive interval, including subsecond gaps."""
+    minutes, partial = divmod(elapsed, timedelta(minutes=1))
+    return int(minutes) if partial else int(minutes) - 1
+
+
+def dispatch_limits(batches, finishes, handoffs):
+    """Match frozen positions to eligible late orders. Empty seats never change another day's slots."""
+    return {
+        key: last_whole_minute(handoffs[key] - finish)
+        for day, positions in finishes.items()
+        for key, finish in zip(batches[day], positions)
+        if key in handoffs and finish < handoffs[key]
+    }
+
+
+def dispatch_comparison(prior, current, delays):
+    """Both lists wait the same time. A relative gain can grow even as both counts fall."""
+    if any(current.get(key, -1) < limit for key, limit in prior.items()):
+        raise ValueError('Removing known handoffs cannot shorten an existing opportunity')
+    ordered = sorted(current.values())
+    # Drop floor(n / 10) at most. The next expiry is inclusive; ties expire together.
+    boundary = ordered[len(ordered) // 10] if ordered else None
+    rows = []
+    for delay in delays:
+        baseline = sum(limit >= delay for limit in prior.values())
+        remaining = sum(limit >= delay for limit in ordered)
+        rows.append({
+            'minutes': delay, 'baseline': baseline, 'remaining': remaining,
+            'lost_after_completion': len(current) - remaining, 'net': remaining - baseline,
+        })
+    return {
+        'last_minutes_for_90_percent': boundary,
+        'at_limit': sum(limit >= boundary for limit in ordered) if ordered else None,
+        'one_minute_later': sum(limit > boundary for limit in ordered) if ordered else None,
+        'delays': rows,
+    }
+
+
 def visible_delay_limits(approvals, events, minute):
     """Last whole-minute delay at which each scan precedes the one-time review."""
     if events.index.has_duplicates or events.index.hasnans:
@@ -20,8 +59,7 @@ def visible_delay_limits(approvals, events, minute):
             continue
         elapsed = review_time(approval.date(), minute) - stamp
         if elapsed > timedelta(0):
-            minutes, partial = divmod(elapsed, timedelta(minutes=1))
-            result[key] = int(minutes) if partial else int(minutes) - 1
+            result[key] = last_whole_minute(elapsed)
     return result
 
 
