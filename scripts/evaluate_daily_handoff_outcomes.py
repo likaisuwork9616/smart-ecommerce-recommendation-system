@@ -17,6 +17,7 @@ from scripts.check_daily_handoff import (
     OUTCOME_MANIFEST, calendar_coverage, calendar_folders, calendar_manifest, calendar_reference_groups, calendar_scope_status,
     combined_status, outcome,
 )
+from scripts.daily_carrier_visibility import read_query_time, visibility_summary
 from scripts.daily_selection_overlap import daily_overlap
 from scripts.delay_daily_delivery_acceptance import SEEDS
 
@@ -30,7 +31,7 @@ SELECTION_COUNTS = ("selected_orders", "selected_outcomes_unknown", "unselected_
 READINESS_COUNTS = ("before_handoff", "already_handed_off", "missing_handoff", "missing_ready_after_freeze")
 
 
-def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
+def read_outcomes(records, order_clocks, cutoff, *, check_handoffs, queryable=None):
     labels = {}
     known_times = {}
     handoffs = {} if check_handoffs else None
@@ -53,6 +54,7 @@ def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
         elif row.get("known_at") is not None:
             raise HandoffError(f"Unknown outcome has a known_at timestamp in {where}")
         labels[order] = label
+        handoff_at = None
         if row.get("carrier_handoff_at") is not None:
             if handoffs is None:
                 raise PendingData("Provide carrier_handoff_source_ref for carrier handoff evidence")
@@ -60,6 +62,9 @@ def read_outcomes(records, order_clocks, cutoff, *, check_handoffs):
             if not order_clocks[order] <= handoff_at < cutoff:
                 raise HandoffError(f"Carrier handoff falls outside approval and evaluation cutoff in {where}")
             handoffs[order] = handoff_at
+        clock = read_query_time(row, where, handoff_at, cutoff, declared=queryable is not None)
+        if clock is not None:
+            queryable[order] = clock
     if len(labels) != len(order_clocks):
         raise PendingData(f"Missing outcome rows for {len(order_clocks) - len(labels)} eligible orders")
     return labels, known_times, handoffs
@@ -253,6 +258,8 @@ class VerifiedOutcomes:
     carrier_source_ref: str | None
     carrier_handoffs: dict[str, datetime] | None
     selections: dict[tuple[str, int], set[str]]
+    visibility_source_ref: str | None = None
+    carrier_query_times: dict[str, datetime] | None = None
 
 
 def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None, expected_date=None,
@@ -266,6 +273,11 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
     label_rule_ref = field(manifest, "label_rule_ref", "manifest", str)
     carrier_source = (field(manifest, "carrier_handoff_source_ref", "manifest", str)
                       if "carrier_handoff_source_ref" in manifest else None)
+    visibility_source = (field(manifest, "carrier_visibility_source_ref", "manifest", str)
+                         if "carrier_visibility_source_ref" in manifest else None)
+    if visibility_source is not None and carrier_source is None:
+        raise PendingData("Carrier visibility evidence requires carrier_handoff_source_ref")
+    queryable = {} if visibility_source is not None else None
     cutoff = timestamp(manifest, "evaluation_cutoff", "manifest")
     files = field(manifest, "files", "manifest", dict)
     descriptors = {label: file_descriptor(manifest_path.parent, field(files, label, "files", dict), label, suffix)
@@ -285,7 +297,7 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         raise HandoffError("Evaluation cutoff precedes the end of the business day")
     records = packet_records(*descriptors["outcomes"], "outcomes")
     labels, known_times, handoffs = read_outcomes(records, approval.order_clocks, cutoff,
-                                                  check_handoffs=carrier_source is not None)
+                                                  check_handoffs=carrier_source is not None, queryable=queryable)
     late = {order for order, label in labels.items() if label == 1}
     on_time = {order for order, label in labels.items() if label == 0}
     outcomes = outcome_counts(labels.keys(), late, on_time)
@@ -314,10 +326,12 @@ def verify_outcomes(manifest_path, *, expected_digest=None, verified_scores=None
         "source_review": "required", "model_applicability": "not_checked",
         "notification_delivery": "not_checked",
     }
+    if queryable is not None:
+        summary["carrier_visibility"] = visibility_summary(verified, handoffs, queryable, cutoff)
     if include_overlap:
         summary["selection_overlap"] = daily_overlap(verified.selections, groups, summary["daily_capacity_per_run"])
     return VerifiedOutcomes(summary, cutoff, outcome_source, label_rule_ref, late, on_time, known_times,
-                            carrier_source, handoffs, verified.selections)
+                            carrier_source, handoffs, verified.selections, visibility_source, queryable)
 
 
 def evaluate_outcomes(manifest_path):

@@ -110,6 +110,82 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         }
         self.scores.write_text(json.dumps(manifest), encoding="utf-8")
 
+    def write_visibility(self, *, handoffs=True):
+        self.write_outcomes(handoffs=handoffs)
+        data = json.loads(self.path.read_bytes())
+        data["carrier_visibility_source_ref"] = "private-visibility-source"
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+
+    def test_optional_carrier_visibility_distinguishes_scan_and_first_query_time(self):
+        self.write_score_clock()
+        for row, handoff in zip(self.rows, ("09:00", "09:30", "10:00", "10:10", "12:30", "12:29")):
+            row["carrier_handoff_at"] = "2026-03-09T04:" + handoff + "Z"
+        self.rows[0].update(delayed=None, known_at=None)
+        self.write_outcomes(handoffs=True)
+        old = evaluate_outcomes(self.path)
+        self.assertNotIn("carrier_visibility", old)
+        clocks = ("2026-03-09T04:09:00Z", "2026-03-09T04:10:00Z", "2026-03-09T12:10:30+08:00",
+                  None, "2026-03-09T04:13:30Z", "2026-03-09T04:12:30Z")
+        for row, clock in zip(self.rows, clocks):
+            row["carrier_handoff_queryable_at"] = clock
+        self.write_visibility()
+        summary = evaluate_outcomes(self.path)
+        self.assertEqual(summary["runs"], old["runs"])
+        self.assertEqual(summary["paired_comparisons"], old["paired_comparisons"])
+        data = summary["carrier_visibility"]
+        self.assertEqual((data["eligible_orders"], data["without_recorded_handoff"]), (20, 14))
+        self.assertEqual((data["recorded_handoffs"], data["known_query_times"], data["missing_query_times"]), (6, 5, 1))
+        self.assertEqual(data["handoff_to_queryable_seconds"], dict(minimum=0, median=30, maximum=60))
+        self.assertEqual(data["at_roster_freeze"], dict(status="checked", handoff_at_or_after=4, visible_before=1,
+                                                       queryable_at_or_after=1, unknown_query_time=0))
+        self.assertEqual(data["at_score_readiness"], dict(status="checked", handoff_at_or_after=1, visible_before=3,
+                                                         queryable_at_or_after=1, unknown_query_time=1))
+        self.assertFalse(data["selection_changed"])
+        encoded = json.dumps(summary)
+        self.assertNotIn("private-visibility", encoded)
+        self.assertNotIn(self.rows[0]["order_id"], encoded)
+
+    def test_carrier_visibility_without_score_or_outside_window_has_no_ready_estimate(self):
+        self.rows[0].update(carrier_handoff_at="2026-03-09T04:00:00Z", carrier_handoff_queryable_at=None)
+        self.write_visibility()
+        data = evaluate_outcomes(self.path)["carrier_visibility"]
+        self.assertIsNone(data["handoff_to_queryable_seconds"]["minimum"])
+        self.assertEqual(data["at_score_readiness"], {"status": "missing_ready_clock"})
+        self.assertEqual(data["at_roster_freeze"]["unknown_query_time"], 1)
+        self.write_score_clock()
+        self.cutoff = "2026-03-09T04:10:00Z"
+        for row in self.rows:
+            row.update(delayed=None, known_at=None)
+        self.write_visibility()
+        data = evaluate_outcomes(self.path)["carrier_visibility"]
+        self.assertEqual(data["at_roster_freeze"]["status"], "checked")
+        self.assertEqual(data["at_score_readiness"], {"status": "outside_evaluation_window"})
+
+    def test_carrier_visibility_requires_both_sources_and_explicit_unknowns(self):
+        row = self.rows[0]
+        self.write_visibility(handoffs=False)
+        with self.assertRaises(PendingData):
+            evaluate_outcomes(self.path)
+        row["carrier_handoff_at"] = "2026-03-09T04:09:00Z"
+        self.write_visibility()
+        with self.assertRaises(PendingData):
+            evaluate_outcomes(self.path)
+        row["carrier_handoff_queryable_at"] = row["carrier_handoff_at"]
+        self.write_outcomes(handoffs=True)
+        with self.assertRaises(PendingData):
+            evaluate_outcomes(self.path)
+        del row["carrier_handoff_at"]
+        self.write_visibility()
+        with self.assertRaises(HandoffError):
+            evaluate_outcomes(self.path)
+
+    def test_first_query_before_handoff_at_cutoff_or_missing_offset_is_rejected(self):
+        for invalid in ("2026-03-09T04:08:59.999999Z", self.cutoff, "2026-03-09T04:09:00", False):
+            self.rows[0].update(carrier_handoff_at="2026-03-09T04:09:00Z", carrier_handoff_queryable_at=invalid)
+            self.write_visibility()
+            with self.subTest(invalid=invalid), self.assertRaises(HandoffError):
+                evaluate_outcomes(self.path)
+
     def notification(self, index, *, sent_at="2026-03-09T04:15:00Z"):
         row = self.rows[index]
         return {"order_id": row["order_id"], "notification_id": f"private-receipt-{index}",

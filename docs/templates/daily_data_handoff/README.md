@@ -830,6 +830,32 @@ $manifest = '.runtime/data_handoffs/<handoff_id>/notification-manifest.json'
 
 若有承運商的實際交運證據，在結果清單填 `carrier_handoff_source_ref`，並為可查的訂單列加上 `carrier_handoff_at`。它須等於或晚於核准時點，並嚴格早於結果評估截止。`carrier_handoff` 會分別統計全部成功通知及其中已知晚到訂單，列出嚴格早於交運、同時或晚於交運、缺交運時鐘的件數。提早秒數只用確實早於交運的成功通知計算。使用方的反應與介入結果另由營運覆核。
 
+<a id="carrier-visibility"></a>
+
+#### 當時能查到哪些交運紀錄？
+
+這是選填的來源查核。原有交接沒有首次可查證據時，沿用原格式，不要拿交運時間代填。若有第一筆可查的來源紀錄，在同一份結果清單中保留 `carrier_handoff_source_ref`，另填 `carrier_visibility_source_ref` 指向可稽核的入庫紀錄。
+
+- 每筆有 `carrier_handoff_at` 的結果列都要同時提供 `carrier_handoff_queryable_at`，以帶有時區的原始時間記錄。無法確認就明列 `null`，不能略過欄位。
+- 可查時間不能早於交運，也必須早於這版結果評估截止。沒有交運紀錄者不能單獨填可查時間。沒有交運紀錄也無法證明尚未交運。
+- 例如核准日結後 16:08 交運，16:10 才能查到。名單若恰於 16:10 凍結，凍結前可查不計這筆。分數若於 16:13 就緒，就緒前可查會計入這筆。
+- 另存新修訂，更新結果檔及其引用清單的指紋。保留原收據，避免覆寫已簽收的版本。
+
+```powershell
+python -m scripts.evaluate_daily_handoff_outcomes --manifest .runtime/data_handoffs/2024-02-28/outcome-manifest.json
+```
+
+請將日期路徑換成實際的私有交接資料夾。查看 `carrier_visibility`。有交運但缺可查時間者列入 `missing_query_times`。等待秒數只統計時間已知者。名單凍結和分數就緒兩個時點分別查看 `at_roster_freeze` 和 `at_score_readiness`。
+
+| 欄位 | 如何判讀 |
+|---|---|
+| `handoff_at_or_after` | 交運時間等於或晚於檢查時點 |
+| `visible_before` | 交運且已可查，兩個時間都嚴格早於檢查時點 |
+| `queryable_at_or_after` | 已交運，可查時間等於或晚於檢查時點 |
+| `unknown_query_time` | 已交運，無法確認當時是否能查到 |
+
+在可查核的時點，四欄相加等於已記錄交運的總數。缺少分數就緒時間或檢查時點超出評估範圍時，該時點只列狀態。這項查核不會重排名單或發出通知。來源方仍需釐清紀錄涵蓋哪些包裹、是否曾更正及缺少多少交運事件。
+
 各業務日都有 `notification-manifest.json` 時，也可沿用同一份交接日曆一次核對。
 
 ```powershell
