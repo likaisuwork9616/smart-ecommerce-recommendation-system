@@ -12,6 +12,7 @@ from scripts.audit_daily_close_timing import (
 )
 from scripts.olist_candidate_gap import candidate_gap, gap_table
 from scripts.olist_queue_reference import random_reference
+from scripts.olist_queue_ties import tie_sensitivity, tied_groups
 from scripts.olist_queue_uncertainty import compare_unknowns
 
 
@@ -221,11 +222,12 @@ def time_change(original, current, late):
 
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
-                   compare_times=False, with_window=False, with_unknowns=False, with_gap=False):
+                   compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     populations = Counter(approvals['prediction_time'].dt.date) if with_reference else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
     all_lists = lists if waiting is None else {**lists, 'longest_approval_wait': waiting}
+    ties = {rank: tied_groups(approvals, rank) for rank in all_lists} if with_ties else None
     seats = sum(map(len, lists['earliest_approval'].values()))
     labelled = set(outcomes['order_id'])
     unknown = set(approvals['order_id']) - labelled if with_unknowns else None
@@ -294,6 +296,8 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                         for name in lists
                     },
                 }
+        if with_ties:
+            point['tie_sensitivity'] = tie_sensitivity(all_lists, ties, confirmed, plans)
         if with_gap:
             point['candidate_gap'] = candidate_gap(all_lists, plans, confirmed, required)
         if with_unknowns:
@@ -320,7 +324,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
 
 
 def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
-          compare_times=False, with_window=False, with_unknowns=False, with_gap=False):
+          compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False):
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
         raise ValueError('Expected five nonnegative weekday capacities')
     if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
@@ -331,7 +335,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_queues(
             a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
             with_reference=with_reference, compare_times=compare_times, with_window=with_window,
-            with_unknowns=with_unknowns, with_gap=with_gap,
+            with_unknowns=with_unknowns, with_gap=with_gap, with_ties=with_ties,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -346,6 +350,12 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             'Rank by descending purchase-to-approval duration, then ascending order ID. '
             'The original two-list hindsight ceilings do not include this third ranking. '
             'The separate expanded pool takes the union of all three before applying the same daily limits.'
+        )
+    if with_ties:
+        report['tie_method'] = (
+            'Change only tied orders on the same approval day. Each list and reviewed prefix is '
+            'evaluated separately at the scheduled time, using confirmed hits only. Uniform random '
+            'tie breaks within each group are independent across days. Bounds are marginal, not additive.'
         )
     if with_reference:
         report['reference_method'] = (
@@ -450,6 +460,27 @@ def time_table(rows, index, baseline, orders):
     return lines + ['']
 
 
+def tie_table(rows, index, orders):
+    lines = [
+        '### 只改變同分順序的影響', '',
+        '完整入選與各覆核順序分開試算，採用相同的預定覆核時刻。上下限不能相加。'
+        '隨機範圍是每天在同分組內等機率抽取後，總命中數的第 2.5 和 97.5 百分位。', '',
+        '| 核准月 | 排序 | 範圍 | 席數 | 邊界同分天數 | 最多可換 | 原命中 | 最少 | 最多 | 隨機平均 | 隨機範圍 |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, data in rows:
+        for rank, result in data['cutoffs'][index]['tie_sensitivity'].items():
+            cases = [('完整入選', result['selected'])]
+            cases.extend((name, result['reviewed'][key]) for key, name in orders.items())
+            for name, case in cases:
+                ref = case['random_tie_break']
+                cells = [month, RANK_LABELS[rank], name, case['seats'], case['boundary_tied_days'],
+                         case['maximum_replacements'], case['actual_hits'], case['minimum_hits'], case['maximum_hits'],
+                         f"{ref['expected_hits']:.2f}", f"{ref['p025']} 至 {ref['p975']}"]
+                lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
+    return lines + ['']
+
+
 def markdown(report):
     """Render the in-memory development audit. Keep actual rankings separate from hindsight bounds."""
     orders = dict(zip(ORDERS, ('先舊單', '先新單', '輪流先舊', '輪流先新'), strict=True))
@@ -530,6 +561,8 @@ def markdown(report):
             ])
         if 'candidate_gap_method' in report:
             lines.extend(gap_table(rows, index, orders))
+        if 'tie_method' in report:
+            lines.extend(tie_table(rows, index, orders))
         if 'outcome_bounds_method' in report:
             lines.extend(uncertainty_table(rows, index, orders))
         if 'review_window_method' in report:
@@ -546,6 +579,8 @@ def main():
                         help='Compare the longest purchase-to-approval waits with each original ranking')
     parser.add_argument('--random-reference', action='store_true',
                         help='Compare with independent uniform draws at the same seats per approval day')
+    parser.add_argument('--tie-sensitivity', action='store_true',
+                        help='Bound confirmed hits when changing only tie breaks at selection and review')
     parser.add_argument('--compare-times', action='store_true',
                         help='Separate seat changes from clock changes relative to the smallest minute offset')
     parser.add_argument('--review-window', action='store_true',
@@ -562,7 +597,8 @@ def main():
     try:
         result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait,
                        with_reference=args.random_reference, compare_times=args.compare_times,
-                       with_window=args.review_window, with_unknowns=args.outcome_bounds, with_gap=args.candidate_gap)
+                       with_window=args.review_window, with_unknowns=args.outcome_bounds, with_gap=args.candidate_gap,
+                       with_ties=args.tie_sensitivity)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))

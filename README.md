@@ -1670,6 +1670,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 用 [`--audit-clocks`](docs/OLIST_WEEKDAY_REVIEW.md#handoff-clocks) 可在凍結名單後查交運時間。三個開發月共有 435 張交運早於核准，其中 383 張集中在 4 月 24 日。1,642 張已知晚到單中有 8 張時間倒置，原試算已把它們列為無法確認交運時間。
 
+用 `python -m scripts.compare_olist_review_queues --tie-sensitivity --compare-approval-wait --markdown` 檢查[入選與覆核時的同分影響](docs/OLIST_WEEKDAY_REVIEW.md#tie-impact)。上午 9 點、每日 40 席、先舊單，早單的 112 張命中最多增至 113 張，晚單和等最久的 136、148 張都不變。光靠調整同分順序無法接近 493 張的目標。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

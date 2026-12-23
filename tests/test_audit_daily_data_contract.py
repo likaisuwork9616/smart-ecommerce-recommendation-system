@@ -18,6 +18,7 @@ from scripts.olist_queue_reference import central_range, draw_weights, random_re
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.olist_candidate_gap import candidate_gap, expansion_limits
 from scripts.olist_approval_gaps import trace_purchases
+from scripts.olist_queue_ties import prefix_bounds, tied_groups
 from scripts.olist_handoff_clocks import DELIVERY, audit_handoff_clocks
 from scripts.verify_olist_queue_inputs import (
     calendar_coverage, check_sources, compare_inputs, inspect_source, read_decision_rows, review_after_gaps, source_table,
@@ -488,6 +489,46 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(result['blocked_outside'], 3)
         self.assertEqual(result['by_approval_day'][c.isoformat()]['assigned_seats'], 0)
         self.assertEqual(result['limits']['status'], 'insufficient_even_with_all_approvals')
+
+    def test_tie_bounds_match_every_permutation_at_both_cutoffs(self):
+        from itertools import permutations, product
+
+        ties = {k: set(group) for group in ('bcde', 'fgh') for k in group}
+        lists = {1: ('a', 'b', 'c'), 2: ('f', 'g')}
+        hits = {1: set('acd'), 2: set('h')}
+        for first, second in product(range(4), range(3)):
+            result = prefix_bounds(lists, ties, hits, {1: (None, first), 2: (None, second)})
+            samples = sorted(len(set(('a', *x)[:first]) & hits[1]) + len(set(y[:second]) & hits[2])
+                             for x, y in product(permutations('bcde'), permutations('fgh')))
+            self.assertEqual([result['minimum_hits'], result['maximum_hits']], [samples[0], samples[-1]])
+            self.assertEqual(result['random_tie_break'], {
+                'expected_hits': round(sum(samples) / len(samples), 6), 'p025': samples[3], 'p975': samples[-4]})
+        self.assertEqual(result, prefix_bounds(lists, ties, hits))
+        with self.assertRaisesRegex(ValueError, 'prefix'):
+            prefix_bounds(lists, ties, hits, {1: (None, 4)})
+
+    def test_tie_groups_never_mix_equal_waits_across_days(self):
+        times = pd.to_datetime(['2018-04-05', '2018-04-05', '2018-04-06'])
+        approvals = pd.DataFrame({'order_id': list('abc'), 'prediction_time': times, 'order_purchase_timestamp': times})
+        self.assertEqual(tied_groups(approvals, 'longest_approval_wait'), {'a': set('ab'), 'b': set('ab')})
+        self.assertEqual(prefix_bounds({1: tuple('ab')}, {'b': set('ab')}, {1: {'a'}})['boundary_tied_days'], 0)
+
+    def test_tie_table_preserves_default_and_keeps_outside_candidates_and_unknowns(self):
+        approvals = pd.DataFrame({'order_id': [f'private-{n:02}' for n in reversed(range(20))],
+                                  'prediction_time': pd.Timestamp('2018-04-06'),
+                                  'order_purchase_timestamp': pd.Timestamp('2018-04-04')})
+        outcomes = approvals.loc[[0, 19]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-10', '2018-04-09 09:00']
+        outcomes[PROMISE] = '2018-04-08'
+        args = dict(minutes=[540], schedule=[1] * 5, compare_wait=True)
+        data = compare_queues(approvals, outcomes, **args, with_ties=True)
+        text = markdown({'months': {}, 'totals': data, 'slots_monday_to_friday': [1] * 5,
+                         'tie_method': 'test', 'wait_comparison': 'test'})
+        self.assertNotIn('private-', str(data))
+        self.assertIn('| 合計 | 等最久 | 先舊單 | 1 | 1 | 1 | 0 | 0 | 1 | 0.05 | 0 至 1 |', text)
+        self.assertIn('| 合計 | 早單 | 完整入選 | 2 | 1 | 2 | 0 | 0 | 1 | 0.10 | 0 至 1 |', text)
+        data['cutoffs'][0].pop('tie_sensitivity')
+        self.assertEqual(data, compare_queues(approvals, outcomes, **args))
 
     def test_candidate_gap_table_is_opt_in_and_uses_all_requested_lists(self):
         times = pd.date_range('2018-04-06', periods=20, freq='min')
