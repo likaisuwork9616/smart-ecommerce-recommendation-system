@@ -899,6 +899,26 @@ python -m scripts.evaluate_daily_handoff_outcomes --compare-revisions $old $new
 - 若凍結前就已交運、直到分數就緒仍查不到，該筆等待必須長於凍結到分數就緒的間隔。恰於凍結時交運者不套用這個下限。
 - 這些檢查可找出矛盾，無法從彙總數還原每筆時間。仍要另存核准時的檔案指紋，並向來源方追查整筆漏登。只核對通知總數的模式未包含本項檢查。
 
+<a id="visibility-review"></a>
+
+##### 從中文覆核表找出待補的日期
+
+下例重讀[十四天演練](#rehearse-visibility)的收據。`$pin` 請填產生收據時另存的 `receipt_save.sha256`，不要用目前檔案重算後代替原值。
+
+```powershell
+$pin = Read-Host "請貼上原收據的 SHA-256"
+$source = @("--check-receipt", "$seen/receipt.json", "--expect-receipt-sha256", $pin, "--show-visibility")
+python -m scripts.review_daily_receipt @source
+python -m scripts.review_daily_receipt @source --save-review "$seen/visibility.md"
+python -m scripts.review_daily_receipt @source --check-review "$seen/visibility.md"
+```
+
+1. 先看每月的收據天數、附可查來源的天數及兩個時點都能核對的天數。這是資料覆蓋範圍，不把不同來源的等待中位數合併。
+2. 名冊表把缺交運紀錄、缺可查時間分開。若整天未附來源，顯示「未附來源」，不填零。
+3. 檢查時點表每列只統計有交運紀錄的訂單。3 月 5 日共 19 筆，凍結前有 1 筆已可查，分數就緒前有 2 筆。兩列不能相加。3 月 11 日缺就緒時間，當天的名單凍結仍有資料。
+
+可以搭配 `--show-stage-days`、`--show-dispatch-days`。重查已保存的覆核表時要使用同一組選項。即使日後通知不適合按月合併，已核對的來源覆蓋和每日交運時點仍可逐日查看。
+
 各業務日都有 `notification-manifest.json` 時，也可沿用同一份交接日曆一次核對。
 
 ```powershell

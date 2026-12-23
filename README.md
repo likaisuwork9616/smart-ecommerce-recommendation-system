@@ -1754,6 +1754,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 離線讀取收據摘要時也會[核對交運時間與張數](docs/templates/daily_data_handoff/README.md#visibility-archive)。9 份合成收據共 114 個業務日、2,406 張訂單通過。逐欄移除、把數值換成布林值或改錯筆數後，重新計算檔案指紋再讀，542 次不一致都被拒絕。
 
+中文覆核表可加 [`--show-visibility`](docs/templates/daily_data_handoff/README.md#visibility-review)，逐日列出名單凍結和分數就緒前可查的交運。9 份合成收據的 342 列均對回原始演練紀錄，另存再核對也一致。114 天中有 9 天缺就緒時間，仍保留當天的凍結資料。265 項交接測試通過。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

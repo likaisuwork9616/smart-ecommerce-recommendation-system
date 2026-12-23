@@ -204,7 +204,8 @@ def rehearse(output, *, delay_minutes=(), vary_selections=False, vary_dispatch=F
     data = write_json(saved, receipt)
     # Pin what was issued, then independently reopen the file to verify the archived view.
     pin = sha256(data).hexdigest()
-    verified = check_receipt(saved, pin, receipt["evidence_sha256"], summary=True, include_stages=vary_stages)
+    verified = check_receipt(saved, pin, receipt["evidence_sha256"], summary=True, include_stages=vary_stages,
+                             include_visibility=vary_visibility)
     result = {
         "purpose": "synthetic_rehearsal", "calendar": str(path), "receipt": str(saved),
         "receipt_save": {"status": "saved", "bytes": len(data), "sha256": pin},
@@ -217,9 +218,7 @@ def rehearse(output, *, delay_minutes=(), vary_selections=False, vary_dispatch=F
     if vary_stages:
         result["stage_example"] = verified["monthly_handoff_stages"]
     if vary_visibility:
-        result["visibility_example"] = {
-            day: row["carrier_visibility"] for day, row in receipt["checks"]["outcomes"]["days"].items()
-        }
+        result["visibility_example"] = verified["daily_carrier_visibility"]
     if vary_dispatch:
         result["dispatch_example"] = {
             month: row["selected_late_delivery"] for month, row in verified["notification_summary"]["months"].items()

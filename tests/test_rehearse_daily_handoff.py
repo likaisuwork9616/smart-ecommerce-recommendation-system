@@ -312,13 +312,15 @@ class RehearsalTests(unittest.TestCase):
             self.assertFalse(self.folder.exists())
 
     def test_rehearsal_rejects_a_receipt_changed_before_readback(self):
-        def alter(path, pin, evidence, *, summary, include_stages):
+        def alter(path, pin, evidence, **options):
             path.write_bytes(path.read_bytes() + b" ")
-            return check_receipt(path, pin, evidence, summary=summary, include_stages=include_stages)
+            return check_receipt(path, pin, evidence, **options)
 
         with patch("scripts.rehearse_daily_handoff.check_receipt", side_effect=alter):
             with self.assertRaisesRegex(HandoffError, "differs from the approved receipt"):
                 rehearse(self.folder)
+            with self.assertRaisesRegex(HandoffError, "differs from the approved receipt"):
+                rehearse(self.folder.with_name("visibility"), vary_visibility=True)
 
     def test_daily_binding_checks_the_notified_run_and_all_frozen_models_even_with_matching_hashes(self):
         rehearse(self.folder)
@@ -1534,6 +1536,67 @@ class RehearsalTests(unittest.TestCase):
                     item["selected_late_delivery"]["sent_missing_handoff"] = -1
                 with self.assertRaises(HandoffError):
                     review(copy, show_dispatch_days=True)
+
+    def test_visibility_review_separates_unknown_ready_times_and_absent_evidence(self):
+        demo = rehearse(self.folder, vary_visibility=True, vary_dispatch=True, vary_stages=True)
+        path, pin = Path(demo["receipt"]), demo["receipt_save"]["sha256"]
+        with self.assertRaises(HandoffError):
+            check_receipt(path, pin, include_visibility=True)
+        default = check_receipt(path, pin, summary=True)
+        self.assertNotIn("daily_carrier_visibility", default)
+        verified = check_receipt(path, pin, summary=True, include_visibility=True)
+        self.assertEqual(review(verified), review(default))
+        self.assertEqual(verified["daily_carrier_visibility"], demo["visibility_example"])
+        text = review(verified, show_visibility=True)
+        self.assertIn("| 2024-03 | 12 | 12 | 11 |", text)
+        self.assertIn("| 2024-03-05 | 已核對 | 20 | 1 | 19 | 15 | 4 |", text)
+        self.assertIn("| 2024-03-05 | 名單凍結 | 16 | 1 | 1 | 1 |", text)
+        self.assertIn("| 2024-03-05 | 分數就緒 | 16 | 2 | 0 | 1 |", text)
+        self.assertIn("| 2024-03-11 | 就緒時間未明 | — | — | — | — |", text)
+        self.assertNotIn("synthetic-", text)
+        verified["notification_summary"] = None
+        verified["daily_carrier_visibility"]["2024-03-04"] = None
+        partial = review(verified, show_visibility=True)
+        self.assertIn("| 2024-03 | 12 | 11 | 10 |", partial)
+        self.assertIn("| 2024-03-04 | 未附來源 | — | — | — | — | — |", partial)
+        self.assertNotIn("| 2024-03-04 | 名單凍結", partial)
+
+    def test_visibility_review_rejects_incomplete_or_untrusted_dates_and_counts(self):
+        demo = rehearse(self.folder, vary_visibility=True)
+        verified = check_receipt(Path(demo["receipt"]), demo["receipt_save"]["sha256"],
+                                 summary=True, include_visibility=True)
+        for issue in ("date", "coverage", "counts", "checkpoint", "corrupt", "status"):
+            with self.subTest(issue=issue):
+                report = deepcopy(verified)
+                daily = report["daily_carrier_visibility"]
+                key = "2024-02-29"
+                if issue == "date":
+                    daily["2024-02-30"] = daily.pop(key)
+                elif issue == "coverage":
+                    del daily[key]
+                elif issue == "counts":
+                    daily[key]["eligible_orders"] += 1
+                elif issue == "checkpoint":
+                    daily[key]["at_roster_freeze"]["visible_before"] += 1
+                elif issue == "corrupt":
+                    daily[key]["at_score_readiness"]["visible_before"] = False
+                else:
+                    daily[key]["at_roster_freeze"] = {"status": "private-message"}
+                with self.assertRaises(HandoffError):
+                    review(report, show_visibility=True)
+
+    def test_visibility_cli_verifies_the_chosen_options_and_preserves_old_receipts(self):
+        demo = rehearse(self.folder)
+        saved = self.folder / "carrier-review.md"
+        args = [sys.executable, "-B", "-m", "scripts.review_daily_receipt", "--check-receipt", demo["receipt"],
+                "--expect-receipt-sha256", demo["receipt_save"]["sha256"]]
+        result = subprocess.run([*args, "--show-visibility", "--save-review", str(saved)],
+                                capture_output=True, check=True)
+        digest = json.loads(result.stdout)["sha256"]
+        self.assertIn("這份收據沒有交運首次可查證據", saved.read_text(encoding="utf-8"))
+        verify = [*args, "--check-review", str(saved), "--expect-review-sha256", digest]
+        subprocess.run([*verify, "--show-visibility"], capture_output=True, check=True)
+        self.assertEqual(subprocess.run(verify, capture_output=True).returncode, 1)
 
     def test_daily_dispatch_cli_rechecks_the_same_report_options(self):
         example = rehearse(self.folder)

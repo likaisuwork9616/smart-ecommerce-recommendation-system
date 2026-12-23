@@ -11,6 +11,7 @@ from scripts.check_daily_approval_handoff import HandoffError, PendingData, publ
 from scripts.check_daily_frozen_scores import RUNS
 from scripts.check_daily_handoff import business_date
 from scripts.check_daily_notifications import DELIVERY_COUNTS, HANDOFF_STAGES, WAIT_STAGES
+from scripts.daily_carrier_visibility import GROUPS as VISIBILITY_GROUPS, TOTALS as VISIBILITY_TOTALS
 from scripts.daily_selection_overlap import overlap_report
 from scripts.verify_daily_delivery_calendar import check_receipt, verify_delivery_calendar
 
@@ -352,8 +353,61 @@ def dispatch_day_table(months, daily):
     ]
 
 
+def visibility_table(summary):
+    """Show the full calendar, including dates with no evidence and dates missing a score clock."""
+    daily = summary.get("daily_carrier_visibility")
+    if not isinstance(daily, dict) or len(daily) != count(summary["verified_days"]):
+        raise HandoffError("Missing daily carrier visibility coverage")
+    totals, points, coverage = [], [], {}
+    for date, data in sorted(daily.items()):
+        try:
+            business_date(date)
+        except (TypeError, argparse.ArgumentTypeError):
+            raise HandoffError("Invalid visibility date") from None
+        month = coverage.setdefault(date[:7], [0, 0, 0])
+        month[0] += 1
+        if data is None:
+            totals.append(f"| {date} | 未附來源 | — | — | — | — | — |")
+            continue
+        month[1] += 1
+        values = [count(data[k]) for k in VISIBILITY_TOTALS]
+        eligible, absent, recorded, known, missing = values
+        if eligible != absent + recorded or known + missing != recorded:
+            raise HandoffError("Inconsistent visibility counts")
+        totals.append("| " + " | ".join(map(str, [date, "已核對", *values])) + " |")
+        for key, label in (("at_roster_freeze", "名單凍結"), ("at_score_readiness", "分數就緒")):
+            point = data[key]
+            if key == "at_score_readiness" and point == {"status": "missing_ready_clock"}:
+                points.append(f"| {date} | 就緒時間未明 | — | — | — | — |")
+                continue
+            if point["status"] != "checked":
+                raise HandoffError("Invalid carrier visibility checkpoint")
+            groups = [count(point[k]) for k in VISIBILITY_GROUPS]
+            if sum(groups) != recorded or groups[1] + groups[2] > known or groups[3] > missing:
+                raise HandoffError("Carrier checkpoint counts do not reconcile")
+            month[2] += int(key == "at_score_readiness")
+            points.append("| " + " | ".join(map(str, [date, label, *groups])) + " |")
+    lines = [
+        "### 凍結名單和分數就緒前，各能查到幾筆交運？", "",
+        "以下涵蓋整份核准名冊。缺交運紀錄不代表尚未交運，缺可查時間也不能當成即時可查。", "",
+        "| 月份 | 收據天數 | 附可查來源 | 可核對兩個時點 |",
+        "|---|---:|---:|---:|",
+        *(f"| {month} | {days} | {tracked} | {both} |" for month, (days, tracked, both) in coverage.items()),
+        "", "| 業務日 | 可查來源 | 名冊 | 缺交運紀錄 | 有交運紀錄 | 可查時間已知 | 可查時間不明 |",
+        "|---|---|---:|---:|---:|---:|---:|", *totals,
+    ]
+    if not points:
+        return [*lines, "", "這份收據沒有交運首次可查證據。"]
+    return [
+        *lines, "", "每列四欄合計為當日有交運紀錄的張數。恰在檢查時點才可查的列入「當時仍查不到」。"
+        "兩列涵蓋同一批訂單，請勿相加。", "",
+        "| 業務日 | 檢查時點 | 此時或之後交運 | 之前已可查 | 當時仍查不到 | 已交運但可查時間不明 |",
+        "|---|---|---:|---:|---:|---:|", *points,
+    ]
+
+
 def review(summary, *, show_waits=False, show_selections=False, show_dispatch=False, show_stages=False,
-           show_stage_days=False, show_dispatch_days=False, overlap=None):
+           show_stage_days=False, show_dispatch_days=False, show_visibility=False, overlap=None):
     """Render only verified aggregate counts and fixed labels, never raw order data."""
     if summary["report_scope"] != "receipt_summary" or summary["status"] != "saved_receipt_checked":
         raise HandoffError("Expected an offline receipt summary")
@@ -374,8 +428,12 @@ def review(summary, *, show_waits=False, show_selections=False, show_dispatch=Fa
     if limits:
         reason = "部分日期使用不同模型。" if limits.get("changed_runs") else ""
         lines.extend([f"**跨日合併受限。** {reason}請查看原摘要的 `aggregation_limits`，只比較範圍一致的月份。", ""])
+    if show_visibility:
+        lines.extend([*visibility_table(summary), ""])
     if overlap is not None:
         lines.extend([*overlap_table(overlap), "", "### 原通知回條", ""])
+    elif show_visibility:
+        lines.extend(["### 原通知回條", ""])
     notifications = summary["notification_summary"]
     if notifications is None:
         lines.append("舊收據未記錄通知月報。" if "archived_notification_totals" in summary
@@ -487,6 +545,8 @@ def main():
                         help="Separate handoffs by stage and show reductions in the daily slot ceiling")
     parser.add_argument("--show-stage-days", action="store_true",
                         help="Include the monthly stage tables and reconcile their slot changes by business date")
+    parser.add_argument("--show-visibility", action="store_true",
+                        help="Show carrier coverage and what was queryable before freeze and score readiness")
     parser.add_argument("--compare-lists", type=Path, metavar="CALENDAR",
                         help="Recheck live files against this receipt and compare the monthly candidate pools")
     mode = parser.add_mutually_exclusive_group()
@@ -501,7 +561,8 @@ def main():
     try:
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
                                 args.expect_evidence_sha256, summary=True, include_stages=args.show_stages,
-                                include_stage_days=args.show_stage_days, include_dispatch_days=args.show_dispatch_days)
+                                include_stage_days=args.show_stage_days, include_dispatch_days=args.show_dispatch_days,
+                                include_visibility=args.show_visibility)
         overlap = None
         if args.compare_lists is not None:
             report = verify_delivery_calendar(args.compare_lists, expected_evidence_sha256=checked["evidence_sha256"],
@@ -509,7 +570,8 @@ def main():
             overlap = overlap_report(report)
         content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections,
                          show_dispatch=args.show_dispatch, show_stages=args.show_stages,
-                         show_stage_days=args.show_stage_days, show_dispatch_days=args.show_dispatch_days, overlap=overlap)
+                         show_stage_days=args.show_stage_days, show_dispatch_days=args.show_dispatch_days,
+                         show_visibility=args.show_visibility, overlap=overlap)
     except PendingData:
         print("收據或必要資料不完整，請先補件。", file=sys.stderr)
         return 2

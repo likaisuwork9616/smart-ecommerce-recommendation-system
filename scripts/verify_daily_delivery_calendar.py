@@ -499,9 +499,10 @@ def check_saved_selections(outcomes):
 
 
 def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False,
-                  include_stages=False, include_stage_days=False, include_dispatch_days=False):
+                  include_stages=False, include_stage_days=False, include_dispatch_days=False,
+                  include_visibility=False):
     """Verify only the archived bytes and embedded manifest inventory."""
-    if (include_stages or include_stage_days or include_dispatch_days) and not summary:
+    if (include_stages or include_stage_days or include_dispatch_days or include_visibility) and not summary:
         raise HandoffError("Detailed handoff tables require full receipt verification")
     if summary and notification_totals_only:
         raise HandoffError("Choose either a full receipt summary or only notification totals")
@@ -571,6 +572,10 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
                     if bind_day_reports(reports)["status"] != "revisions_matched":
                         raise HandoffError(f"Saved daily evidence differs on {date}")
                     check_saved_window(date, reports)
+            if include_visibility:
+                result["daily_carrier_visibility"] = {
+                    date: day.get("carrier_visibility") for date, day in receipt["checks"]["outcomes"]["days"].items()
+                }
             if brief["selection_summary"]["status"] == "summarized":
                 check_saved_selections(receipt["checks"]["outcomes"])
         except HandoffError:
