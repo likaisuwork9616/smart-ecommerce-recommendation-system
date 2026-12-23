@@ -183,11 +183,21 @@ def review_change(baseline, candidate, labelled, timing):
     }
 
 
-def review_order_change(baseline, candidate, labelled, timing):
+def review_order_change(baseline, candidate, labelled, timing, *, uncertain_clocks=None):
     """Attribute same-ranking swaps to their actual review dates without moving any work."""
     if any(baseline[key] != candidate[key] for key in baseline.keys() & candidate.keys()):
         raise ValueError('Unchanged orders must keep their review time')
     summary = review_change(baseline, candidate, labelled, timing)
+    if uncertain_clocks is not None:
+        # Common reviews have one outcome and one clock, so they cancel in both scenarios.
+        added = len((candidate.keys() - baseline.keys()) & uncertain_clocks)
+        removed = len((baseline.keys() - candidate.keys()) & uncertain_clocks)
+        net = summary['net_before_handoff']
+        summary['net_bounds'] = {
+            'added_possible_missing_handoff': added, 'removed_possible_missing_handoff': removed,
+            'minimum': net - removed - summary['removed_outcome_unknown'],
+            'maximum': net + added + summary['added_outcome_unknown'],
+        }
     changes = defaultdict(Counter)
     for current, other, field in ((candidate, baseline, 'added'), (baseline, candidate, 'removed')):
         for key in current.keys() - other.keys():
@@ -348,8 +358,12 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                     },
                 }
         if compare_orders:
+            uncertain_clocks = None
+            if with_unknowns:
+                uncertain_clocks = {key for day, keys in possible.items() for key in keys - confirmed.get(day, set())}
             point['review_order_changes'] = {
-                rank: {order: review_order_change(by_order['oldest_first'], reviewed, labelled, timing)
+                rank: {order: review_order_change(by_order['oldest_first'], reviewed, labelled, timing,
+                                                  uncertain_clocks=uncertain_clocks)
                        for order, reviewed in by_order.items() if order != 'oldest_first'}
                 for rank, by_order in reviews_by_rank.items()
             }
@@ -417,6 +431,11 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
     }
     if compare_orders:
         report['review_order_baseline'] = 'oldest_first'
+        if with_unknowns:
+            report['review_order_bounds_method'] = (
+                'Hold shared reviews fixed. Only swapped orders with unknown outcomes or late deliveries '
+                'after review and missing usable handoff times can change the net opportunity count.'
+            )
     if with_weighted:
         report['weighted_method'] = (
             'Within each review date, award the next seat to the approval day maximizing its original daily '
@@ -595,6 +614,26 @@ def order_change_table(rows, index, orders):
     return lines + ['']
 
 
+def order_bounds_table(rows, index, orders):
+    lines = [
+        '### 補齊未知結果和交運時間後，換單的淨增減可能是多少？', '',
+        '兩邊同時覆核的訂單相互抵銷。缺交運只計已知晚到、交運時間不可用且覆核後才送達的訂單。'
+        '下限只讓換出側的未知或缺交運單命中，上限只讓換入側命中。這是張數的假設範圍。', '',
+        '| 核准月 | 名單 | 覆核順序 | 已確認淨增減 | 換入未知 | 換出未知 | 換入缺交運 | 換出缺交運 | 下限 | 上限 |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, data in rows:
+        for rank, variants in data['cutoffs'][index]['review_order_changes'].items():
+            for order, row in variants.items():
+                bounds = row['net_bounds']
+                cells = [month, RANK_LABELS[rank], orders[order], f"{row['net_before_handoff']:+d}",
+                         row['added_outcome_unknown'], row['removed_outcome_unknown'],
+                         bounds['added_possible_missing_handoff'], bounds['removed_possible_missing_handoff'],
+                         f"{bounds['minimum']:+d}", f"{bounds['maximum']:+d}"]
+                lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
+    return lines + ['']
+
+
 def markdown(report):
     """Render the in-memory development audit. Keep actual rankings separate from hindsight bounds."""
     orders = dict(zip(ORDERS, ('先舊單', '先新單', '輪流先舊', '輪流先新'), strict=True))
@@ -682,6 +721,8 @@ def markdown(report):
             lines.extend(gap_table(rows, index, orders))
         if 'review_order_baseline' in report:
             lines.extend(order_change_table(rows, index, orders))
+        if 'review_order_bounds_method' in report:
+            lines.extend(order_bounds_table(rows, index, orders))
         if 'gap_concentration_method' in report:
             lines.extend(concentration_table(rows, index, orders))
         if 'gap_capacity_method' in report:

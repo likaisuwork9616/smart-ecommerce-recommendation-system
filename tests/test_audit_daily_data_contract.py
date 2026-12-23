@@ -676,6 +676,51 @@ class DailyDataContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'keep their review time'):
             review_order_change(base, dict(other, e=d2), set(), timing)
 
+    def test_paired_net_bounds_match_all_completions_and_cancel_shared_uncertainty(self):
+        from itertools import product
+
+        review = pd.Timestamp('2018-04-09 09:00')
+        base = dict.fromkeys('abcdef', review)
+        other = dict.fromkeys('abcghi', review)
+        timing = {key: 'missing_handoff' for key in 'adgh'}
+        timing['i'] = 'before_handoff'
+        labelled = set(timing)
+        for candidate in (base, other):
+            row = review_order_change(base, candidate, labelled, timing, uncertain_clocks=set('adgh'))
+            bounds = row.pop('net_bounds')
+            self.assertEqual(row, review_order_change(base, candidate, labelled, timing))
+            diffs = []
+            for states in product((False, True), repeat=8):
+                hits = {'i'} | {k for k, possible in zip('abcdefgh', states) if possible}
+                diffs.append(len(hits & candidate.keys()) - len(hits & base.keys()))
+            self.assertEqual((bounds['minimum'], bounds['maximum']), (min(diffs), max(diffs)))
+
+    def test_review_bounds_exclude_deliveries_at_cutoff_and_count_inconsistent_clocks_once(self):
+        times = pd.date_range('2018-04-06', periods=30, freq='min')
+        times = times.append(times + timedelta(days=1))
+        approvals = pd.DataFrame({'order_id': [f'hidden-{n:02}' for n in range(60)],
+                                  'prediction_time': times, 'order_purchase_timestamp': times})
+        outcomes = approvals.loc[[0, 1, 30, 31]].assign(delayed=1)
+        outcomes['label_available_time'] = pd.to_datetime(
+            ['2018-04-09 09:00', '2018-04-09 09:01', '2018-04-11 12:00', '2018-04-11 12:00'])
+        outcomes[CARRIER] = [None, None, '2018-04-05', '2018-04-10']
+        outcomes[PROMISE] = '2018-04-08'
+        args = dict(minutes=[540], schedule=[3] * 5, compare_orders=True)
+        data = compare_queues(approvals, outcomes, **args, with_unknowns=True)
+        row = data['cutoffs'][0]['review_order_changes']['earliest_approval']['newest_first']
+        self.assertEqual(row['net_bounds'], dict(added_possible_missing_handoff=1,
+                                                 removed_possible_missing_handoff=1, minimum=-1, maximum=3))
+        table = markdown({'months': {}, 'totals': data, 'slots_monday_to_friday': [3] * 5,
+                          'review_order_baseline': 'oldest_first', 'review_order_bounds_method': 'test',
+                          'outcome_bounds_method': 'test'})
+        self.assertIn('| 合計 | 早單 | 先新單 | +1 | 1 | 1 | 1 | 1 | -1 | +3 |', table)
+        self.assertNotIn('hidden-', table)
+        data['cutoffs'][0].pop('outcome_bounds')
+        for orders in data['cutoffs'][0]['review_order_changes'].values():
+            for result in orders.values():
+                result.pop('net_bounds')
+        self.assertEqual(data, compare_queues(approvals, outcomes, **args))
+
     def test_weighted_review_matches_sorted_fractional_seats_without_retracting_work(self):
         from fractions import Fraction
         from itertools import product

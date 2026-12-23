@@ -1704,6 +1704,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [逐日比對換入與換出](docs/OLIST_WEEKDAY_REVIEW.md#review-order-changes)後，上午 9 點的「等最久」名單有 107 席更換。換入命中 15 張，換出命中 6 張。10 個有換單的覆核日中，6 天改善、3 天持平、1 天退步。2 月 19 日及 26 日各淨增 3 張，扣掉其中一天仍淨增 6 張。
 
+[把結果未知和交運時間缺漏一起計入](docs/OLIST_WEEKDAY_REVIEW.md#review-order-bounds)，上午 9 點同樣覆核 1,628 席，等最久改用加權先舊，三個開發月合計可能多命中 7 至 15 張。12 月單月則介於少 1 張到多 2 張。這個範圍只說明同一批歷史訂單的差異，尚無法保證每月改善。
+
 [每天 1 至 100 席與 9 個整點的比較](docs/OLIST_WEEKDAY_REVIEW.md#weighted-grid)顯示，固定 40 席時「等最久」改用加權先舊多命中 8 至 9 張。換成人力和時間都不同的 900 組試算，合計改善 428 組、持平 300 組、退步 172 組。只有 109 組每個月都改善，376 組至少一個月退步。先確認真實排班再判斷適用性。
 
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
