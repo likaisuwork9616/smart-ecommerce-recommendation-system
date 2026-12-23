@@ -34,6 +34,10 @@ DELAY_COUNTS = ("known_late_before_handoff", "daily_slot_ceiling", "selected_bef
                 "selected_lost_since_ready")
 OPTIMISTIC_DELAY_COUNTS = ("optimistic_daily_slot_ceiling", "optimistic_selected_before_handoff")
 WAIT_STAGES = ("waiting_for_close", "waiting_for_approval_evidence", "waiting_for_freeze", "waiting_for_scores")
+HANDOFF_STAGES = ("by_day_end", *WAIT_STAGES, "after_ready", "after_freeze_missing_ready", "missing_handoff")
+DISPATCH_COUNTS = ("sent_before_handoff", "sent_at_or_after_handoff",
+                   "no_success_observed_through_handoff", "no_success_observation_ends_before_handoff")
+DELIVERY_COUNTS = (*DISPATCH_COUNTS[:2], "sent_missing_handoff", *DISPATCH_COUNTS[2:], "no_success_missing_handoff")
 
 
 @dataclass(frozen=True)
@@ -144,11 +148,7 @@ def before_handoff_gap(capacity, selected_before_handoff, dispatch):
 
 def selected_late_delivery(orders, handoffs, sent, observed_through):
     """Place every selected known late order in one bucket, even without score clocks."""
-    counts = dict.fromkeys((
-        "sent_before_handoff", "sent_at_or_after_handoff", "sent_missing_handoff",
-        "no_success_observed_through_handoff", "no_success_observation_ends_before_handoff",
-        "no_success_missing_handoff",
-    ), 0)
+    counts = dict.fromkeys(DELIVERY_COUNTS, 0)
     for order in orders:
         handoff = handoffs.get(order)
         if handoff is None:
@@ -209,7 +209,7 @@ def handoff_by_stage(approval, ready, handoffs, late, selected):
     limits = (approval.day.end, datetime.fromisoformat(timing["upstream_closed_at_utc"]),
               datetime.fromisoformat(timing["approval_evidence_queryable_at_utc"]),
               datetime.fromisoformat(timing["roster_frozen_at_utc"]), ready)
-    stages = ("by_day_end", *WAIT_STAGES, "after_ready", "after_freeze_missing_ready", "missing_handoff")
+    stages = HANDOFF_STAGES
     groups = {key: dict.fromkeys(stages, 0) for key in READINESS_GROUPS}
     for order in late:
         clock = handoffs.get(order)

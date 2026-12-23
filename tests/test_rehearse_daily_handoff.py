@@ -589,6 +589,38 @@ class RehearsalTests(unittest.TestCase):
                 with self.assertRaises(HandoffError):
                     check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
 
+    def test_saved_dispatch_is_a_subset_of_selected_late_orders_even_without_wait_scenarios(self):
+        path = Path(rehearse(self.folder)["receipt"])
+        original = json.loads(path.read_bytes())
+        for issue in ("phantom", "delivery", "missing", "readiness", "stages", "ceiling", "gap", "boolean"):
+            with self.subTest(issue=issue):
+                receipt = deepcopy(original)
+                day = receipt["checks"]["notifications"]["days"]["2024-03-01"]
+                row = day["notification_outcomes"]
+                readiness = row["readiness_vs_handoff"]
+                dispatch = readiness["dispatch_for_selected_ready_before_handoff"]
+                if issue == "phantom":
+                    dispatch["sent_before_handoff"] = 1
+                    dispatch["no_success_observed_through_handoff"] = 0
+                elif issue == "delivery":
+                    row["selected_late_delivery"]["unexpected"] = 0
+                elif issue == "missing":
+                    row["selected_late_delivery"]["no_success_observed_through_handoff"] = 0
+                    row["selected_late_delivery"]["no_success_missing_handoff"] = 1
+                elif issue == "readiness":
+                    readiness["all_known_late_orders"]["ready_before_handoff"] += 1
+                elif issue == "stages":
+                    row["handoff_by_stage"]["all_known_late_orders"]["after_ready"] -= 1
+                elif issue == "ceiling":
+                    row["before_handoff_capacity_ceiling"]["possible_hits_with_confirmed_clocks"] = True
+                elif issue == "gap":
+                    row["before_handoff_gap"]["selected_observed_misses"] = 0
+                else:
+                    dispatch["no_success_observed_through_handoff"] = True
+                path.write_bytes(json.dumps(receipt).encode())
+                with self.assertRaises(HandoffError):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
     def test_saved_shortfalls_reconcile_against_the_daily_reports_without_inventing_old_counts(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"
