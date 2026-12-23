@@ -32,6 +32,7 @@ class RehearsalTests(unittest.TestCase):
     def test_pinned_rehearsal_round_trip_across_directories(self):
         first = rehearse(self.folder)
         self.assertNotIn("monthly_rehearsal", first)
+        self.assertNotIn("visibility_example", first)
         self.assertNotIn("delay_minutes", first)
         self.assertEqual(first["purpose"], "synthetic_rehearsal")
         self.assertEqual(first["evidence_sha256"], EXAMPLE_DIGEST)
@@ -84,6 +85,41 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual((bounds["minimum"], bounds["maximum"]), (4, 6))
         self.assertIn("| 2024-03 | base08（11） | 12 | 4 | 0 | 0 | 1 | 1 | 1 | 1 |",
                       review(verified, show_dispatch=True))
+
+    def test_query_time_rehearsal_keeps_the_same_rankings_and_separates_boundary_clocks(self):
+        options = dict(vary_selections=True, vary_stages=True, vary_dispatch=True, delay_minutes=(5, 15))
+        original = rehearse(self.folder, **options)
+        target = self.folder.with_name("availability")
+        result = rehearse(target, vary_visibility=True, **options)
+        self.assertNotEqual(original["evidence_sha256"], result["evidence_sha256"])
+        for key in ("monthly_rehearsal", "stage_example", "dispatch_example", "slots_per_run"):
+            self.assertEqual(result[key], original[key])
+        base = json.loads(Path(original["receipt"]).read_bytes())["checks"]["outcomes"]["days"]
+        days = json.loads(Path(result["receipt"]).read_bytes())["checks"]["outcomes"]["days"]
+        self.assertEqual(len(days), 14)
+        for day, row in days.items():
+            self.assertEqual(row["runs"], base[day]["runs"])
+            self.assertEqual(result["visibility_example"][day], row["carrier_visibility"])
+        sample = result["visibility_example"]
+        expected = dict(status="checked", handoff_at_or_after=16, visible_before=1,
+                        queryable_at_or_after=1, unknown_query_time=1)
+        self.assertEqual(sample["2024-03-05"]["at_roster_freeze"], expected)
+        self.assertEqual(sample["2024-03-05"]["at_score_readiness"],
+                         dict(expected, visible_before=2, queryable_at_or_after=0))
+        self.assertEqual(sample["2024-03-06"]["at_score_readiness"], expected)
+        self.assertEqual(sample["2024-03-11"]["at_score_readiness"], {"status": "missing_ready_clock"})
+        self.assertEqual(sample["2024-03-12"]["without_recorded_handoff"], 4)
+        self.assertEqual(result["notifications_sent"], 0)
+
+    def test_visibility_only_cli_leaves_the_default_duration_and_selection_options_off(self):
+        output = subprocess.run([sys.executable, "-m", "scripts.rehearse_daily_handoff", "--vary-visibility",
+                                 "--output", str(self.folder)], capture_output=True, check=True)
+        result = json.loads(output.stdout)
+        self.assertEqual((result["verified_days"], result["orders"], result["slots_per_run"]), (3, 69, 6))
+        self.assertNotIn("stage_example", result)
+        self.assertNotIn("monthly_rehearsal", result)
+        self.assertEqual(result["visibility_example"]["2024-02-28"]["missing_query_times"], 4)
+        self.assertNotIn("synthetic-query-times", output.stdout.decode())
 
     def test_stage_example_covers_exact_boundaries_missing_clocks_and_daily_ceiling_losses(self):
         base = rehearse(self.folder)

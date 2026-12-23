@@ -8,6 +8,7 @@ from pathlib import Path
 
 from scripts.check_daily_frozen_scores import RUNS
 from scripts.check_daily_handoff import APPROVAL_MANIFEST, CHECKS, NOTIFICATION_MANIFEST, OUTCOME_MANIFEST
+from scripts.daily_carrier_visibility import QUERYABLE
 from scripts.delay_daily_delivery_acceptance import VERSION_SOURCE
 from scripts.verify_daily_delivery_calendar import check_receipt, verify_delivery_calendar
 
@@ -85,7 +86,25 @@ def example_scores(orders, *, vary_selections=False):
     return runs, scores
 
 
-def build_day(folder, day, count, index, *, vary_selections=False, dispatch=None, stage=None):
+def add_query_times(outcomes, end):
+    """Include both exact cutoffs, immediate visibility and explicitly unknown arrival times."""
+    for i, row in enumerate(outcomes):
+        if row["carrier_handoff_at"] is None:
+            continue
+        handoff = datetime.fromisoformat(row["carrier_handoff_at"])
+        if i == 3:
+            # Use the freeze for the day-end handoff and readiness for later stage examples.
+            boundary = end + timedelta(minutes=10 if handoff == end else 13)
+            seen = max(handoff, boundary)
+        elif i % 5 == 4:
+            seen = None
+        else:
+            seen = handoff + timedelta(seconds=(0, 1, 60, 300)[i % 5])
+        row[QUERYABLE] = seen.isoformat() if seen else None
+
+
+def build_day(folder, day, count, index, *, vary_selections=False, dispatch=None, stage=None,
+              vary_visibility=False):
     folder.mkdir()
     start = datetime.combine(day, time(), timezone(timedelta(hours=8)))
     end = start + timedelta(days=1)
@@ -146,8 +165,12 @@ def build_day(folder, day, count, index, *, vary_selections=False, dispatch=None
         handoff, _ = stage
         for i in (0, 3, 4):
             outcomes[i]["carrier_handoff_at"] = after(handoff) if handoff is not None else None
+    visibility = {}
+    if vary_visibility:
+        add_query_times(outcomes, end)
+        visibility["carrier_visibility_source_ref"] = "synthetic-query-times"
     manifest(folder, "outcome", OUTCOME_MANIFEST, {"outcomes": outcomes},
-             carrier_handoff_source_ref="synthetic-handoff", evaluation_cutoff=after(2880))
+             carrier_handoff_source_ref="synthetic-handoff", evaluation_cutoff=after(2880), **visibility)
     sent = [] if sent_at is None else [
         dict(orders[0], notification_id=f"synthetic-notice-{day}", sent_at=after(sent_at))
     ]
@@ -155,7 +178,8 @@ def build_day(folder, day, count, index, *, vary_selections=False, dispatch=None
              run=dict(version="base08", seed=11), observed_through=after(through))
 
 
-def rehearse(output, *, delay_minutes=(), vary_selections=False, vary_dispatch=False, vary_stages=False):
+def rehearse(output, *, delay_minutes=(), vary_selections=False, vary_dispatch=False, vary_stages=False,
+             vary_visibility=False):
     delay_minutes = tuple(delay_minutes)
     if any(type(minutes) is not int or minutes < 0 for minutes in delay_minutes):
         raise ValueError("--delay-minutes requires nonnegative integers")
@@ -168,7 +192,8 @@ def rehearse(output, *, delay_minutes=(), vary_selections=False, vary_dispatch=F
     for index, (day, count) in enumerate(zip(dates, sizes, strict=True)):
         extra = EXTRA_DISPATCH[index - len(SIZES)] if len(SIZES) <= index < first_stage else None
         stage = EXTRA_STAGES[index - first_stage] if index >= first_stage else None
-        build_day(output / str(day), day, count, index, vary_selections=vary_selections, dispatch=extra, stage=stage)
+        build_day(output / str(day), day, count, index, vary_selections=vary_selections, dispatch=extra, stage=stage,
+                  vary_visibility=vary_visibility)
     path = output / "calendar.json"
     write_json(path, {"days": [{"date": str(day), "directory": str(day)} for day in dates]})
     receipt = verify_delivery_calendar(path, verify_payloads=True, expected_range=(dates[0], dates[-1]),
@@ -191,6 +216,10 @@ def rehearse(output, *, delay_minutes=(), vary_selections=False, vary_dispatch=F
         result["selection_example"] = "rotated_non_dispatch_runs"
     if vary_stages:
         result["stage_example"] = verified["monthly_handoff_stages"]
+    if vary_visibility:
+        result["visibility_example"] = {
+            day: row["carrier_visibility"] for day, row in receipt["checks"]["outcomes"]["days"].items()
+        }
     if vary_dispatch:
         result["dispatch_example"] = {
             month: row["selected_late_delivery"] for month, row in verified["notification_summary"]["months"].items()
@@ -219,10 +248,13 @@ def main():
                         help="Extend the rehearsal to six days covering every selected late receipt category")
     parser.add_argument("--vary-stages", action="store_true",
                         help="Append eight days covering handoff boundaries and missing clocks")
+    parser.add_argument("--vary-visibility", action="store_true",
+                        help="Record immediate, delayed and unknown availability of synthetic carrier events")
     args = parser.parse_args()
     try:
         result = rehearse(args.output, delay_minutes=args.delay_minutes, vary_selections=args.vary_selections,
-                          vary_dispatch=args.vary_dispatch, vary_stages=args.vary_stages)
+                          vary_dispatch=args.vary_dispatch, vary_stages=args.vary_stages,
+                          vary_visibility=args.vary_visibility)
         print(json.dumps(result, indent=2))
     except FileExistsError:
         parser.error("Output already exists. Choose a new folder with --output")

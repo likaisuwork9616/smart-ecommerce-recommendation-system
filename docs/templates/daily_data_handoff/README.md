@@ -856,6 +856,19 @@ python -m scripts.evaluate_daily_handoff_outcomes --manifest .runtime/data_hando
 
 在可查核的時點，四欄相加等於已記錄交運的總數。缺少分數就緒時間或檢查時點超出評估範圍時，該時點只列狀態。這項查核不會重排名單或發出通知。來源方仍需釐清紀錄涵蓋哪些包裹、是否曾更正及缺少多少交運事件。
 
+<a id="rehearse-visibility"></a>
+
+##### 用合成資料核對時間邊界
+
+```powershell
+$seen = ".runtime/examples/visibility-14d"
+python -m scripts.rehearse_daily_handoff --output $seen --vary-visibility --vary-selections --vary-dispatch --vary-stages --delay-minutes 5 15
+```
+
+請使用尚未建立的目錄。單用 `--vary-visibility` 保留原本三天的單量，加入立即可查、延後可查及明列未知的時間。上方完整組合共 14 天、298 張訂單。有 19 張缺交運紀錄，另有 57 張已交運卻無法確認首次可查時間，剩下 222 張才可計算等待秒數。
+
+查看 `visibility_example` 的逐日結果。3 月 5 日在凍結時才可查的一筆，到分數就緒前才會列入 `visible_before`。3 月 6 日有一筆恰在分數就緒時可查，兩個時點都列為 `queryable_at_or_after`。3 月 11 日缺少就緒時間，仍可單獨查核凍結時點。關閉 `--vary-visibility` 並改用新目錄重跑，應得到相同的 20 組入選名單及通知統計。
+
 各業務日都有 `notification-manifest.json` 時，也可沿用同一份交接日曆一次核對。
 
 ```powershell
