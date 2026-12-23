@@ -28,9 +28,10 @@ def queued_reviews(batches, plan, order):
             yield key, start, position
 
 
-def simulate_shift(queue, handoffs, shift_seconds, seconds_per_order, reviewers):
+def simulate_shift(queue, handoffs, shift_seconds, seconds_per_order, reviewers, *, with_hits=False):
     """Process equal-length tasks in queue order. Any uncompleted work expires at shift end."""
     completed = initial = unfinished_hits = waiting = processing = 0
+    hits = set() if with_hits else None
     for key, start, position in queue:
         begins = position // reviewers * seconds_per_order
         finishes = begins + seconds_per_order
@@ -45,11 +46,15 @@ def simulate_shift(queue, handoffs, shift_seconds, seconds_per_order, reviewers)
             waiting += 1
         elif carrier <= start + timedelta(seconds=finishes):
             processing += 1
-    return {
+        elif with_hits:
+            hits.add(key)
+    summary = {
         'scheduled': len(queue), 'completed': completed, 'unfinished': len(queue) - completed,
         'initial_hits': initial, 'lost_unfinished': unfinished_hits, 'lost_waiting': waiting,
         'lost_processing': processing, 'before_handoff': initial - unfinished_hits - waiting - processing,
     }
+    # Only the in-memory paired comparison needs identities. Reports keep the aggregates.
+    return (summary, hits) if with_hits else summary
 
 
 def minimum_staff(queue, handoffs, shift_seconds, seconds_per_order):

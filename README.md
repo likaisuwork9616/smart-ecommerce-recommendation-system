@@ -1720,6 +1720,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [只用訂單時間挑選](docs/OLIST_CANDIDATE_REVIEW.md#clock-rules)時，等最久、輪流、積分與分組在相同 1,628 席分別命中 157、129、136、141 張。分組讓 630 張原名單外的訂單進入覆核，但全部換入只多命中 60 張，同時失去 76 張原命中。保留原比較基準，未改動凍結模型。
 
+[逐張工時與換單](docs/OLIST_CANDIDATE_REVIEW.md#paired-shift)會分開計算換入換出，以及兩邊都有入選的訂單因排隊改變而增加或失去的命中。加權先舊、1 人每張 15 分鐘時，分組法換單少了 14 張命中，保留的訂單另多 5 張趕上交運，合計從 142 降至 133 張。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

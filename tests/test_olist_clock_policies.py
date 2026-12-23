@@ -7,7 +7,7 @@ import pandas as pd
 
 from scripts.audit_daily_close_timing import CARRIER, PROMISE
 from scripts.compare_olist_clock_policies import (
-    BASELINE, RULES, alternate, audit, compare, freeze_policies, markdown, select_day,
+    BASELINE, RULES, alternate, audit, compare, freeze_policies, markdown, select_day, shift_changes,
 )
 from scripts.compare_olist_review_queues import freeze_lists
 
@@ -76,5 +76,49 @@ class ClockPolicyTests(unittest.TestCase):
 
     def test_invalid_extension_and_schedule_fail_before_loading(self):
         for args in [dict(extra=-1), dict(extra=2.5), dict(extra=False), dict(minute=1440), dict(slots=[1] * 4)]:
+            with self.assertRaises(ValueError):
+                audit(**args)
+
+    def test_shift_separates_position_effects_from_membership_changes(self):
+        start = pd.Timestamp('2018-04-09 09:00')
+        day = start.date() - timedelta(days=1)
+        lists = {BASELINE: {day: 'abcd'}, 'other': {day: 'baef'}}
+        clocks = {key: start + timedelta(seconds=sec) for key, sec in
+                  zip('abcdef', (120, 120, 181, 301, 181, 300))}
+        args = (lists, {day: (start, 4)}, 'oldest_first', clocks, 4)
+        row = shift_changes(*args, (180, 60, 1))['other']
+        self.assertEqual((row['completed'], row['unfinished']), (3, 1))
+        self.assertEqual((row['added_hits'], row['removed_hits']), (1, 1))
+        self.assertEqual((row['retained_gains'], row['retained_losses']), (1, 1))
+        self.assertEqual((row['before_handoff'], row['net'], row['shortfall']), (2, 0, 2))
+        self.assertEqual(row['lost_processing'], 1)
+        both = shift_changes(*args, (180, 60, 2))['other']
+        self.assertEqual((both['retained_gains'], both['retained_losses'], both['before_handoff']), (0, 0, 4))
+
+    def test_shift_report_reconciles_all_gains_losses_and_leaves_untimed_report_unchanged(self):
+        data = self.orders(50)
+        data.loc[47:49, 'order_purchase_timestamp'] -= timedelta(hours=3)
+        late = data.loc[[0, 47, 48, 49]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        late[PROMISE] = '2018-04-08'
+        late[CARRIER] = ['2018-04-09 09:02:30', None, '2018-04-09 09:02:01', '2018-04-09 09:03']
+        options = dict(slots=[4] * 5, minute=540, extra=7)
+        regular = compare(data, late, **options)
+        for duration in (30, 60, 90, 121):
+            current = compare(data, late, **options, shift=(120, duration, 1))
+            report = dict(months={}, totals=current, minute=540, weekday_slots=options['slots'], extra_per_list=7,
+                          processing=dict(end_minute=542, reviewers=1, seconds_per_order=duration))
+            self.assertNotIn('hidden-', str(report) + markdown(report))
+            self.assertIn('保留多中', markdown(report))
+            for policy, rows in current.pop('shift').items():
+                for rule, row in rows.items():
+                    self.assertEqual(row['initial_hits'], regular['by_policy'][policy][rule]['before_handoff'])
+                    self.assertEqual(row['net'], row['before_handoff'] - rows[BASELINE]['before_handoff'])
+                    self.assertEqual(row['net'], row['added_hits'] - row['removed_hits']
+                                     + row['retained_gains'] - row['retained_losses'])
+            self.assertEqual(current, regular)
+
+    def test_invalid_timing_rejected_before_loading_sources(self):
+        for args in [dict(seconds=0), dict(seconds=1, reviewers=0), dict(reviewers=1), dict(end=540),
+                     dict(seconds=60, minute=1020), dict(seconds=60, end=1441), dict(seconds=True)]:
             with self.assertRaises(ValueError):
                 audit(**args)
