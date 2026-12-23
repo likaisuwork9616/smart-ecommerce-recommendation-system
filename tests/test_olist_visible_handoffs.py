@@ -11,6 +11,7 @@ from scripts.audit_daily_close_timing import CARRIER, PROMISE
 from scripts.compare_olist_visible_handoffs import (
     approval_breakdown, audit, compare, markdown, select_once, timed_selection, visible_handoffs,
 )
+from scripts.olist_scan_rechecks import combine_days, daily_prefix_hits, prefix_checks
 from scripts.olist_visibility_limits import (
     gain_limits, missing_scan_bounds, omission_costs, scan_error_bounds, visible_delay_limits,
 )
@@ -185,6 +186,57 @@ class VisibleHandoffTests(unittest.TestCase):
         table = markdown(dict(minute=540, weekday_slots=[2] * 5, months={}, totals=report))
         self.assertIn('| 合計 | 0 | 誤排除或漏登 | 0 | 0 | 0 | — | 0 |', table)
         self.assertNotIn('private-', table)
+
+    def test_prefix_rechecks_match_all_unprotected_flag_subsets_including_spare_candidates(self):
+        keys = tuple("abcdefgh")
+        for visible in (set("ac"), set("cdefgh"), set(), set(keys)):
+            deadlines = {k: n for k, n in zip(keys, (3, 2, 1, 2, 3, 4, 2, 5)) if k not in visible}
+            for slots in [(), (1,), (1, 1), (1, 2, 3), (1,) * 8]:
+                curve = daily_prefix_hits(keys, slots, visible, deadlines)
+                stop = next((i for i in range(len(keys) + 1)
+                             if len(set(keys[:i]) - visible) == len(slots)), len(keys))
+                self.assertEqual(len(curve), stop + 1)
+                for cap, row in enumerate(curve):
+                    best = [len(slots)] * 6
+                    for flags in product((False, True), repeat=len(keys) - cap):
+                        errors = sum(flags)
+                        if errors > 5:
+                            continue
+                        changed = {key for key, flip in zip(keys[cap:], flags) if flip}
+                        chosen = [key for key in keys if key not in visible ^ changed]
+                        hits = sum(finish < deadlines.get(key, 0) for finish, key in zip(slots, chosen))
+                        for n in range(errors, 6):
+                            best[n] = min(best[n], hits)
+                    self.assertEqual(row, best)
+
+    def test_prefix_cost_stops_at_the_last_needed_rank_and_combines_weekends(self):
+        fri, sat, sun = (date(2018, 4, n) for n in (6, 7, 8))
+        groups = {fri: ('a', 'b', 'c'), sat: ('d', 'e'), sun: ('f',)}
+        slots = {fri: (1,), sat: (1,), sun: ()}
+        limits = dict(a=0)
+        deadlines = dict(b=2, d=2, f=2)
+        ref = scan_error_bounds(groups, slots, limits, deadlines, 0, 1, 1, allow_missing=True)
+        result = prefix_checks(groups, slots, limits, deadlines, 540, ref, 1)
+        self.assertEqual(result['first_sufficient_prefix']['one'], dict(
+            daily_rank_limit=2, orders_checked=3, peak_checks_per_shift=3,
+            net_with_one_error=1, net_with_five_errors=1))
+        self.assertEqual(result['curve'][0]['net_with_one_error'], 0)
+        self.assertEqual(result['curve'][0]['net_with_five_errors'], -1)
+        self.assertEqual(result['curve'][1]['orders_checked'], 2)
+        self.assertEqual(result['single_error_impact_by_approval_date'][str(sun)]['largest_loss'], 0)
+        self.assertEqual(combine_days([], 0), [0] * 6)
+
+    def test_prefix_report_explains_lag_failure_and_never_reveals_individual_orders(self):
+        args = dict(minute=540, slots=[2] * 5, lags=[0, 1440], check_prefix=True)
+        result = compare(self.data, self.outcomes, self.events, **args)
+        first, later = result['prefix_checks']
+        self.assertIsNotNone(first['first_sufficient_prefix']['five'])
+        self.assertIsNone(later['first_sufficient_prefix']['one'])
+        empty = compare(self.data, self.outcomes.iloc[:0], self.events, **args)
+        table = markdown(dict(minute=540, weekday_slots=[2] * 5, months={'none': empty}, totals=result))
+        self.assertIn('延遲已超限', table)
+        self.assertIn('無增益', table)
+        self.assertNotIn('private-', str(result))
 
     def test_missing_outcome_still_screened_and_missing_scan_still_eligible(self):
         outcomes = self.outcomes.iloc[1:]
