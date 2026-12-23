@@ -16,7 +16,7 @@ from scripts.compare_olist_review_queues import (
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
-from scripts.olist_candidate_gap import candidate_gap, expansion_limits
+from scripts.olist_candidate_gap import candidate_gap, concentration, expansion_limits, gap_concentration
 from scripts.olist_approval_gaps import trace_purchases
 from scripts.olist_outside_slots import outside_slots, tail_requirements
 from scripts.olist_queue_ties import prefix_bounds, tied_groups
@@ -633,6 +633,31 @@ class DailyDataContractTests(unittest.TestCase):
         data['cutoffs'][0].pop('tie_sensitivity')
         self.assertEqual(data, compare_queues(approvals, outcomes, **args))
 
+    def test_concentration_retains_all_peak_dates_and_rounds_thresholds_up(self):
+        counts = concentration({'d': 2, 'c': 3, 'b': 3, 'a': 2, 'e': 1, 'f': 0})
+        self.assertEqual(counts, {'orders': 11, 'active_days': 5, 'peak': 3, 'peak_days': ['b', 'c'],
+                                   'top_three': 8, 'days_to_half': 2, 'days_to_four_fifths': 4})
+        self.assertEqual(concentration({'a': 4, 'b': 1})['days_to_four_fifths'], 1)
+        self.assertEqual(concentration({'a': 1})['top_three'], 1)
+        self.assertIsNone(concentration({})['days_to_half'])
+        self.assertEqual(concentration({'a': 0})['peak_days'], [])
+
+    def test_concentration_tracks_the_same_outside_orders_even_on_days_without_slots(self):
+        day = date(2018, 4, 2)
+        later = day + timedelta(days=1)
+        lists = {'rule': {day: ('a', 'b')}}
+        plans = {'first': {day: (None, 2)}, 'second': {day: (None, 0)}}
+        gaps = candidate_gap(lists, plans, {day: set('acd'), later: {'z'}}, 3)
+        result = gap_concentration(gaps)
+        self.assertEqual(result['outside_reachable']['orders'], 3)
+        self.assertEqual(result['by_order']['first']['blocked_outside']['peak_days'], ['2018-04-02', '2018-04-03'])
+        self.assertEqual(result['by_order']['first']['additional_hits']['orders'], 1)
+        self.assertEqual(result['by_order']['second']['blocked_outside']['orders'], 3)
+        self.assertIsNone(result['by_order']['second']['additional_hits']['days_to_half'])
+        gaps['first']['by_approval_day']['2018-04-02']['blocked_outside'] += 1
+        with self.assertRaisesRegex(ValueError, 'Daily candidate gaps'):
+            gap_concentration(gaps)
+
     def test_candidate_gap_table_is_opt_in_and_uses_all_requested_lists(self):
         times = pd.date_range('2018-04-06', periods=20, freq='min')
         approvals = pd.DataFrame({'order_id': [f'private-{n:02}' for n in range(20)],
@@ -649,6 +674,14 @@ class DailyDataContractTests(unittest.TestCase):
             self.assertNotIn('private-', text)
             n = int(wait)
             self.assertIn(f'| 合計 | 先舊單 | {n} | {2-n} | {4-n} | 2 | {2-n} | 需換入 | 1 | {2-n} | 1 |', text)
+            extended = compare_queues(approvals, outcomes, **args, with_concentration=True)
+            table = markdown({'months': {}, 'totals': extended, 'slots_monday_to_friday': [2] * 5,
+                              'candidate_gap_method': 'test', 'gap_concentration_method': 'test',
+                              **({'wait_comparison': 'test'} if wait else {})})
+            self.assertIn(f'| 合計 | 名單外全部 | {4-n} | 1 | 2018-04-06 | {4-n} | {4-n} | 1 | 1 |', table)
+            self.assertNotIn('private-', table)
+            extended['cutoffs'][0].pop('gap_concentration')
+            self.assertEqual(data, extended)
             data['cutoffs'][0].pop('candidate_gap')
             self.assertEqual(data, compare_queues(approvals, outcomes, **args))
 
