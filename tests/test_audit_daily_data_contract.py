@@ -18,6 +18,7 @@ from scripts.olist_queue_reference import central_range, draw_weights, random_re
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.olist_candidate_gap import candidate_gap, expansion_limits
 from scripts.olist_approval_gaps import trace_purchases
+from scripts.olist_handoff_clocks import DELIVERY, audit_handoff_clocks
 from scripts.verify_olist_queue_inputs import (
     calendar_coverage, check_sources, compare_inputs, inspect_source, read_decision_rows, review_after_gaps, source_table,
 )
@@ -366,6 +367,45 @@ class DailyDataContractTests(unittest.TestCase):
                             ([('x', '2018-04-01', '2018-04-01')], 'contradict')]:
             with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
                 trace_purchases(rows, coverage)
+
+    def test_carrier_diagnostics_partition_rows_and_preserve_valid_endpoint_clocks(self):
+        approvals = pd.DataFrame({
+            'order_id': [f'private-{i}' for i in range(9)],
+            'order_purchase_timestamp': pd.Timestamp('2018-04-02'), 'prediction_time': pd.Timestamp('2018-04-03'),
+        })
+        raw = approvals[['order_id']].copy()
+        raw[CARRIER] = [None, 'bad', '2018-04-01', '2018-04-02', '2018-04-06', '2018-04-04',
+                        '2018-04-03', '2018-04-05 00:00:00', '2018-04-04']
+        raw[DELIVERY] = '2018-04-05'
+        raw.loc[5, DELIVERY] = ''
+        outcomes = approvals.drop(index=[5, 8]).assign(delayed=1, label_available_time=pd.Timestamp('2018-04-05'))
+        outcomes[PROMISE], outcomes[CARRIER] = '2018-04-04', raw[CARRIER]
+        check = {'approval_day': '2018-04-03', 'eligible': 9, 'preceding_days_without_rows': 2,
+                 'purchased_on_preceding_days_without_rows': 9}
+        coverage = {'first_observation_after_gap_within_month': [check]}
+        result = audit_handoff_clocks(approvals, outcomes, raw.iloc[::-1], coverage)
+        self.assertNotIn('private-', str(result))
+        total = result['totals']
+        self.assertEqual(total, result['months']['2018-04'])
+        self.assertEqual(total, result['first_observation_after_gap']['2018-04-03']['purchased_during_gap'])
+        self.assertEqual(total['all_approvals']['carrier_before_approval'], 2)
+        self.assertEqual(total['all_approvals']['reasons'], {
+            'missing': 1, 'unparseable': 1, 'before_purchase': 1, 'before_approval_after_or_at_purchase': 1,
+            'after_delivery': 1, 'no_comparable_delivery': 1, 'within_interval': 3,
+        })
+        self.assertEqual(total['known_late']['reasons']['within_interval'], 2)
+        self.assertEqual(total['unknown_outcome']['orders'], 2)
+        self.assertEqual(result['months']['2017-12']['all_approvals']['orders'], 0)
+        with self.assertRaisesRegex(ValueError, 'Missing carrier'):
+            audit_handoff_clocks(approvals, outcomes, raw.iloc[:-1], coverage)
+        with self.assertRaisesRegex(ValueError, 'Duplicate outcome'):
+            audit_handoff_clocks(approvals, pd.concat([outcomes, outcomes]), raw, coverage)
+        with self.assertRaisesRegex(ValueError, 'summaries disagree'):
+            audit_handoff_clocks(approvals, outcomes, raw, {
+                'first_observation_after_gap_within_month': [{**check, 'eligible': 8}]})
+        raw.loc[7, CARRIER] = '2018-04-04'
+        with self.assertRaisesRegex(ValueError, 'differ'):
+            audit_handoff_clocks(approvals, outcomes, raw, coverage)
 
     def test_post_gap_review_uses_original_dates_weekday_capacity_and_strict_clocks(self):
         approvals = pd.DataFrame({

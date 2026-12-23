@@ -1668,6 +1668,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 加上 `--trace-gaps` 可從[下單日反查同月核准流向](docs/OLIST_WEEKDAY_REVIEW.md#purchase-trace)。2018 年 4 月 21 至 23 日雖然查不到核准紀錄，仍有 641 張訂單在這三天下單。其中 614 張於 24 日核准、26 張於 25 日核准、1 張於 27 日核准。每日名額照原核准日計算。
 
+用 [`--audit-clocks`](docs/OLIST_WEEKDAY_REVIEW.md#handoff-clocks) 可在凍結名單後查交運時間。三個開發月共有 435 張交運早於核准，其中 383 張集中在 4 月 24 日。1,642 張已知晚到單中有 8 張時間倒置，原試算已把它們列為無法確認交運時間。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

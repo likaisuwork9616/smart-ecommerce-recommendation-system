@@ -14,6 +14,7 @@ from scripts.audit_daily_close_timing import (
 from scripts.audit_daily_data_contract import descriptor, verify_sources
 from scripts.compare_olist_review_queues import RANK_LABELS, freeze_lists, review_plan, review_time
 from scripts.olist_approval_gaps import trace_purchases
+from scripts.olist_handoff_clocks import CARRIER, DELIVERY, audit_handoff_clocks
 
 
 COLUMNS = ('order_id', 'order_purchase_timestamp', 'order_approved_at')
@@ -179,7 +180,7 @@ def review_after_gaps(approvals, outcomes, calendar):
     }
 
 
-def verify(root=ROOT, *, after_gaps=False, trace_gaps=False):
+def verify(root=ROOT, *, after_gaps=False, trace_gaps=False, audit_clocks=False):
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         rows = read_decision_rows(root / RAW_DIR / CSV_FILES['orders'])
         if trace_gaps:
@@ -189,6 +190,11 @@ def verify(root=ROOT, *, after_gaps=False, trace_gaps=False):
             result['purchases_during_gaps'] = trace_purchases(rows, result['totals']['calendar'])
         if after_gaps:
             result['review_after_gaps'] = review_after_gaps(approvals, outcomes, result['totals']['calendar'])
+        if audit_clocks:
+            raw = pd.read_csv(root / RAW_DIR / CSV_FILES['orders'], usecols=['order_id', CARRIER, DELIVERY],
+                              dtype=str, keep_default_na=False)
+            raw = raw.loc[raw['order_id'].isin(approvals['order_id'])]
+            result['handoff_clocks'] = audit_handoff_clocks(approvals, outcomes, raw, result['totals']['calendar'])
     return {
         'status': 'verified', 'scope': 'olist_development', 'source_audit_sha256': receipt['sha256'],
         'selection_columns': list(COLUMNS), 'availability_at_decision': 'unverified',
@@ -252,6 +258,8 @@ def source_table(result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--audit-clocks', action='store_true',
+                      help='Diagnose carrier clock inconsistencies after freezing all daily rankings')
     mode.add_argument('--trace-gaps', action='store_true',
                       help='Follow purchases on days with no exported approvals through the end of that month')
     mode.add_argument('--review-after-gaps', action='store_true',
@@ -264,7 +272,7 @@ def main():
             result = check_sources()
             print(source_table(result) if args.check_sources == 'markdown' else json.dumps(result, indent=2))
             return 1 if result['invalid'] else 2 if result['missing'] else 0
-        result = verify(after_gaps=args.review_after_gaps, trace_gaps=args.trace_gaps)
+        result = verify(after_gaps=args.review_after_gaps, trace_gaps=args.trace_gaps, audit_clocks=args.audit_clocks)
     except (OSError, ValueError):
         if args.check_sources:
             parser.exit(1, 'Cannot verify the published Olist source receipt\n')
