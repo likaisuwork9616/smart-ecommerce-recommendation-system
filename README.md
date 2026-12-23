@@ -1376,6 +1376,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 同日完成八月 166,897 筆瀏覽查詢的逐筆重算。候選榜猜中 77,692 筆，基準榜猜中 69,391 筆。只看淨增 8,301 筆會漏掉另一面，原本命中的 6,376 筆在候選榜上落空。命中率由 41.577% 升至 46.551%，按 62,235 位訪客成對重抽 2,000 次，差距的 95% 區間為 +4.618 至 +5.312 個百分點。三個情境的中文表各 20 個欄位都與[開發報告](reports/mainline/recommendation_default_paired_august_20261123.json)相符，正式計分和九月排名維持零筆。
 
+下午用 `99cdecc` 從原始資料重建的版本，以及 `1c24047` 只還原雙備份的版本，分別從頭重算同一批八月瀏覽查詢。兩份摘要與上午一致，耗時約 42 分 50 秒及 43 分 41 秒。原始資料端另核對加購與購買，各淨增 4 筆。[逐場景核對可評分筆數](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#august-restore-results)
+
 以 12 月 9 日 Windows 新建索引，再逐筆重跑 166,897 筆八月瀏覽查詢。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。62,235 位訪客的成對抽樣結果與原八月開發報告一致。正式名冊與九月保留期評分仍為 0 筆。[八月瀏覽重算方式](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild)
 
 12 月 15 日在未放原始 ZIP 的 Windows 複本，用新版雙備份還原後執行 `verify_rebuilt_browse_august`。166,897 筆開發查詢中，K1 相對 C1 留一席新增命中 14,677 筆、失去 6,376 筆，淨多 8,301 筆，命中率高約 4.97 個百分點。以 62,235 位訪客成對抽樣 2,000 次，差距的 95% 區間為 4.62 至 5.31 個百分點。整份比較與原開發報告相符，正式計分和 9 月保留期排名筆數都是 0。
