@@ -190,6 +190,24 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [六天演練](#synthetic-dispatch)裡的 3 月 2 日是在交運之前就結束觀察，仍須補查後續回條。3 月 3 日雖有成功回條，卻缺交運時間，須先查交運證據。兩者都不能算成交運前成功。
 
+<a id="repeat-daily-review"></a>
+
+### 同一份收據，離線和重查原始檔能否對起來？
+
+以下沿用 `$demo`，請使用尚未出現的檔名。第一份只核對收據，第二份多讀原始檔，另列候選重疊結果。兩份各自保管指紋，核對時維持原本的選項。
+
+```powershell
+$reviewArgs = @('--check-receipt', $demo.receipt, '--expect-receipt-sha256', $demo.receipt_save.sha256, '--expect-evidence-sha256', $demo.evidence_sha256, '--show-stage-days', '--show-dispatch-days', '--show-waits', '--show-selections')
+$offline = python -m scripts.review_daily_receipt @reviewArgs --save-review .runtime/daily-review-offline.md | ConvertFrom-Json
+python -m scripts.review_daily_receipt @reviewArgs --check-review .runtime/daily-review-offline.md --expect-review-sha256 $offline.sha256
+$full = python -m scripts.review_daily_receipt @reviewArgs --compare-lists $demo.calendar --save-review .runtime/daily-review-full.md | ConvertFrom-Json
+python -m scripts.review_daily_receipt @reviewArgs --compare-lists $demo.calendar --check-review .runtime/daily-review-full.md --expect-review-sha256 $full.sha256
+```
+
+兩份檔案整體內容不同，兩張逐日表的日期及數字應該一致。第一份核對結果的 `payloads_rechecked` 為 `false`，第二份為 `true`。如果只拿到收據，請保留第一份的範圍說明。
+
+12 月 23 日用乾淨副本重跑，將 `--vary-stages`、`--vary-dispatch`、`--vary-selections` 及 `--delay-minutes 0 11 12 17` 四個設定分別開啟或關閉。3、6、11、14 天各跑四組，共 136 天。兩張逐日表共 272 列都能對起來。每組移除逐日通知欄改核對月表，保存檔均被判定不相符。含等待階段的八份收據與補強查核前逐位元組相符。
+
 <a id="synthetic-dispatch"></a>
 
 ### 六天演練，逐一核對六種通知結果
