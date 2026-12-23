@@ -1192,6 +1192,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 用 [`--show-dispatch-days`](docs/templates/daily_data_handoff/README.md#review-dispatch-days) 追到每個業務日，可分開看交運前成功、成功太晚、觀察未結束和缺交運時間等六種結果。從合成名單、交運和成功回條重算 100 列、1,000 個數字，與報表相符。需補查的日期可填入[逐日回條紀錄](docs/templates/daily_data_handoff/acceptance_record.template.md#dispatch-evidence)。
 
+若有交運原始紀錄，可用 [三個開發月的結果對照](docs/OLIST_CANDIDATE_REVIEW.md#decision-review)選擇待查項目，在[交運與複查實測表](docs/templates/daily_data_handoff/acceptance_record.template.md#visibility-evidence)記錄可查時間、包裹涵蓋、漏登、誤排與實際查詢時間。尚無實測值的欄位保留待補。
+
 [逐日覆核重跑](docs/templates/daily_data_handoff/README.md#repeat-daily-review)擴大到 32 組合成演練、272 個業務日。兩份不同換行設定的乾淨副本各自比對離線與重查原始檔的 952 列逐日資料。跨副本比較 4,960 對交接檔案及 64 對中文覆核表，內容逐位元組相同。
 
 新增[多組名單覆核欄](docs/templates/daily_data_handoff/acceptance_record.template.md#candidate-review)，分開記錄各組漏選、不同時間假設下的事後上限，以及實際交運前成功回條。缺少原始交接檔時不填重疊數，沒有已知晚到單時不填零缺口。
