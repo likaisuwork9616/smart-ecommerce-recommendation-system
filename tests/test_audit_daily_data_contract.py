@@ -17,6 +17,7 @@ from scripts.verify_olist_equal_capacity import batch_work, compare_allocations,
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.olist_candidate_gap import candidate_gap, expansion_limits
+from scripts.olist_approval_gaps import trace_purchases
 from scripts.verify_olist_queue_inputs import (
     calendar_coverage, check_sources, compare_inputs, inspect_source, read_decision_rows, review_after_gaps, source_table,
 )
@@ -335,6 +336,36 @@ class DailyDataContractTests(unittest.TestCase):
              'purchased_on_preceding_days_without_rows': 1},
         ])
         self.assertEqual(calendar_coverage(['2024-02'], {}, {})['calendar_days'], 29)
+
+    def test_gap_purchases_follow_same_month_only_and_keep_days_without_purchases(self):
+        coverage = {
+            'days_without_exported_approvals': ['2018-03-01', '2018-02-28', '2018-03-02'],
+            'first_observation_after_gap_within_month': [
+                {'approval_day': '2018-03-03', 'preceding_days_without_rows': 2,
+                 'purchased_on_preceding_days_without_rows': 1}],
+        }
+        rows = [('private-a', '2018-02-28', '2018-03-03'), ('private-b', '2018-03-01', ''),
+                ('private-c', '2018-03-01', '2018-03-03'), ('private-d', '2018-03-01', '2018-03-05'),
+                ('private-e', '2018-03-03', '2018-03-03')]
+        result = trace_purchases(iter(rows), coverage)
+        self.assertNotIn('private-', str(result))
+        feb, mar = result['gaps']
+        self.assertIsNone(feb['first_observation_in_month_after_gap'])
+        self.assertEqual(feb['approval_days'], {})
+        self.assertEqual(feb['no_approval_observed_in_month'], 1)
+        self.assertEqual(mar['purchases'], 3)
+        self.assertEqual(mar['approval_days'], {'2018-03-03': 1, '2018-03-05': 1})
+        self.assertEqual(mar['no_approval_observed_in_month'], 1)
+        self.assertEqual(mar['days'][1]['purchases'], 0)
+        self.assertEqual(trace_purchases(rows, calendar_coverage([], {}, {}))['gaps'], [])
+
+    def test_gap_purchases_reject_duplicate_rows_and_inconsistent_calendars(self):
+        coverage = calendar_coverage(['2018-04'], {date(2018, 4, d): [] for d in range(2, 31)}, {})
+        row = ('x', '2018-04-01', '2018-04-02')
+        for rows, error in [([row], 'counts'), ([row, row], 'duplicate'),
+                            ([('x', '2018-04-01', '2018-04-01')], 'contradict')]:
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                trace_purchases(rows, coverage)
 
     def test_post_gap_review_uses_original_dates_weekday_capacity_and_strict_clocks(self):
         approvals = pd.DataFrame({

@@ -13,6 +13,7 @@ from scripts.audit_daily_close_timing import (
 )
 from scripts.audit_daily_data_contract import descriptor, verify_sources
 from scripts.compare_olist_review_queues import RANK_LABELS, freeze_lists, review_plan, review_time
+from scripts.olist_approval_gaps import trace_purchases
 
 
 COLUMNS = ('order_id', 'order_purchase_timestamp', 'order_approved_at')
@@ -178,10 +179,14 @@ def review_after_gaps(approvals, outcomes, calendar):
     }
 
 
-def verify(root=ROOT, *, after_gaps=False):
+def verify(root=ROOT, *, after_gaps=False, trace_gaps=False):
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         rows = read_decision_rows(root / RAW_DIR / CSV_FILES['orders'])
+        if trace_gaps:
+            rows = list(rows)
         result = compare_inputs(rows, approvals)
+        if trace_gaps:
+            result['purchases_during_gaps'] = trace_purchases(rows, result['totals']['calendar'])
         if after_gaps:
             result['review_after_gaps'] = review_after_gaps(approvals, outcomes, result['totals']['calendar'])
     return {
@@ -247,6 +252,8 @@ def source_table(result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--trace-gaps', action='store_true',
+                      help='Follow purchases on days with no exported approvals through the end of that month')
     mode.add_argument('--review-after-gaps', action='store_true',
                       help='Compare selected and reviewed lists on the first exported day after each gap')
     mode.add_argument('--check-sources', nargs='?', const='json', choices=('json', 'markdown'),
@@ -257,7 +264,7 @@ def main():
             result = check_sources()
             print(source_table(result) if args.check_sources == 'markdown' else json.dumps(result, indent=2))
             return 1 if result['invalid'] else 2 if result['missing'] else 0
-        result = verify(after_gaps=args.review_after_gaps)
+        result = verify(after_gaps=args.review_after_gaps, trace_gaps=args.trace_gaps)
     except (OSError, ValueError):
         if args.check_sources:
             parser.exit(1, 'Cannot verify the published Olist source receipt\n')
