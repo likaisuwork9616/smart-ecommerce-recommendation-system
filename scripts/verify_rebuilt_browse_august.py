@@ -118,7 +118,7 @@ def progress_log(count):
 
 
 def main(argv=None):
-    verification_cli(__doc__, lambda: verify(progress=progress_log), argv)
+    verification_cli(__doc__, lambda: verify(progress=progress_log), argv, browse=True)
 
 
 if __name__ == "__main__":

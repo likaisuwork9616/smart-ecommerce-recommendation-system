@@ -2,7 +2,9 @@ from contextlib import closing, redirect_stderr, redirect_stdout
 import csv
 from io import BytesIO, StringIO
 import json
+from pathlib import Path
 import sqlite3
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -71,6 +73,69 @@ class TestRebuiltAugustBasketEvents(unittest.TestCase):
 
 class TestAugustVerificationCLI(unittest.TestCase):
     commands = (verify_rebuilt_basket_august, verify_rebuilt_browse_august)
+
+    def test_input_only_checks_do_not_rank_or_require_the_zip_for_browsing(self):
+        module = verify_rebuilt_basket_august
+        with (patch.object(module.rebuilt_index, "manifest") as check_index,
+              patch.object(module, "check_archive") as archive_check,
+              patch("scripts.rebuild_browse_acceptance_inputs.load") as browse_check):
+            for command, expected in zip(self.commands, ("retailrocket_zip", "browse_inputs"), strict=True):
+                with patch.object(command, "verify") as verify, redirect_stdout(StringIO()) as out:
+                    command.main(["--check-inputs"])
+                    verify.assert_not_called()
+                report = json.loads(out.getvalue())
+                self.assertEqual(report["checks"], {"training_index": "verified", expected: "verified"})
+                self.assertEqual(report["status"], "inputs_checked")
+                self.assertEqual(report["development_queries_ranked"], 0)
+                self.assertEqual(report["formal_scored_queries"], 0)
+                self.assertEqual(report["reserved_test_ranked_queries"], 0)
+                self.assertEqual(report["reserved_test"], "locked")
+                self.assertNotIn("published_results_match", report)
+            self.assertEqual(check_index.call_count, 2)
+            archive_check.assert_called_once()
+            browse_check.assert_called_once()
+
+    def test_missing_invalid_and_unreadable_inputs_are_reported_independently(self):
+        module = verify_rebuilt_basket_august
+        for failure, label, code in ((FileNotFoundError, "missing", 2), (PermissionError, "unreadable", 1),
+                                     (ValueError, "invalid", 1), (KeyError, "invalid", 1)):
+            with (self.subTest(label=label), patch.object(module, "verify") as run,
+                  patch.object(module.rebuilt_index, "manifest", side_effect=FileNotFoundError("private-folder")),
+                  patch.object(module, "check_archive", side_effect=failure("private-file")),
+                  redirect_stdout(StringIO()) as out, self.assertRaises(SystemExit) as stop):
+                module.main(["--check-inputs"])
+            self.assertEqual(stop.exception.code, code)
+            self.assertNotIn("private-", out.getvalue())
+            self.assertEqual(json.loads(out.getvalue())["checks"], {"training_index": "missing", "retailrocket_zip": label})
+            run.assert_not_called()
+
+    def test_missing_archive_does_not_start_training_and_wrong_archive_never_passes(self):
+        module = verify_rebuilt_basket_august
+        with TemporaryDirectory() as temp, patch.object(module, "frozen_training") as training:
+            archive_path = Path(temp) / "archive.zip"
+            with patch.object(module, "ARCHIVE", archive_path), self.assertRaises(FileNotFoundError):
+                module.verify()
+            training.assert_not_called()
+            archive_path.write_bytes(b"invalid")
+            with (patch.object(module, "training_source", return_value={"bytes": 7, "sha256": "0" * 64}),
+                  patch.object(module, "ARCHIVE", archive_path), patch.object(module.rebuilt_index, "manifest")):
+                self.assertEqual(module.check_inputs()["checks"]["retailrocket_zip"], "invalid")
+
+    def test_missing_files_give_actionable_error_without_private_paths(self):
+        for command, hint in zip(self.commands, ("原始 ZIP", "瀏覽名冊"), strict=True):
+            with (patch.object(command, "verify", side_effect=FileNotFoundError("private-path")),
+                  redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err,
+                  self.assertRaises(SystemExit) as stop):
+                command.main(["--summary"])
+            self.assertEqual(stop.exception.code, 2)
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn(hint, err.getvalue())
+            self.assertIn("--check-inputs", err.getvalue())
+            self.assertNotIn("private-path", err.getvalue())
+            with (patch.object(command, "verify") as run, redirect_stderr(StringIO()),
+                  self.assertRaises(SystemExit)):
+                command.main(["--summary", "--check-inputs"])
+            run.assert_not_called()
 
     def test_help_and_bad_flags_do_not_start_the_full_replay(self):
         for command in self.commands:

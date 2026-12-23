@@ -9,6 +9,7 @@ import json
 import sqlite3
 from zipfile import ZipFile
 
+from api import rebuilt_index
 from api.rebuilt_index import ARCHIVE, EVENT_HEADER, descriptor, read_json, training_source
 from scripts.evaluate_cart_recommendations import (
     ROOT, TOP_K, WINDOWS, activity_rows, digest_row, session_baskets,
@@ -98,12 +99,17 @@ def verify_fingerprints(records, scenario, training, expected):
                 f"August {scenario} scorable signature differs")
 
 
-@contextmanager
-def validated_august(root):
+def check_archive(root):
     archive = root / ARCHIVE
     source = training_source(root)
     expected = {name: source[name] for name in ("bytes", "sha256")}
     require(descriptor(archive) == expected, "Retailrocket ZIP differs from the published source")
+    return archive, expected
+
+
+@contextmanager
+def validated_august(root):
+    archive, expected = check_archive(root)
     with closing(sqlite3.connect(":memory:")) as db:
         yield db, load_august(db, archive)
     require(descriptor(archive) == expected, "Retailrocket ZIP changed during verification")
@@ -115,6 +121,8 @@ def verify(root=ROOT):
     start, end = WINDOWS["validation"]
     require(tuple(reference["window_utc_ms"]) == (start, end) == window_ms(
         policy["development_window_utc_start_inclusive_end_exclusive"]), "Published August validation window differs")
+    # Fail before the expensive training replay when only serving backups are present.
+    (root / ARCHIVE).stat()
     training = frozen_training(root)
     with validated_august(root) as (db, count):
         comparisons = {}
@@ -207,15 +215,59 @@ def verification_markdown(report):
     ])
 
 
-def verification_cli(description, run, argv):
+def check_inputs(root=ROOT, *, browse=False):
+    """Verify local inputs without loading rankers, scoring, or writing to a backup."""
+    checks = {"training_index": lambda: rebuilt_index.manifest(root, root / rebuilt_index.DIRECTORY)}
+    if browse:
+        from scripts.rebuild_browse_acceptance_inputs import load
+        checks["browse_inputs"] = lambda: load(root)
+    else:
+        checks["retailrocket_zip"] = lambda: check_archive(root)
+    results = {}
+    for name, check in checks.items():
+        try:
+            check()
+        except FileNotFoundError:
+            results[name] = "missing"
+        except OSError:
+            results[name] = "unreadable"
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, StopIteration):
+            results[name] = "invalid"
+        else:
+            results[name] = "verified"
+    status = "inputs_checked"
+    if any(value in {"invalid", "unreadable"} for value in results.values()):
+        status = "input_error"
+    elif "missing" in results.values():
+        status = "pending_data"
+    return {
+        "status": status, "scope": "august_development_inputs", "checks": results,
+        "development_queries_ranked": 0, "formal_scored_queries": 0,
+        "reserved_test": "locked", "reserved_test_ranked_queries": 0,
+    }
+
+
+def verification_cli(description, run, argv, *, browse=False):
     parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
     output = parser.add_mutually_exclusive_group()
+    output.add_argument("--check-inputs", action="store_true",
+                        help="Only verify the training index and scenario input files, without ranking")
     output.add_argument("--summary", action="store_true",
                         help="Run the complete August development verification and print only key counts and scope")
     output.add_argument("--markdown", action="store_true",
                         help="Print a Traditional Chinese comparison after the complete August development verification")
     args = parser.parse_args(argv)
-    report = run()
+    if args.check_inputs:
+        report = check_inputs(browse=browse)
+        print(json.dumps(report, indent=2))
+        if report["status"] != "inputs_checked":
+            raise SystemExit(2 if report["status"] == "pending_data" else 1)
+        return
+    try:
+        report = run()
+    except FileNotFoundError:
+        inputs = "本機訓練索引和八月瀏覽名冊" if browse else "本機訓練索引和 Retailrocket 原始 ZIP"
+        parser.exit(2, f"八月開發驗證缺少必要檔案。請先用 --check-inputs 核對{inputs}，並確認專案收據齊全。\n")
     if args.markdown:
         print(verification_markdown(report))
         return

@@ -317,6 +317,29 @@ $digest = ($preflight | ConvertFrom-Json).manifest_sha256
 
 備妥官方 Retailrocket v2 ZIP 及本機訓練索引，直接執行 `python -m scripts.verify_rebuilt_basket_august`。工具從 ZIP 載入 553,237 筆八月去重事件。加購核對 14,725 筆覆蓋查詢及 4,266 筆可評查詢，購買核對 4,613 筆與 1,477 筆。兩個場景的查詢、目標、原榜指紋與彙總都和[已發布的八月報告](../reports/mainline/recommendation_default_paired_august_20261123.json)相同，包括逐名次命中與訪客抽樣區間。八月屬開發驗證，正式計分 0 筆，九月繼續封存。
 
+<a id="august-input-check"></a>
+
+#### 先查八月重算還缺哪些檔案
+
+```powershell
+python -m scripts.verify_rebuilt_browse_august --check-inputs
+python -m scripts.verify_rebuilt_basket_august --check-inputs
+```
+
+兩條指令都會比對訓練索引的檔案和清單。第一條另核對瀏覽名冊資料庫與已發布的八月查詢範圍，第二條另依來源收據核對原始 ZIP。以下三種環境已分別實測。
+
+| 本機資料 | 瀏覽 | 加購與購買 |
+|---|---|---|
+| 只有專案副本 | 缺訓練索引與瀏覽名冊 | 缺訓練索引與原始 ZIP |
+| 只還原訓練索引與回放雙備份 | 檔案核對通過 | 缺原始 ZIP |
+| 完整重建並保留原始 ZIP | 檔案核對通過 | 檔案核對通過 |
+
+- 回傳碼 0 表示 `inputs_checked`，可另跑 `--summary` 或 `--markdown` 完整重算。
+- 回傳碼 2 表示 `pending_data`。看 `checks` 中的 `missing`，補齊本機檔案及必要的專案收據。原始檔位置是 `data/raw/retailrocket/ecommerce-dataset-v2.zip`。
+- 回傳碼 1 表示 `input_error`，有檔案讀取失敗或內容與清單不符。先核對來源和檔案版本。若同時缺件，仍會列出缺件。
+
+預檢不重建模型、不對開發查詢排名，也不開啟九月保留測試。預檢和完整重算的選項分開使用。核對名冊檔案無法取代逐筆重算，亦無法證明新資料上的成效。
+
 只需查看命中差時，在本節及下方瀏覽重算指令加上 `--summary`。工具仍會執行完整查核，成功後才精簡輸出。`scenarios` 依場景列出覆蓋與可評分筆數、兩榜命中數和成對增減。`net_hits` 應同時等於 `candidate_hits` 減 `baseline_hits` 及 `gained_hits` 減 `lost_hits`。`all_gates_pass` 只描述八月開發資料。精簡版仍保留正式計分、保留期狀態與排名筆數。只查用法可用 `--help`，不會啟動重算。
 
 <a id="august-zh"></a>

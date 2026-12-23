@@ -1364,6 +1364,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 12 月 16 日用 `python -m scripts.verify_rebuilt_browse_august --summary` 和 `python -m scripts.verify_rebuilt_basket_august --summary` 完整重算八月開發資料。三個場景的精簡結果都對回原報告。瀏覽新增命中 14,677 筆、失去 6,376 筆，淨增 8,301 筆。加購與購買各淨增 4 筆。`--help` 和錯誤參數現在都會在重算前停止。69 項相關測試通過。
 
+重算八月前可先做[輸入檔預檢](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#august-input-check)。在瀏覽或加購與購買的驗證指令後使用 `--check-inputs`。只用雙備份還原時，瀏覽所需的訓練索引與名冊都能核對，加購與購買仍需要原始 ZIP。預檢不用逐筆排名。備齊原始檔後已重算 553,237 筆八月事件，加購與購買結果均與原報告一致。
+
 加購、購買與瀏覽的八月重算指令可使用 [`--markdown`](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#august-zh) 讀中文對照表。12 月 23 日從來源重算加購與購買，兩榜各相差 4 次命中。加購可評分 4,266 筆，命中率差 0.094 個百分點。購買可評分 1,477 筆，差 0.271 個百分點。實際轉換率仍待驗收。
 
 同日完成八月 166,897 筆瀏覽查詢的逐筆重算。候選榜猜中 77,692 筆，基準榜猜中 69,391 筆。只看淨增 8,301 筆會漏掉另一面，原本命中的 6,376 筆在候選榜上落空。命中率由 41.577% 升至 46.551%，按 62,235 位訪客成對重抽 2,000 次，差距的 95% 區間為 +4.618 至 +5.312 個百分點。三個情境的中文表各 20 個欄位都與[開發報告](reports/mainline/recommendation_default_paired_august_20261123.json)相符，正式計分和九月排名維持零筆。
