@@ -301,6 +301,23 @@ $digest = ($preflight | ConvertFrom-Json).manifest_sha256
 
 只需查看命中差時，在本節及下方瀏覽重算指令加上 `--summary`。工具仍會執行完整查核，成功後才精簡輸出。`scenarios` 依場景列出覆蓋與可評分筆數、兩榜命中數和成對增減。`net_hits` 應同時等於 `candidate_hits` 減 `baseline_hits` 及 `gained_hits` 減 `lost_hits`。`all_gates_pass` 只描述八月開發資料。精簡版仍保留正式計分、保留期狀態與排名筆數。只查用法可用 `--help`，不會啟動重算。
 
+<a id="august-zh"></a>
+
+### 用中文核對八月開發結果
+
+```powershell
+python -m scripts.verify_rebuilt_basket_august --markdown
+python -m scripts.verify_rebuilt_browse_august --markdown
+```
+
+第一行需備妥原始 ZIP 和重建的購物索引，第二行需備妥下節的瀏覽驗收資料。兩個指令都會完整重算，通過核對後才輸出表格。若要精簡 JSON，將 `--markdown` 換成 `--summary`。兩個選項一起使用會在重算前停止。
+
+1. 看「可評分」而非全部查詢。加購的 14,725 筆中有 4,266 筆可評分，購買的 4,613 筆中有 1,477 筆可評分。
+2. 將僅候選命中減去僅基準命中，應等於淨增減。兩榜皆中時，再比較首次命中的位置是否提前。名次改變不算新增命中。
+3. 查訪客成對抽樣的區間。加購多命中 4 筆，差距為 +0.094 個百分點，95% 區間為 +0.022 至 +0.200 個百分點。購買同樣多命中 4 筆，差距為 +0.271 個百分點，95% 區間為 +0.062 至 +0.562 個百分點。兩者皆重抽 2,000 次。
+
+這批八月查詢已用於開發。正式計分及九月保留期排名均為零，不能用離線命中增加推算營收。
+
 <a id="browse-acceptance-inputs"></a>
 
 ## 從已驗證的原始事件重建瀏覽名冊與 K1 訓練段落

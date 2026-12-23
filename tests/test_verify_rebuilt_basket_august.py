@@ -109,6 +109,49 @@ class TestAugustVerificationCLI(unittest.TestCase):
                         "net_hits": -2, "gained_hits": 1, "lost_hits": 3, "all_gates_pass": False,
                     })
 
+    def test_august_markdown_shows_scorable_denominators_counts_and_visitor_intervals(self):
+        module = verify_rebuilt_basket_august
+        report = json.loads((module.ROOT / module.PUBLISHED).read_bytes())
+        scope = dict(window_utc_ms=report["window_utc_ms"], published_results_match=True,
+                     formal_scored_queries=0, reserved_test="locked", reserved_test_ranked_queries=0)
+        rows = report["scenarios"]
+        basket = dict(scope, scenarios={name: rows[name] for name in ("cart", "purchase")})
+        browse = dict(scope, scenario="browse", **rows["browse"])
+        for command, full in zip(self.commands, (basket, browse), strict=True):
+            with patch.object(command, "verify", return_value=full) as verify, redirect_stdout(StringIO()) as out:
+                command.main(["--markdown"])
+            verify.assert_called_once()
+            text = out.getvalue()
+            self.assertIn("正式計分 0 筆，9 月保留測試維持封存，排名 0 筆", text)
+            if command is module:
+                self.assertIn("| 加購 | 14,725 | 4,266 | 10,459 | 126 | 130 | +4 |", text)
+                self.assertIn("| 購買 | 4 | 0 | 109 | 1,364 | 0 | 109 | 0 |", text)
+                self.assertIn("| 7.380% | 7.651% | +0.271 | 383 | 2,000 | +0.062 至 +0.562 |", text)
+                self.assertNotIn("| 瀏覽 |", text)
+            else:
+                self.assertIn("| 瀏覽 | 14,677 | 6,376 | 63,015 | 82,829 | 44,175 | 3,364 | 15,476 |", text)
+                self.assertIn("| 41.577% | 46.551% | +4.974 | 62,235 | 2,000 | +4.618 至 +5.312 |", text)
+                self.assertNotIn("| 購買 |", text)
+            with patch.object(command, "verify") as verify, redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                command.main(["--markdown", "--summary"])
+            verify.assert_not_called()
+
+    def test_markdown_refuses_inconsistent_scopes_and_paired_counts_before_printing(self):
+        module = verify_rebuilt_basket_august
+        report = json.loads((module.ROOT / module.PUBLISHED).read_bytes())
+        report.update(published_results_match=True, formal_scored_queries=0, reserved_test="locked",
+                      reserved_test_ranked_queries=0)
+        for field, value in (("formal_scored_queries", 1), ("reserved_test", "open"),
+                             ("reserved_test_ranked_queries", 1), ("published_results_match", False),
+                             ("window_utc_ms", [START, END + 1])):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "scope"):
+                module.verification_markdown({**report, field: value})
+        report["scenarios"]["purchase"]["paired_first_hit_changes"]["both_miss"] += 1
+        with patch.object(module, "verify", return_value=report), redirect_stdout(StringIO()) as out:
+            with self.assertRaisesRegex(ValueError, "paired"):
+                module.main(["--markdown"])
+            self.assertEqual(out.getvalue(), "")
+
     def test_summary_does_not_mask_verification_errors(self):
         for command in self.commands:
             with patch.object(command, "verify", side_effect=ValueError("mismatch")), redirect_stdout(StringIO()) as out:

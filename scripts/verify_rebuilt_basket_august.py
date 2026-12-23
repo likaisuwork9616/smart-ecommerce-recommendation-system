@@ -132,6 +132,10 @@ def verify(root=ROOT):
     }
 
 
+def scenario_results(report):
+    return report["scenarios"] if "scenarios" in report else {report["scenario"]: report}
+
+
 def summarize_verification(report):
     """Reduce output only after the full comparison with the published report."""
     summary = {key: report[key] for key in (
@@ -139,9 +143,8 @@ def summarize_verification(report):
         "formal_scored_queries", "reserved_test", "reserved_test_ranked_queries",
         "canonical_august_events", "frozen_training_commit",
     ) if key in report}
-    scenarios = report["scenarios"] if "scenarios" in report else {report["scenario"]: report}
     summary["scenarios"] = {}
-    for name, result in scenarios.items():
+    for name, result in scenario_results(report).items():
         candidate = result["arms"]["candidate"]["hit_queries"]
         baseline = result["arms"]["baseline"]["hit_queries"]
         summary["scenarios"][name] = {
@@ -154,12 +157,68 @@ def summarize_verification(report):
     return summary
 
 
+def verification_markdown(report):
+    """Render only aggregate development counts after successful source and result checks."""
+    require(tuple(report["window_utc_ms"]) == WINDOWS["validation"] and report["published_results_match"] is True
+            and report["reserved_test"] == "locked" and report["reserved_test_ranked_queries"] == 0
+            and report["formal_scored_queries"] == 0, "Unexpected scope for August development results")
+    labels = {"browse": "瀏覽", "cart": "加購", "purchase": "購買"}
+    summary = summarize_verification(report)
+    comparisons, changes, intervals = [], [], []
+    for name, result in scenario_results(report).items():
+        label, row = labels[name], summary["scenarios"][name]
+        scored, total = row["scorable_queries"], row["coverage_queries"]
+        base, candidate = row["baseline_hits"], row["candidate_hits"]
+        net, gain, loss = row["net_hits"], row["gained_hits"], row["lost_hits"]
+        pair = result["paired_first_hit_changes"]
+        both = pair["earlier"] + pair["same"] + pair["later"]
+        miss = pair["both_miss"]
+        require(0 < scored <= total and candidate == both + gain and base == both + loss
+                and scored == both + gain + loss + miss, "Inconsistent paired August hit counts")
+        comparisons.append(
+            f"| {label} | {total:,} | {scored:,} | {total-scored:,} | {base:,} | {candidate:,} | {net:+,} |"
+        )
+        changes.append(
+            f"| {label} | {gain:,} | {loss:,} | {both:,} | {miss:,} | "
+            f"{pair['earlier']:,} | {pair['same']:,} | {pair['later']:,} |"
+        )
+        bootstrap = result["visitor_bootstrap"]
+        low, high = bootstrap["hit_rate_delta_95_percentile"]
+        passed = "通過" if row["all_gates_pass"] else "未通過"
+        intervals.append(
+            f"| {label} | {base/scored:.3%} | {candidate/scored:.3%} | {100*net/scored:+.3f} | "
+            f"{bootstrap['visitors']:,} | {bootstrap['replicates']:,} | {100*low:+.3f} 至 {100*high:+.3f} | {passed} |"
+        )
+    return "\n".join([
+        "## Retailrocket 2015 年 8 月推薦驗證", "",
+        "重算結果與已發布的開發報告相符。正式計分 0 筆，9 月保留測試維持封存，排名 0 筆。", "",
+        "### 前十名多命中幾筆？", "",
+        "| 場景 | 全部查詢 | 可評分 | 未評分 | 基準命中 | 候選命中 | 淨增減 |",
+        "|---|---:|---:|---:|---:|---:|---:|", *comparisons, "",
+        "### 兩榜的差異來自哪裡？", "",
+        "前四欄數字合計為可評分查詢數。最後三欄只拆分兩榜皆命中的查詢，比較候選榜首次命中的位置。", "",
+        "| 場景 | 僅候選命中 | 僅基準命中 | 兩榜皆中 | 兩榜皆未中 | 提前 | 同名次 | 延後 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|", *changes, "",
+        "### 命中率差多少？", "",
+        "命中率的分母是可評分查詢。差距以候選減基準，使用未四捨五入的數值。95% 區間按訪客成對重抽估算。", "",
+        "| 場景 | 基準命中率 | 候選命中率 | 差距（百分點） | 訪客 | 重抽次數 | 95% 區間（百分點） | 開發門檻 |",
+        "|---|---:|---:|---:|---:|---:|---:|---|", *intervals, "",
+        "開發門檻只適用於這批歷史查詢。正式採用仍需獨立名冊驗收，實際轉換率與營收影響尚未驗證。",
+    ])
+
+
 def verification_cli(description, run, argv):
     parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
-    parser.add_argument("--summary", action="store_true",
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--summary", action="store_true",
                         help="Run the complete August development verification and print only key counts and scope")
+    output.add_argument("--markdown", action="store_true",
+                        help="Print a Traditional Chinese comparison after the complete August development verification")
     args = parser.parse_args(argv)
     report = run()
+    if args.markdown:
+        print(verification_markdown(report))
+        return
     print(json.dumps(summarize_verification(report) if args.summary else report, indent=2, allow_nan=False))
 
 
