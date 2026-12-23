@@ -20,6 +20,7 @@ from scripts.olist_queue_uncertainty import compare_unknowns
 
 
 ORDERS = ('oldest_first', 'newest_first', 'round_robin_oldest_first', 'round_robin_newest_first')
+WEIGHTED = ('weighted_oldest_first', 'weighted_newest_first')
 RANKINGS = ('earliest_approval', 'latest_approval')
 RANK_LABELS = {'earliest_approval': '早單', 'latest_approval': '晚單', 'longest_approval_wait': '等最久'}
 
@@ -53,6 +54,22 @@ def review_time(day, minute):
     return review
 
 
+def weighted_allocations(due, limit):
+    """Allocate seats by highest averages. Input order resolves exact ties without floats."""
+    if sum(due) <= limit:
+        return list(due)
+    assigned = [0] * len(due)
+    for _ in range(limit):
+        best = None
+        for i, slots in enumerate(due):
+            if assigned[i] == slots:
+                continue
+            if best is None or slots * (assigned[best] + 1) > due[best] * (assigned[i] + 1):
+                best = i
+        assigned[best] += 1
+    return assigned
+
+
 def review_plan(batches, minute, schedule, order):
     """Apply the actual review weekday's capacity without spilling work into another day."""
     by_review = defaultdict(list)
@@ -61,7 +78,10 @@ def review_plan(batches, minute, schedule, order):
     admitted = {}
     for review, days in by_review.items():
         due = [len(batches[day]) for day in days]
-        counts = review_allocations(due, schedule[review.weekday()], rotate=order.startswith('round_robin'))
+        if order in WEIGHTED:
+            counts = weighted_allocations(due, schedule[review.weekday()])
+        else:
+            counts = review_allocations(due, schedule[review.weekday()], rotate=order.startswith('round_robin'))
         for day, count in zip(days, counts, strict=True):
             admitted[day] = review, count
     return admitted
@@ -226,7 +246,7 @@ def time_change(original, current, late):
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
                    compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False,
-                   outside_limits=(), with_concentration=False, with_capacity=False):
+                   outside_limits=(), with_concentration=False, with_capacity=False, with_weighted=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     populations = Counter(approvals['prediction_time'].dt.date) if with_reference or outside_limits else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
@@ -258,7 +278,8 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                 possible[day].add(key)
             elif timing[key] == 'missing_handoff' and late[key][1] > reviews[day]:
                 possible[day].add(key)
-        plans = {order: review_plan(lists['earliest_approval'], minute, schedule, order) for order in ORDERS}
+        orders = ORDERS + WEIGHTED if with_weighted else ORDERS
+        plans = {order: review_plan(lists['earliest_approval'], minute, schedule, order) for order in orders}
         reviews_by_rank = {
             rank: {order: reviewed_orders(batches, plan) for order, plan in plans.items()}
             for rank, batches in lists.items()
@@ -337,7 +358,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
 
 def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
           compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False,
-          outside_limits=(), with_concentration=False, with_capacity=False):
+          outside_limits=(), with_concentration=False, with_capacity=False, with_weighted=False):
     if any(type(n) is not int or n < 0 for n in outside_limits):
         raise ValueError('--outside-slots requires nonnegative limits per approval day')
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
@@ -352,6 +373,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             with_reference=with_reference, compare_times=compare_times, with_window=with_window,
             with_unknowns=with_unknowns, with_gap=with_gap, with_ties=with_ties,
             outside_limits=sorted(set(outside_limits)), with_concentration=with_concentration, with_capacity=with_capacity,
+            with_weighted=with_weighted,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -361,6 +383,11 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
         'interpretation': 'Historical notification opportunities only. Operational eligibility and availability unverified.',
         'months': months, 'totals': totals,
     }
+    if with_weighted:
+        report['weighted_method'] = (
+            'Within each review date, award the next seat to the approval day maximizing its original daily '
+            'slots divided by one plus seats already assigned. Resolve ties by oldest or newest approval day.'
+        )
     if compare_wait:
         report['wait_comparison'] = (
             'Rank by descending purchase-to-approval duration, then ascending order ID. '
@@ -517,6 +544,8 @@ def tie_table(rows, index, orders):
 def markdown(report):
     """Render the in-memory development audit. Keep actual rankings separate from hindsight bounds."""
     orders = dict(zip(ORDERS, ('先舊單', '先新單', '輪流先舊', '輪流先新'), strict=True))
+    if 'weighted_method' in report:
+        orders.update(zip(WEIGHTED, ('加權先舊', '加權先新'), strict=True))
     caps = '、'.join(map(str, report['slots_monday_to_friday']))
     wait = 'wait_comparison' in report
     reference = 'reference_method' in report
@@ -528,6 +557,9 @@ def markdown(report):
         '只計已知晚到且在覆核當下尚未交運的訂單。結果未知或缺交運時間都不列入命中。'
         '這是開發資料回放，未發送通知，也未確認營運資料當時是否可用。', '',
     ]
+    if 'weighted_method' in report:
+        lines.extend(['加權分席只在同一覆核日比較。每批用原名額除以「已分到的席數加一」，'
+                      '下一席給商數最高的批次。商數相同才按核准日期先舊或先新。', ''])
     if wait:
         lines.extend(['等最久是依下單至核准的時間由長至短挑單。淨增減以晚單名單為比較基準。', ''])
     if reference:
@@ -614,6 +646,8 @@ def markdown(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--minutes', type=int, nargs='+', default=[540])
+    parser.add_argument('--weighted-review', action='store_true',
+                        help='Also allocate each review day by highest averages weighted by approval-day slots')
     parser.add_argument('--compare-approval-wait', action='store_true',
                         help='Compare the longest purchase-to-approval waits with each original ranking')
     parser.add_argument('--random-reference', action='store_true',
@@ -644,7 +678,8 @@ def main():
                        with_reference=args.random_reference, compare_times=args.compare_times,
                        with_window=args.review_window, with_unknowns=args.outcome_bounds, with_gap=args.candidate_gap,
                        with_ties=args.tie_sensitivity, outside_limits=args.outside_slots,
-                       with_concentration=args.gap_concentration, with_capacity=args.gap_capacity)
+                       with_concentration=args.gap_concentration, with_capacity=args.gap_capacity,
+                       with_weighted=args.weighted_review)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))

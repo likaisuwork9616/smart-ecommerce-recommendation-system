@@ -11,7 +11,7 @@ from scripts.audit_daily_close_timing import (
 )
 from scripts.compare_olist_review_queues import (
     audit as compare_queue_audit, candidate_ceiling, compare_queues, evaluate_review, freeze_lists, markdown, review_plan,
-    review_window, reviewed_orders, time_change,
+    review_window, reviewed_orders, time_change, weighted_allocations,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
@@ -656,6 +656,28 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(empty['by_approval_day'], {})
         self.assertEqual(empty['outside_daily_limit_loss'], 0)
 
+    def test_weighted_review_matches_sorted_fractional_seats_without_retracting_work(self):
+        from fractions import Fraction
+        from itertools import product
+
+        for due in product(range(5), repeat=3):
+            queue = sorted((-Fraction(n, k), day) for day, n in enumerate(due) for k in range(1, n + 1))
+            previous = [0] * len(due)
+            for limit in range(sum(due) + 2):
+                allocation = weighted_allocations(due, limit)
+                self.assertEqual(allocation, [sum(i == day for _, i in queue[:limit]) for day in range(3)])
+                self.assertTrue(all(before <= after for before, after in zip(previous, allocation)))
+                previous = allocation
+
+    def test_weighted_review_uses_only_same_day_batches_and_breaks_ties_in_calendar_order(self):
+        fri, sat, sun, mon = [date(2018, 4, d) for d in (6, 7, 8, 9)]
+        batches = {fri: ('a', 'b', 'c', 'd'), sat: ('e', 'f'), sun: ('g',), mon: ('h', 'i', 'j')}
+        for order, expected in [('weighted_oldest_first', [2, 0, 0, 3]), ('weighted_newest_first', [1, 1, 0, 3])]:
+            plan = review_plan(batches, 540, [2, 4, 0, 0, 0], order)
+            self.assertEqual([plan[d][1] for d in batches], expected)
+            self.assertEqual(plan[fri][0].date(), mon)
+            self.assertEqual(plan[mon][0].date(), mon + timedelta(days=1))
+
     def test_concentration_retains_all_peak_dates_and_rounds_thresholds_up(self):
         counts = concentration({'d': 2, 'c': 3, 'b': 3, 'a': 2, 'e': 1, 'f': 0})
         self.assertEqual(counts, {'orders': 11, 'active_days': 5, 'peak': 3, 'peak_days': ['b', 'c'],
@@ -708,6 +730,14 @@ class DailyDataContractTests(unittest.TestCase):
             extended['cutoffs'][0].pop('gap_capacity')
             extended['cutoffs'][0].pop('gap_concentration')
             self.assertEqual(data, extended)
+            weighted = compare_queues(approvals, outcomes, **args, with_weighted=True, with_gap=True)
+            table = markdown({'months': {}, 'totals': weighted, 'slots_monday_to_friday': [2] * 5,
+                              'candidate_gap_method': 'test', 'weighted_method': 'test',
+                              **({'wait_comparison': 'test'} if wait else {})})
+            self.assertIn('| 合計 | 加權先新 | 2 | 4 |', table)
+            self.assertNotIn('weighted_oldest_first', str(data))
+            for order, row in data['cutoffs'][0]['candidate_gap'].items():
+                self.assertEqual(row, weighted['cutoffs'][0]['candidate_gap'][order])
             data['cutoffs'][0].pop('candidate_gap')
             self.assertEqual(data, compare_queues(approvals, outcomes, **args))
 

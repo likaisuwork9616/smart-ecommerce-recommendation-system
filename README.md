@@ -1700,6 +1700,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [人力和每日名額分開看](docs/OLIST_WEEKDAY_REVIEW.md#gap-capacity)。在這 351 張中，就算增加人力讓每日一成名額全數排入，最多再容納 89 張。另有 262 張仍放不進原核准日的名額，其中 241 張在 2 月。候選內另有 47 張受人力限制，未算入上述 351 張。
 
+[依各批名額加權分席](docs/OLIST_WEEKDAY_REVIEW.md#weighted-review)時，上午 9 點共覆核 1,628 席，與先舊單相同。「等最久」排序的交運前命中從 148 張增至 157 張，早單從 112 張降至 109 張，晚單從 136 張降至 135 張。三個開發月合計有 1,642 張已知晚到單，157 張僅占 9.56%，離三成所需的 493 張仍差 336 張。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
