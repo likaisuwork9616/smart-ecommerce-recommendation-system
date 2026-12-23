@@ -1906,6 +1906,8 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，並測試每日交接、索引建置、回放與備份。工作流也會單獨驗證瀏覽、加購、購買名冊預檢及成對榜單計分，只使用版控內的公開檔案及合成資料。12 月 9 日本機重跑工作流用例與每日名額測試，共 256 項通過。[GitHub 回歸紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/application-checks.yml)
 
+12 月 23 日在既有回歸中加入公開商品、熱門補位與排班組合的 13 項測試。用 `python -B -m unittest -q tests.test_public_recommendation_api tests.test_verify_public_fallback_tail tests.test_olist_weighted_capacity` 可單獨重跑。已在沒有 Olist 六份 CSV 與 Retailrocket 原始 ZIP 的乾淨副本通過。這些測試使用公開快照、記憶體內的合成交易和小型排班，真實訓練事件及 900 組開發回放另行核對。
+
 公開站核對遇到暫時性連線中斷或伺服器錯誤時，每份檔案最多重試兩次。最終失敗會顯示檔名。8 項公開展示及回應核對測試通過，本機展示也已核對 1,890 席商品推薦。12 月 9 日直接連線一度中斷，改用隔離 Chrome 後完成 GitHub Pages 的逐檔查驗，71 份檔案均與本機指紋相符，含重試後確認的 13 張圖。[公開展示驗證指令](scripts/verify_public_portfolio.py)
 
 12 月 23 日以 `python -m scripts.verify_public_portfolio --pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/` 核對公開展示。兩次都確認 71 個檔案和本機內容一致。新增的靜態頁面檢查在 11 頁找到 203 個元素 ID，逐頁確認沒有重複，41 處 ARIA 關聯和 2 處表單標籤都找到同頁目標。若標籤指向隱藏欄位、說明位於另一頁或多個控制目標有一個缺失，檢查會指出頁面及欄位。這項檢查不涵蓋瀏覽器執行後才產生的內容，也未驗證螢幕閱讀器的實際操作。
