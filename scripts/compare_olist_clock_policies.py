@@ -9,7 +9,7 @@ import pandas as pd
 
 from scripts.audit_daily_close_timing import ROOT, late_clocks, summarize_months, verified_snapshot
 from scripts.compare_olist_candidate_depth import LABELS, POLICIES
-from scripts.compare_olist_review_shifts import queued_reviews, simulate_shift
+from scripts.compare_olist_review_shifts import processing_config, queued_reviews, simulate_shift
 from scripts.compare_olist_review_queues import (
     RANK_LABELS, daily_rankings, evaluate_review, handoff_status, review_order_change, review_plan, review_time,
     reviewed_orders,
@@ -147,17 +147,7 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, extra=7, seconds=None, revi
         raise ValueError('Expected five nonnegative weekday capacities')
     if type(extra) is not int or extra < 0:
         raise ValueError('Expected a nonnegative extension for each list')
-    shift = None
-    if seconds is not None:
-        reviewers = 1 if reviewers is None else reviewers
-        end = 1020 if end is None else end
-        if type(end) is not int or not minute < end <= 1440:
-            raise ValueError('Expected a shift end after the start, at most 1440')
-        if any(type(n) is not int or n <= 0 for n in (seconds, reviewers)):
-            raise ValueError('Expected positive processing seconds and reviewers')
-        shift = ((end - minute) * 60, seconds, reviewers)
-    elif reviewers is not None or end is not None:
-        raise ValueError('Specify --seconds-per-order to use --reviewers or --end-minute')
+    shift, config = processing_config(minute, seconds, reviewers, end)
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         months, total = summarize_months(approvals, outcomes, lambda a, o: compare(
             a, o, minute=minute, slots=slots, extra=extra, shift=shift))
@@ -172,7 +162,7 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, extra=7, seconds=None, revi
         'months': months, 'totals': total,
     }
     if shift is not None:
-        report['processing'] = {'end_minute': end, 'reviewers': reviewers, 'seconds_per_order': seconds}
+        report['processing'] = config
     return report
 
 

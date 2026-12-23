@@ -10,6 +10,22 @@ from scripts.audit_daily_close_timing import MONTHS, ROOT, late_clocks, summariz
 from scripts.compare_olist_review_queues import ORDERS, RANK_LABELS, WEIGHTED, freeze_lists, review_plan
 
 
+def processing_config(minute, seconds, reviewers, end):
+    """Resolve a single optional shift for paired comparisons and hindsight ceilings."""
+    if seconds is None:
+        if reviewers is not None or end is not None:
+            raise ValueError('Specify --seconds-per-order to use --reviewers or --end-minute')
+        return None, None
+    reviewers = 1 if reviewers is None else reviewers
+    end = 1020 if end is None else end
+    if type(end) is not int or not minute < end <= 1440:
+        raise ValueError('Expected a shift end after the start, at most 1440')
+    if any(type(n) is not int or n <= 0 for n in (seconds, reviewers)):
+        raise ValueError('Expected positive processing seconds and reviewers')
+    shift = ((end - minute) * 60, seconds, reviewers)
+    return shift, {'end_minute': end, 'reviewers': reviewers, 'seconds_per_order': seconds}
+
+
 def queued_reviews(batches, plan, order):
     """Freeze positions within each review day before looking at any outcomes."""
     days = defaultdict(list)
