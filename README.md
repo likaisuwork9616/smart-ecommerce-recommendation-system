@@ -2196,6 +2196,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 
 下午第二輪用 `1fcc260` 的 LF 複本跑完 4,807 項研究測試，仍有 45 個相同原因的舊錯誤和 1 項略過。另用同版乾淨複本核對 [工作日](docs/OLIST_WEEKDAY_REVIEW.md)及[候選](docs/OLIST_CANDIDATE_REVIEW.md)兩份指南，共 43 條指令、4,549 列表格資料。與 `4eb3fa1` 共用的 41 條結果統一換行後逐字相符。
 
+兩份指南加入交運可查、複查工時與通知等待後，在 `51169b8` 的 LF 副本及 `26fd78e` 的 CRLF 副本各執行 51 條不同指令。兩邊都只放入已核對的 6 份 Olist 來源檔。統一輸出換行後，15 份 JSON 和 36 份文字報告逐一相符，表格共 6,433 列資料。[重跑範圍與比對方法](docs/OLIST_WEEKDAY_REVIEW.md#guide-replay)
+
 `c10c037` 已在 Windows 各建一份 LF 和 CRLF 乾淨複本。兩邊各通過 470 項應用測試，13 份 JSON 結果相同，3 份中文覆核表及 234 個演練檔案分別逐位元組一致。核對範圍包括原名單、輪換名單、交運等待、重疊月報與推薦預檢，均未使用本機既有推薦索引。[同版 GitHub 雙平台驗證](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50948845651)也已通過。
 
 加入逐張覆核試算後，`e35e22d` 的 Windows 乾淨複本以 LF 和 CRLF 各通過 489 項應用測試。17 份 JSON 的內容相同，236 個演練檔案和 3 份中文表均逐位元組一致。兩份複本都用 `--save-review` 保存原名單及輪換名單的覆核表，再用 `--check-review` 重查交接檔案和報表指紋，分別得到相同的 3,973 與 4,454 位元組。沒有使用既有本機推薦索引。[同版 Ubuntu 和 Windows 工作流](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50958594485)也已通過。
