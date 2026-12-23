@@ -47,6 +47,7 @@ jobs:
           tests.test_verify_public_fallback_tail
           tests.test_olist_weighted_capacity
           tests.test_olist_candidate_depth
+          tests.test_olist_clock_policies
       - name: 驗證每日交接、建置與備份
         run: >-
           python -B -m unittest -q
