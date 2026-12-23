@@ -649,6 +649,55 @@ class RehearsalTests(unittest.TestCase):
                 with self.assertRaises(HandoffError):
                     check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
 
+    def test_daily_rates_and_bounds_follow_counts_for_all_runs_and_receipts(self):
+        path = Path(rehearse(self.folder)["receipt"])
+        original = json.loads(path.read_bytes())
+        day = "2024-03-01"
+        for source in ("planned", "successful_receipts", "other_run"):
+            for metric in ("precision_on_known", "recall_on_known", "outcome_bounds", "boolean_count"):
+                with self.subTest(source=source, metric=metric):
+                    report = deepcopy(original)
+                    checks = report["checks"]
+                    row = checks["notifications"]["days"][day]
+                    if source == "other_run":
+                        checks["notifications"].update(totals_status="different_dispatch_policies", totals=None)
+                        runs = checks["outcomes"]["days"][day]["runs"]
+                        target = next(run for run in runs if run["seed"] != row["run"]["seed"])
+                    else:
+                        target = row["notification_outcomes"][source]
+                    if metric == "outcome_bounds":
+                        target[metric]["recall"]["maximum"] = -1
+                    elif metric == "boolean_count":
+                        field = next(key for key in ("true_positives", "false_positives", "selected_outcomes_unknown")
+                                     if target[key] in (0, 1))
+                        target[field] = bool(target[field])
+                    else:
+                        target[metric] = 0.123456
+                    path.write_bytes(json.dumps(report).encode())
+                    with self.assertRaises(HandoffError):
+                        check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
+    def test_undeclared_handoffs_cannot_have_known_unsent_clocks_or_recorded_recall(self):
+        path = Path(rehearse(self.folder)["receipt"])
+        original = json.loads(path.read_bytes())
+        for issue in ("undeclared", "known_late", "confirmed", "optimistic"):
+            with self.subTest(issue=issue):
+                report = deepcopy(original)
+                row = report["checks"]["notifications"]["days"]["2024-03-01"]["notification_outcomes"]
+                recall = row["carrier_handoff"]["known_late_before_handoff_recall"]
+                if issue == "undeclared":
+                    self.assertGreater(row["selected_late_delivery"]["no_success_observed_through_handoff"], 0)
+                    row["carrier_handoff"] = {"status": "not_declared"}
+                elif issue == "known_late":
+                    recall["known_late_orders"] += 1
+                elif issue == "confirmed":
+                    recall["confirmed_recall"] = False
+                else:
+                    recall["recall_if_unknown_handoffs_were_early"] = 0.123456
+                path.write_bytes(json.dumps(report).encode())
+                with self.assertRaises(HandoffError):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
     def test_saved_dispatch_is_a_subset_of_selected_late_orders_even_without_wait_scenarios(self):
         path = Path(rehearse(self.folder)["receipt"])
         original = json.loads(path.read_bytes())

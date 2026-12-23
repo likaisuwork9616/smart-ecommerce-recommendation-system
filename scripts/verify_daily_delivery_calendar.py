@@ -18,12 +18,12 @@ from scripts.check_daily_notifications import (
     DELAY_COUNTS, DELIVERY_COUNTS, DISPATCH_COUNTS, HANDOFF_STAGES, OPTIMISTIC_DELAY_COUNTS, WAIT_STAGES,
     before_handoff_capacity_ceiling, before_handoff_gap, check_notification_days, delay_target_on_known,
     dispatch_delay_coverage, monthly_before_handoff, observed_receipt_recall_bounds, possible_before_handoff,
-    stage_slot_changes, sum_handoff_stages, sum_readiness, summarize_dispatch_delays,
+    recall_before_handoff, stage_slot_changes, sum_handoff_stages, sum_readiness, summarize_dispatch_delays,
 )
 from scripts.daily_selection_overlap import overlap_report
 from scripts.evaluate_daily_handoff_outcomes import (
     OUTCOME_LABELS, READINESS_COUNTS, SELECTION_COUNTS, evaluate_outcome_days, monthly_readiness_summary,
-    monthly_selection, readiness_summary,
+    monthly_selection, readiness_summary, selection_summary as selection_from_counts,
 )
 
 
@@ -300,16 +300,27 @@ def check_saved_dispatch(date, day):
         raise HandoffError(f"Saved capacity or dispatch gap differs on {date}")
 
 
+def check_saved_rates(date, row):
+    """Recompute daily rates even when a monthly rollup uses only the counts."""
+    counts = {key: row[key] for key in SELECTION_COUNTS}
+    if any(type(n) is not int or n < 0 for n in counts.values()):
+        raise HandoffError(f"Invalid saved selection counts on {date}")
+    expected = selection_from_counts(counts)
+    if not same_recorded_counts({key: row[key] for key in expected}, expected):
+        raise HandoffError(f"Saved selection rates differ from daily counts on {date}")
+
+
 def check_saved_successes(date, day):
     """Reconcile the successful subset with known labels and the recorded handoff buckets."""
     row = day["notification_outcomes"]
     sent, labels = row["successful_receipts"], row["outcomes"]
+    check_saved_rates(date, row["planned"])
+    check_saved_rates(date, sent)
     delivery = row["selected_late_delivery"]
     late_sent = (delivery["sent_before_handoff"], delivery["sent_at_or_after_handoff"],
                  delivery["sent_missing_handoff"])
     unknown = sent["selected_outcomes_unknown"]
-    if (any(type(sent[k]) is not int or sent[k] < 0 for k in SELECTION_COUNTS)
-            or sent["selected_orders"] != day["successful_receipts"]
+    if (sent["selected_orders"] != day["successful_receipts"]
             or sent["selected_orders"] != sum(late_sent) + sent["false_positives"] + unknown
             or sent["true_positives"] != sum(late_sent)
             or labels["late"] != sent["true_positives"] + sent["false_negatives"]
@@ -331,7 +342,10 @@ def check_saved_successes(date, day):
 
     clocks = row["carrier_handoff"]
     if clocks["status"] == "not_declared":
-        if late_sent[0] or late_sent[1] or unknown != missing:
+        # Without a handoff source even unselected and unsent late orders lack clocks.
+        stages = row["handoff_by_stage"]["all_known_late_orders"]
+        if (clocks.keys() != {"status"} or stages["missing_handoff"] != labels["late"]
+                or late_sent[0] or late_sent[1] or unknown != missing):
             raise HandoffError(f"Saved successful receipts require undeclared handoff clocks on {date}")
         return
     names = ("before_handoff", "at_or_after_handoff", "handoff_unknown")
@@ -343,6 +357,9 @@ def check_saved_successes(date, day):
             or sum(all_sent) != sent["selected_orders"] or observed_late != late_sent
             or any(late + other > total for late, other, total in zip(late_sent, unknown_sent, all_sent))):
         raise HandoffError(f"Saved handoff clocks differ from successful receipts on {date}")
+    expected_recall = recall_before_handoff(labels["late"], clocks["known_late_receipts"])
+    if not same_recorded_counts(clocks["known_late_before_handoff_recall"], expected_recall):
+        raise HandoffError(f"Saved recall differs from successful handoff counts on {date}")
 
 
 def check_saved_shortfalls(receipt, months):
@@ -402,12 +419,12 @@ def check_saved_selections(outcomes):
             raise HandoffError(f"Inconsistent saved selection budget on {date}")
         runs = ordered_saved_runs(day)
         for run in runs:
+            check_saved_rates(date, run)
             timing = run["selected_late_at_readiness"]
             clocks = {key: timing[key] for key in READINESS_COUNTS}
             tp, fp = run["true_positives"], run["false_positives"]
             unknown = run["selected_outcomes_unknown"]
-            if (any(type(run[k]) is not int or run[k] < 0 for k in SELECTION_COUNTS)
-                    or any(type(v) is not int or v < 0 for v in clocks.values())
+            if (any(type(v) is not int or v < 0 for v in clocks.values())
                     or not slots == run["selected_orders"] == tp + fp + unknown
                     or tp + run["false_negatives"] != labels["late"]
                     or fp + run["true_negatives"] != labels["on_time"]
