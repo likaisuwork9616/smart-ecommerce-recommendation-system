@@ -1694,7 +1694,7 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 同一份報表另列[保留前段排序時的換入下限](docs/OLIST_WEEKDAY_REVIEW.md#outside-requirements)。2 月原晚單排序能趕上 82 張，離三成尚缺 185 張。即使從名單外挑選時都能挑對，也至少要從覆核尾端換 194 席。若每個核准日限換 10 席，至少要換 219 席。
 
-[Olist 覆核指南](docs/OLIST_WEEKDAY_REVIEW.md#start-here)現在可一次列出上午 9 點的同分、名單外換入與換入成本。逐條重跑 28 個指令，22 個原有輸出與前一天相同。新增合併報表的 364 列數字也與分開執行的結果一致。
+[Olist 覆核指南](docs/OLIST_WEEKDAY_REVIEW.md#quick-check)已在乾淨複本重跑 37 個不同指令，得到 22 份中文報表、4,141 列資料和 15 份 JSON。36 個既有輸出和兩份不同換行設定的複本相符，新增 72 列逐張加權工時表也和原驗算結果一致。查核順序可從來源、缺日、同人力換單及不同排班四步開始。
 
 用 [`python -m scripts.verify_olist_queue_inputs --gap-report`](docs/OLIST_WEEKDAY_REVIEW.md#gap-report) 一次核對三個開發月的缺日、下單流向、交運時間和缺日後首次覆核。4 月 24 日核准單中，隔天 9 點仍有 11 張已知晚到單來得及。三份候選合併涵蓋 6 張，5 張都未入選。按核准時間由晚到早排，前 40 席涵蓋 1 張，另有 2 張入選卻排在 40 席之外。這是歷史試算，仍待核對原始資料何時可見。
 
