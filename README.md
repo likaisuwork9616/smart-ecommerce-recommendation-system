@@ -1920,6 +1920,8 @@ GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，�
 
 加入換單上下限、逐日交運及逐張加權排班後，`e5d4ade` 在全新 Windows 複本執行工作流程列出的 34 個測試模組，共 556 項通過，耗時 288.745 秒。無原始資料時，公開展示核對 63 張商品卡、189 張榜、1,890 席及 12 個 HTTP 範例。來源盤點列出 6 份缺檔，回傳 2。[同版 GitHub 雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51240671101)通過。
 
+同日 `2210c93` 在原工作目錄以同一份清單重跑，34 個模組的 556 項測試全數通過，耗時 204.753 秒。這份工作目錄有 Retailrocket 原始 ZIP，6 份 Olist 來源檔也都符合收據。套件相依檢查通過，公開展示驗證的 JSON 與無原始檔的乾淨複本逐位元組相同。[同版 Ubuntu 與 Windows](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51245150365)也通過。兩次使用相同測試，項數不重複加總。
+
 公開站核對遇到暫時性連線中斷或伺服器錯誤時，每份檔案最多重試兩次。最終失敗會顯示檔名。8 項公開展示及回應核對測試通過，本機展示也已核對 1,890 席商品推薦。12 月 9 日直接連線一度中斷，改用隔離 Chrome 後完成 GitHub Pages 的逐檔查驗，71 份檔案均與本機指紋相符，含重試後確認的 13 張圖。[公開展示驗證指令](scripts/verify_public_portfolio.py)
 
 12 月 23 日以 `python -m scripts.verify_public_portfolio --pages-url https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/` 核對公開展示。兩次都確認 71 個檔案和本機內容一致。新增的靜態頁面檢查在 11 頁找到 203 個元素 ID，逐頁確認沒有重複，41 處 ARIA 關聯和 2 處表單標籤都找到同頁目標。若標籤指向隱藏欄位、說明位於另一頁或多個控制目標有一個缺失，檢查會指出頁面及欄位。這項檢查不涵蓋瀏覽器執行後才產生的內容，也未驗證螢幕閱讀器的實際操作。
