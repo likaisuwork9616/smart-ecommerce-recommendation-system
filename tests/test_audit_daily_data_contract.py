@@ -18,6 +18,7 @@ from scripts.olist_queue_reference import central_range, draw_weights, random_re
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.olist_candidate_gap import candidate_gap, expansion_limits
 from scripts.olist_approval_gaps import trace_purchases
+from scripts.olist_outside_slots import outside_slots
 from scripts.olist_queue_ties import prefix_bounds, tied_groups
 from scripts.olist_handoff_clocks import DELIVERY, audit_handoff_clocks
 from scripts.verify_olist_queue_inputs import (
@@ -489,6 +490,46 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(result['blocked_outside'], 3)
         self.assertEqual(result['by_approval_day'][c.isoformat()]['assigned_seats'], 0)
         self.assertEqual(result['limits']['status'], 'insufficient_even_with_all_approvals')
+
+    def test_outside_draws_use_the_tail_of_actual_review_seats_and_exclude_the_whole_union(self):
+        from itertools import combinations, product
+
+        lists = {'early': {1: tuple('abc'), 2: tuple('lm'), 3: ('z',)},
+                 'late': {1: tuple('dce'), 2: tuple('mn'), 3: ('y',)}}
+        plans = {'oldest': {1: (None, 2), 2: (None, 2), 3: (None, 0)}}
+        hits = {1: set('acfg'), 2: set('mno'), 3: set('z')}
+        cases = outside_slots(lists, {1: 10, 2: 6, 3: 3}, plans, hits, [0, 1, 2, 4])['oldest']
+        for case in cases:
+            n = min(2, case['limit_per_approval_day'])
+            self.assertEqual(case['reserved_seats'], 2 * n)
+            for rank, selection in lists.items():
+                result = case['rankings'][rank]
+                outcomes = sorted(len((set(selection[1][:2-n]) | set(first)) & hits[1])
+                                  + len((set(selection[2][:2-n]) | set(second)) & hits[2])
+                                  for first, second in product(combinations('fghij', n), combinations('opq', n)))
+                self.assertEqual(result['expected_hits'], round(sum(outcomes) / len(outcomes), 6))
+                self.assertEqual(result['maximum_hits'], outcomes[-1])
+                self.assertEqual(result['p025'], outcomes[0])
+                self.assertEqual(result['p975'], outcomes[-1])
+                self.assertEqual(result['original_hits'], 2 if rank == 'early' else 3)
+
+    def test_outside_draws_keep_unknown_outcomes_in_the_draw_and_preserve_default_results(self):
+        times = pd.date_range('2018-04-06', periods=20, freq='min')
+        approvals = pd.DataFrame({'order_id': [f'private-{i:02}' for i in range(20)],
+                                  'prediction_time': times, 'order_purchase_timestamp': times})
+        outcomes = approvals.loc[[1, 5]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = ['2018-04-09 09:00', '2018-04-10']
+        outcomes[PROMISE] = '2018-04-08'
+        args = dict(minutes=[540], schedule=[1] * 5)
+        data = compare_queues(approvals, outcomes, **args, outside_limits=[1])
+        text = markdown({'months': {}, 'totals': data, 'slots_monday_to_friday': [1] * 5, 'outside_method': 'test'})
+        self.assertIn('| 合計 | 先舊單 | 早單 | 1 | 1 | 0 | 0 | 0.06 | +0.06 | 0.06 | 0 至 1 | 1 | 1 |', text)
+        cases = data['cutoffs'][0].pop('outside_slots')
+        self.assertNotIn('private-', str(cases))
+        self.assertEqual(cases['oldest_first'][0]['expected_added_hits'], 1 / 16)
+        self.assertEqual(data, compare_queues(approvals, outcomes, **args))
+        with self.assertRaisesRegex(ValueError, 'outside-slots'):
+            compare_queue_audit(self.root, outside_limits=[-1])
 
     def test_tie_bounds_match_every_permutation_at_both_cutoffs(self):
         from itertools import permutations, product

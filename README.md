@@ -1678,6 +1678,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 用 `python -m scripts.compare_olist_review_queues --tie-sensitivity --compare-approval-wait --markdown` 檢查[入選與覆核時的同分影響](docs/OLIST_WEEKDAY_REVIEW.md#tie-impact)。上午 9 點、每日 40 席、先舊單，早單的 112 張命中最多增至 113 張，晚單和等最久的 136、148 張都不變。光靠調整同分順序無法接近 493 張的目標。
 
+加上 [`--outside-slots 0 1 2 4`](docs/OLIST_WEEKDAY_REVIEW.md#outside-slots) 可固定原本排入的席數，從各核准日覆核名單的最後幾席改抽名單外訂單。三份名單、上午 9 點、工作日 40 席、先舊單、每批最多換 4 席，等最久的排序平均只多命中 0.79 張。即使換入時全都挑對，合計最多 414 張，仍差 79 張。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

@@ -11,6 +11,7 @@ from scripts.audit_daily_close_timing import (
     MONTHS, ROOT, late_clocks, review_allocations, summarize_months, verified_snapshot,
 )
 from scripts.olist_candidate_gap import candidate_gap, gap_table
+from scripts.olist_outside_slots import outside_slots, outside_table
 from scripts.olist_queue_reference import random_reference
 from scripts.olist_queue_ties import tie_sensitivity, tied_groups
 from scripts.olist_queue_uncertainty import compare_unknowns
@@ -222,9 +223,10 @@ def time_change(original, current, late):
 
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
-                   compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False):
+                   compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False,
+                   outside_limits=()):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
-    populations = Counter(approvals['prediction_time'].dt.date) if with_reference else None
+    populations = Counter(approvals['prediction_time'].dt.date) if with_reference or outside_limits else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
     all_lists = lists if waiting is None else {**lists, 'longest_approval_wait': waiting}
     ties = {rank: tied_groups(approvals, rank) for rank in all_lists} if with_ties else None
@@ -298,6 +300,8 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                 }
         if with_ties:
             point['tie_sensitivity'] = tie_sensitivity(all_lists, ties, confirmed, plans)
+        if outside_limits:
+            point['outside_slots'] = outside_slots(all_lists, populations, plans, confirmed, outside_limits)
         if with_gap:
             point['candidate_gap'] = candidate_gap(all_lists, plans, confirmed, required)
         if with_unknowns:
@@ -324,7 +328,10 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
 
 
 def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
-          compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False):
+          compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False,
+          outside_limits=()):
+    if any(type(n) is not int or n < 0 for n in outside_limits):
+        raise ValueError('--outside-slots requires nonnegative limits per approval day')
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
         raise ValueError('Expected five nonnegative weekday capacities')
     if not minutes or any(type(n) is not int or not 0 <= n <= pd.Timedelta.max // pd.Timedelta(minutes=1) for n in minutes):
@@ -336,6 +343,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
             with_reference=with_reference, compare_times=compare_times, with_window=with_window,
             with_unknowns=with_unknowns, with_gap=with_gap, with_ties=with_ties,
+            outside_limits=sorted(set(outside_limits)),
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -350,6 +358,12 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             'Rank by descending purchase-to-approval duration, then ascending order ID. '
             'The original two-list hindsight ceilings do not include this third ranking. '
             'The separate expanded pool takes the union of all three before applying the same daily limits.'
+        )
+    if outside_limits:
+        report['outside_method'] = (
+            'Replace the last scheduled seats of each approval day, up to the chosen limit. Draw uniformly '
+            'without replacement from approvals outside the union of all active full lists, including unknowns. '
+            'No extra seats or carryover. Only maximum hits assume perfect knowledge of replacements.'
         )
     if with_ties:
         report['tie_method'] = (
@@ -563,6 +577,8 @@ def markdown(report):
             lines.extend(gap_table(rows, index, orders))
         if 'tie_method' in report:
             lines.extend(tie_table(rows, index, orders))
+        if 'outside_method' in report:
+            lines.extend(outside_table(rows, index, orders, RANK_LABELS))
         if 'outcome_bounds_method' in report:
             lines.extend(uncertainty_table(rows, index, orders))
         if 'review_window_method' in report:
@@ -581,6 +597,8 @@ def main():
                         help='Compare with independent uniform draws at the same seats per approval day')
     parser.add_argument('--tie-sensitivity', action='store_true',
                         help='Bound confirmed hits when changing only tie breaks at selection and review')
+    parser.add_argument('--outside-slots', type=int, nargs='+', default=(), metavar='N',
+                        help='Reserve up to N scheduled seats per approval day for draws outside the candidate union')
     parser.add_argument('--compare-times', action='store_true',
                         help='Separate seat changes from clock changes relative to the smallest minute offset')
     parser.add_argument('--review-window', action='store_true',
@@ -598,7 +616,7 @@ def main():
         result = audit(minutes=args.minutes, schedule=args.weekday_slots, compare_wait=args.compare_approval_wait,
                        with_reference=args.random_reference, compare_times=args.compare_times,
                        with_window=args.review_window, with_unknowns=args.outcome_bounds, with_gap=args.candidate_gap,
-                       with_ties=args.tie_sensitivity)
+                       with_ties=args.tie_sensitivity, outside_limits=args.outside_slots)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))
