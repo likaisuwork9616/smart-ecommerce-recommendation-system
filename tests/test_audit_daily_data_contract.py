@@ -18,7 +18,7 @@ from scripts.olist_queue_reference import central_range, draw_weights, random_re
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
 from scripts.olist_candidate_gap import candidate_gap, expansion_limits
 from scripts.olist_approval_gaps import trace_purchases
-from scripts.olist_outside_slots import outside_slots
+from scripts.olist_outside_slots import outside_slots, tail_requirements
 from scripts.olist_queue_ties import prefix_bounds, tied_groups
 from scripts.olist_handoff_clocks import DELIVERY, audit_handoff_clocks
 from scripts.verify_olist_queue_inputs import (
@@ -525,11 +525,42 @@ class DailyDataContractTests(unittest.TestCase):
         text = markdown({'months': {}, 'totals': data, 'slots_monday_to_friday': [1] * 5, 'outside_method': 'test'})
         self.assertIn('| 合計 | 先舊單 | 早單 | 1 | 1 | 0 | 0 | 0.06 | +0.06 | 0.06 | 0 至 1 | 1 | 1 |', text)
         cases = data['cutoffs'][0].pop('outside_slots')
+        needs = data['cutoffs'][0].pop('outside_requirements')
+        self.assertEqual(needs['oldest_first']['earliest_approval']['minimum_changes'], 1)
         self.assertNotIn('private-', str(cases))
         self.assertEqual(cases['oldest_first'][0]['expected_added_hits'], 1 / 16)
         self.assertEqual(data, compare_queues(approvals, outcomes, **args))
         with self.assertRaisesRegex(ValueError, 'outside-slots'):
             compare_queue_audit(self.root, outside_limits=[-1])
+
+    def test_minimum_outside_replacements_match_every_feasible_pair_of_tails(self):
+        from itertools import product
+
+        batches = {1: tuple('abc'), 2: tuple('def')}
+        plan = {1: (None, 3), 2: (None, 2)}
+        pool = {1: set('abcx'), 2: set('defy')}
+        for pattern in product([0, 1], repeat=5):
+            keys = {key for key, flag in zip('abcde', pattern) if flag}
+            hits = {1: keys.intersection('abc') | set('ijkx'), 2: keys.intersection('de') | set('fyh')}
+            choices = []
+            for one, two in product(range(4), range(3)):
+                kept = len(keys.intersection('abc'[:3-one] + 'de'[:2-two]))
+                choices.append((kept + one + min(1, two), one + two, max(one, two)))
+            for target in range(1, 7):
+                data = tail_requirements(batches, pool, plan, hits, target)
+                self.assertEqual(data['maximum_hits'], max(value for value, _, _ in choices))
+                feasible = [(cost, limit) for value, cost, limit in choices if value >= target]
+                if not feasible:
+                    self.assertEqual(data['status'], 'unreachable')
+                    continue
+                cap = min(n for cost, n in feasible)
+                self.assertEqual(data['minimum_daily_limit'], cap)
+                self.assertEqual(data['minimum_changes'], min(cost for cost, _ in feasible))
+                self.assertEqual(data['minimum_changes_at_limit'], min(cost for cost, n in feasible if n == cap))
+                if cap:
+                    below = max(value for value, _, n in choices if n < cap)
+                    self.assertEqual(data['shortfall_with_one_fewer'], target - below)
+        self.assertEqual(tail_requirements(batches, pool, plan, {}, None)['status'], 'no_known_late')
 
     def test_tie_bounds_match_every_permutation_at_both_cutoffs(self):
         from itertools import permutations, product

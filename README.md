@@ -1680,6 +1680,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 加上 [`--outside-slots 0 1 2 4`](docs/OLIST_WEEKDAY_REVIEW.md#outside-slots) 可固定原本排入的席數，從各核准日覆核名單的最後幾席改抽名單外訂單。三份名單、上午 9 點、工作日 40 席、先舊單、每批最多換 4 席，等最久的排序平均只多命中 0.79 張。即使換入時全都挑對，合計最多 414 張，仍差 79 張。
 
+同一份報表另列[保留前段排序時的換入下限](docs/OLIST_WEEKDAY_REVIEW.md#outside-requirements)。2 月原晚單排序能趕上 82 張，離三成尚缺 185 張。即使從名單外挑選時都能挑對，也至少要從覆核尾端換 194 席。若每個核准日限換 10 席，至少要換 219 席。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

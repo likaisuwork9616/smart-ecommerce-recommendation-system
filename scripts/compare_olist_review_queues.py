@@ -11,7 +11,7 @@ from scripts.audit_daily_close_timing import (
     MONTHS, ROOT, late_clocks, review_allocations, summarize_months, verified_snapshot,
 )
 from scripts.olist_candidate_gap import candidate_gap, gap_table
-from scripts.olist_outside_slots import outside_slots, outside_table
+from scripts.olist_outside_slots import outside_requirements, outside_slots, outside_table
 from scripts.olist_queue_reference import random_reference
 from scripts.olist_queue_ties import tie_sensitivity, tied_groups
 from scripts.olist_queue_uncertainty import compare_unknowns
@@ -302,6 +302,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
             point['tie_sensitivity'] = tie_sensitivity(all_lists, ties, confirmed, plans)
         if outside_limits:
             point['outside_slots'] = outside_slots(all_lists, populations, plans, confirmed, outside_limits)
+            point['outside_requirements'] = outside_requirements(all_lists, plans, confirmed, required)
         if with_gap:
             point['candidate_gap'] = candidate_gap(all_lists, plans, confirmed, required)
         if with_unknowns:
@@ -363,7 +364,8 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
         report['outside_method'] = (
             'Replace the last scheduled seats of each approval day, up to the chosen limit. Draw uniformly '
             'without replacement from approvals outside the union of all active full lists, including unknowns. '
-            'No extra seats or carryover. Only maximum hits assume perfect knowledge of replacements.'
+            'No extra seats or carryover. Maximum hits and the separate minimum exchange requirements '
+            'assume perfect knowledge of replacements. Requirements allow a different count on each day.'
         )
     if with_ties:
         report['tie_method'] = (
