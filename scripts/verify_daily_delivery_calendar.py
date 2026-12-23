@@ -498,6 +498,60 @@ def check_saved_selections(outcomes):
             raise HandoffError(f"Saved selection month differs from daily evidence for {month}")
 
 
+def daily_dispatch_row(day):
+    outcomes = day["notification_outcomes"]
+    return {
+        "daily_slots": day["daily_capacity"], "successful_receipts": day["successful_receipts"],
+        "known_late": outcomes["outcomes"]["late"], "selected_known_late": outcomes["planned"]["true_positives"],
+        "selected_late_delivery": outcomes["selected_late_delivery"],
+    }
+
+
+def daily_stage_row(day):
+    changes = day["notification_outcomes"]["handoff_by_stage"]["daily_slot_ceiling_changes"]
+    return {"daily_slots": day["daily_capacity"], **changes}
+
+
+def daily_visibility(checks):
+    return {date: day.get("carrier_visibility") for date, day in checks["outcomes"]["days"].items()}
+
+
+def check_live_summary(saved, live):
+    """Do not label saved figures as rechecked unless they agree with the freshly evaluated evidence."""
+    if (live["status"] != "revisions_verified" or live["evidence_sha256"] != saved["evidence_sha256"]
+            or live["verified_days"] != saved["verified_days"]):
+        raise HandoffError("Live evidence differs from the approved receipt")
+    checks = live["checks"]
+    if not same_recorded_counts(saved["daily_carrier_visibility"], daily_visibility(checks)):
+        raise HandoffError("Live carrier visibility differs from the approved receipt")
+    current = delivery_summary(live)
+    if saved["selection_summary"]["status"] == "summarized":
+        if not same_recorded_counts(saved["selection_summary"], current["selection_summary"]):
+            raise HandoffError("Live monthly selections differ from the approved receipt")
+    notices = saved["notification_summary"]
+    if notices is not None:
+        actual = current["notification_summary"]
+        if actual is None or notices["months"].keys() != actual["months"].keys():
+            raise HandoffError("Live notification months differ from the approved receipt")
+        for key, value in notices.items():
+            if key != "months" and not same_recorded_counts(value, actual[key]):
+                raise HandoffError("Live notification totals differ from the approved receipt")
+        # Older receipts may omit newer breakdowns. Only compare the fields they recorded.
+        for month, row in notices["months"].items():
+            rebuilt = actual["months"][month]
+            if not row.keys() <= rebuilt.keys() or not same_recorded_counts(row, {k: rebuilt[k] for k in row}):
+                raise HandoffError("Live monthly notifications differ from the approved receipt")
+    for month, stages in saved.get("monthly_handoff_stages", {}).items():
+        days = [row["notification_outcomes"] for date, row in checks["notifications"]["days"].items()
+                if date[:7] == month]
+        if not same_recorded_counts(stages, sum_handoff_stages(days)):
+            raise HandoffError("Live handoff stages differ from the approved receipt")
+    for name, project in (("daily_dispatch", daily_dispatch_row), ("daily_stage_capacity", daily_stage_row)):
+        for date, row in saved.get(name, {}).items():
+            if not same_recorded_counts(row, project(checks["notifications"]["days"][date])):
+                raise HandoffError("Live daily notifications differ from the approved receipt")
+
+
 def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False,
                   include_stages=False, include_stage_days=False, include_dispatch_days=False,
                   include_visibility=False):
@@ -539,16 +593,7 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
                 comparable = check_saved_shortfalls(receipt, months["months"])
                 check_saved_delays(receipt, months["months"])
                 if include_dispatch_days:
-                    result["daily_dispatch"] = {
-                        date: {
-                            "daily_slots": day["daily_capacity"],
-                            "successful_receipts": day["successful_receipts"],
-                            "known_late": day["notification_outcomes"]["outcomes"]["late"],
-                            "selected_known_late": day["notification_outcomes"]["planned"]["true_positives"],
-                            "selected_late_delivery": day["notification_outcomes"]["selected_late_delivery"],
-                        }
-                        for date, day in comparable.items()
-                    }
+                    result["daily_dispatch"] = {date: daily_dispatch_row(day) for date, day in comparable.items()}
                 if include_stages or include_stage_days:
                     grouped = defaultdict(list)
                     for date, day in comparable.items():
@@ -558,11 +603,7 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
                     }
                     if include_stage_days:
                         result["daily_stage_capacity"] = {
-                            date: {
-                                "daily_slots": day["daily_capacity"],
-                                **day["notification_outcomes"]["handoff_by_stage"]["daily_slot_ceiling_changes"],
-                            }
-                            for date, day in comparable.items()
+                            date: daily_stage_row(day) for date, day in comparable.items()
                         }
             # A day can declare visibility even when its month has no comparable notification summary.
             for date, day in receipt["checks"]["outcomes"]["days"].items():
@@ -573,9 +614,7 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
                         raise HandoffError(f"Saved daily evidence differs on {date}")
                     check_saved_window(date, reports)
             if include_visibility:
-                result["daily_carrier_visibility"] = {
-                    date: day.get("carrier_visibility") for date, day in receipt["checks"]["outcomes"]["days"].items()
-                }
+                result["daily_carrier_visibility"] = daily_visibility(receipt["checks"])
             if brief["selection_summary"]["status"] == "summarized":
                 check_saved_selections(receipt["checks"]["outcomes"])
         except HandoffError:

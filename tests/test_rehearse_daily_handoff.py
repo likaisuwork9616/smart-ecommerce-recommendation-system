@@ -15,7 +15,7 @@ from scripts.check_daily_approval_handoff import HandoffError
 from scripts.daily_receipt_durations import check_duration, check_pooled_duration
 from scripts.daily_selection_overlap import daily_overlap, monthly_overlap, overlap_report
 from scripts.verify_daily_delivery_calendar import (
-    bind_day_reports, check_receipt, check_saved_window, delivery_summary, receipt_shortfall_bounds,
+    bind_day_reports, check_live_summary, check_receipt, check_saved_window, delivery_summary, receipt_shortfall_bounds,
     save_receipt, verify_delivery_calendar,
 )
 
@@ -1294,6 +1294,54 @@ class RehearsalTests(unittest.TestCase):
         offline = subprocess.check_output(args[:-1], encoding="utf-8")
         self.assertIn("未重查原始資料", offline)
         self.assertNotIn("換名單能多涵蓋", offline)
+
+    def test_live_comparison_catches_balanced_visibility_edits_even_with_a_recomputed_file_pin(self):
+        demo = rehearse(self.folder, vary_visibility=True, delay_minutes=(0, 8))
+        receipt = Path(demo["receipt"])
+        saved = json.loads(receipt.read_bytes())
+        day = saved["checks"]["outcomes"]["days"]["2024-02-28"]["carrier_visibility"]
+        day["known_query_times"] -= 1
+        day["missing_query_times"] += 1
+        receipt.write_bytes(json.dumps(saved).encode())
+        output = self.folder / "untrusted.md"
+        args = [sys.executable, "-B", "-m", "scripts.review_daily_receipt", "--check-receipt", str(receipt),
+                "--expect-receipt-sha256", sha256(receipt.read_bytes()).hexdigest(),
+                "--expect-evidence-sha256", demo["evidence_sha256"]]
+        offline = subprocess.run([*args, "--show-visibility"], capture_output=True, check=True)
+        self.assertIn(b"| 20 | 1 | 19 | 14 | 5 |", offline.stdout)
+        for options in ([], ["--show-visibility", "--show-waits"]):
+            run = subprocess.run([*args, *options, "--compare-lists", demo["calendar"], "--save-review", str(output)],
+                                 capture_output=True)
+            self.assertEqual((run.returncode, run.stdout, output.exists()), (1, b"", False))
+
+    def test_live_comparison_recomputes_waits_stages_selections_and_daily_receipts(self):
+        demo = rehearse(self.folder, vary_visibility=True, vary_dispatch=True, vary_stages=True, delay_minutes=(0, 8))
+        checked = check_receipt(Path(demo["receipt"]), demo["receipt_save"]["sha256"], summary=True,
+                                include_visibility=True, include_stage_days=True, include_dispatch_days=True)
+        live = verify_delivery_calendar(Path(demo["calendar"]), expected_evidence_sha256=demo["evidence_sha256"],
+                                        include_overlap=True, delay_minutes=checked["delay_minutes"])
+        check_live_summary(checked, live)
+        for edit in ("known", "visibility", "totals", "wait", "selection", "stages", "capacity", "dispatch"):
+            with self.subTest(edit=edit):
+                copy = deepcopy(checked)
+                if edit == "known":
+                    copy["notification_summary"]["months"]["2024-03"]["known_late"] += 1
+                elif edit == "visibility":
+                    copy["daily_carrier_visibility"]["2024-03-05"] = None
+                elif edit == "totals":
+                    copy["notification_summary"]["unique_notified_orders"] += 1
+                elif edit == "wait":
+                    copy["notification_summary"]["months"]["2024-03"]["dispatch_delay_scenarios"] = []
+                elif edit == "selection":
+                    copy["selection_summary"]["months"].pop("2024-03")
+                elif edit == "stages":
+                    copy["monthly_handoff_stages"]["2024-03"]["daily_slot_ceiling_changes"]["at_ready"] += 1
+                elif edit == "capacity":
+                    copy["daily_stage_capacity"]["2024-03-05"]["daily_slots"] += 1
+                else:
+                    copy["daily_dispatch"]["2024-03-05"]["successful_receipts"] = False
+                with self.assertRaises(HandoffError):
+                    check_live_summary(copy, live)
 
     def test_live_comparison_marks_unavailable_months_and_no_fixed_run(self):
         example = rehearse(self.folder)

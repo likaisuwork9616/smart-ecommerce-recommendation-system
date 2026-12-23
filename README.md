@@ -1196,6 +1196,8 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 
 [逐日覆核重跑](docs/templates/daily_data_handoff/README.md#repeat-daily-review)擴大到 32 組合成演練、272 個業務日。兩份不同換行設定的乾淨副本各自比對離線與重查原始檔的 952 列逐日資料。跨副本比較 4,960 對交接檔案及 64 對中文覆核表，內容逐位元組相同。
 
+重查時會[比對原始檔重算值與收據](docs/templates/daily_data_handoff/README.md#compare-live-counts)。將合成收據的可查時間分組從 15 張已知、4 張未知改成 14 與 5，總數雖相同，仍會在輸出前攔下。267 項交接測試通過，先前的 64 份中文表都能重新核對。
+
 新增[多組名單覆核欄](docs/templates/daily_data_handoff/acceptance_record.template.md#candidate-review)，分開記錄各組漏選、不同時間假設下的事後上限，以及實際交運前成功回條。缺少原始交接檔時不填重疊數，沒有已知晚到單時不填零缺口。
 
 <a id="daily-review-guide"></a>

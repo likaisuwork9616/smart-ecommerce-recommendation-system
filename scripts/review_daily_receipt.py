@@ -13,7 +13,7 @@ from scripts.check_daily_handoff import business_date
 from scripts.check_daily_notifications import DELIVERY_COUNTS, HANDOFF_STAGES, WAIT_STAGES
 from scripts.daily_carrier_visibility import GROUPS as VISIBILITY_GROUPS, TOTALS as VISIBILITY_TOTALS
 from scripts.daily_selection_overlap import overlap_report
-from scripts.verify_daily_delivery_calendar import check_receipt, verify_delivery_calendar
+from scripts.verify_daily_delivery_calendar import check_live_summary, check_receipt, verify_delivery_calendar
 
 
 MONTH_STATUS = {
@@ -562,11 +562,12 @@ def main():
         checked = check_receipt(args.check_receipt, args.expect_receipt_sha256,
                                 args.expect_evidence_sha256, summary=True, include_stages=args.show_stages,
                                 include_stage_days=args.show_stage_days, include_dispatch_days=args.show_dispatch_days,
-                                include_visibility=args.show_visibility)
+                                include_visibility=args.show_visibility or args.compare_lists is not None)
         overlap = None
         if args.compare_lists is not None:
             report = verify_delivery_calendar(args.compare_lists, expected_evidence_sha256=checked["evidence_sha256"],
-                                              include_overlap=True)
+                                              include_overlap=True, delay_minutes=checked.get("delay_minutes", ()))
+            check_live_summary(checked, report)
             overlap = overlap_report(report)
         content = review(checked, show_waits=args.show_waits, show_selections=args.show_selections,
                          show_dispatch=args.show_dispatch, show_stages=args.show_stages,
