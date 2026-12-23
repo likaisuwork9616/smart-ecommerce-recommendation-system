@@ -1,7 +1,6 @@
 """Compare one-time Olist list formation with and without previously visible handoffs."""
 
 import argparse
-from datetime import timedelta
 import json
 
 import pandas as pd
@@ -9,11 +8,12 @@ import pandas as pd
 from scripts.audit_daily_close_timing import (
     CARRIER, CSV_FILES, RAW_DIR, ROOT, late_clocks, summarize_months, verified_snapshot,
 )
-from scripts.compare_olist_candidate_depth import LABELS, POLICIES
+from scripts.compare_olist_candidate_depth import LABELS, POLICIES, completion_times
 from scripts.compare_olist_review_shifts import processing_config, queued_reviews, simulate_shift
 from scripts.compare_olist_review_queues import (
-    RANK_LABELS, daily_rankings, evaluate_review, review_plan, review_time, reviewed_orders,
+    RANK_LABELS, daily_rankings, evaluate_review, review_plan, reviewed_orders,
 )
+from scripts.olist_visibility_limits import gain_limits, limits_table, visible_delay_limits
 
 
 def visible_handoffs(approvals, events, minute, lag):
@@ -22,17 +22,7 @@ def visible_handoffs(approvals, events, minute, lag):
     Do not use delivery, eventual status, or the existence of a later scan to
     decide eligibility. Absence of a visible scan means 'unknown'.
     """
-    if events.index.has_duplicates or events.index.hasnans:
-        raise ValueError('Expected a single order-level carrier timestamp per order')
-    result = set()
-    for key, approval in approvals[['order_id', 'prediction_time']].itertuples(index=False, name=None):
-        stamp = events.get(key)
-        if pd.isna(stamp) or stamp < approval:
-            continue
-        elapsed = review_time(approval.date(), minute) - stamp
-        if elapsed > timedelta(0) and elapsed / timedelta(minutes=1) > lag:
-            result.add(key)
-    return result
+    return {key for key, limit in visible_delay_limits(approvals, events, minute).items() if lag <= limit}
 
 
 def select_once(rankings, excluded):
@@ -87,19 +77,24 @@ def approval_breakdown(rankings, inconsistent, before, selected, prior_hits, hit
     }
 
 
-def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, show_days=False):
+def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, show_days=False, lag_limits=False):
     projection = approvals[['order_id', 'prediction_time', 'order_purchase_timestamp']]
     rankings = {name: daily_rankings(projection, name) for name in RANK_LABELS}
     baseline = {name: select_once(values, set()) for name, values in rankings.items()}
     original = baseline['earliest_approval']
     plans = {name: review_plan(original, minute, slots, name) for name in POLICIES}
-    excluded = {lag: visible_handoffs(projection, events, minute, lag) for lag in lags}
+    cutoffs = visible_delay_limits(projection, events, minute)
+    excluded = {lag: {key for key, limit in cutoffs.items() if lag <= limit} for lag in lags}
     frozen = {lag: {name: select_once(values, seen) for name, values in rankings.items()}
               for lag, seen in excluded.items()}
     if show_days:
         approval_times = projection.set_index('order_id')['prediction_time']
         early = events.reindex(approval_times.index).lt(approval_times)
         inconsistent = set(early.index[early])
+    if lag_limits:
+        reference = plans[DAILY_POLICY]
+        finishes = ({day: [when] * count for day, (when, count) in reference.items()} if shift is None
+                    else completion_times(original, reference, DAILY_POLICY, shift))
 
     labelled = set(outcomes['order_id'])
     late = {row.Index: (None if pd.isna(row.carrier) else row.carrier, row.delivery)
@@ -153,11 +148,24 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
                 })
             by_rank[rank] = {'baseline': initial, 'scenarios': scenarios}
         report['by_policy'][policy] = by_rank
+    if lag_limits:
+        limits = gain_limits(rankings[DAILY_RANK], finishes, cutoffs, handoffs)
+        measured = report['by_policy'][DAILY_POLICY][DAILY_RANK]
+        initial = measured['baseline']
+        if limits['baseline_hits'] != initial.get('shift', initial)['before_handoff']:
+            raise ValueError('The delay limits disagree with the frozen baseline')
+        for row in measured['scenarios']:
+            predicted = next((point['net'] for point in limits['curve']
+                              if point['last_lag_minutes'] >= row['lag_minutes']), 0)
+            actual = row['shift']['net'] if shift else row['net_before_handoff']
+            if predicted != actual:
+                raise ValueError('The delay limits disagree with the simulated gain')
+        report['lag_limits'] = limits
     return report
 
 
 def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
-          seconds=None, reviewers=None, end=None, show_days=False):
+          seconds=None, reviewers=None, end=None, show_days=False, lag_limits=False):
     if type(minute) is not int or not 0 <= minute < 1440:
         raise ValueError('Expected local review minute between 0 and 1439')
     if len(slots) != 5 or any(type(n) is not int or n < 0 for n in slots):
@@ -171,7 +179,8 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
         source = pd.read_csv(root / RAW_DIR / CSV_FILES['orders'], usecols=['order_id', CARRIER], index_col='order_id')
         scans = pd.to_datetime(source.loc[approvals['order_id'], CARRIER], format='ISO8601', errors='coerce')
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare(
-            a, o, scans, minute=minute, slots=slots, lags=lags, shift=shift, show_days=show_days))
+            a, o, scans, minute=minute, slots=slots, lags=lags, shift=shift, show_days=show_days,
+            lag_limits=lag_limits))
     report = {
         'scope': 'olist_development', 'source_audit_sha256': receipt['sha256'],
         'minute': minute, 'weekday_slots': list(slots), 'lag_minutes': lags,
@@ -190,6 +199,12 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
             'policy': DAILY_POLICY, 'ranking': DAILY_RANK, 'measure': 'completion' if shift else 'opening',
             'method': 'Only approval dates in the snapshot. Subtract gains without reallocating any positions. '
                       'Flag dates with any recorded handoff before approval, including unselected orders.',
+        }
+    if lag_limits:
+        report['lag_comparison'] = {
+            'policy': DAILY_POLICY, 'ranking': DAILY_RANK, 'measure': 'completion' if shift else 'opening',
+            'method': 'Last uniform integer delay in minutes retaining the requested share of incremental hits. '
+                      'No deadline when the immediate gain is zero. Equal-time scans are unavailable.',
         }
     return report
 
@@ -280,6 +295,8 @@ def markdown(report):
         lines.append('')
     if 'processing' in report:
         lines.extend(shift_table(report))
+    if 'lag_comparison' in report:
+        lines.extend(limits_table(report))
     if 'daily_comparison' in report:
         lines.extend(day_table(report))
     lines.append('只用開發資料。未確認掃描何時可查、是否涵蓋全單或有無漏登。未發送通知。')
@@ -295,12 +312,13 @@ def main():
     parser.add_argument('--reviewers', type=int, help='Simultaneous reviewers, default 1')
     parser.add_argument('--end-minute', type=int, help='Inclusive finish deadline, default 1020')
     parser.add_argument('--show-days', action='store_true', help='Trace weighted longest-wait gains by approval date')
+    parser.add_argument('--lag-limits', action='store_true', help='Compute exact whole-minute limits for retaining gains')
     parser.add_argument('--markdown', action='store_true')
     args = parser.parse_args()
     try:
         report = audit(minute=args.minute, slots=args.weekday_slots, lags=args.lag_minutes,
                        seconds=args.seconds_per_order, reviewers=args.reviewers, end=args.end_minute,
-                       show_days=args.show_days)
+                       show_days=args.show_days, lag_limits=args.lag_limits)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(markdown(report) if args.markdown else json.dumps(report, indent=2))

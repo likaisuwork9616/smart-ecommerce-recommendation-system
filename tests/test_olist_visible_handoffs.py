@@ -1,6 +1,7 @@
 """Handoff eligibility is an as-of event check, independent of labels and end-of-order status."""
 
 from datetime import date, datetime, timedelta
+from itertools import product
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +11,7 @@ from scripts.audit_daily_close_timing import CARRIER, PROMISE
 from scripts.compare_olist_visible_handoffs import (
     approval_breakdown, audit, compare, markdown, select_once, timed_selection, visible_handoffs,
 )
+from scripts.olist_visibility_limits import gain_limits, visible_delay_limits
 
 
 class VisibleHandoffTests(unittest.TestCase):
@@ -33,6 +35,56 @@ class VisibleHandoffTests(unittest.TestCase):
         self.assertEqual(visible_handoffs(self.data, self.events, 540, 60), {self.keys[0], self.keys[3]})
         self.assertEqual(visible_handoffs(self.data, self.events, 540, 0), set(self.keys[i] for i in (0, 2, 3)))
         self.assertEqual(visible_handoffs(self.data, self.events, 540, 10**10), set())
+
+    def test_last_visible_whole_minute_is_strict_including_subsecond_ties(self):
+        self.events[:] = pd.NaT
+        self.events.iloc[:5] = [self.start - timedelta(microseconds=us) for us in
+                                (0, 1, 60000000, 60000001, 120000000)]
+        self.assertEqual(visible_delay_limits(self.data, self.events, 540), dict(zip(self.keys[1:5], (0, 0, 1, 1))))
+
+    def test_gain_limits_match_all_short_list_replays_and_ties(self):
+        day = date(2018, 4, 6)
+        group = self.keys[:5]
+        for pattern in product(('early', 'late', 'first', 'both', 'neither'), repeat=5):
+            cutoffs, deadlines = {}, {}
+            for key, kind in zip(group, pattern):
+                if kind in ('early', 'late'):
+                    cutoffs[key] = 3 if kind == 'early' else 0
+                elif kind in ('first', 'both'):
+                    deadlines[key] = 2 if kind == 'first' else 3
+            slots = [1, 2]
+            result = gain_limits({day: group}, {day: slots}, cutoffs, deadlines)
+            counts = []
+            for lag in range(5):
+                available = [key for key in group if cutoffs.get(key, -1) < lag]
+                counts.append(sum(t < deadlines.get(key, 0) for t, key in zip(slots, available)))
+            self.assertEqual(result['baseline_hits'], counts[-1])
+            self.assertEqual(result['immediate_gain'], counts[0] - counts[-1])
+            for row in result['thresholds']:
+                if counts[0] == counts[-1]:
+                    self.assertIsNone(row['required_gain'])
+                    self.assertIsNone(row['boundary'])
+                    continue
+                good = [i for i, n in enumerate(counts)
+                        if (n - counts[-1]) * 100 >= row['percent_of_gain'] * (counts[0] - counts[-1])]
+                last = max(good)
+                self.assertEqual(row['boundary'], dict(last_lag_minutes=last, net=counts[last] - counts[-1],
+                                                        next_minute_net=counts[last + 1] - counts[-1]))
+
+    def test_lag_limits_are_optional_and_zero_gain_has_no_fake_deadline(self):
+        kwargs = dict(minute=540, slots=[2] * 5, lags=[0, 60, 1379, 1380, 1440])
+        inputs = self.data, self.outcomes, self.events
+        actual = compare(*inputs, **kwargs, lag_limits=True)
+        self.assertEqual(actual['lag_limits']['thresholds'][1]['boundary']['last_lag_minutes'], 1379)
+        self.assertEqual(actual['lag_limits']['thresholds'][1]['required_gain'], 1)
+        del actual['lag_limits']
+        self.assertEqual(actual, compare(*inputs, **kwargs))
+        timed = compare(*inputs, **kwargs, shift=(60, 60, 2), show_days=True, lag_limits=True)
+        self.assertEqual(timed['lag_limits']['curve'], [])
+        text = markdown(dict(minute=540, weekday_slots=[2] * 5, months={}, totals=timed, lag_comparison={},
+                             daily_comparison={}, processing=dict(reviewers=2, seconds_per_order=60, end_minute=541)))
+        self.assertIn('| 合計 | 0 | 0 | 90% | — | — | — | — |', text)
+        self.assertNotIn('private-', text)
 
     def test_missing_outcome_still_screened_and_missing_scan_still_eligible(self):
         outcomes = self.outcomes.iloc[1:]

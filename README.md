@@ -1742,6 +1742,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [新增命中的逐日分布](docs/OLIST_CANDIDATE_REVIEW.md#visible-days)顯示，1 人每張 15 分鐘、假設交運即時可查，新增的 51 張命中分布在 31 個核准日。扣掉全部 13 個有交運早於核准紀錄的日期，仍多 47 張。4 月 24 日有 383 筆時間異常，當天沒有貢獻增益。
 
+[入庫時間要多快？](docs/OLIST_CANDIDATE_REVIEW.md#lag-limits) 若每張 15 分鐘、1 人覆核，要讓三個月各自保留至少九成新增命中，模擬的共同入庫延遲最多 451 分鐘。晚一分鐘，2 月就從 18 張增益降為 17 張。只看合計可到 533 分鐘，此時 2 月已低於九成。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
