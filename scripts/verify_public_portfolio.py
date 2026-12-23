@@ -12,6 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import urlopen
 
+from api.public_demo import validate_fallback_order
 from scripts.benchmark_local_recommendation_api import ROOT, ROUTES, fetch, server
 from scripts.export_public_api_reference import capture_at
 from scripts.export_first_cart_cross_panel import OUTPUT as CART_CROSS_PANEL, load as first_cart_cross_panel
@@ -365,12 +366,16 @@ def verify(pages_url=None):
     result['local_published_links'] = static_files(ROOT, pages_url)
     cards = verify_public_cards()
     result['purchase_card_comparison'] = {key: cards[key] for key in ('public_cards', 'paired_lists', 'checked_seats_with_rank_and_source', 'card_outcomes')}
-    primary = cross_cards.load_snapshots(cross_cards.SNAPSHOTS)[1]
+    popularity, primary = cross_cards.load_snapshots(cross_cards.SNAPSHOTS)
     alternatives = read(cross_cards.OUTPUT)
     cross = cross_cards.public_receipt(alternatives, primary)
     require(cross == read(cross_cards.REPORT), 'Public cross-purchase cards differ from the frozen training receipt')
     result['purchase_cross_cards'] = cross
-    links = rank_details.public_receipt(read(rank_details.OUTPUT), primary, alternatives)
+    details = read(rank_details.OUTPUT)
+    links = rank_details.public_receipt(details, primary, alternatives)
+    for alias, card in details['cards'].items():
+        for scenario, rows in card['rankings'].items():
+            validate_fallback_order(alias, scenario, rows, popularity[scenario])
     require(links == read(rank_details.REPORT), 'Product detail destinations or their ranked seats differ')
     result['linked_product_details'] = links
     result['purchase_replays'] = verify_purchase_replays(ROOT)

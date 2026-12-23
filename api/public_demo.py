@@ -18,7 +18,21 @@ PublicId = Annotated[str, ApiPath(description='公開商品卡的完整代號，
 
 
 def valid_ten(items):
-    return len(items) == 10 and len(set(items)) == 10 and all(ALIAS.fullmatch(item) for item in items)
+    return (len(items) == 10 and all(isinstance(item, str) and ALIAS.fullmatch(item) for item in items)
+            and len(set(items)) == 10)
+
+
+def validate_fallback_order(alias, scenario, rows, popular):
+    """Check the direct prefix and every fallback inferable from the public top ten."""
+    direct = [item for item, source in rows if source != 'popular']
+    fills = [item for item, source in rows if source == 'popular']
+    if [item for item, _ in rows] != direct + fills:
+        raise ValueError(f'Direct {scenario} seats follow popularity in product card {alias}')
+    excluded = {alias, *direct}
+    expected = [row['item'] for row in popular if row['item'] not in excluded][:len(fills)]
+    # Removing the seed itself can require an eleventh item not shown on the homepage.
+    if fills[:len(expected)] != expected:
+        raise ValueError(f'Popular {scenario} seats out of order in product card {alias}')
 
 
 def load_snapshots(directory):
@@ -31,9 +45,11 @@ def load_snapshots(directory):
     popularity = homepage['rankings']
     if popularity.keys() != SCENARIO_SOURCE.keys():
         raise ValueError('Incomplete popularity lists')
-    for rows in popularity.values():
+    for scenario, rows in popularity.items():
         if not valid_ten([row['item'] for row in rows]) or any(type(row['count']) is not int or row['count'] <= 0 for row in rows):
             raise ValueError('Expected ten distinct counted items in every homepage list')
+        if any(first['count'] < second['count'] for first, second in zip(rows, rows[1:])):
+            raise ValueError(f'Homepage {scenario} counts out of order')
 
     home_seats = {row['item'] for rows in popularity.values() for row in rows}
     first_view = read('home-first-view')
@@ -61,6 +77,7 @@ def load_snapshots(directory):
             if (not valid_ten(items) or alias in items
                     or any(source not in (SCENARIO_SOURCE[scenario], 'popular') for item, source in rows)):
                 raise ValueError(f'Invalid {scenario} seats in product card {alias}')
+            validate_fallback_order(alias, scenario, rows, popularity[scenario])
     for scenario, rows in popularity.items():
         if cards['B']['rankings'][scenario] != [[row['item'], 'popular'] for row in rows]:
             raise ValueError(f'Original fallback case and homepage differ for {scenario}')
