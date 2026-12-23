@@ -217,6 +217,60 @@ class TestAugustVerificationCLI(unittest.TestCase):
                 module.main(["--markdown"])
             self.assertEqual(out.getvalue(), "")
 
+    def test_summary_checks_window_holdout_scope_and_aggregate_totals_before_emitting_json(self):
+        module = verify_rebuilt_basket_august
+        for field, value in (("formal_scored_queries", 1), ("reserved_test", "open"),
+                             ("reserved_test_ranked_queries", False), ("formal_scored_queries", 0.0),
+                             ("window_utc_ms", [START, END - 1]), ("published_results_match", False),
+                             ("published_query_signatures_match", False)):
+            raw = json.loads((module.ROOT / module.PUBLISHED).read_bytes())
+            raw.update(published_results_match=True)
+            raw[field] = value
+            with (self.subTest(field=field, value=value), patch.object(module, "verify", return_value=raw),
+                  redirect_stdout(StringIO()) as out, self.assertRaisesRegex(ValueError, "scope")):
+                module.main(["--summary"])
+            self.assertEqual(out.getvalue(), "")
+
+    def test_both_formats_reject_impossible_pairs_rank_histograms_and_gate_flags(self):
+        module = verify_rebuilt_basket_august
+        for case in ("gain", "negative", "boolean", "union", "histogram", "first", "flags", "gate_type"):
+            data = json.loads((module.ROOT / module.PUBLISHED).read_bytes())
+            result = data["scenarios"]["purchase"]
+            data.update(published_results_match=True)
+            pair = result["paired_first_hit_changes"]
+            arm = result["arms"]["candidate"]
+            if case == "gain":
+                pair["gain"] += 1
+            elif case == "negative":
+                pair.update(earlier=-1, later=1)
+            elif case == "boolean":
+                pair["loss"] = False
+            elif case == "union":
+                result.update(scorable_queries=113, paired_first_hit_changes={"gain": 5, "loss": 1})
+            elif case == "histogram":
+                arm["first_hit_counts_rank_1_to_10"][-1] += 1
+            elif case == "first":
+                arm["rank_one_hits"] += 1
+            elif case == "flags":
+                result["all_gates_pass"] = False
+            else:
+                result["gates"]["full_ten"] = 1
+            for view in (module.summarize_verification, module.verification_markdown):
+                with self.subTest(case=case, view=view.__name__), self.assertRaises(ValueError):
+                    view(data)
+
+    def test_markdown_rejects_invalid_visitor_counts_and_unordered_or_nonfinite_intervals(self):
+        module = verify_rebuilt_basket_august
+        data = json.loads((module.ROOT / module.PUBLISHED).read_bytes())
+        data.update(published_results_match=True)
+        sample = data["scenarios"]["browse"]["visitor_bootstrap"]
+        for key, bad in (("visitors", True), ("replicates", -1), ("visitors", 166898),
+                         ("hit_rate_delta_95_percentile", [0.1, 0.01]),
+                         ("hit_rate_delta_95_percentile", [float("nan"), 0.01])):
+            with (self.subTest(key=key, bad=bad), patch.dict(sample, {key: bad}),
+                  self.assertRaisesRegex(ValueError, "bootstrap")):
+                module.verification_markdown(data)
+
     def test_summary_does_not_mask_verification_errors(self):
         for command in self.commands:
             with patch.object(command, "verify", side_effect=ValueError("mismatch")), redirect_stdout(StringIO()) as out:

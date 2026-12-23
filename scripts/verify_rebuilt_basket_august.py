@@ -144,8 +144,44 @@ def scenario_results(report):
     return report["scenarios"] if "scenarios" in report else {report["scenario"]: report}
 
 
+def nonnegative_counts(*values):
+    return all(type(n) is int and n >= 0 for n in values)
+
+
+def check_paired_result(result):
+    """Reconcile the two hit counts independently of the output format."""
+    total, scored = result["coverage_queries"], result["scorable_queries"]
+    candidate, baseline = (result["arms"][name]["hit_queries"] for name in ("candidate", "baseline"))
+    changes = result["paired_first_hit_changes"]
+    gain, loss = changes["gain"], changes["loss"]
+    error = "Inconsistent paired August hit counts"
+    require(nonnegative_counts(total, scored, candidate, baseline, gain, loss)
+            and 0 < scored <= total and 0 <= candidate - gain == baseline - loss
+            and candidate + loss <= scored, error)
+    if changes.keys() != {"gain", "loss"}:
+        details = [changes.get(key) for key in ("earlier", "same", "later", "both_miss")]
+        require(nonnegative_counts(*details) and sum(details[:3]) == candidate - gain
+                and sum(details) + gain + loss == scored, error)
+    for arm in (result["arms"]["candidate"], result["arms"]["baseline"]):
+        if "first_hit_counts_rank_1_to_10" in arm:
+            ranks = arm["first_hit_counts_rank_1_to_10"]
+            require(isinstance(ranks, list) and len(ranks) == 10 and nonnegative_counts(*ranks)
+                    and sum(ranks) == arm["hit_queries"] and nonnegative_counts(arm["rank_one_hits"])
+                    and arm["rank_one_hits"] == ranks[0], "Inconsistent August first-hit ranks")
+    gates = result.get("gates")
+    require(type(result["all_gates_pass"]) is bool and (
+        "gates" not in result or (isinstance(gates, dict) and gates and all(type(v) is bool for v in gates.values())
+                                  and all(gates.values()) == result["all_gates_pass"])),
+        "Inconsistent August gate results")
+
+
 def summarize_verification(report):
     """Reduce output only after the full comparison with the published report."""
+    require(tuple(report["window_utc_ms"]) == WINDOWS["validation"] and report["published_results_match"] is True
+            and report.get("published_query_signatures_match", True) is True and report["reserved_test"] == "locked"
+            and nonnegative_counts(report["reserved_test_ranked_queries"], report["formal_scored_queries"])
+            and report["reserved_test_ranked_queries"] == report["formal_scored_queries"] == 0,
+            "Unexpected scope for August development results")
     summary = {key: report[key] for key in (
         "role", "window_utc_ms", "published_results_match", "published_query_signatures_match",
         "formal_scored_queries", "reserved_test", "reserved_test_ranked_queries",
@@ -153,6 +189,7 @@ def summarize_verification(report):
     ) if key in report}
     summary["scenarios"] = {}
     for name, result in scenario_results(report).items():
+        check_paired_result(result)
         candidate = result["arms"]["candidate"]["hit_queries"]
         baseline = result["arms"]["baseline"]["hit_queries"]
         summary["scenarios"][name] = {
@@ -167,9 +204,6 @@ def summarize_verification(report):
 
 def verification_markdown(report):
     """Render only aggregate development counts after successful source and result checks."""
-    require(tuple(report["window_utc_ms"]) == WINDOWS["validation"] and report["published_results_match"] is True
-            and report["reserved_test"] == "locked" and report["reserved_test_ranked_queries"] == 0
-            and report["formal_scored_queries"] == 0, "Unexpected scope for August development results")
     labels = {"browse": "瀏覽", "cart": "加購", "purchase": "購買"}
     summary = summarize_verification(report)
     comparisons, changes, intervals = [], [], []
@@ -181,8 +215,6 @@ def verification_markdown(report):
         pair = result["paired_first_hit_changes"]
         both = pair["earlier"] + pair["same"] + pair["later"]
         miss = pair["both_miss"]
-        require(0 < scored <= total and candidate == both + gain and base == both + loss
-                and scored == both + gain + loss + miss, "Inconsistent paired August hit counts")
         comparisons.append(
             f"| {label} | {total:,} | {scored:,} | {total-scored:,} | {base:,} | {candidate:,} | {net:+,} |"
         )
@@ -192,6 +224,10 @@ def verification_markdown(report):
         )
         bootstrap = result["visitor_bootstrap"]
         low, high = bootstrap["hit_rate_delta_95_percentile"]
+        require(nonnegative_counts(bootstrap["visitors"], bootstrap["replicates"])
+                and 0 < bootstrap["visitors"] <= scored and bootstrap["replicates"] > 0
+                and all(type(x) in (float, int) for x in (low, high)) and -1 <= low <= high <= 1,
+                "Invalid August visitor bootstrap interval")
         passed = "通過" if row["all_gates_pass"] else "未通過"
         intervals.append(
             f"| {label} | {base/scored:.3%} | {candidate/scored:.3%} | {100*net/scored:+.3f} | "
