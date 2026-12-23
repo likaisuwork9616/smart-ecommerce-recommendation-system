@@ -1175,7 +1175,7 @@ MRR@10 差為七月 −0.001779、八月 −0.000589，兩個月的成對 95% �
 | 購買補位的下一個候選 | 保留共同購買席後優先補跨類商品，六月至八月比同類熱門各多猜中 7、107、79 次。八月的 79 次淨增全來自本機可查商品。[三個月成效](#purchase-cross-category-figure) · [可查商品與目錄外商品分別猜中幾次](#purchase-cross-catalog-gap) |
 | K1 近鄰推薦 | 從原始瀏覽事件重建 1,180,256 個訓練 session，並逐筆重現 166,897 筆八月成對結果。K1 命中 77,692 筆，C1 留一席命中 69,391 筆。[資料重建與全量重跑](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#browse-august-rebuild) |
 | 個人化推薦 | 八月只用瀏覽歷史的基準已接上本機訪客推薦 API，413 個實際回應席均與獨立重建一致。兩種行為合用淨少命中 394 次，分別只加入加購、只加入購買時各少 310、141 次。[訪客 API 與使用範圍](docs/PROJECT_PROGRESS.md#visitor-history-api) · [成對結果](#august-personalization-pair) · [單獨加權比較](#august-action-ablation) |
-| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。556 項應用測試中，11 個每日提醒與排班模組共 372 項，已獨立重跑並全部通過。[演練與中文判讀](#daily-review-guide)已用全新輸出資料夾重跑。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
+| 每日 10% 延遲提醒 | 用[交接驗收指令](docs/templates/daily_data_handoff/README.md#handoff-check)查核准日結、歷史事件、特徵版本與 20 組凍結分數。再按[每月覆核表](docs/templates/daily_data_handoff/acceptance_record.template.md#monthly-selection-review)分開核對入選、交運前機會和成功通知。最新 636 項應用測試中，14 個每日提醒與排班模組共 445 項。有無原始資料的兩個環境均全數通過。[演練與中文判讀](#daily-review-guide)已用全新輸出資料夾重跑。實際驗收仍待營運名冊、原始時間、歷史版本及日結證據。 |
 
 ### 下一步與驗收證據
 
@@ -2203,6 +2203,8 @@ V24 和 V25 的繼承來源中另有 85 份公開檔案可由原收據確定換�
 下午以 `cdeebef` 的 CRLF 乾淨副本通過 586 項應用測試，[同版雙平台回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51267057053)也已通過。沒有 Olist 原始資料時，來源檢查列出 6 份缺檔。另一份同版副本只補齊核對過的 6 份 CSV，兩份指南的 43 條指令和 `1fcc260` 的 LF 副本統一換行後完全相符，共 4,549 列表格資料。
 
 隨後在 `ce48585` 的 LF 乾淨副本通過工作流程指定的 37 組、620 項應用測試。[同版 Windows 和 Ubuntu 回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51280583580)也已通過。另於 16:02 重查 [GitHub Pages](https://likaisuwork9616.github.io/smart-ecommerce-recommendation-system/)，71 份公開檔案與本機相符，含 11 頁網頁及 27 份 JSON。公開驗證涵蓋 189 張榜單、1,890 個商品席位與 12 組 HTTP 範例。
+
+加入通知等待與下班限制後，工作流程的 37 組測試共 636 項。[無原始檔的乾淨副本](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51288970022) `507cb13` 在本機耗時 431.185 秒，[有原始檔的工作目錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51289456744) `73fa136` 耗時 331.235 秒，均通過。兩版僅有文件差異，連結為各版另外執行的 Windows 與 Ubuntu 回歸。兩次測試不重複加總。原工作目錄與三份乾淨副本的公開展示驗證報告逐位元組相同。至 16:55，下午三次線上驗證各核對 71 份公開檔案，全數符合本機內容。
 
 在 `bca889b` 的乾淨 LF 複本中，應用回歸加上公開商品服務與補位查核，共 531 項通過。8 組演練的 680 個檔案與 `e36668d` 相同。沒有原始 ZIP 時，雙備份還原後三種訓練摘要和 52 筆服務回應仍相符，亦能核對超出首頁的 7 席熱門補位。另以 8 筆合成查詢確認錯誤預檢指紋會停止計分，正確指紋下有 6 筆可評分。獨立推薦名冊仍待提供。
 
