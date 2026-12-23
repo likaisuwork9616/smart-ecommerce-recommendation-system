@@ -134,6 +134,24 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 三天合成演練中，2 月入選兩張晚到單，一張在交運前成功，另一張在交運當下成功。3 月入選一張，觀察至交運仍未見成功。另測試把觀察截止調整到交運前一秒，這一張就歸入「觀察提早結束」。未記錄缺口拆分或無法跨日合併的月份不列入此表。
 
+<a id="synthetic-dispatch"></a>
+
+### 六天演練，逐一核對六種通知結果
+
+```powershell
+$six = python -m scripts.rehearse_daily_handoff --output .runtime/examples/six-dispatch --vary-dispatch --vary-selections --delay-minutes 0 11 12 17 | ConvertFrom-Json
+python -m scripts.review_daily_receipt --check-receipt $six.receipt --expect-receipt-sha256 $six.receipt_save.sha256 --expect-evidence-sha256 $six.evidence_sha256 --show-dispatch --show-waits --show-selections --compare-lists $six.calendar
+```
+
+演練保留最初三天，另外三天依序模擬觀察在交運前一分鐘結束、有成功回條但缺交運時間，以及未見成功且缺交運時間。無須外部資料，未發送任何通知。若只想看通知結果，第一行只需保留 `--output` 和 `--vary-dispatch`，第二行可省略等待、選單及重查日曆的選項。
+
+| 範圍 | 合成訂單 | 每組名額 | 已知晚到 | 入選晚到 | 交運前成功 | 三成所需 | 缺口範圍 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2 月 28 至 29 日 | 39 | 3 | 8 | 2 | 1 | 3 | 2 |
+| 3 月 1 至 4 日 | 99 | 9 | 16 | 4 | 0 | 5 | 4 至 6 |
+
+`$six.dispatch_example` 從重讀後的收據逐月取出六類張數。3 月有一張成功但交運時間未知，若確實趕上，缺口可從 5 降至 4。另有四張結果未知，若都晚到而且沒有增加交運前成功，三成所需會從 5 增至 6。
+
 <a id="review-selections"></a>
 
 ### 比較名單的交運前機會

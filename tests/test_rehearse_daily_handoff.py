@@ -57,6 +57,32 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(totals["notification_outcomes"]["before_handoff_gap"]["selected_observed_misses"], 2)
         self.assertEqual(result["model_applicability"], "not_checked")
 
+    def test_extended_dispatch_exercises_six_receipt_cases_and_keeps_first_three_days_unchanged(self):
+        initial = rehearse(self.folder, vary_selections=True)
+        extended = self.folder.with_name("extended")
+        args = [sys.executable, "-B", "-m", "scripts.rehearse_daily_handoff", "--output", str(extended),
+                "--vary-dispatch", "--vary-selections", "--delay-minutes", "0", "11", "12", "17"]
+        result = json.loads(subprocess.run(args, capture_output=True, check=True).stdout)
+        self.assertEqual((result["verified_days"], result["orders"], result["slots_per_run"]), (6, 138, 12))
+        self.assertEqual(result["notifications_sent"], 0)
+        self.assertNotEqual(initial["evidence_sha256"], result["evidence_sha256"])
+        for path in self.folder.glob("2024-*/*"):
+            self.assertEqual(path.read_bytes(), (extended / path.relative_to(self.folder)).read_bytes())
+        expected = ["sent_before_handoff", "sent_at_or_after_handoff", "no_success_observed_through_handoff",
+                    "no_success_observation_ends_before_handoff", "sent_missing_handoff", "no_success_missing_handoff"]
+        saved = json.loads(Path(result["receipt"]).read_bytes())
+        by_day = saved["checks"]["notifications"]["days"]
+        for day, name in zip(sorted(by_day), expected, strict=True):
+            counts = by_day[day]["notification_outcomes"]["selected_late_delivery"]
+            self.assertEqual(counts, {key: int(key == name) for key in expected})
+        verified = check_receipt(Path(result["receipt"]), result["receipt_save"]["sha256"], summary=True)
+        months = verified["notification_summary"]["months"]
+        self.assertEqual(result["dispatch_example"], {key: row["selected_late_delivery"] for key, row in months.items()})
+        bounds = months["2024-03"]["receipt_shortfall_bounds"]
+        self.assertEqual((bounds["minimum"], bounds["maximum"]), (4, 6))
+        self.assertIn("| 2024-03 | base08（11） | 12 | 4 | 0 | 0 | 1 | 1 | 1 | 1 |",
+                      review(verified, show_dispatch=True))
+
     def test_rotated_rehearsal_preserves_dispatch_and_respects_each_daily_budget(self):
         original = rehearse(self.folder, delay_minutes=[0, 12])
         varied = self.folder.with_name("varied")

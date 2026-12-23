@@ -15,6 +15,9 @@ from scripts.verify_daily_delivery_calendar import check_receipt, verify_deliver
 TEMPLATES = Path(__file__).resolve().parents[1] / "docs/templates/daily_data_handoff"
 FIRST = date(2024, 2, 28)
 SIZES = (20, 19, 30)
+# Extra days for the first selected late order. Durations are minutes after local day end.
+# (carrier handoff, successful receipt, end of observation)
+EXTRA_DISPATCH = ((25, None, 24), (None, 15, 60), (None, None, 60))
 SOURCE = {name: f"synthetic-{name}" for name in (
     "system", "scope", "schema_version", "snapshot", "eligibility_rule", "identity_mapping",
 )}
@@ -78,7 +81,7 @@ def example_scores(orders, *, vary_selections=False):
     return runs, scores
 
 
-def build_day(folder, day, count, index, *, vary_selections=False):
+def build_day(folder, day, count, index, *, vary_selections=False, dispatch=None):
     folder.mkdir()
     start = datetime.combine(day, time(), timezone(timedelta(hours=8)))
     end = start + timedelta(days=1)
@@ -127,22 +130,30 @@ def build_day(folder, day, count, index, *, vary_selections=False):
                      known_at=None if i == 1 else after(1440),
                      carrier_handoff_at=None if i == 1 else after(25 if i == 0 else 30))
                 for i, row in enumerate(orders)]
+    # One early receipt, one exactly at handoff and a third day with no receipt.
+    sent_at, through = (15 + 10 * index if index < 2 else None), 60
+    if dispatch is not None:
+        handoff, sent_at, through = dispatch
+        outcomes[0]["carrier_handoff_at"] = after(handoff) if handoff is not None else None
     manifest(folder, "outcome", OUTCOME_MANIFEST, {"outcomes": outcomes},
              carrier_handoff_source_ref="synthetic-handoff", evaluation_cutoff=after(2880))
-    # One early receipt, one exactly at handoff and a third day with no receipt.
-    sent = [dict(orders[0], notification_id=f"synthetic-notice-{day}", sent_at=after(15 + 10 * index))] if index < 2 else []
+    sent = [] if sent_at is None else [
+        dict(orders[0], notification_id=f"synthetic-notice-{day}", sent_at=after(sent_at))
+    ]
     manifest(folder, "notification", NOTIFICATION_MANIFEST, {"successful_notifications": sent},
-             run=dict(version="base08", seed=11), observed_through=after(60))
+             run=dict(version="base08", seed=11), observed_through=after(through))
 
 
-def rehearse(output, *, delay_minutes=(), vary_selections=False):
+def rehearse(output, *, delay_minutes=(), vary_selections=False, vary_dispatch=False):
     delay_minutes = tuple(delay_minutes)
     if any(type(minutes) is not int or minutes < 0 for minutes in delay_minutes):
         raise ValueError("--delay-minutes requires nonnegative integers")
     output.mkdir(parents=True, exist_ok=False)
-    dates = [FIRST + timedelta(days=i) for i in range(len(SIZES))]
-    for index, (day, count) in enumerate(zip(dates, SIZES, strict=True)):
-        build_day(output / str(day), day, count, index, vary_selections=vary_selections)
+    sizes = SIZES * 2 if vary_dispatch else SIZES
+    dates = [FIRST + timedelta(days=i) for i in range(len(sizes))]
+    for index, (day, count) in enumerate(zip(dates, sizes, strict=True)):
+        extra = EXTRA_DISPATCH[index - len(SIZES)] if index >= len(SIZES) else None
+        build_day(output / str(day), day, count, index, vary_selections=vary_selections, dispatch=extra)
     path = output / "calendar.json"
     write_json(path, {"days": [{"date": str(day), "directory": str(day)} for day in dates]})
     receipt = verify_delivery_calendar(path, verify_payloads=True, expected_range=(dates[0], dates[-1]),
@@ -158,11 +169,15 @@ def rehearse(output, *, delay_minutes=(), vary_selections=False):
         "purpose": "synthetic_rehearsal", "calendar": str(path), "receipt": str(saved),
         "receipt_save": {"status": "saved", "bytes": len(data), "sha256": pin},
         "verified_days": receipt["verified_days"], "evidence_sha256": receipt["evidence_sha256"],
-        "orders": sum(SIZES), "slots_per_run": sum(n // 10 for n in SIZES),
+        "orders": sum(sizes), "slots_per_run": sum(n // 10 for n in sizes),
         "model_applicability": "not_checked", "notifications_sent": 0,
     }
     if vary_selections:
         result["selection_example"] = "rotated_non_dispatch_runs"
+    if vary_dispatch:
+        result["dispatch_example"] = {
+            month: row["selected_late_delivery"] for month, row in verified["notification_summary"]["months"].items()
+        }
     if delay_minutes:
         # Show only the values independently checked in the saved receipt.
         result["delay_minutes"] = verified["delay_minutes"]
@@ -183,9 +198,12 @@ def main():
                         help="Include monthly opportunities after each wait in the saved receipt and output")
     parser.add_argument("--vary-selections", action="store_true",
                         help="Rotate synthetic rankings while preserving the original notification run")
+    parser.add_argument("--vary-dispatch", action="store_true",
+                        help="Extend the rehearsal to six days covering every selected late receipt category")
     args = parser.parse_args()
     try:
-        result = rehearse(args.output, delay_minutes=args.delay_minutes, vary_selections=args.vary_selections)
+        result = rehearse(args.output, delay_minutes=args.delay_minutes, vary_selections=args.vary_selections,
+                          vary_dispatch=args.vary_dispatch)
         print(json.dumps(result, indent=2))
     except FileExistsError:
         parser.error("Output already exists. Choose a new folder with --output")

@@ -1228,6 +1228,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 想演練各組挑到不同訂單時怎麼判讀，可加 [`--vary-selections`](docs/templates/daily_data_handoff/README.md#synthetic-selections)。在這份三天合成資料中，2 月有 2 組可涵蓋三成已知晚到單，3 月有 3 組。原通知名單、等待試算和成功回條都沒變。演練只移動名單起點，沒有訓練或評比模型。
 
+加上 [`--vary-dispatch`](docs/templates/daily_data_handoff/README.md#synthetic-dispatch) 可演練六種通知結果。六天共 138 張合成訂單，各組每日一成取整後共 12 席。六張入選晚到單各代表一種結果，只有一張確定在交運前成功。前三天 54 個交接檔案保留原樣。
+
 要確認不同分數是否挑到相同訂單，可用 [`--selection-overlap`](docs/templates/daily_data_handoff/README.md#selection-overlap) 重驗原始交接檔。75 天合成名冊中，20 組每天的入選名單都相同。3,395 張已知晚到單中，348 張每組都選到，3,047 張每組都漏掉。在這批資料上換組別無法增加涵蓋張數。
 
 名單重疊月報把固定一組、每日換組、合併候選及所有合格訂單的上限並列。合成 4 月前三者都是 138 張，所有合格訂單的上限為 777 張。若要達到 406 張，至少要在從未入選的訂單中多找到 268 張。六份合成日曆共 178 天、12 個月度區段，96 個上限和對應缺口均已從原始列核對。
