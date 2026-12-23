@@ -1,6 +1,7 @@
 """Compare one-time Olist list formation with and without previously visible handoffs."""
 
 import argparse
+from datetime import timedelta
 import json
 
 import pandas as pd
@@ -124,7 +125,9 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
                 initial['shift'], prior_hits = timed_selection(batches, batches, plan, policy, handoffs, shift)
             trace_dispatch = dispatch_minutes and policy == DAILY_POLICY and rank == DAILY_RANK
             if trace_dispatch:
+                closes = {day: start + timedelta(seconds=shift[0]) for day, (start, _) in plan.items()}
                 prior = dispatch_limits(batches, finishes, handoffs)
+                prior_in_shift = dispatch_limits(batches, finishes, handoffs, closes=closes)
                 if prior.keys() != prior_hits:
                     raise ValueError('Original dispatch opportunities disagree with shift completion')
             scenarios = []
@@ -153,7 +156,13 @@ def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None, sho
                     current = dispatch_limits(lists[rank], finishes, handoffs)
                     if current.keys() != hits:
                         raise ValueError('Revised dispatch opportunities disagree with shift completion')
-                    detail['dispatch'] = dispatch_comparison(prior, current, dispatch_minutes)
+                    in_shift = dispatch_limits(lists[rank], finishes, handoffs, closes=closes)
+                    window = dispatch_comparison(prior, current, dispatch_minutes)
+                    limited = dispatch_comparison(prior_in_shift, in_shift, dispatch_minutes)
+                    for full, restricted in zip(window['delays'], limited['delays'], strict=True):
+                        restricted['lost_to_close'] = full['remaining'] - restricted['remaining']
+                        restricted['baseline_lost_to_close'] = full['baseline'] - restricted['baseline']
+                    detail['dispatch'] = dict(window, within_shift=limited)
                 if show_days and policy == DAILY_POLICY and rank == DAILY_RANK:
                     if shift is None:
                         prior_hits = {k for k, t in before.items() if k in handoffs and t < handoffs[k]}
@@ -268,7 +277,8 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
         report['dispatch_comparison'] = {
             'policy': DAILY_POLICY, 'ranking': DAILY_RANK, 'minutes': dispatch_minutes,
             'method': 'Uniform asynchronous wait after each in-shift completion, including after hours. '
-                      'Strictly before handoff. No additional checks or scan errors. No delivery evidence. '
+                      'Strictly before handoff. The within_shift comparison also requires delivery by close, '
+                      'without next-day carryover. No additional checks or scan errors. No delivery evidence. '
                       '90% refers to all revised opportunities at completion, not the gain.',
         }
     if show_days:
@@ -379,15 +389,31 @@ def dispatch_table(report):
         '| 核准月 | 入庫分鐘 | 通知等待分鐘 | 原名單仍及時 | 新名單仍及時 | 新名單完工後損失 | 淨增 | 九成上限分鐘 | 上限時 | 多等一分鐘 |',
         '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
     ]
+    lines.extend(dispatch_rows(report, within_shift=False))
+    lines.extend([
+        '', '### 若通知必須在同一班內送達', '',
+        '下班當下送達仍算，逾時不順延。因下班少掉的張數只計原本仍趕得上交運的部分。'
+        '九成界線沿用新名單完工命中的分母。', '',
+        '| 核准月 | 入庫分鐘 | 通知等待分鐘 | 原名單班內 | 新名單班內 | 原名單因下班少 | 新名單因下班少 | 班內淨增 | 九成上限分鐘 | 上限時 | 多等一分鐘 |',
+        '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ])
+    lines.extend(dispatch_rows(report, within_shift=True))
+    return [*lines, '']
+
+
+def dispatch_rows(report, *, within_shift):
     for month, scope in [*report['months'].items(), ('合計', report['totals'])]:
         for data in scope['by_policy'][DAILY_POLICY][DAILY_RANK]['scenarios']:
             window = data['dispatch']
+            if within_shift:
+                window = window['within_shift']
             for row in window['delays']:
+                losses = ([row['baseline_lost_to_close'], row['lost_to_close']] if within_shift else
+                          [row['lost_after_completion']])
                 values = [month, data['lag_minutes'], row['minutes'], row['baseline'], row['remaining'],
-                          row['lost_after_completion'], row['net'], window['last_minutes_for_90_percent'],
+                          *losses, row['net'], window['last_minutes_for_90_percent'],
                           window['at_limit'], window['one_minute_later']]
-                lines.append('| ' + ' | '.join('—' if v is None else str(v) for v in values) + ' |')
-    return [*lines, '']
+                yield '| ' + ' | '.join('—' if v is None else str(v) for v in values) + ' |'
 
 
 def markdown(report):
@@ -445,7 +471,7 @@ def main():
     parser.add_argument('--reviewers', type=int, help='Simultaneous reviewers, default 1')
     parser.add_argument('--end-minute', type=int, help='Inclusive finish deadline, default 1020')
     parser.add_argument('--dispatch-minutes', type=int, nargs='+', default=(),
-                        help='Compare hypothetical delivery waits after each completed review, including zero')
+                        help='Compare delivery waits with and without a shift cutoff, including zero delay')
     parser.add_argument('--show-days', action='store_true', help='Trace weighted longest-wait gains by approval date')
     parser.add_argument('--lag-limits', action='store_true', help='Compute exact whole-minute limits for retaining gains')
     parser.add_argument('--missing-scans', action='store_true',

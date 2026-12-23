@@ -1,4 +1,4 @@
-"""Exact common ingestion-delay limits for gains from visible Olist handoffs."""
+"""Exact timing limits for visibility before review and dispatch after completion."""
 
 from bisect import bisect_left, insort
 from collections import Counter
@@ -15,14 +15,21 @@ def last_whole_minute(elapsed):
     return int(minutes) if partial else int(minutes) - 1
 
 
-def dispatch_limits(batches, finishes, handoffs):
-    """Match frozen positions to eligible late orders. Empty seats never change another day's slots."""
-    return {
-        key: last_whole_minute(handoffs[key] - finish)
-        for day, positions in finishes.items()
-        for key, finish in zip(batches[day], positions)
-        if key in handoffs and finish < handoffs[key]
-    }
+def dispatch_limits(batches, finishes, handoffs, *, closes=None):
+    """Keep seats frozen. A delivery exactly at close is allowed, one at handoff is too late."""
+    result = {}
+    for day, positions in finishes.items():
+        for key, finish in zip(batches[day], positions):
+            if key not in handoffs or finish >= handoffs[key]:
+                continue
+            limit = last_whole_minute(handoffs[key] - finish)
+            if closes is not None:
+                if finish > closes[day]:
+                    raise ValueError('Completion after the scheduled close')
+                remaining = (closes[day] - finish) // timedelta(minutes=1)
+                limit = min(limit, int(remaining))
+            result[key] = limit
+    return result
 
 
 def dispatch_comparison(prior, current, delays):

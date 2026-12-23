@@ -65,6 +65,36 @@ class VisibleHandoffTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dispatch_comparison({'a': 1}, {'a': 0}, [0])
 
+    def test_dispatch_accepts_close_including_midnight_but_rejects_handoff_ties(self):
+        end = datetime(2018, 4, 10)
+        before = end - timedelta(minutes=15)
+        keys = {1: ('a', 'b', 'c', 'd')}
+        times = {1: [before, before, before + timedelta(microseconds=1), end]}
+        handoffs = dict.fromkeys('abcd', end + timedelta(hours=1))
+        handoffs['a'] = end
+        limits = dispatch_limits(keys, times, handoffs, closes={1: end})
+        self.assertEqual(limits, {'a': 14, 'b': 15, 'c': 14, 'd': 0})
+        with self.assertRaises(ValueError):
+            dispatch_limits(keys, times, handoffs, closes={1: end - timedelta(microseconds=1)})
+
+    def test_closing_losses_count_only_otherwise_timely_opportunities(self):
+        outcomes = self.outcomes.copy()
+        outcomes.loc[1, CARRIER] = '2018-04-09 09:05'
+        outcomes.loc[2, CARRIER] = '2018-04-09 09:04'
+        self.events.iloc[1:3] = [self.start + timedelta(minutes=m) for m in (5, 4)]
+        data = compare(self.data, outcomes, self.events, minute=540, slots=[2] * 5, lags=[0],
+                       shift=(120, 60, 1), dispatch_minutes=[0, 1, 2, 3, 4])
+        win = data['by_policy']['weighted_oldest_first']['longest_approval_wait']['scenarios'][0]['dispatch']
+        self.assertEqual([r['remaining'] for r in win['delays']], [2, 2, 1, 1, 0])
+        limited = win['within_shift']
+        self.assertEqual([r['remaining'] for r in limited['delays']], [2, 1, 0, 0, 0])
+        self.assertEqual([r['lost_to_close'] for r in limited['delays']], [0, 1, 1, 1, 0])
+        self.assertEqual([r['baseline_lost_to_close'] for r in limited['delays']], [0, 1, 1, 0, 0])
+        self.assertEqual(limited['last_minutes_for_90_percent'], 0)
+        table = markdown(dict(minute=540, weekday_slots=[2] * 5, months={}, totals=data, dispatch_comparison={},
+                              processing=dict(reviewers=1, seconds_per_order=60, end_minute=542)))
+        self.assertIn('| 合計 | 0 | 1 | 0 | 1 | 1 | 1 | 1 | 0 | 2 | 1 |', table)
+
     def test_dispatch_requires_processing_and_valid_costs_before_loading(self):
         with patch('scripts.compare_olist_visible_handoffs.verified_snapshot') as snapshot:
             for args in [dict(dispatch_minutes=[0]), dict(dispatch_minutes=[-1], seconds=60),
