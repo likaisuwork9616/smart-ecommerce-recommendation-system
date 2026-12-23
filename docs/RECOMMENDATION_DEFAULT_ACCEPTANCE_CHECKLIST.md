@@ -137,6 +137,8 @@ $example
 
 演練會建立 `.runtime/examples/recommendation-handoff-v1`，可用 `--output` 指定其他新目錄。瀏覽含 2 筆有後續行為的查詢和歷史前綴，加購、購買各 3 筆，各有 1 筆僅計入覆蓋。三份名冊都標示 `synthetic`。每次執行都會核對計畫、名冊與預檢檔案指紋，不使用正式收件、原始事件或訓練索引。
 
+可先對照演練輸出，`coverage_queries` 應為 8、`scorable_queries` 為 6、`scored_scenarios` 為 0。12 月 23 日在原始檔重建與雙備份還原的兩份複本測試，三種場景各有 2 筆可評分。經原收據指紋核對後的兩份計分結果相同。合成名冊的 `adoption_gates_met` 均為 `null`，不據此決定採用。
+
 若本機已具備完整推薦訓練，可另外試跑以下指令。此處使用剛產生的指紋來演練流程。虛構商品與訪客的命中率不供採用決策。
 
 ```powershell
