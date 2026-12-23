@@ -1,0 +1,94 @@
+"""Handoff eligibility is an as-of event check, independent of labels and end-of-order status."""
+
+from datetime import date, datetime, timedelta
+import unittest
+from unittest.mock import patch
+
+import pandas as pd
+
+from scripts.audit_daily_close_timing import CARRIER, PROMISE
+from scripts.compare_olist_visible_handoffs import audit, compare, markdown, select_once, visible_handoffs
+
+
+class VisibleHandoffTests(unittest.TestCase):
+    def setUp(self):
+        self.keys = [f'private-{i:02d}' for i in range(20)]
+        self.start = datetime(2018, 4, 9, 9)
+        times = pd.date_range('2018-04-06 12:00', periods=20, freq='min')
+        self.data = pd.DataFrame({'order_id': self.keys, 'prediction_time': times,
+                                  'order_purchase_timestamp': times})
+        self.events = pd.Series(pd.NaT, index=self.keys, dtype='datetime64[ns]')
+        self.outcomes = self.data.iloc[:5].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-12'))
+        self.outcomes[CARRIER] = ['2018-04-08 10:00', '2018-04-09 09:00', '2018-04-09 09:01',
+                                  '2018-04-10 00:00', None]
+        self.outcomes[PROMISE] = '2018-04-08'
+        self.events.iloc[:5] = pd.to_datetime(self.outcomes[CARRIER], format='ISO8601').to_numpy()
+
+    def test_before_approval_missing_exact_cutoff_and_microsecond(self):
+        approved = self.data['prediction_time'].iloc[0]
+        limit = self.start - timedelta(minutes=60)
+        self.events.iloc[:6] = [approved, approved, limit, limit - timedelta(microseconds=1), self.start, pd.NaT]
+        self.assertEqual(visible_handoffs(self.data, self.events, 540, 60), {self.keys[0], self.keys[3]})
+        self.assertEqual(visible_handoffs(self.data, self.events, 540, 0), set(self.keys[i] for i in (0, 2, 3)))
+        self.assertEqual(visible_handoffs(self.data, self.events, 540, 10**10), set())
+
+    def test_missing_outcome_still_screened_and_missing_scan_still_eligible(self):
+        outcomes = self.outcomes.iloc[1:]
+        result = compare(self.data, outcomes, self.events, minute=540, slots=[2] * 5, lags=[0, 1440])
+        for ranks in result['by_policy'].values():
+            baseline = ranks['earliest_approval']['baseline']
+            now, delayed = ranks['earliest_approval']['scenarios']
+            self.assertEqual(baseline['outcome_unknown'], 1)
+            self.assertEqual(now['removed_outcome_unknown'], 1)
+            self.assertEqual((now['reviewed'], now['before_handoff'], now['at_or_after_handoff']), (2, 1, 1))
+            self.assertEqual((delayed['excluded'], delayed['net_before_handoff']), (0, 0))
+            self.assertEqual(ranks['latest_approval']['scenarios'][0]['outcome_unknown'], 2)
+
+    def test_future_scan_and_final_status_are_unavailable_at_list_time(self):
+        changed = self.events.copy()
+        changed.iloc[1:] = self.start + timedelta(days=1)
+        other = self.data.assign(order_status='delivered', delayed=1, order_delivered_carrier_date=self.start)
+        for lag in (0, 60, 1440):
+            self.assertEqual(visible_handoffs(other, changed, 540, lag),
+                             visible_handoffs(self.data, self.events, 540, lag))
+        a = compare(self.data, self.outcomes, self.events, minute=540, slots=[40] * 5, lags=[0])
+        b = compare(other.sample(frac=1, random_state=2), self.outcomes.iloc[:0], changed,
+                    minute=540, slots=[40] * 5, lags=[0])
+        for policy, rankings in a['by_policy'].items():
+            for name, row in rankings.items():
+                for field in ('excluded', 'visible_scans', 'reviewed', 'added', 'unused'):
+                    self.assertEqual(row['scenarios'][0][field], b['by_policy'][policy][name]['scenarios'][0][field])
+        text = markdown({'minute': 540, 'weekday_slots': [40] * 5, 'months': {'one': a}, 'totals': b})
+        self.assertNotIn('private-', text)
+        self.assertIn('| one | 早單 | 0 | 2 | 1 | 1 | 0 | 0 | 0 | 1 | 1 | 1 |', text)
+        self.assertIn('| 合計 | 早單 | 0 | 2 | 1 | 1 | 0 | 1 | 0 | 0 | 0 | — |', text)
+
+    def test_empty_seats_cannot_move_between_approval_days(self):
+        day = date(2018, 4, 6)
+        next_day = day + timedelta(days=1)
+        result = select_once({day: self.keys, next_day: tuple('abcdefghi')}, set(self.keys[:-1]))
+        self.assertEqual(result, {day: (self.keys[-1],)})
+        second = self.data.copy()
+        second['prediction_time'] += pd.Timedelta(days=1)
+        second['order_id'] += '-sat'
+        self.events[:] = self.start - timedelta(hours=1)
+        result = compare(pd.concat([self.data, second]), self.outcomes.iloc[:0], self.events,
+                         minute=540, slots=[2] * 5, lags=[0])
+        self.assertEqual(result['daily_slots'], 4)
+        for name, ranks in result['by_policy'].items():
+            idle = 1 if name.startswith('weighted') else 2
+            for row in ranks.values():
+                data = row['scenarios'][0]
+                self.assertEqual((data['reviewed'], data['excluded'], data['unused']), (2 - idle, idle, idle))
+                self.assertEqual((data['added'], data['net_before_handoff']), (0, 0))
+                self.assertIsNone(data['shortfall'])
+
+    def test_invalid_inputs_rejected_before_loading(self):
+        with self.assertRaises(ValueError):
+            visible_handoffs(self.data, pd.concat([self.events, self.events]), 540, 0)
+        with patch('scripts.compare_olist_visible_handoffs.verified_snapshot') as snapshot:
+            for args in [dict(lags=[]), dict(lags=[True]), dict(lags=[-1]), dict(lags=[0.5]),
+                         dict(slots=[0]), dict(slots=[-1] * 5), dict(minute=-1), dict(minute=1440)]:
+                with self.assertRaises(ValueError):
+                    audit(**args)
+            snapshot.assert_not_called()

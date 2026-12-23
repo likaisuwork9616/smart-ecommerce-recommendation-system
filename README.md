@@ -1724,6 +1724,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [計入工時後的候選上限](docs/OLIST_CANDIDATE_REVIEW.md#timed-depth)顯示，1 人每張 15 分鐘，每份多看 7 名時，合計最多命中 519 張。2 月的上限卻只有 256 張，至少要多看 9 名才有可能達到 267 張。即使做到這一步，仍須有方法在事前挑對並排好順序。
 
+[定案前查交運紀錄](docs/OLIST_CANDIDATE_REVIEW.md#visible-handoffs)的開發試算中，若紀錄即時可查，按等最久挑單、加權先舊的 1,628 席有 439 張換入，開工命中從 157 增至 202 張，距三成還差 291 張。紀錄晚一天可查則只增至 166 張。用 `python -m scripts.compare_olist_visible_handoffs --markdown` 重跑。實際可查時間、整單交運及通知仍待確認。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
