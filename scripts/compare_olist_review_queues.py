@@ -183,6 +183,31 @@ def review_change(baseline, candidate, labelled, timing):
     }
 
 
+def review_order_change(baseline, candidate, labelled, timing):
+    """Attribute same-ranking swaps to their actual review dates without moving any work."""
+    if any(baseline[key] != candidate[key] for key in baseline.keys() & candidate.keys()):
+        raise ValueError('Unchanged orders must keep their review time')
+    summary = review_change(baseline, candidate, labelled, timing)
+    changes = defaultdict(Counter)
+    for current, other, field in ((candidate, baseline, 'added'), (baseline, candidate, 'removed')):
+        for key in current.keys() - other.keys():
+            day = current[key].date().isoformat()
+            changes[day][field] += 1
+            changes[day][field + '_hits'] += timing.get(key) == 'before_handoff'
+    days = {}
+    for date, row in sorted(changes.items()):
+        if row['added'] != row['removed']:
+            raise ValueError('Compared orders must spend the same seats on each review day')
+        days[date] = {'replaced': row['added'], 'gained': row['added_hits'], 'lost': row['removed_hits'],
+                      'net': row['added_hits'] - row['removed_hits']}
+    net = [row['net'] for row in days.values()]
+    return {
+        **summary, 'changed_review_days': len(net), 'improved_days': sum(n > 0 for n in net),
+        'declined_days': sum(n < 0 for n in net), 'unchanged_hit_days': net.count(0),
+        'net_without_largest_gain': sum(net) - max([0, *net]), 'by_review_day': days,
+    }
+
+
 def expanded_pool(lists, waiting, plans, confirmed, possible, required, original):
     """Separate additional candidate coverage from gains retained after daily limits."""
     combined = {**lists, 'longest_approval_wait': waiting}
@@ -246,7 +271,8 @@ def time_change(original, current, late):
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
                    compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False,
-                   outside_limits=(), with_concentration=False, with_capacity=False, with_weighted=False):
+                   outside_limits=(), with_concentration=False, with_capacity=False, with_weighted=False,
+                   compare_orders=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     populations = Counter(approvals['prediction_time'].dt.date) if with_reference or outside_limits else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
@@ -321,6 +347,12 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
                         for name in lists
                     },
                 }
+        if compare_orders:
+            point['review_order_changes'] = {
+                rank: {order: review_order_change(by_order['oldest_first'], reviewed, labelled, timing)
+                       for order, reviewed in by_order.items() if order != 'oldest_first'}
+                for rank, by_order in reviews_by_rank.items()
+            }
         if with_ties:
             point['tie_sensitivity'] = tie_sensitivity(all_lists, ties, confirmed, plans)
         if outside_limits:
@@ -358,7 +390,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
 
 def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
           compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False,
-          outside_limits=(), with_concentration=False, with_capacity=False, with_weighted=False):
+          outside_limits=(), with_concentration=False, with_capacity=False, with_weighted=False, compare_orders=False):
     if any(type(n) is not int or n < 0 for n in outside_limits):
         raise ValueError('--outside-slots requires nonnegative limits per approval day')
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
@@ -373,7 +405,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             with_reference=with_reference, compare_times=compare_times, with_window=with_window,
             with_unknowns=with_unknowns, with_gap=with_gap, with_ties=with_ties,
             outside_limits=sorted(set(outside_limits)), with_concentration=with_concentration, with_capacity=with_capacity,
-            with_weighted=with_weighted,
+            with_weighted=with_weighted, compare_orders=compare_orders,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -383,6 +415,8 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
         'interpretation': 'Historical notification opportunities only. Operational eligibility and availability unverified.',
         'months': months, 'totals': totals,
     }
+    if compare_orders:
+        report['review_order_baseline'] = 'oldest_first'
     if with_weighted:
         report['weighted_method'] = (
             'Within each review date, award the next seat to the approval day maximizing its original daily '
@@ -541,6 +575,26 @@ def tie_table(rows, index, orders):
     return lines + ['']
 
 
+def order_change_table(rows, index, orders):
+    lines = [
+        '### 同一份名單改變跨日順序，換入和換出各影響幾張？', '',
+        '每列與同一排序的先舊單比較。每個覆核日席數固定。增、平、減只計有換單的覆核日，'
+        '依交運前命中數的變化分類。最後一欄扣除單日最大正增量，沒有正增量時保留原差額。', '',
+        '| 核准月 | 名單 | 覆核順序 | 換單席數 | 換入命中 | 換出命中 | 淨增減 | 有換單的覆核日 | 增／平／減 | 扣除最大增量後 |',
+        '|---|---|---|---:|---:|---:|---:|---:|---|---:|',
+    ]
+    for month, data in rows:
+        changes = data['cutoffs'][index]['review_order_changes']
+        for rank, variants in changes.items():
+            for order, row in variants.items():
+                days = '／'.join(str(row[k]) for k in ('improved_days', 'unchanged_hit_days', 'declined_days'))
+                cells = [month, RANK_LABELS[rank], orders[order], row['replaced'], row['gained_before_handoff'],
+                         row['lost_before_handoff'], f"{row['net_before_handoff']:+d}", row['changed_review_days'],
+                         days, f"{row['net_without_largest_gain']:+d}"]
+                lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
+    return lines + ['']
+
+
 def markdown(report):
     """Render the in-memory development audit. Keep actual rankings separate from hindsight bounds."""
     orders = dict(zip(ORDERS, ('先舊單', '先新單', '輪流先舊', '輪流先新'), strict=True))
@@ -626,6 +680,8 @@ def markdown(report):
             ])
         if 'candidate_gap_method' in report:
             lines.extend(gap_table(rows, index, orders))
+        if 'review_order_baseline' in report:
+            lines.extend(order_change_table(rows, index, orders))
         if 'gap_concentration_method' in report:
             lines.extend(concentration_table(rows, index, orders))
         if 'gap_capacity_method' in report:
@@ -648,6 +704,8 @@ def main():
     parser.add_argument('--minutes', type=int, nargs='+', default=[540])
     parser.add_argument('--weighted-review', action='store_true',
                         help='Also allocate each review day by highest averages weighted by approval-day slots')
+    parser.add_argument('--compare-review-orders', action='store_true',
+                        help='Compare each ordering to oldest-first on the same ranking by actual review date')
     parser.add_argument('--compare-approval-wait', action='store_true',
                         help='Compare the longest purchase-to-approval waits with each original ranking')
     parser.add_argument('--random-reference', action='store_true',
@@ -679,7 +737,7 @@ def main():
                        with_window=args.review_window, with_unknowns=args.outcome_bounds, with_gap=args.candidate_gap,
                        with_ties=args.tie_sensitivity, outside_limits=args.outside_slots,
                        with_concentration=args.gap_concentration, with_capacity=args.gap_capacity,
-                       with_weighted=args.weighted_review)
+                       with_weighted=args.weighted_review, compare_orders=args.compare_review_orders)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))

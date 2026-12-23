@@ -11,7 +11,7 @@ from scripts.audit_daily_close_timing import (
 )
 from scripts.compare_olist_review_queues import (
     audit as compare_queue_audit, candidate_ceiling, compare_queues, evaluate_review, freeze_lists, markdown, review_plan,
-    review_window, reviewed_orders, time_change, weighted_allocations,
+    review_order_change, review_window, reviewed_orders, time_change, weighted_allocations,
 )
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
@@ -656,6 +656,26 @@ class DailyDataContractTests(unittest.TestCase):
         self.assertEqual(empty['by_approval_day'], {})
         self.assertEqual(empty['outside_daily_limit_loss'], 0)
 
+    def test_review_order_changes_keep_changed_days_separate_and_count_only_timely_hits(self):
+        d1, d2, d3 = pd.date_range('2018-04-02 09:00', periods=3)
+        base = dict(a=d1, b=d1, c=d2, d=d3, e=d3)
+        other = dict(f=d1, g=d1, h=d2, i=d3, e=d3)
+        timing = {key: 'before_handoff' for key in 'cdefgi'}
+        timing['h'] = 'at_or_after_handoff'
+        row = review_order_change(base, other, set('bcdefghi'), timing)
+        self.assertEqual(row['replaced'], 4)
+        self.assertEqual(row['removed_outcome_unknown'], 1)
+        self.assertEqual(row['kept'], 1)
+        self.assertEqual(row['net_before_handoff'], 1)
+        self.assertEqual(row['net_without_largest_gain'], -1)
+        self.assertEqual([row[k] for k in ('improved_days', 'declined_days', 'unchanged_hit_days')], [1, 1, 1])
+        self.assertEqual(row['by_review_day']['2018-04-04'], {'replaced': 1, 'gained': 1, 'lost': 1, 'net': 0})
+        self.assertEqual(review_order_change(base, base, set(), timing)['by_review_day'], {})
+        with self.assertRaisesRegex(ValueError, 'each review day'):
+            review_order_change(base, dict(other, g=d3), set(), timing)
+        with self.assertRaisesRegex(ValueError, 'keep their review time'):
+            review_order_change(base, dict(other, e=d2), set(), timing)
+
     def test_weighted_review_matches_sorted_fractional_seats_without_retracting_work(self):
         from fractions import Fraction
         from itertools import product
@@ -730,11 +750,14 @@ class DailyDataContractTests(unittest.TestCase):
             extended['cutoffs'][0].pop('gap_capacity')
             extended['cutoffs'][0].pop('gap_concentration')
             self.assertEqual(data, extended)
-            weighted = compare_queues(approvals, outcomes, **args, with_weighted=True, with_gap=True)
+            weighted = compare_queues(approvals, outcomes, **args, with_weighted=True, with_gap=True,
+                                      compare_orders=True)
             table = markdown({'months': {}, 'totals': weighted, 'slots_monday_to_friday': [2] * 5,
                               'candidate_gap_method': 'test', 'weighted_method': 'test',
+                              'review_order_baseline': 'oldest_first',
                               **({'wait_comparison': 'test'} if wait else {})})
             self.assertIn('| 合計 | 加權先新 | 2 | 4 |', table)
+            self.assertIn('| 合計 | 早單 | 加權先舊 | 0 | 0 | 0 | +0 | 0 | 0／0／0 | +0 |', table)
             self.assertNotIn('weighted_oldest_first', str(data))
             for order, row in data['cutoffs'][0]['candidate_gap'].items():
                 self.assertEqual(row, weighted['cutoffs'][0]['candidate_gap'][order])
