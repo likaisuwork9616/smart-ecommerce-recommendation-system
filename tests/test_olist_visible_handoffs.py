@@ -7,7 +7,9 @@ from unittest.mock import patch
 import pandas as pd
 
 from scripts.audit_daily_close_timing import CARRIER, PROMISE
-from scripts.compare_olist_visible_handoffs import audit, compare, markdown, select_once, visible_handoffs
+from scripts.compare_olist_visible_handoffs import (
+    audit, compare, markdown, select_once, timed_selection, visible_handoffs,
+)
 
 
 class VisibleHandoffTests(unittest.TestCase):
@@ -88,7 +90,52 @@ class VisibleHandoffTests(unittest.TestCase):
             visible_handoffs(self.data, pd.concat([self.events, self.events]), 540, 0)
         with patch('scripts.compare_olist_visible_handoffs.verified_snapshot') as snapshot:
             for args in [dict(lags=[]), dict(lags=[True]), dict(lags=[-1]), dict(lags=[0.5]),
-                         dict(slots=[0]), dict(slots=[-1] * 5), dict(minute=-1), dict(minute=1440)]:
+                         dict(slots=[0]), dict(slots=[-1] * 5), dict(minute=-1), dict(minute=1440),
+                         dict(end=900), dict(reviewers=1), dict(seconds=60, end=500), dict(seconds=0)]:
                 with self.assertRaises(ValueError):
                     audit(**args)
             snapshot.assert_not_called()
+
+    def test_keep_idle_positions_in_shared_review_queue(self):
+        friday = date(2018, 4, 6)
+        saturday = friday + timedelta(days=1)
+        original = {friday: ('a', 'b'), saturday: ('c', 'd')}
+        selected = {friday: (), saturday: ('c', 'd')}
+        plan = {day: (self.start, 2) for day in original}
+        handoffs = dict.fromkeys('cd', self.start + timedelta(minutes=3))
+        detail, hits = timed_selection(selected, original, plan, 'weighted_oldest_first', handoffs, (180, 60, 1))
+        self.assertEqual((detail['scheduled'], detail['completed'], detail['lost_unfinished']), (2, 1, 1))
+        self.assertEqual(hits, {'c'})
+        detail, hits = timed_selection(selected, original, plan, 'oldest_first', handoffs, (180, 60, 1))
+        self.assertEqual(detail['lost_processing'], 1)
+        self.assertEqual(hits, set())
+
+    def test_retained_order_can_advance_and_added_order_can_also_hit(self):
+        outcomes = self.outcomes.copy()
+        outcomes.loc[1, CARRIER] = '2018-04-09 09:02'
+        outcomes.loc[2, CARRIER] = '2018-04-09 09:03'
+        self.events.iloc[1:3] = [self.start + timedelta(minutes=m) for m in (2, 3)]
+        report = compare(self.data, outcomes, self.events, minute=540, slots=[2] * 5, lags=[0, 1440],
+                         shift=(120, 60, 1))
+        for policy in report['by_policy'].values():
+            row = policy['earliest_approval']
+            initial = row['baseline']['shift']
+            self.assertEqual(initial['before_handoff'], 0)
+            self.assertEqual(initial['lost_processing'], 1)
+            now, later = (r['shift'] for r in row['scenarios'])
+            self.assertEqual((now['added_hits'], now['retained_gains'], now['net']), (1, 1, 2))
+            self.assertEqual((now['completed'], now['shortfall']), (2, 0))
+            self.assertEqual((later['retained_gains'], later['net']), (0, 0))
+        table = markdown(dict(minute=540, weekday_slots=[2] * 5, months={}, totals=report,
+                              processing=dict(end_minute=542, reviewers=1, seconds_per_order=60)))
+        self.assertIn('| 合計 | 加權先舊 | 早單 | 0 | 2 | 0 | 0 | 2 | 1 | 1 | 2 | 0 |', table)
+        self.assertNotIn('private-', table)
+
+    def test_new_hit_at_opening_can_expire_at_completion(self):
+        result = compare(self.data, self.outcomes, self.events, minute=540, slots=[2] * 5, lags=[0],
+                         shift=(60, 60, 2))
+        for policy in result['by_policy'].values():
+            data = policy['earliest_approval']['scenarios'][0]
+            self.assertEqual(data['net_before_handoff'], 1)
+            self.assertEqual(data['shift']['lost_processing'], 1)
+            self.assertEqual(data['shift']['net'], 0)

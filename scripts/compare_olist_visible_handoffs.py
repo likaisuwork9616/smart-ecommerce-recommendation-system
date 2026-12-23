@@ -10,6 +10,7 @@ from scripts.audit_daily_close_timing import (
     CARRIER, CSV_FILES, RAW_DIR, ROOT, late_clocks, summarize_months, verified_snapshot,
 )
 from scripts.compare_olist_candidate_depth import LABELS, POLICIES
+from scripts.compare_olist_review_shifts import processing_config, queued_reviews, simulate_shift
 from scripts.compare_olist_review_queues import (
     RANK_LABELS, daily_rankings, evaluate_review, review_plan, review_time, reviewed_orders,
 )
@@ -44,7 +45,15 @@ def select_once(rankings, excluded):
     return batches
 
 
-def compare(approvals, outcomes, events, *, minute, slots, lags):
+def timed_selection(selected, original, plan, policy, handoffs, shift):
+    """Reserve idle positions before scheduling so another day cannot inherit them."""
+    padded = {day: keys + (None,) * (len(original[day]) - len(keys)) for day, keys in selected.items()}
+    queue = [(key, start, position) for key, start, position in queued_reviews(padded, plan, policy)
+             if key is not None]
+    return simulate_shift(queue, handoffs, *shift, with_hits=True)
+
+
+def compare(approvals, outcomes, events, *, minute, slots, lags, shift=None):
     projection = approvals[['order_id', 'prediction_time', 'order_purchase_timestamp']]
     rankings = {name: daily_rankings(projection, name) for name in RANK_LABELS}
     baseline = {name: select_once(values, set()) for name, values in rankings.items()}
@@ -57,6 +66,7 @@ def compare(approvals, outcomes, events, *, minute, slots, lags):
     labelled = set(outcomes['order_id'])
     late = {row.Index: (None if pd.isna(row.carrier) else row.carrier, row.delivery)
             for row in late_clocks(outcomes.set_index('order_id')).itertuples()}
+    handoffs = {key: carrier for key, (carrier, _) in late.items() if carrier is not None}
     report = {
         'approvals': len(approvals), 'daily_slots': sum(map(len, original.values())),
         'known_late': len(late), 'required': (3 * len(late) + 9) // 10 if late else None,
@@ -67,6 +77,8 @@ def compare(approvals, outcomes, events, *, minute, slots, lags):
         for rank, batches in baseline.items():
             before = reviewed_orders(batches, plan)
             initial = evaluate_review(before, labelled, late)
+            if shift is not None:
+                initial['shift'], prior_hits = timed_selection(batches, batches, plan, policy, handoffs, shift)
             scenarios = []
             for lag, lists in frozen.items():
                 selected = reviewed_orders(lists[rank], plan)
@@ -78,6 +90,17 @@ def compare(approvals, outcomes, events, *, minute, slots, lags):
                 gain = detail['before_handoff'] - initial['before_handoff']
                 if not 0 <= gain <= len(added):
                     raise ValueError('A visible scan cannot remove a confirmed future handoff')
+                if shift is not None:
+                    timed, hits = timed_selection(lists[rank], batches, plan, policy, handoffs, shift)
+                    # Filtering preserves within-day order, so retained orders can only advance.
+                    if not prior_hits <= hits or timed['initial_hits'] != detail['before_handoff']:
+                        raise ValueError('Unexpected loss of an existing pre-handoff hit')
+                    required = report['required']
+                    detail['shift'] = {
+                        **timed, 'added_hits': len(hits & added), 'retained_gains': len((hits - prior_hits) & before.keys()),
+                        'net': len(hits) - len(prior_hits),
+                        'shortfall': max(0, required - len(hits)) if required else None,
+                    }
                 scenarios.append({
                     'lag_minutes': lag, 'visible_scans': len(excluded[lag]), 'excluded': len(removed),
                     'added': len(added), 'unused': len(before) - len(selected),
@@ -89,7 +112,8 @@ def compare(approvals, outcomes, events, *, minute, slots, lags):
     return report
 
 
-def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440)):
+def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440),
+          seconds=None, reviewers=None, end=None):
     if type(minute) is not int or not 0 <= minute < 1440:
         raise ValueError('Expected local review minute between 0 and 1439')
     if len(slots) != 5 or any(type(n) is not int or n < 0 for n in slots):
@@ -97,21 +121,52 @@ def audit(root=ROOT, *, minute=540, slots=(40,) * 5, lags=(0, 60, 360, 1440)):
     if not lags or any(type(n) is not int or n < 0 for n in lags):
         raise ValueError('Expected nonnegative visibility delays in minutes')
     lags = sorted(set(lags))
+    shift, config = processing_config(minute, seconds, reviewers, end)
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         # Read scans for every approval in scope, including orders with no usable outcome.
         source = pd.read_csv(root / RAW_DIR / CSV_FILES['orders'], usecols=['order_id', CARRIER], index_col='order_id')
         scans = pd.to_datetime(source.loc[approvals['order_id'], CARRIER], format='ISO8601', errors='coerce')
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare(
-            a, o, scans, minute=minute, slots=slots, lags=lags))
-    return {
+            a, o, scans, minute=minute, slots=slots, lags=lags, shift=shift))
+    report = {
         'scope': 'olist_development', 'source_audit_sha256': receipt['sha256'],
         'minute': minute, 'weekday_slots': list(slots), 'lag_minutes': lags,
         'method': 'One list at weekday review, prior to any notification. Keep the original daily 10% budget. '
                   'Exclude only scans at or after approval that would have become visible strictly before review. '
-                  'All orders without such a scan remain eligible. No live updates, carryover or processing time.',
+                  'All orders without such a scan remain eligible. No live updates, carryover' + (
+                      ' or processing time.' if shift is None else ' or reuse of idle positions. '
+                      'Compare hits strictly before handoff after each review is completed.'),
         'limitations': 'Simulated visibility only. Ingestion times, scan coverage and package completeness unknown.',
         'months': months, 'totals': totals,
     }
+    if shift is not None:
+        report['processing'] = config
+    return report
+
+
+def shift_table(report):
+    config = report['processing']
+    end = config['end_minute']
+    lines = [
+        '## 逐張覆核後，換入和提前各多幾張？', '',
+        f"{config['reviewers']} 人，每張 {config['seconds_per_order']} 秒，最晚 {end // 60:02}:{end % 60:02} 完成。"
+        '所有人同時開工，沒有休息。空席保留原位置。必須嚴格早於交運完成。', '',
+        '原命中和新命中都按完成時計算。淨增包含換入命中和保留的訂單因排隊提前而多的命中。', '',
+        '| 核准月 | 分席 | 排序 | 延遲分鐘 | 完成 | 未完成 | 原命中 | 新命中 | 換入命中 | 保留提前 | 淨增 | 三成缺口 |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, scope in [*report['months'].items(), ('合計', report['totals'])]:
+        for policy, rankings in scope['by_policy'].items():
+            for rank, row in rankings.items():
+                before = row['baseline']['shift']
+                for data in row['scenarios']:
+                    after = data['shift']
+                    values = [month, LABELS[policy], RANK_LABELS[rank], data['lag_minutes'],
+                              after['completed'], after['unfinished'], before['before_handoff'],
+                              after['before_handoff'], after['added_hits'], after['retained_gains'],
+                              after['net'], after['shortfall'] if after['shortfall'] is not None else '—']
+                    lines.append('| ' + ' | '.join(map(str, values)) + ' |')
+    return [*lines, '']
 
 
 def markdown(report):
@@ -140,6 +195,8 @@ def markdown(report):
                               data['shortfall'] if data['shortfall'] is not None else '—']
                     lines.append('| ' + ' | '.join(map(str, values)) + ' |')
         lines.append('')
+    if 'processing' in report:
+        lines.extend(shift_table(report))
     lines.append('只用開發資料。未確認掃描何時可查、是否涵蓋全單或有無漏登。未發送通知。')
     return '\n'.join(lines)
 
@@ -149,10 +206,14 @@ def main():
     parser.add_argument('--minute', type=int, default=540)
     parser.add_argument('--weekday-slots', type=int, nargs=5, default=[40] * 5)
     parser.add_argument('--lag-minutes', type=int, nargs='+', default=[0, 60, 360, 1440])
+    parser.add_argument('--seconds-per-order', type=int, help='Also compare results at completion')
+    parser.add_argument('--reviewers', type=int, help='Simultaneous reviewers, default 1')
+    parser.add_argument('--end-minute', type=int, help='Inclusive finish deadline, default 1020')
     parser.add_argument('--markdown', action='store_true')
     args = parser.parse_args()
     try:
-        report = audit(minute=args.minute, slots=args.weekday_slots, lags=args.lag_minutes)
+        report = audit(minute=args.minute, slots=args.weekday_slots, lags=args.lag_minutes,
+                       seconds=args.seconds_per_order, reviewers=args.reviewers, end=args.end_minute)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(markdown(report) if args.markdown else json.dumps(report, indent=2))

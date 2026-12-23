@@ -1726,6 +1726,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [定案前查交運紀錄](docs/OLIST_CANDIDATE_REVIEW.md#visible-handoffs)的開發試算中，若紀錄即時可查，按等最久挑單、加權先舊的 1,628 席有 439 張換入，開工命中從 157 增至 202 張，距三成還差 291 張。紀錄晚一天可查則只增至 166 張。用 `python -m scripts.compare_olist_visible_handoffs --markdown` 重跑。實際可查時間、整單交運及通知仍待確認。
 
+[查完交運再逐張覆核](docs/OLIST_CANDIDATE_REVIEW.md#visible-shift)時，1 人每張 15 分鐘，若交運即時可查，班內命中從 142 張增至 193 張。多出 40 張換入命中，另有 11 張原名單的訂單因排隊提前而趕上。入庫延遲一天只剩 152 張。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |
