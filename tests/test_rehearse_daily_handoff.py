@@ -647,6 +647,35 @@ class RehearsalTests(unittest.TestCase):
                 with self.assertRaises(HandoffError):
                     check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
 
+    def test_saved_stage_losses_are_recomputed_per_day_and_checked_before_aggregation(self):
+        path = Path(rehearse(self.folder)["receipt"])
+        source = json.loads(path.read_bytes())
+        date = "2024-02-29"
+        original = source["checks"]["notifications"]["days"][date]["notification_outcomes"]
+        fields = original["handoff_by_stage"]["daily_slot_ceiling_changes"]
+        self.assertEqual(fields["at_ready"], 1)
+        for change in (*fields, "shift", "boolean", "extra", "total"):
+            with self.subTest(change=change):
+                notifications = deepcopy(source["checks"]["notifications"])
+                stages = notifications["days"][date]["notification_outcomes"]["handoff_by_stage"]
+                slots = stages["daily_slot_ceiling_changes"]
+                if change == "shift":
+                    slots["at_ready"] -= 1
+                    slots["waiting_for_freeze"] += 1
+                elif change == "boolean":
+                    slots["at_ready"] = True
+                elif change == "extra":
+                    stages["extra"] = {}
+                elif change == "total":
+                    total = notifications["totals"]["notification_outcomes"]["handoff_by_stage"]
+                    total["selected_known_late_orders"]["after_ready"] += 1
+                else:
+                    slots[change] += 1
+                modified = {**source, "checks": {**source["checks"], "notifications": notifications}}
+                path.write_bytes(json.dumps(modified).encode())
+                with self.assertRaisesRegex(HandoffError, "Saved handoff stage"):
+                    check_receipt(path, sha256(path.read_bytes()).hexdigest(), summary=True)
+
     def test_saved_shortfalls_reconcile_against_the_daily_reports_without_inventing_old_counts(self):
         rehearse(self.folder)
         path = self.folder / "receipt.json"

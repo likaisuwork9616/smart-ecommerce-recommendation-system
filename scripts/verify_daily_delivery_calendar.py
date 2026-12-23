@@ -18,7 +18,7 @@ from scripts.check_daily_notifications import (
     DELAY_COUNTS, DELIVERY_COUNTS, DISPATCH_COUNTS, HANDOFF_STAGES, OPTIMISTIC_DELAY_COUNTS, WAIT_STAGES,
     before_handoff_capacity_ceiling, before_handoff_gap, check_notification_days, delay_target_on_known,
     dispatch_delay_coverage, monthly_before_handoff, observed_receipt_recall_bounds, possible_before_handoff,
-    sum_readiness, summarize_dispatch_delays,
+    stage_slot_changes, sum_handoff_stages, sum_readiness, summarize_dispatch_delays,
 )
 from scripts.daily_selection_overlap import overlap_report
 from scripts.evaluate_daily_handoff_outcomes import (
@@ -276,6 +276,10 @@ def check_saved_dispatch(date, day):
         if not same_recorded_counts(readiness[group], expected):
             raise HandoffError(f"Saved readiness differs from the handoff stages on {date}")
 
+    losses = stage_slot_changes(stages["all_known_late_orders"], day["daily_capacity"])
+    if (stages.keys() != {"all_known_late_orders", "selected_known_late_orders", "daily_slot_ceiling_changes"}
+            or not same_recorded_counts(stages["daily_slot_ceiling_changes"], losses)):
+        raise HandoffError(f"Saved handoff stage capacity differs on {date}")
     selected = stages["selected_known_late_orders"]
     dispatch = readiness["dispatch_for_selected_ready_before_handoff"]
     delivery = row["selected_late_delivery"]
@@ -363,6 +367,12 @@ def check_saved_shortfalls(receipt, months):
         check_saved_successes(date, day)
         check_saved_dispatch(date, day)
         comparable[date] = day
+
+    totals = checks["notifications"]["totals"]["notification_outcomes"]
+    if totals["status"] == "summarized" and comparable and len(comparable) == len(checks["notifications"]["days"]):
+        expected_stages = sum_handoff_stages([day["notification_outcomes"] for day in comparable.values()])
+        if not same_recorded_counts(totals["handoff_by_stage"], expected_stages):
+            raise HandoffError("Saved handoff stage totals differ from daily evidence")
 
     # Only re-aggregate months already recorded as comparable. Label-rule identifiers
     # are private and the archive cannot establish comparability for other months.

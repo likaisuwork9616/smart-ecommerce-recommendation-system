@@ -225,9 +225,13 @@ def handoff_by_stage(approval, ready, handoffs, late, selected):
         if order in selected:
             groups["selected_known_late_orders"][stage] += 1
 
-    counts = groups["all_known_late_orders"]
-    remaining = len(late) - counts["missing_handoff"] - counts["by_day_end"]
-    slots = len(selected)
+    ceiling = stage_slot_changes(groups["all_known_late_orders"], len(selected))
+    return {**groups, "daily_slot_ceiling_changes": ceiling}
+
+
+def stage_slot_changes(counts, slots):
+    """Count a lost opportunity only when the day's capacity can no longer be filled."""
+    remaining = sum(counts.values()) - counts["missing_handoff"] - counts["by_day_end"]
     ceiling = {"at_day_end": min(slots, remaining)}
     for name in WAIT_STAGES:
         # A handoff reduces the ceiling only if no other eligible late order can fill its slot.
@@ -235,7 +239,7 @@ def handoff_by_stage(approval, ready, handoffs, late, selected):
         remaining -= counts[name]
     ceiling["at_ready"] = min(slots, counts["after_ready"])
     ceiling["missing_ready_clock"] = min(slots, counts["after_freeze_missing_ready"])
-    return {**groups, "daily_slot_ceiling_changes": ceiling}
+    return ceiling
 
 
 def match_outcomes(folder, descriptor, delivery, selected, sent, observed_through, *, ready, delay_minutes):
@@ -683,6 +687,14 @@ def monthly_before_handoff(days, label_rules, *, include_delays=True):
     return results
 
 
+def sum_handoff_stages(matched):
+    """Sum per-day counts, keeping each day's slot ceiling separate."""
+    return {
+        group: {key: sum(day["handoff_by_stage"][group][key] for day in matched) for key in counts}
+        for group, counts in matched[0]["handoff_by_stage"].items()
+    }
+
+
 def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_days):
     coverage = notification_scope(days, label_groups)
     if coverage["status"] != "summarized":
@@ -701,10 +713,7 @@ def summarize_notification_outcomes(days, label_groups, lead_days, ready_lead_da
         "carrier_handoff": summarize_handoff_days(lead_days, receipt_metrics, len(matched)),
         "selected_late_delivery": delivery,
         "observed_receipt_recall_bounds": combined_receipt_bounds(matched, delivery),
-        "handoff_by_stage": {
-            group: {key: sum(day["handoff_by_stage"][group][key] for day in matched) for key in counts}
-            for group, counts in matched[0]["handoff_by_stage"].items()
-        },
+        "handoff_by_stage": sum_handoff_stages(matched),
         "before_handoff_capacity_ceiling": capacity_ceiling_rates({
             key: sum(day["before_handoff_capacity_ceiling"][key] for day in matched) for key in CAPACITY_CEILING_COUNTS
         }),
