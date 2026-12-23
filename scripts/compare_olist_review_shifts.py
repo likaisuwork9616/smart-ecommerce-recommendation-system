@@ -3,10 +3,11 @@
 import argparse
 from collections import defaultdict
 from datetime import timedelta
+from fractions import Fraction
 import json
 
 from scripts.audit_daily_close_timing import MONTHS, ROOT, late_clocks, summarize_months, verified_snapshot
-from scripts.compare_olist_review_queues import ORDERS, RANK_LABELS, freeze_lists, review_plan
+from scripts.compare_olist_review_queues import ORDERS, RANK_LABELS, WEIGHTED, freeze_lists, review_plan
 
 
 def queued_reviews(batches, plan, order):
@@ -14,9 +15,14 @@ def queued_reviews(batches, plan, order):
     days = defaultdict(list)
     for day in sorted(plan, reverse=order.endswith('newest_first')):
         review, count = plan[day]
-        days[review].extend(enumerate(batches[day][:count]))
+        batch = batches[day]
+        if order in WEIGHTED:
+            # Use the original daily quota even when only a prefix can be admitted.
+            days[review].extend((Fraction(i, len(batch)), key) for i, key in enumerate(batch[:count], 1))
+        else:
+            days[review].extend(enumerate(batch[:count]))
     for start, queue in days.items():
-        if order.startswith('round_robin'):
+        if order.startswith('round_robin') or order in WEIGHTED:
             queue.sort(key=lambda pair: pair[0])  # Stable ties preserve the order of approval days.
         for position, (_, key) in enumerate(queue):
             yield key, start, position
@@ -74,9 +80,11 @@ def minimum_staff(queue, handoffs, shift_seconds, seconds_per_order):
     }
 
 
-def compare_shifts(approvals, outcomes, *, start, end, slots, durations, reviewers, with_staffing=False):
+def compare_shifts(approvals, outcomes, *, start, end, slots, durations, reviewers, with_staffing=False,
+                   with_weighted=False):
     lists = {name: freeze_lists(approvals, name) for name in RANK_LABELS}
-    plans = {order: review_plan(lists['earliest_approval'], start, slots, order) for order in ORDERS}
+    orders = ORDERS + WEIGHTED if with_weighted else ORDERS
+    plans = {order: review_plan(lists['earliest_approval'], start, slots, order) for order in orders}
     queues = {
         rank: {order: list(queued_reviews(batches, plan, order)) for order, plan in plans.items()}
         for rank, batches in lists.items()
@@ -112,7 +120,7 @@ def compare_shifts(approvals, outcomes, *, start, end, slots, durations, reviewe
 
 
 def audit(root=ROOT, *, start=540, end=1020, slots=(40,) * 5, durations=(60, 300, 600, 900), reviewers=(1,),
-          with_staffing=False):
+          with_staffing=False, with_weighted=False):
     if type(start) is not int or type(end) is not int or not 0 <= start < end <= 1440:
         raise ValueError('Expected start and end minutes within a single day, with start before end')
     if len(slots) != 5 or any(type(n) is not int or n < 0 for n in slots):
@@ -122,7 +130,7 @@ def audit(root=ROOT, *, start=540, end=1020, slots=(40,) * 5, durations=(60, 300
     with verified_snapshot(root) as (receipt, _, approvals, outcomes):
         months, totals = summarize_months(approvals, outcomes, lambda a, o: compare_shifts(
             a, o, start=start, end=end, slots=slots, durations=sorted(set(durations)), reviewers=sorted(set(reviewers)),
-            with_staffing=with_staffing,
+            with_staffing=with_staffing, with_weighted=with_weighted,
         ))
     return {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -137,6 +145,7 @@ def audit(root=ROOT, *, start=540, end=1020, slots=(40,) * 5, durations=(60, 300
 
 
 ORDER_LABELS = dict(zip(ORDERS, ('先舊單', '先新單', '輪流先舊', '輪流先新'), strict=True))
+ORDER_LABELS.update(zip(WEIGHTED, ('加權先舊', '加權先新'), strict=True))
 
 
 def markdown(report, order):
@@ -159,6 +168,9 @@ def markdown(report, order):
         '與交運同時完成也算錯過。三成缺口按全部已知晚到單計算，沒有已知晚到單時顯示「—」。'
         '這是開發資料回放，未發送通知。', '',
     ]
+    if order in WEIGHTED:
+        lines.extend(['跨日分席和逐張處理使用同一順序。每次優先處理原名額除以「已分席數加一」最高的核准日，'
+                      '同分時按標題所列的先舊或先新決定。', ''])
     for index, scenario in enumerate(report['totals']['scenarios']):
         lines.extend([
             f"## {scenario['reviewers']} 人，每張 {scenario['seconds_per_order']} 秒", '',
@@ -200,12 +212,15 @@ def main():
     parser.add_argument('--seconds-per-order', type=int, nargs='+', default=[60, 300, 600, 900])
     parser.add_argument('--reviewers', type=int, nargs='+', default=[1])
     parser.add_argument('--staffing', action='store_true', help='Find the minimum constant team sizes for each goal')
-    parser.add_argument('--markdown', nargs='?', const='oldest_first', choices=ORDERS, metavar='ORDER',
+    parser.add_argument('--weighted-review', action='store_true',
+                        help='Include weighted_oldest_first and weighted_newest_first in the shift replay')
+    parser.add_argument('--markdown', nargs='?', const='oldest_first', choices=ORDER_LABELS, metavar='ORDER',
                         help='Show a Chinese table for one queue order, default oldest_first')
     args = parser.parse_args()
     try:
         result = audit(start=args.start_minute, end=args.end_minute, slots=args.weekday_slots,
-                       durations=args.seconds_per_order, reviewers=args.reviewers, with_staffing=args.staffing)
+                       durations=args.seconds_per_order, reviewers=args.reviewers, with_staffing=args.staffing,
+                       with_weighted=args.weighted_review or args.markdown in WEIGHTED)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result, args.markdown) if args.markdown else json.dumps(result, indent=2))

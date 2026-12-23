@@ -881,6 +881,46 @@ class DailyDataContractTests(unittest.TestCase):
             self.assertEqual([i for _, _, i in queue], [0, 1, 2, 3, 4, 0, 1, 2])
             self.assertEqual({k: t for k, t, _ in queue}, reviewed_orders(batches, plan))
 
+    def test_weighted_shift_positions_follow_each_single_seat_allocation_with_tied_priorities(self):
+        fri = date(2018, 4, 6)
+        batches = {fri + timedelta(days=i): tuple(keys) for i, keys in enumerate(('abcde', 'fg', 'hi', '', 'jk'))}
+        for order in ('weighted_oldest_first', 'weighted_newest_first'):
+            previous = set()
+            for capacity in range(11):
+                plan = review_plan(batches, 540, [capacity] * 5, order)
+                expected = reviewed_orders(batches, plan)
+                queue = list(queued_reviews(batches, plan, order))
+                self.assertEqual({k: start for k, start, _ in queue}, expected)
+                self.assertEqual({k for k, _, i in queue if i < capacity - 1}, previous)
+                previous = set(expected)
+            self.assertEqual([n for k, _, n in queue if k in 'jk'], [0, 1])
+            keys = ''.join(k for k, _, _ in queue if k not in 'jk')
+            # The last three priorities are equal. Resolve them by approval day, too.
+            self.assertEqual(keys, 'abfhcdegi' if order == 'weighted_oldest_first' else 'abhfcdige')
+
+    def test_weighted_shift_keeps_unknown_work_ahead_of_a_confirmed_hit_and_preserves_default(self):
+        fri = pd.date_range('2018-04-06', periods=30, freq='min')
+        times = fri.append(fri[:20] + timedelta(days=1))
+        approvals = pd.DataFrame({'order_id': [f'hidden-{n:02}' for n in range(50)],
+                                  'prediction_time': times, 'order_purchase_timestamp': times})
+        outcomes = approvals.loc[[30]].assign(delayed=1, label_available_time=pd.Timestamp('2018-04-11'))
+        outcomes[CARRIER] = '2018-04-09 09:02'
+        outcomes[PROMISE] = '2018-04-08'
+        args = dict(start=540, end=542, slots=[2] * 5, durations=[60], reviewers=[1, 2], with_staffing=True)
+        data = compare_shifts(approvals, outcomes, **args, with_weighted=True)
+        report = dict(months={}, totals=data, start_minute=540, end_minute=542, slots_monday_to_friday=args['slots'])
+        body = shift_markdown(report, 'weighted_newest_first')
+        self.assertIn('加權先新', body)
+        self.assertNotIn('hidden-', body)
+        self.assertIn('| 合計 | 早單 | 2 | 2 | 0 | 1 | 0 | 0 | 1 | 0 | 1 |', body)
+        self.assertIn('| 合計 | 早單 | 2 | 2 | 0 | 1 | 0 | 0 | 0 | 1 | 0 |', body)
+        self.assertIn('| 60 | 合計 | 早單 | 2 | 1 | 1 | 2 | 0 | 1 | 2 |', body)
+        for row in data['scenarios'] + data['staffing']:
+            for orders in row['rankings'].values():
+                orders.pop('weighted_oldest_first')
+                orders.pop('weighted_newest_first')
+        self.assertEqual(data, compare_shifts(approvals, outcomes, **args))
+
     def test_shift_includes_unknown_work_and_partitions_ties_and_unfinished_tasks(self):
         start = pd.Timestamp('2018-04-09 09:00')
         queue = [(i, start, i) for i in range(7)]
