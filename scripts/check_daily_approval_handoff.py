@@ -449,7 +449,7 @@ def combined_status(results, success):
     return success
 
 
-def report_cli(check, manifest):
+def report_cli(check, manifest, *, render=None):
     try:
         report = check(manifest)
     except PendingData as error:
@@ -458,7 +458,7 @@ def report_cli(check, manifest):
         report = {"status": "mismatch", "reason": str(error)}
     except (OSError, RuntimeError):
         report = {"status": "mismatch", "reason": "Cannot resolve the handoff manifest"}
-    print(json.dumps(report, indent=2))
+    print(render(report) if render is not None else json.dumps(report, indent=2))
     return {"pending_data": 2, "mismatch": 1}.get(report["status"], 0)
 
 

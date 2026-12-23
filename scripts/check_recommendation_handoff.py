@@ -13,6 +13,7 @@ from scripts.check_daily_approval_handoff import (
     HandoffError, PendingData, combined_status, field, outcome, publish_receipt, read_bytes, read_object, report_cli,
 )
 from scripts.score_recommendation_acceptance import DAY_MS, FREEZE, ROOT, natural, parse_packet_json
+from scripts.recommendation_handoff_review import review_plan
 from scripts.score_recommendation_basket_roster import (
     SCHEMA as BASKET_SCHEMA,
     check_roster as check_basket_roster, checked_training as checked_basket_training,
@@ -358,8 +359,11 @@ def main():
                         help="Check an archived preflight and its counts without the live plan or rosters")
     source.add_argument("--check-training", action="store_true", help="Check frozen browse, cart and purchase training")
     parser.add_argument("--score", action="store_true", help="Score the rosters that pass preflight")
-    parser.add_argument("--summary", action="store_true",
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument("--summary", action="store_true",
                         help="With --plan, show scenario status, query counts and any scoring gaps")
+    view.add_argument("--markdown", action="store_true",
+                      help="Print a Traditional Chinese overview for a plan or saved preflight")
     receipt = parser.add_mutually_exclusive_group()
     receipt.add_argument("--save-preflight", type=Path, metavar="FILE",
                          help="Save a successful preflight to a new JSON file without scoring")
@@ -368,6 +372,9 @@ def main():
     receipt.add_argument("--compare-preflight", type=Path, help="Report roster revisions relative to a saved preflight")
     parser.add_argument("--expect-preflight-sha256", help="Pin all saved preflight bytes for checking or scoring")
     args = parser.parse_args()
+    render = review_plan if args.markdown else None
+    if args.markdown and args.check_training:
+        parser.error("--markdown requires --plan or --check-preflight")
     if args.summary and args.plan is None:
         parser.error("--summary requires --plan")
     if args.check_preflight is not None:
@@ -376,7 +383,7 @@ def main():
         if args.expect_preflight_sha256 is None:
             parser.error("--check-preflight requires --expect-preflight-sha256")
         return report_cli(partial(check_saved_preflight, expected_sha256=args.expect_preflight_sha256),
-                          args.check_preflight)
+                          args.check_preflight, render=render)
     if args.expect_preflight_sha256 is not None and not (args.expect_preflight or args.compare_preflight):
         parser.error("--expect-preflight-sha256 requires --expect-preflight or --compare-preflight")
     if args.check_training:
@@ -399,9 +406,9 @@ def main():
                 report["preflight_save"] = saved
                 if saved["status"] == "failed":
                     report.update(status="mismatch", reason=saved["reason"])
-        return plan_summary(report) if args.summary else report
+        return plan_summary(report) if args.summary or args.markdown else report
 
-    return report_cli(check, args.plan)
+    return report_cli(check, args.plan, render=render)
 
 
 if __name__ == "__main__":

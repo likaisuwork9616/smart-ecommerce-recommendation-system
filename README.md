@@ -2198,6 +2198,8 @@ Windows 本機實測啟動六個獨立程序。各程序第一筆榜單查詢含
 
 兩份複本再各跑一次[推薦名冊演練](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md)。10 個名冊、清單與收據檔，以及演練摘要、離線查核、重查摘要、錯誤指紋回報和計分結果 5 份輸出逐位元組相同。8 筆合成查詢中有 6 筆可計分，預檢階段沒有計分。故意填錯原收據指紋時，兩端均回傳 1 且未輸出計分結果。
 
+[推薦名冊中文交接表](docs/RECOMMENDATION_DEFAULT_ACCEPTANCE_CHECKLIST.md#roster-zh)可在 `scripts.check_recommendation_handoff` 的計畫或離線收據指令加上 `--markdown`。三種場景會分開列出預檢、可評分查詢、計分及採用門檻。若只有收據，表格會標示尚未重查名冊。合成資料僅供演練。
+
 **同時查詢的量測方式**
 
 `python -m scripts.benchmark_local_recommendation_api --mode rebuilt --rounds 3 --warm-cycles 5 --warm-clients 3 --output .runtime/benchmarks/rebuilt-3-clients.json` 會依序開 3 個新服務程序。每個程序先循序測 3 筆首次請求，再讓 3 個本機用戶端同時起跑。每個用戶端獨立打亂順序，跑 5 輪各 10 種請求，一次只送一筆。`--warm-clients` 可用 1 至 8，舊報告和預設值都是 1。比較前後報告時，用戶端數必須相同。

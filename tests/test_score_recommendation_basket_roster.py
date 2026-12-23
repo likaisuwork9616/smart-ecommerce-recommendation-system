@@ -14,6 +14,7 @@ from scripts.check_recommendation_handoff import (
     CHECKERS, check_plan, check_saved_preflight, check_training_artifacts, plan_summary,
 )
 from scripts.evaluate_cart_recommendations import CartModel
+from scripts.recommendation_handoff_review import review_plan
 from scripts.score_recommendation_acceptance import DAY_MS, FREEZE
 from scripts.score_recommendation_basket_roster import BasketTraining, SCHEMA, check_roster, evaluate_roster, rank_query
 
@@ -185,6 +186,11 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         summary = plan_summary(report)
         self.assertEqual(summary["status"], "pending_data")
         self.assertEqual(summary["scored_scenarios"], 2)
+        text = review_plan(summary)
+        self.assertIn("本次結果為待補件", text)
+        self.assertIn("| 瀏覽 | — | 待補件 | — | — | — | — | 預檢未通過 | — |", text)
+        self.assertIn("| 加購 | 合成 | 已核對 | 3 | 2 | 1 | 2 | 已計分 | 演練不判定 |", text)
+        self.assertNotIn("not-delivered", text)
         self.assertEqual(summary["scenarios"]["browse"], {
             "preflight_status": "pending_data", "scoring_status": "not_preflighted",
         })
@@ -230,8 +236,53 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         row = plan_summary(report)["scenarios"]["cart"]
         self.assertEqual(row["scoring_status"], "scored")
         self.assertEqual(row["unscorable_queries"], 1)
+        self.assertNotIn("前十名命中變化", review_plan(plan_summary(report)))
         for key in ("net_hits", "failed_gates", "adoption_gates_met"):
             self.assertIsNone(row[key])
+
+    def test_plan_markdown_distinguishes_synthetic_gates_and_non_scorable_inputs(self):
+        self.saved_preflight()
+        with patch("scripts.check_recommendation_handoff.frozen_training", return_value=self.training):
+            report = check_plan(self.path.parent / "plan.json", score=True)
+        summary = plan_summary(report)
+        text = review_plan(summary)
+        self.assertIn("| 加購 | 合成 | 1 | 0 | +1 |", text)
+        self.assertIn("演練不判定", text)
+        entry = summary["scenarios"]["cart"]
+        entry.update(role="retained", adoption_gates_met=False)
+        self.assertIn("已計分 | 未通過", review_plan(summary))
+        entry.update(adoption_gates_met=True, failed_gates=[])
+        self.assertIn("已計分 | 通過", review_plan(summary))
+        entry.update(scorable_queries=0, adoption_gates_met=None)
+        self.assertIn("無可評分查詢", review_plan(summary))
+        self.assertNotIn("前十名命中變化", review_plan(summary))
+
+    def test_plan_markdown_pins_complete_receipt_and_suppresses_private_errors(self):
+        self.saved_preflight()
+        plan = self.path.parent / "plan.json"
+        receipt = self.path.parent / "private-receipt.json"
+
+        def run(*options, code=0):
+            args = [sys.executable, "-B", "-X", "utf8", "-m", "scripts.check_recommendation_handoff",
+                    "--markdown", *map(str, options)]
+            proc = subprocess.run(args, capture_output=True, encoding="utf8")
+            self.assertEqual(proc.returncode, code, proc.stderr)
+            self.assertNotIn("private-", proc.stdout)
+            self.assertNotIn(str(self.path.parent), proc.stdout)
+            return proc.stdout
+
+        saved = run("--plan", plan, "--save-preflight", receipt)
+        digest = sha256(receipt.read_bytes()).hexdigest()
+        self.assertIn(digest, saved)
+        self.assertIn("queries_by_utc_day", json.loads(receipt.read_bytes())["scenarios"]["cart"])
+        self.assertIn("未重查", run("--check-preflight", receipt, "--expect-preflight-sha256", digest))
+        self.assertIn("核對不符", run("--check-preflight", receipt, "--expect-preflight-sha256", "0" * 64, code=1))
+        self.assertIn("未比較筆數", run("--plan", plan, "--compare-preflight", receipt))
+        self.assertIn("未保存", run("--plan", plan, "--save-preflight", receipt, code=1))
+        self.assertEqual(sha256(receipt.read_bytes()).hexdigest(), digest)
+        self.assertIn("待補件", run("--plan", self.path.parent / "private-missing.json", code=2))
+        self.assertEqual(run("--plan", plan, "--summary", code=2), "")
+        self.assertEqual(run("--check-training", code=2), "")
 
     def test_plan_summary_keeps_full_receipt_and_does_not_hide_pending_scenarios(self):
         self.saved_preflight()
@@ -341,6 +392,8 @@ class TestBasketRosterEvaluation(unittest.TestCase):
         change = result["preflight_comparison"]["roster_count_changes"]["cart"]
         self.assertEqual(change["status"], "compared")
         self.assertEqual(set(change["net_change"].values()), {0})
+        self.assertIn("2 個 UTC 日", review_plan(plan_summary(result)))
+        self.assertNotIn("private-source", review_plan(plan_summary(result)))
         self.assertEqual(change["changed_utc_days"], [
             {"utc_day_start_ms": QUERY_START, "coverage_queries": -1, "scorable_queries": -1},
             {"utc_day_start_ms": tomorrow, "coverage_queries": 1, "scorable_queries": 1},

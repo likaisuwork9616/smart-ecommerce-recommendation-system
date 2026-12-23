@@ -139,6 +139,22 @@ $example
 
 可先對照演練輸出，`coverage_queries` 應為 8、`scorable_queries` 為 6、`scored_scenarios` 為 0。12 月 23 日在原始檔重建與雙備份還原的兩份複本測試，三種場景各有 2 筆可評分。經原收據指紋核對後的兩份計分結果相同。合成名冊的 `adoption_gates_met` 均為 `null`，不據此決定採用。
 
+<a id="roster-zh"></a>
+
+### 用中文查看交接狀態
+
+用上方的 `$example` 試跑。第一行只讀已保存收據，第二行以原指紋重查目前的名冊，兩者都不計分。
+
+```powershell
+python -m scripts.check_recommendation_handoff --check-preflight $example.receipt --expect-preflight-sha256 $example.preflight_save.sha256 --markdown
+python -m scripts.check_recommendation_handoff --plan $example.plan --expect-preflight $example.receipt --expect-preflight-sha256 $example.preflight_save.sha256 --markdown
+```
+
+- 先看每個場景的「預檢」與「計分」。同一批中有場景待補件時，其他場景仍可能已完成。命令回傳 2 表示待補件，1 表示核對不符。中文表不輸出私有檔名和錯誤原文，需要逐項排查時請在本機移除 `--markdown`。
+- 「查詢」包含未評分的部分。只有已計分且有可評分查詢的場景才會列出命中增減。合成名冊一律標為「演練不判定」。通過指標門檻仍需核對適用範圍及採用授權。
+- 用 `--compare-preflight` 比較版本時，帶入舊收據指紋即可檢查查詢和訪客筆數變化。即使整期淨增減為零，也要看有幾個 UTC 日的查詢數變動。
+- 用 `--save-preflight` 時，存檔仍是完整收據。中文表會列出新收據的 SHA-256。請將指紋另外保管。若要精簡 JSON，將 `--markdown` 改為 `--summary`，限搭配 `--plan` 使用。
+
 若本機已具備完整推薦訓練，可另外試跑以下指令。此處使用剛產生的指紋來演練流程。虛構商品與訪客的命中率不供採用決策。
 
 ```powershell
