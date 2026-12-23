@@ -152,6 +152,20 @@ python -m scripts.review_daily_receipt --check-receipt $six.receipt --expect-rec
 
 `$six.dispatch_example` 從重讀後的收據逐月取出六類張數。3 月有一張成功但交運時間未知，若確實趕上，缺口可從 5 降至 4。另有四張結果未知，若都晚到而且沒有增加交運前成功，三成所需會從 5 增至 6。
 
+<a id="dispatch-checkouts"></a>
+
+### 在新複本核對八種演練組合
+
+固定六天演練範例的兩個指令，將以下三個選項各自開啟或關閉，得到八種組合。每次使用新的輸出資料夾。每組都用 `--show-dispatch --show-waits --show-selections --compare-lists` 產生及核對中文覆核表。
+
+| 開關 | 未指定 | 指定 |
+|---|---|---|
+| `--vary-dispatch` | 3 天，6 席 | 6 天，12 席 |
+| `--vary-selections` | 使用同一排序 | 輪換其餘 19 組名單 |
+| `--delay-minutes 0 11 12 17` | 不列出等待時點 | 重查四個等待時點 |
+
+在 `e36668d` 的 LF、CRLF 複本各使用相同的專案相對路徑，Python 雜湊種子分別為 173 和 247。每邊產生 36 個演練日，共 648 份逐日檔案、8 份日曆、8 份收據、8 份中文表和 8 份驗證結果。逐位元組核對這 680 對檔案均相符。這只證明演練結果可以重現，正式交接仍需獨立核准的來源。
+
 <a id="review-selections"></a>
 
 ### 比較名單的交運前機會
