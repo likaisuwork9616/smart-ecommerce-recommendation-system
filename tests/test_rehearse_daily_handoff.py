@@ -83,6 +83,40 @@ class RehearsalTests(unittest.TestCase):
         self.assertIn("| 2024-03 | base08（11） | 12 | 4 | 0 | 0 | 1 | 1 | 1 | 1 |",
                       review(verified, show_dispatch=True))
 
+    def test_stage_example_covers_exact_boundaries_missing_clocks_and_daily_ceiling_losses(self):
+        base = rehearse(self.folder)
+        self.assertNotIn("stage_example", base)
+        dest = self.folder.parent / "stages"
+        demo = rehearse(dest, vary_stages=True)
+        self.assertEqual((demo["verified_days"], demo["orders"], demo["slots_per_run"]), (11, 229, 22))
+        for path in self.folder.glob("2024-*/*"):
+            self.assertEqual(path.read_bytes(), (dest / path.relative_to(self.folder)).read_bytes())
+        days = json.loads(Path(demo["receipt"]).read_bytes())["checks"]["notifications"]["days"]
+        names = ("by_day_end", "waiting_for_close", "waiting_for_approval_evidence", "waiting_for_freeze",
+                 "waiting_for_scores", "after_ready", "after_freeze_missing_ready", "missing_handoff")
+        for day, stage in zip(sorted(days)[3:], names, strict=True):
+            counts = days[day]["notification_outcomes"]["handoff_by_stage"]
+            self.assertEqual(counts["selected_known_late_orders"], {name: int(name == stage) for name in names})
+            if stage.startswith("waiting_for_"):
+                self.assertEqual(counts["all_known_late_orders"][stage], 3)
+                self.assertEqual(counts["daily_slot_ceiling_changes"][stage], 1)
+
+    def test_full_stage_example_combines_with_other_options_without_real_notifications(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "scripts.rehearse_daily_handoff", "--output", str(self.folder),
+             "--vary-stages", "--vary-dispatch", "--vary-selections", "--delay-minutes", "0", "11", "12"],
+            check=True, capture_output=True,
+        )
+        demo = json.loads(result.stdout)
+        self.assertEqual((demo["verified_days"], demo["orders"], demo["slots_per_run"]), (14, 298, 28))
+        self.assertEqual(demo["notifications_sent"], 0)
+        summary = check_receipt(Path(demo["receipt"]), demo["receipt_save"]["sha256"], demo["evidence_sha256"],
+                                summary=True, include_stages=True)
+        self.assertEqual(demo["stage_example"], summary["monthly_handoff_stages"])
+        text = review(summary, show_stages=True, show_dispatch=True, show_selections=True, show_waits=True)
+        self.assertIn("| 2024-03 | 全部 | 48 | 3 | 3 | 3 | 3 | 3 | 24 | 4 | 5 |", text)
+        self.assertIn("| 2024-03 | 23 | 1 | 1 | 1 | 1 | 17 | 2 |", text)
+
     def test_rotated_rehearsal_preserves_dispatch_and_respects_each_daily_budget(self):
         original = rehearse(self.folder, delay_minutes=[0, 12])
         varied = self.folder.with_name("varied")
@@ -240,9 +274,9 @@ class RehearsalTests(unittest.TestCase):
             self.assertFalse(self.folder.exists())
 
     def test_rehearsal_rejects_a_receipt_changed_before_readback(self):
-        def alter(path, pin, evidence, *, summary):
+        def alter(path, pin, evidence, *, summary, include_stages):
             path.write_bytes(path.read_bytes() + b" ")
-            return check_receipt(path, pin, evidence, summary=summary)
+            return check_receipt(path, pin, evidence, summary=summary, include_stages=include_stages)
 
         with patch("scripts.rehearse_daily_handoff.check_receipt", side_effect=alter):
             with self.assertRaisesRegex(HandoffError, "differs from the approved receipt"):

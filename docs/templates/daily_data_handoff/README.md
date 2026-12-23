@@ -168,6 +168,29 @@ python -m scripts.review_daily_receipt --check-receipt $six.receipt --expect-rec
 
 `$six.dispatch_example` 從重讀後的收據逐月取出六類張數。3 月有一張成功但交運時間未知，若確實趕上，缺口可從 5 降至 4。另有四張結果未知，若都晚到而且沒有增加交運前成功，三成所需會從 5 增至 6。
 
+<a id="synthetic-stages"></a>
+
+### 八種交運時間情境
+
+```powershell
+$stages = python -m scripts.rehearse_daily_handoff --output .runtime/examples/fourteen-stages --vary-stages --vary-dispatch --vary-selections --delay-minutes 0 11 12 17 | ConvertFrom-Json
+python -m scripts.review_daily_receipt --check-receipt $stages.receipt --expect-receipt-sha256 $stages.receipt_save.sha256 --expect-evidence-sha256 $stages.evidence_sha256 --show-stages --show-dispatch --show-selections --show-waits --compare-lists $stages.calendar
+```
+
+只加 `--vary-stages` 時共 11 天，229 張合成訂單、22 席。上例保留原六天並增加八天，合計 14 天、298 張訂單、28 席。產生的 `$stages.stage_example` 取自重新核對後的收據。
+
+新增的每一天有 20 張單、2 席，已知晚到 4 張，其中 1 張入選。讓 3 張晚到單同時交運，另外 1 張固定在日結後第 30 分鐘交運。八天依序示範下列情況。
+
+| 日結後的交運時間 | 如何判讀 |
+|---|---|
+| 第 0 分鐘 | 正好日結，這 3 張已不在日結後可填的名額內 |
+| 第 2、5、10、13 分鐘，各一天 | 依序等到上游關帳、核准證據可查、名單凍結、分數齊備。交運時間剛好等於界線，列入先前的等待階段 |
+| 第 25 分鐘，分數時間完整 | 交運前資料已齊備，仍須另外核對通知回條 |
+| 第 25 分鐘，缺分數可查時間 | 可確定凍結後才交運，無法確認齊備時間 |
+| 缺交運時間 | 這 3 張不計入有時間證據的上限 |
+
+上例 3 月的日結上限是 23 席。四段等待各少 1 席，剩下 17 席可確認齊備時仍有機會，2 席缺齊備時間。這些都是合成情境，實際通知數為零。
+
 <a id="dispatch-checkouts"></a>
 
 ### 在新複本核對八種演練組合
