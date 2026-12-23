@@ -17,7 +17,7 @@ from scripts.check_daily_handoff import (
     OUTCOME_MANIFEST, calendar_coverage, calendar_folders, calendar_manifest, calendar_reference_groups, calendar_scope_status,
     combined_status, outcome,
 )
-from scripts.daily_carrier_visibility import read_query_time, visibility_summary
+from scripts.daily_carrier_visibility import read_query_time, visibility_changes, visibility_summary
 from scripts.daily_selection_overlap import daily_overlap
 from scripts.delay_daily_delivery_acceptance import SEEDS
 
@@ -401,7 +401,7 @@ def compare_outcome_revisions(paths):
     if updated.cutoff < previous.cutoff:
         raise HandoffError("Updated outcome evaluation cutoff precedes the previous cutoff")
     receipt_fields = ("evaluation_cutoff_utc", "outcome_manifest_sha256", "outcomes")
-    return {
+    result = {
         "status": "outcome_revisions_compared", "day": updated.summary["day"],
         **{key: updated.summary[key] for key in shared_fields},
         "previous": {key: previous.summary[key] for key in receipt_fields},
@@ -416,6 +416,9 @@ def compare_outcome_revisions(paths):
         ],
         "source_review": "required", "model_applicability": "not_checked",
     }
+    if previous.carrier_query_times is not None or updated.carrier_query_times is not None:
+        result["carrier_visibility_changes"] = visibility_changes(previous, updated)
+    return result
 
 
 def summarize_selection_days(rows):

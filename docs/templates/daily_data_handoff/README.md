@@ -869,6 +869,26 @@ python -m scripts.rehearse_daily_handoff --output $seen --vary-visibility --vary
 
 查看 `visibility_example` 的逐日結果。3 月 5 日在凍結時才可查的一筆，到分數就緒前才會列入 `visible_before`。3 月 6 日有一筆恰在分數就緒時可查，兩個時點都列為 `queryable_at_or_after`。3 月 11 日缺少就緒時間，仍可單獨查核凍結時點。關閉 `--vary-visibility` 並改用新目錄重跑，應得到相同的 20 組入選名單及通知統計。
 
+<a id="visibility-revisions"></a>
+
+##### 比對修訂前後的可查時間
+
+```powershell
+$old = ".runtime/data_handoffs/old/2024-02-28/outcome-manifest.json"
+$new = ".runtime/data_handoffs/revised/2024-02-28/outcome-manifest.json"
+python -m scripts.evaluate_daily_handoff_outcomes --compare-revisions $old $new
+```
+
+請代入兩份各自驗過的清單，順序為舊版、新版。必須沿用同一份名冊、凍結分數與晚到定義，新版評估截止不得提早。兩版都未附首次可查來源時仍輸出原格式。只有一版提供時，`carrier_visibility_changes` 列出兩邊的筆數，未提供的一側為 `null`，不推算增減。
+
+| 要查什麼 | 看哪一欄 |
+|---|---|
+| 整筆交運是否增刪或改時 | `carrier_clock_changes`。其中連同交運一起新增或消失的已知可查時間，另列在 `added_with_handoff`、`removed_with_handoff`。 |
+| 同筆交運的時間是否補齊 | `on_shared_handoffs` 分為補齊、變為未知、持續未知、兩版皆知。 |
+| 時間移動是否改變等待 | 只比兩版皆知者。`query_time` 比較首次可查時刻，`wait` 比較各版從交運到可查的時長。兩個時刻若一起延後一分鐘，等待仍相同。 |
+
+兩種來源的 `source_ref_matches` 各自判讀，任一改變先核對資料涵蓋範圍。同一筆交運的紀錄變動不能直接當成營運改善。
+
 各業務日都有 `notification-manifest.json` 時，也可沿用同一份交接日曆一次核對。
 
 ```powershell

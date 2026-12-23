@@ -416,6 +416,7 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
                              capture_output=True, text=True, check=True)
         result = json.loads(run.stdout)
         self.assertEqual(result["status"], "outcome_revisions_compared")
+        self.assertNotIn("carrier_visibility_changes", result)
         self.assertEqual(result["previous"]["outcomes"], result["updated"]["outcomes"])
         self.assertEqual(result["outcome_clock_changes"], {
             "previous_clock_count": 17, "updated_clock_count": 17, "source_ref_matches": True,
@@ -460,6 +461,52 @@ class TestDailyHandoffOutcomes(unittest.TestCase):
         self.assertEqual(comparison["carrier_clock_changes"], {
             "status": "missing_carrier_source", "previous_clock_count": 3, "updated_clock_count": None,
         })
+
+    def test_compare_visibility_distinguishes_added_events_backfill_and_revised_waits(self):
+        def save(rows):
+            for index, (event, query) in enumerate(rows):
+                self.rows[index].update(carrier_handoff_at=event, carrier_handoff_queryable_at=query)
+            self.write_visibility()
+
+        t0, t1, t2 = ("2026-03-09T04:" + x + "Z" for x in ("08:00", "09:00", "10:00"))
+        save([(t0, t1), (t0, t1), (t0, t2), (t0, t1), (t0, None), (t0, t1), (t0, None), (t0, t1)])
+        previous = self.path
+        self.folder = self.folder / "revision"
+        self.folder.mkdir()
+        self.path = self.folder / previous.name
+        self.write_day(20)
+        save([(t1, t2), (t0, t2), (t0, t1), (t1, "2026-03-09T12:09:00+08:00"),
+              (t0, t1), (t0, None), (t0, None), (None, None), (t0, t1)])
+        manifest = json.loads(self.path.read_bytes())
+        manifest["carrier_visibility_source_ref"] = "private-revised-query-source"
+        self.path.write_text(json.dumps(manifest), encoding="utf-8")
+        report = compare_outcome_revisions((previous, self.path))
+        self.assertEqual(report["carrier_visibility_changes"], {
+            "status": "compared", "previous_clock_count": 6, "updated_clock_count": 6,
+            "source_ref_matches": False, "added_with_handoff": 1, "removed_with_handoff": 1,
+            "on_shared_handoffs": dict(total=7, newly_known=1, no_longer_known=1, still_unknown=1, known_in_both=4),
+            "query_time": dict(moved_earlier=1, moved_later=2, unchanged=1),
+            "wait": dict(shorter=2, longer=1, unchanged=1),
+        })
+        self.assertNotIn("private-", json.dumps(report))
+
+    def test_compare_visibility_does_not_treat_missing_source_as_zero_observations(self):
+        self.write_outcomes(handoffs=True)
+        previous = self.path
+        self.folder = self.folder / "revision"
+        self.folder.mkdir()
+        self.path = self.folder / previous.name
+        self.write_day(20)
+        self.rows[1].update(carrier_handoff_at="2026-03-09T04:10:00Z", carrier_handoff_queryable_at=None)
+        self.write_visibility()
+        for paths, old, new in [((previous, self.path), None, 0), ((self.path, previous), 0, None)]:
+            self.assertEqual(compare_outcome_revisions(paths)["carrier_visibility_changes"], {
+                "status": "missing_visibility_source", "previous_clock_count": old, "updated_clock_count": new,
+            })
+        identical = compare_outcome_revisions((self.path, self.path))["carrier_visibility_changes"]
+        self.assertTrue(identical["source_ref_matches"])
+        self.assertEqual(identical["on_shared_handoffs"]["still_unknown"], 1)
+        self.assertEqual(sum(identical["wait"].values()), 0)
 
     def test_outcome_revision_rejects_a_different_frozen_selection_or_label_rule(self):
         self.write_outcomes()

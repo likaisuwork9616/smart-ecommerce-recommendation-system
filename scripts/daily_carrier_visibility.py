@@ -66,3 +66,38 @@ def visibility_summary(verified, handoffs, queryable, cutoff):
         "at_score_readiness": at_checkpoint(handoffs, queryable, ready, cutoff),
         "selection_changed": False, "source_review": "required",
     }
+
+
+def visibility_changes(previous, updated):
+    """Separate event coverage, unknown query times and corrections to either end of a wait."""
+    old, new = previous.carrier_query_times, updated.carrier_query_times
+    coverage = {
+        "previous_clock_count": len(old) if old is not None else None,
+        "updated_clock_count": len(new) if new is not None else None,
+    }
+    if old is None or new is None:
+        return {"status": "missing_visibility_source", **coverage}
+    before, after = previous.carrier_handoffs, updated.carrier_handoffs
+    both = before.keys() & after.keys()
+    known = old.keys() & new.keys()
+    earlier = later = shorter = longer = 0
+    for key in known:
+        earlier += new[key] < old[key]
+        later += new[key] > old[key]
+        prior_wait = old[key] - before[key]
+        revised_wait = new[key] - after[key]
+        shorter += revised_wait < prior_wait
+        longer += revised_wait > prior_wait
+    return {
+        "status": "compared", **coverage,
+        "source_ref_matches": previous.visibility_source_ref == updated.visibility_source_ref,
+        "added_with_handoff": len(new.keys() - before.keys()),
+        "removed_with_handoff": len(old.keys() - after.keys()),
+        "on_shared_handoffs": {
+            "total": len(both), "newly_known": len((new.keys() - old.keys()) & both),
+            "no_longer_known": len((old.keys() - new.keys()) & both),
+            "still_unknown": len(both - old.keys() - new.keys()), "known_in_both": len(known),
+        },
+        "query_time": {"moved_earlier": earlier, "moved_later": later, "unchanged": len(known) - earlier - later},
+        "wait": {"shorter": shorter, "longer": longer, "unchanged": len(known) - shorter - longer},
+    }
