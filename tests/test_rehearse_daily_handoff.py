@@ -1149,6 +1149,46 @@ class RehearsalTests(unittest.TestCase):
         del months["2024-03"]["target_shortfall_breakdown"]
         self.assertIn("沒有可核對的逐月交運階段", review(verified, show_stages=True))
 
+    def test_daily_stage_report_identifies_each_wait_and_excludes_unavailable_months(self):
+        example = rehearse(self.folder, vary_selections=True, vary_dispatch=True, vary_stages=True)
+        args = (Path(example["receipt"]), example["receipt_save"]["sha256"])
+        monthly = check_receipt(*args, summary=True, include_stages=True)
+        self.assertNotIn("daily_stage_capacity", monthly)
+        with self.assertRaisesRegex(HandoffError, "full receipt"):
+            check_receipt(*args, include_stage_days=True)
+        with self.assertRaisesRegex(HandoffError, "Missing verified daily"):
+            review(monthly, show_stage_days=True)
+        verified = check_receipt(*args, summary=True, include_stage_days=True)
+        self.assertEqual(review(monthly, show_stages=True), review(verified, show_stages=True))
+        text = review(verified, show_stage_days=True)
+        self.assertEqual(text, review(verified, show_stages=True, show_stage_days=True))
+        for i in range(4):
+            losses = " | ".join(str(int(j == i)) for j in range(4))
+            self.assertIn(f"| 2024-03-0{6+i} | 2 | 2 | {losses} | 1 | 0 |", text)
+        self.assertIn("| 2024-03-11 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2 |", text)
+        self.assertIn("| 2024-02-29 | 1 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |", text)
+        self.assertNotIn("synthetic-", text)
+        verified["notification_summary"]["months"]["2024-03"]["status"] = "models_changed"
+        self.assertNotIn("2024-03-11", review(verified, show_stage_days=True))
+
+    def test_daily_stage_report_rejects_partial_inconsistent_and_misdated_rows(self):
+        example = rehearse(self.folder)
+        verified = check_receipt(Path(example["receipt"]), example["receipt_save"]["sha256"],
+                                 summary=True, include_stage_days=True)
+        for change in ({"daily_slots": 3}, {"at_ready": 1}, {"at_ready": True},
+                       {"at_ready": 1, "waiting_for_scores": 1}, {"at_ready": 1, "missing_ready_clock": 1}):
+            data = deepcopy(verified)
+            data["daily_stage_capacity"]["2024-02-28"].update(change)
+            with self.subTest(change=change), self.assertRaises(HandoffError):
+                review(data, show_stage_days=True)
+        rows = verified["daily_stage_capacity"]
+        row = rows.pop("2024-02-28")
+        with self.assertRaisesRegex(HandoffError, "Missing verified daily"):
+            review(verified, show_stage_days=True)
+        rows["2024-02-30"] = row
+        with self.assertRaisesRegex(HandoffError, "Invalid stage date"):
+            review(verified, show_stage_days=True)
+
     def test_stage_review_round_trips_only_with_the_same_options(self):
         demo = rehearse(self.folder)
         receipt = Path(demo["receipt"])
@@ -1160,6 +1200,11 @@ class RehearsalTests(unittest.TestCase):
         self.assertIn("等關帳減少", report.read_text(encoding="utf8"))
         verify = [*cmd, "--check-review", str(report), "--expect-review-sha256", json.loads(saved.stdout)["sha256"]]
         subprocess.run([*verify, "--show-stages"], capture_output=True, check=True)
+        self.assertEqual(subprocess.run([*verify, "--show-stage-days"], capture_output=True).returncode, 1)
+        extra = self.folder / "stage-days.md"
+        subprocess.run([*cmd, "--show-stage-days", "--save-review", str(extra)], capture_output=True, check=True)
+        self.assertIn("| 2024-02-29 |", extra.read_text(encoding="utf8"))
+        subprocess.run([*cmd, "--show-stage-days", "--check-review", str(extra)], capture_output=True, check=True)
         self.assertEqual(subprocess.run(verify, capture_output=True).returncode, 1)
         self.assertEqual(receipt.read_bytes(), original)
 

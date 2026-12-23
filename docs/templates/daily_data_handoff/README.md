@@ -130,6 +130,26 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 只彙整已通過逐日檢查且有完整缺口拆分的月份。加入這個選項不會修改收據，仍可搭配 `--show-selections`、`--show-waits` 與 `--compare-lists`。若要核對保存的報表，應沿用產生報表時的全部選項。
 
+<a id="review-stage-days"></a>
+
+### 哪一天要回查哪種證據？
+
+```powershell
+python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-receipt-sha256 $demo.receipt_save.sha256 --expect-evidence-sha256 $demo.evidence_sha256 --show-stage-days --show-dispatch
+```
+
+`--show-stage-days` 會同時列出月報。先看各月哪一欄減少，再找相同欄位大於零的業務日。逐日表包含已核對的零名額日。無法合併的月份不列明細，不能把沒有列出的日子填成零。存檔與重驗都要保留此選項。
+
+| 逐日表中有變化的欄位 | 優先回查的私有證據 |
+|---|---|
+| 等關帳減少 | 當天日界、來源關帳、預期分區與零筆證明 |
+| 等核准證據減少 | 同版關帳及各分區在本機可查的時刻 |
+| 等名單凍結減少 | 核准證據齊備後的名冊凍結時刻與修訂 |
+| 等分數減少 | 同版名冊和分數可查的時刻 |
+| 齊備時間未明 | 缺少的分數時間。未補齊前保留未知，不併入已損失席次 |
+
+以[14 天演練](#synthetic-stages)的 `$stages` 代入上述指令，3 月 6 至 9 日依序在四個階段各少 1 席。3 月 11 日另有 2 席時間未明。3 月 5 日日結時只剩 1 席可用，當日雖有 2 個名額，差的 1 席不能歸因於日結後的等待。從 8 組合成演練各日的名冊、交運及來源可查時間另算，共 100 列、800 個數字與逐日表相符。
+
 <a id="review-dispatch"></a>
 
 ### 原通知名單的六種結果

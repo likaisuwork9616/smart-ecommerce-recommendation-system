@@ -426,9 +426,9 @@ def check_saved_selections(outcomes):
 
 
 def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, notification_totals_only=False,
-                  include_stages=False):
+                  include_stages=False, include_stage_days=False):
     """Verify only the archived bytes and embedded manifest inventory."""
-    if include_stages and not summary:
+    if (include_stages or include_stage_days) and not summary:
         raise HandoffError("Monthly handoff stages require full receipt verification")
     if summary and notification_totals_only:
         raise HandoffError("Choose either a full receipt summary or only notification totals")
@@ -463,13 +463,21 @@ def check_receipt(path, receipt_digest, evidence_digest=None, *, summary=False, 
             if months is not None:
                 comparable = check_saved_shortfalls(receipt, months["months"])
                 check_saved_delays(receipt, months["months"])
-                if include_stages:
+                if include_stages or include_stage_days:
                     grouped = defaultdict(list)
                     for date, day in comparable.items():
                         grouped[date[:7]].append(day["notification_outcomes"])
                     result["monthly_handoff_stages"] = {
                         month: sum_handoff_stages(days) for month, days in grouped.items()
                     }
+                    if include_stage_days:
+                        result["daily_stage_capacity"] = {
+                            date: {
+                                "daily_slots": day["daily_capacity"],
+                                **day["notification_outcomes"]["handoff_by_stage"]["daily_slot_ceiling_changes"],
+                            }
+                            for date, day in comparable.items()
+                        }
             if brief["selection_summary"]["status"] == "summarized":
                 check_saved_selections(receipt["checks"]["outcomes"])
         except HandoffError:
