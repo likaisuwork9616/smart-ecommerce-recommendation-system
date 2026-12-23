@@ -340,6 +340,17 @@ python -m scripts.verify_rebuilt_basket_august --check-inputs
 
 預檢不重建模型、不對開發查詢排名，也不開啟九月保留測試。預檢和完整重算的選項分開使用。核對名冊檔案無法取代逐筆重算，亦無法證明新資料上的成效。
 
+<a id="backup-entry-count"></a>
+
+**為什麼解壓看到 16 個檔案，配對結果只列 14 個？** 12 月 23 日上午與下午各自從原始資料重建，兩包的內容逐位元組相同。核對時先依下表分開計數，再比對檔案內容與訓練來源。檔案數相同本身無法證明內容一致。
+
+| 備份 | ZIP 內檔案數 | 配對報告 | 另計的清單 |
+|---|---:|---|---|
+| 訓練索引 | 3 | `index_files = 2`，即資料庫與排名檔 | `manifest.json` |
+| 回放與類別預覽 | 13 | `replay_files = 12`，還原核對時讀 `verified_files = 12` | `replay-backup.json` |
+
+兩次重建的回放包都包含類別預覽。回放包裡各元件自己的清單也屬於 12 個受查檔案，只有最外層的備份清單另計。沒有原始 ZIP 時，還原後仍能啟動服務，重算加購與購買前則須先補回原始 ZIP。
+
 只需查看命中差時，在本節及下方瀏覽重算指令加上 `--summary`。工具仍會執行完整查核，成功後才精簡輸出。`scenarios` 依場景列出覆蓋與可評分筆數、兩榜命中數和成對增減。`net_hits` 應同時等於 `candidate_hits` 減 `baseline_hits` 及 `gained_hits` 減 `lost_hits`。`all_gates_pass` 只描述八月開發資料。精簡版仍保留正式計分、保留期狀態與排名筆數。只查用法可用 `--help`，不會啟動重算。
 
 <a id="august-summary-checks"></a>
