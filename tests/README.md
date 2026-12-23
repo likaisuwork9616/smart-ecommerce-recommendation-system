@@ -66,6 +66,7 @@
 | `bf63cbc` | LF | 4,834 | 45 | 0 | 1 | 1,701.026 |
 | `48a194e` | CRLF | 4,844 | 45 | 0 | 1 | 1,797.930 |
 | `b59f792` | LF | 4,857 | 45 | 0 | 1 | 1,868.372 |
+| `51169b8` | CRLF | 4,863 | 45 | 0 | 1 | 1,837.004 |
 
 第二輪包含同分、交運與通知查核、中文通知明細和六天演練。分別與第一輪和 `531a70f` 逐項比對，用例及已識別原因均相同。[第二輪的應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51219743409)另行通過。
 
@@ -90,6 +91,8 @@
 下午第五輪新增 10 項，包含逐日可查時間、交接修訂與交運判定錯誤的下限。與第四輪比對，仍是缺封存檔 22 個、缺來源憑證 15 個、缺封存指紋鍵值 6 個及拒絕重複量測 2 個。新增和消失均為零，完整研究測試未通過。[同版 Ubuntu 及 Windows 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51278933328)已通過。
 
 下午第六輪在乾淨副本從頭執行，新增 13 項，涵蓋班內複查工時、八月推薦報告與交接收據重查。中途中斷的執行未納入。與第五輪逐例比對，新增與消失均為零，原有 45 個錯誤仍在，完整研究測試未通過。[同版 Ubuntu 及 Windows 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51284962548)已通過。
+
+下午第七輪新增 6 項通知等待測試，涵蓋交運同時、下班時點、午夜、九成門檻與零命中。與第六輪逐例比較，仍是缺封存檔案 22 個、缺既有來源憑證 15 個、缺封存指紋鍵值 6 個及拒絕重複量測 2 個，新增和消失均為零。這輪仍未通過。[同版 Ubuntu 及 Windows 應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51287808049)已通過。
 
 完整研究測試與 `compare_research_regression --markdown` 均回傳 1。對照昨日最後一輪，缺封存檔案 22 次、缺既有來源憑證 15 次、缺封存指紋鍵值 6 次、拒絕重複量測 2 次。逐一核對用例與原因，新增和消失各 0 次。應用回歸另見[同版 GitHub 測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51215095889)。
 
