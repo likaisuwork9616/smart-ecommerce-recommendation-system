@@ -1766,6 +1766,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 若[通知必須班內送達](docs/OLIST_CANDIDATE_REVIEW.md#dispatch-close)，同樣等 60 分鐘只剩 178 張。原先的 193 張中，2 張已交運，另 13 張超過下班時間。要讓每月都保留九成，等待最多 45 分鐘，受限於 12 月。正式判讀前需確認下班後是否仍能送達及回條所記的時間。
 
+把 8 小時的班往前移，結果取決於[開工前看得到多少交運紀錄](docs/OLIST_CANDIDATE_REVIEW.md#dispatch-start)。1 人每張 15 分鐘、通知等 60 分鐘且限班內送達。若交運立即可查，07:00 比 09:00 多 3 張。若入庫延遲 451 分鐘，07:00 換來 3 張卻失去 9 張，合計少 6 張。調班前需先量測入庫時間。
+
 真實交接可以另附[交運首次可查證據](docs/templates/daily_data_handoff/README.md#carrier-visibility)。核對 100 個合成業務日、2,108 張訂單，1,976 筆交運紀錄中有 1,580 筆能算入庫等待、396 筆時間未知。加上這些欄位沒有改變各日 20 組入選名單、通知統計和原覆核表。
 
 執行[交運可查時間演練](docs/templates/daily_data_handoff/README.md#rehearse-visibility)可核對兩個時點的差別。14 天合成資料中有 279 筆交運，其中 57 筆可查時間未知。3 月 5 日有一筆恰於凍結時可查，凍結前只能查到 1 筆，等分數就緒時可查到 2 筆。演練不發送通知。
