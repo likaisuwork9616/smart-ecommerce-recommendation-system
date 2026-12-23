@@ -1,6 +1,6 @@
 """How much of a fixed candidate ranking would need an independent scan check?"""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import timedelta
 
 from scripts.compare_olist_review_queues import review_time
@@ -54,9 +54,12 @@ def daily_prefix_hits(keys, slots, visible, handoffs, budget=MAX_ERRORS):
 
 def combine_days(curves, prefix, budget=MAX_ERRORS):
     """Spend one shared error allowance over all approval dates, even for a shared Monday shift."""
+    return combine_bounds((rows[min(prefix, len(rows) - 1)] for rows in curves), budget)
+
+
+def combine_bounds(days, budget=MAX_ERRORS):
     minimum = [0] * (budget + 1)
-    for rows in curves:
-        day = rows[min(prefix, len(rows) - 1)]
+    for day in days:
         minimum = [min(day[i] + minimum[e - i] for i in range(e + 1)) for e in range(budget + 1)]
     return minimum
 
@@ -72,7 +75,38 @@ def check_depth(keys, visible, positions):
     return len(keys)
 
 
-def charge_checks(rankings, finishes, scan_limits, handoffs, minute, shift, reference, checks, ranks, seconds):
+def allocate_spare_checks(starts, finishes, limits, duration, cost):
+    """Use the slack after the last planned position, sharing each batch across approval days."""
+    shifts = defaultdict(list)
+    for day, start in starts.items():
+        if limits[day]:
+            shifts[start].append(day)
+    assigned = Counter()
+    by_shift = {}
+    for start, days in sorted(shifts.items()):
+        last = max(finishes[day][-1] for day in days)
+        spare = duration - int((last - start).total_seconds())
+        if spare < 0 or cost < 0:
+            raise ValueError('Expected a nonnegative lookup cost and an in-shift finish')
+        total = sum(limits[day] for day in days)
+        budget = min(total, spare // cost) if cost else total
+        # Each pass checks just the next rank per active date. A full date drops out.
+        active = sorted(days)
+        left = budget
+        while left:
+            for day in active[:left]:
+                assigned[day] += 1
+                left -= 1
+            active = [day for day in active if assigned[day] < limits[day]]
+        by_shift[start.date().isoformat()] = {
+            'spare_seconds': spare, 'requested': total, 'assigned': budget,
+            'lookup_seconds': budget * cost, 'remaining_seconds': spare - budget * cost,
+        }
+    return assigned, by_shift
+
+
+def charge_checks(rankings, finishes, scan_limits, handoffs, minute, shift, reference, checks, ranks, seconds,
+                  *, keep_finishes=False):
     """Freeze the lookup workload before evaluating labels. All reviewers wait for one serial lookup batch."""
     lag = reference['max_lag_minutes']
     baseline = reference['clean_hits'] - reference['clean_net']
@@ -82,36 +116,54 @@ def charge_checks(rankings, finishes, scan_limits, handoffs, minute, shift, refe
     duration = shift[0]
     output = []
     for cap in ranks:
+        limits = {day: min(cap, width) for day, width in depth.items()}
         planned = Counter()
-        for day, width in depth.items():
-            planned[starts[day]] += min(cap, width)
+        for day, width in limits.items():
+            planned[starts[day]] += width
         target = checks['curve'][min(cap, len(checks['curve']) - 1)]
         if (sum(planned.values()) != target['orders_checked']
                 or max(planned.values(), default=0) != target['peak_checks_per_shift']):
             raise ValueError('Check workload disagrees with the frozen plan')
         for cost in seconds:
+            assigned = limits
+            batch = planned
+            if keep_finishes:
+                assigned, schedule = allocate_spare_checks(starts, finishes, limits, duration, cost)
+                batch = Counter()
+                for day, width in assigned.items():
+                    batch[starts[day]] += width
             curves = []
             available = 0
             for day, keys in rankings.items():
                 start = starts[day]
-                delay = min(duration, planned[start] * cost)
+                delay = min(duration, batch[start] * cost)
                 moved = [t + timedelta(seconds=delay) for t in finishes.get(day, ())
                          if (t - start).total_seconds() + delay <= duration]
                 available += len(moved)
-                curves.append(daily_prefix_hits(keys, moved, visible, handoffs))
-            minimum = combine_days(curves, cap)
+                profile = daily_prefix_hits(keys, moved, visible, handoffs)
+                curves.append(profile[min(assigned[day], len(profile) - 1)])
+            minimum = combine_bounds(curves)
             if not cost and (minimum[0] != reference['clean_hits']
                              or minimum[1] - baseline != target['net_with_one_error']
                              or minimum[5] - baseline != target['net_with_five_errors']):
                 raise ValueError('Zero-time checks must preserve the original bounds')
             output.append({
-                'daily_rank_limit': cap, 'seconds_per_check': cost, 'planned_checks': sum(planned.values()),
-                'peak_lookup_seconds': max(planned.values(), default=0) * cost,
-                'shifts_with_unfinished_checks': sum(n * cost > duration for n in planned.values()),
+                'daily_rank_limit': cap, 'seconds_per_check': cost, 'planned_checks': sum(batch.values()),
+                'peak_lookup_seconds': max(batch.values(), default=0) * cost,
+                'shifts_with_unfinished_checks': sum(n * cost > duration for n in batch.values()),
                 'usable_finishes': available, 'clean_hits': minimum[0],
                 'net_with_one_error': minimum[1] - baseline, 'net_with_five_errors': minimum[5] - baseline,
                 'change_vs_no_checks_with_five_errors': minimum[5] - baseline - reference['net_with_five_errors'],
             })
+            if keep_finishes:
+                if available != sum(map(len, finishes.values())):
+                    raise ValueError('Checks displaced a protected finish')
+                output[-1].update({
+                    'by_review_date': schedule,
+                    'skipped_checks': sum(planned.values()) - sum(batch.values()),
+                    'shifts_without_checks': sum(not row['assigned'] for row in schedule.values()),
+                    'partially_checked_shifts': sum(0 < row['assigned'] < row['requested'] for row in schedule.values()),
+                })
     return output
 
 
@@ -192,6 +244,8 @@ def prefix_table(report):
 
 
 def check_cost_table(report):
+    protect = report['check_workload'].get('keep_finishes', False)
+    details = []
     lines = [
         '## 查詢占用班內時間，還值得多查嗎？', '',
         '每班先逐張查，查完才開始覆核。週末累積到同一班的訂單共用查詢時間。'
@@ -208,5 +262,18 @@ def check_cost_table(report):
                           row['usable_finishes'], row['clean_hits'], row['net_with_one_error'],
                           row['net_with_five_errors'], row['change_vs_no_checks_with_five_errors']]
                 lines.append('| ' + ' | '.join(map(str, values)) + ' |')
+                if protect:
+                    values = [month, data['lag_minutes'], row['daily_rank_limit'], row['seconds_per_check'],
+                              row['planned_checks'], row['skipped_checks'], len(row['by_review_date']),
+                              row['shifts_without_checks'], row['partially_checked_shifts']]
+                    details.append('| ' + ' | '.join(map(str, values)) + ' |')
+    if protect:
+        lines[2:2] = ['本表只用班內餘裕。先保留原來能做完的所有位置，再把查詢安排在開工前段。'
+                      '工作完成時間仍可能延後到交運之後。', '']
+        lines.extend(['', '### 哪些班次無法查滿？', '',
+                      '各核准日依序輪流查一張，同輪先查較早核准日。只計原本有查詢需求的班次。', '',
+                      '| 核准月 | 延遲分鐘 | 每日查到第幾名 | 每張查幾秒 | 排入查詢 | 未排入 | '
+                      '需查班次 | 完全未查班次 | 只查部分班次 |',
+                      '|---|---:|---:|---:|---:|---:|---:|---:|---:|', *details])
     return [*lines, '', '淨增相對於不看交運的原名單。最右欄則對照相同延遲下只查第一來源的下限。'
             '錯誤筆數為整期上限。尚未實測查詢速度。', '']

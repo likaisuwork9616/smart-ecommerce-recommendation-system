@@ -11,7 +11,9 @@ from scripts.audit_daily_close_timing import CARRIER, PROMISE
 from scripts.compare_olist_visible_handoffs import (
     approval_breakdown, audit, compare, markdown, select_once, timed_selection, visible_handoffs,
 )
-from scripts.olist_scan_rechecks import charge_checks, combine_days, daily_prefix_hits, prefix_checks
+from scripts.olist_scan_rechecks import (
+    allocate_spare_checks, charge_checks, combine_days, daily_prefix_hits, prefix_checks,
+)
 from scripts.olist_visibility_limits import (
     gain_limits, missing_scan_bounds, omission_costs, scan_error_bounds, visible_delay_limits,
 )
@@ -255,6 +257,39 @@ class VisibleHandoffTests(unittest.TestCase):
         self.assertEqual([r['clean_hits'] for r in result], [2, 2, 1, 0, 0, 0])
         self.assertEqual([r['shifts_with_unfinished_checks'] for r in result], [0, 0, 0, 0, 1, 1])
         self.assertEqual([r['net_with_five_errors'] for r in result], [1, 1, 0, -1, -1, -1])
+
+    def test_shared_shift_extra_checks_rotate_by_date_and_never_consume_the_last_finish(self):
+        starts = {n: self.start for n in (3, 2, 1)}
+        slots = {n: [self.start + timedelta(seconds=300 * n)] for n in starts}
+        limits = {1: 1, 2: 4, 3: 3}
+        for spare, expected in [(0, {}), (19, {}), (20, {1: 1}), (40, {1: 1, 2: 1}),
+                                (80, {1: 1, 2: 2, 3: 1}), (500, limits)]:
+            picked, days = allocate_spare_checks(starts, slots, limits, 900 + spare, 20)
+            self.assertEqual(dict(picked), expected)
+            total = sum(expected.values())
+            self.assertEqual(days, {'2018-04-09': dict(spare_seconds=spare, requested=8, assigned=total,
+                                                       lookup_seconds=total * 20, remaining_seconds=spare - total * 20)})
+        self.assertEqual(allocate_spare_checks(starts, slots, limits, 900, 0)[0], limits)
+        with self.assertRaises(ValueError):
+            allocate_spare_checks(starts, slots, limits, 899, 1)
+
+    def test_keep_finishes_can_still_lose_a_tight_handoff_and_can_skip_every_lookup(self):
+        day = date(2018, 4, 6)
+        orders = {day: ('a', 'b')}
+        slots = {day: [self.start + timedelta(seconds=10)]}
+        deadlines = dict(b=self.start + timedelta(seconds=12))
+        ref = scan_error_bounds(orders, slots, dict(a=0), deadlines, 0, 0, 1, allow_missing=True)
+        checks = prefix_checks(orders, slots, dict(a=0), deadlines, 540, ref, 1)
+        results = charge_checks(orders, slots, dict(a=0), deadlines, 540, (12, 10, 1), ref, checks,
+                                [2], [0, 1, 2, 10], keep_finishes=True)
+        self.assertEqual([row['planned_checks'] for row in results], [2, 2, 1, 0])
+        self.assertEqual([row['skipped_checks'] for row in results], [0, 0, 1, 2])
+        self.assertEqual([row['usable_finishes'] for row in results], [1, 1, 1, 1])
+        self.assertEqual([row['clean_hits'] for row in results], [1, 0, 0, 1])
+        self.assertEqual([row['partially_checked_shifts'] for row in results], [0, 0, 1, 0])
+        self.assertEqual([row['shifts_without_checks'] for row in results], [0, 0, 0, 1])
+        with self.assertRaisesRegex(ValueError, 'keep-finishes'):
+            audit(keep_finishes=True)
 
     def test_check_costs_require_a_shift_and_both_nonnegative_option_lists(self):
         for args in [dict(seconds=900, check_ranks=[5]), dict(seconds=900, check_seconds=[1]),
