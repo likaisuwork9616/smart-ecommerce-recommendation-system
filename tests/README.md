@@ -45,6 +45,18 @@
 
 各輪的用例、子案例、例外類型、次數和已識別原因均相同。缺少封存檔案 22 次、需要先前封存的來源憑證 15 次、缺少封存指紋鍵值 6 次、拒絕重複量測 2 次。這些是錯誤出現次數，多個用例可能依賴同一份檔案。完整研究套件尚未通過，沒有替換原始封存證據。另見[同版應用回歸](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/50966131384)。
 
+<a id="research-suite-dec23"></a>
+
+### 12 月 23 日的完整研究測試
+
+使用乾淨 Windows 複本，以 `python -B -m scripts.run_research_regression discover -s tests -q` 重跑。第一輪涵蓋 Olist 缺日、交運時序查核，以上一日的 `531a70f` 為基準。
+
+| 版本 | 換行設定 | 測試數 | 錯誤 | 斷言失敗 | 略過 | 測試秒數 |
+|---|---|---:|---:|---:|---:|---:|
+| `b7e91ba` | CRLF | 4,737 | 45 | 0 | 1 | 1,530.219 |
+
+完整研究測試與 `compare_research_regression --markdown` 均回傳 1。對照昨日最後一輪，缺封存檔案 22 次、缺既有來源憑證 15 次、缺封存指紋鍵值 6 次、拒絕重複量測 2 次。逐一核對用例與原因，新增和消失各 0 次。應用回歸另見[同版 GitHub 測試](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/runs/51215095889)。
+
 <a id="archived-k1-source-dec10"></a>
 
 ## 2026-12-10 舊 K1 封存來源唯讀核對
