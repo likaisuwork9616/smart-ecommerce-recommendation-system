@@ -16,7 +16,7 @@ from scripts.compare_olist_review_queues import (
 from scripts.verify_olist_equal_capacity import batch_work, compare_allocations, compare_orders, review_work
 from scripts.olist_queue_reference import central_range, draw_weights, random_reference, reference_values
 from scripts.olist_queue_uncertainty import compare_unknowns, opportunity_bounds
-from scripts.olist_candidate_gap import candidate_gap, concentration, expansion_limits, gap_concentration
+from scripts.olist_candidate_gap import candidate_gap, capacity_split, concentration, expansion_limits, gap_concentration
 from scripts.olist_approval_gaps import trace_purchases
 from scripts.olist_outside_slots import outside_slots, tail_requirements
 from scripts.olist_queue_ties import prefix_bounds, tied_groups
@@ -633,6 +633,29 @@ class DailyDataContractTests(unittest.TestCase):
         data['cutoffs'][0].pop('tie_sensitivity')
         self.assertEqual(data, compare_queues(approvals, outcomes, **args))
 
+    def test_gap_capacity_keeps_pool_priority_and_separates_staffing_from_daily_limits(self):
+        first, second, third = [date(2018, 4, i) for i in range(1, 4)]
+        lists = {'early': {first: ('a', 'b', 'c'), second: ('f',)},
+                 'late': {first: ('b', 'c', 'g'), second: ('h',)}}
+        confirmed = {first: set('abde'), second: set('fhi'), third: {'j'}}
+        plan = {'one': {first: (None, 1), second: (None, 0)}}
+        gaps = candidate_gap(lists, plan, confirmed, 2)
+        result = capacity_split(gaps, {first: 3, second: 1}, confirmed)['one']
+        self.assertEqual(result['by_approval_day'][first.isoformat()], {
+            'outside_now': 0, 'outside_staffing_loss': 1, 'outside_daily_limit_loss': 1,
+            'pool_staffing_loss': 1, 'pool_daily_limit_loss': 0,
+        })
+        self.assertEqual(result['by_approval_day'][third.isoformat()]['outside_daily_limit_loss'], 1)
+        self.assertEqual(result['pool_daily_limit_loss'], 1)
+        self.assertEqual(result['pool_staffing_loss'], 2)
+        self.assertEqual(result['outside_daily_limit_loss'], 3)
+        self.assertEqual(result['outside_staffing_loss'], 1)
+        with self.assertRaisesRegex(ValueError, 'Assigned seats'):
+            capacity_split(gaps, {}, confirmed)
+        empty = capacity_split(candidate_gap(lists, plan, {}, None), {}, {})['one']
+        self.assertEqual(empty['by_approval_day'], {})
+        self.assertEqual(empty['outside_daily_limit_loss'], 0)
+
     def test_concentration_retains_all_peak_dates_and_rounds_thresholds_up(self):
         counts = concentration({'d': 2, 'c': 3, 'b': 3, 'a': 2, 'e': 1, 'f': 0})
         self.assertEqual(counts, {'orders': 11, 'active_days': 5, 'peak': 3, 'peak_days': ['b', 'c'],
@@ -674,12 +697,15 @@ class DailyDataContractTests(unittest.TestCase):
             self.assertNotIn('private-', text)
             n = int(wait)
             self.assertIn(f'| 合計 | 先舊單 | {n} | {2-n} | {4-n} | 2 | {2-n} | 需換入 | 1 | {2-n} | 1 |', text)
-            extended = compare_queues(approvals, outcomes, **args, with_concentration=True)
+            extended = compare_queues(approvals, outcomes, **args, with_concentration=True, with_capacity=True)
             table = markdown({'months': {}, 'totals': extended, 'slots_monday_to_friday': [2] * 5,
                               'candidate_gap_method': 'test', 'gap_concentration_method': 'test',
+                              'gap_capacity_method': 'test',
                               **({'wait_comparison': 'test'} if wait else {})})
             self.assertIn(f'| 合計 | 名單外全部 | {4-n} | 1 | 2018-04-06 | {4-n} | {4-n} | 1 | 1 |', table)
             self.assertNotIn('private-', table)
+            self.assertIn(f'| 合計 | 先舊單 | {4-n} | {2-n} | 0 | 2 | 0 | 0 |', table)
+            extended['cutoffs'][0].pop('gap_capacity')
             extended['cutoffs'][0].pop('gap_concentration')
             self.assertEqual(data, extended)
             data['cutoffs'][0].pop('candidate_gap')

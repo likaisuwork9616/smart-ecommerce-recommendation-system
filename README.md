@@ -1698,6 +1698,8 @@ python -m scripts.review_daily_receipt --check-receipt $demo.receipt --expect-re
 
 [名單外的晚到單集中在哪幾天？](docs/OLIST_WEEKDAY_REVIEW.md#gap-concentration) 上午 9 點仍有機會卻漏選的 1,040 張分布在 85 個核准日。即使知道每張單的結果，也要挑出至少 18 天才能涵蓋一半。每天 40 席、跨日先舊單時，假設先保留三份候選的有效命中，名單外最多換入 689 張，另有 351 張受席位限制。這是三個開發月的事後上限。
 
+[人力和每日名額分開看](docs/OLIST_WEEKDAY_REVIEW.md#gap-capacity)。在這 351 張中，就算增加人力讓每日一成名額全數排入，最多再容納 89 張。另有 262 張仍放不進原核准日的名額，其中 241 張在 2 月。候選內另有 47 張受人力限制，未算入上述 351 張。
+
 重跑前先執行 [`python -m scripts.verify_olist_queue_inputs --check-sources markdown`](docs/OLIST_WEEKDAY_REVIEW.md#check-sources)，一次查完六份 Olist CSV 的位置、大小與指紋。缺檔時列出完整清單並提示合成演練。實測六份來源均相符，核對歷史報告、缺日、排序和人力的四份輸出都與加入來源盤點前逐位元組一致。
 
 | 歷史開發月 | 至少命中／晚到 | 只採可靠交運時間 | 樂觀情境 |

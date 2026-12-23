@@ -10,7 +10,9 @@ import pandas as pd
 from scripts.audit_daily_close_timing import (
     MONTHS, ROOT, late_clocks, review_allocations, summarize_months, verified_snapshot,
 )
-from scripts.olist_candidate_gap import candidate_gap, concentration_table, gap_concentration, gap_table
+from scripts.olist_candidate_gap import (
+    candidate_gap, capacity_split, capacity_table, concentration_table, gap_concentration, gap_table,
+)
 from scripts.olist_outside_slots import outside_requirements, outside_slots, outside_table
 from scripts.olist_queue_reference import random_reference
 from scripts.olist_queue_ties import tie_sensitivity, tied_groups
@@ -224,7 +226,7 @@ def time_change(original, current, late):
 
 def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False, with_reference=False,
                    compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False,
-                   outside_limits=(), with_concentration=False):
+                   outside_limits=(), with_concentration=False, with_capacity=False):
     lists = {rule: freeze_lists(approvals, rule) for rule in RANKINGS}
     populations = Counter(approvals['prediction_time'].dt.date) if with_reference or outside_limits else None
     waiting = freeze_lists(approvals, 'longest_approval_wait') if compare_wait else None
@@ -303,8 +305,11 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
         if outside_limits:
             point['outside_slots'] = outside_slots(all_lists, populations, plans, confirmed, outside_limits)
             point['outside_requirements'] = outside_requirements(all_lists, plans, confirmed, required)
-        if with_gap or with_concentration:
+        if with_gap or with_concentration or with_capacity:
             point['candidate_gap'] = candidate_gap(all_lists, plans, confirmed, required)
+        if with_capacity:
+            slots = {day: len(batch) for day, batch in lists['earliest_approval'].items()}
+            point['gap_capacity'] = capacity_split(point['candidate_gap'], slots, confirmed)
         if with_concentration:
             point['gap_concentration'] = gap_concentration(point['candidate_gap'])
         if with_unknowns:
@@ -332,7 +337,7 @@ def compare_queues(approvals, outcomes, *, minutes, schedule, compare_wait=False
 
 def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, with_reference=False,
           compare_times=False, with_window=False, with_unknowns=False, with_gap=False, with_ties=False,
-          outside_limits=(), with_concentration=False):
+          outside_limits=(), with_concentration=False, with_capacity=False):
     if any(type(n) is not int or n < 0 for n in outside_limits):
         raise ValueError('--outside-slots requires nonnegative limits per approval day')
     if len(schedule) != 5 or any(type(n) is not int or n < 0 for n in schedule):
@@ -346,7 +351,7 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             a, o, minutes=sorted(set(minutes)), schedule=schedule, compare_wait=compare_wait,
             with_reference=with_reference, compare_times=compare_times, with_window=with_window,
             with_unknowns=with_unknowns, with_gap=with_gap, with_ties=with_ties,
-            outside_limits=sorted(set(outside_limits)), with_concentration=with_concentration,
+            outside_limits=sorted(set(outside_limits)), with_concentration=with_concentration, with_capacity=with_capacity,
         ))
     report = {
         'status': 'verified', 'scope': 'olist_development', 'approval_months': list(MONTHS),
@@ -380,10 +385,15 @@ def audit(root=ROOT, *, minutes=(540,), schedule=(40,) * 5, compare_wait=False, 
             'Draw without replacement from all approvals in each original day using its assigned review seats. '
             'Report the mean and the 2.5th and 97.5th percentiles of the total count, conditional on these records.'
         )
-    if with_gap or with_concentration:
+    if with_gap or with_concentration or with_capacity:
         report['candidate_gap_method'] = (
             'Reserve confirmed hits from the pooled lists first. Count only additional confirmed hits that fit '
             'the same approval day. Daily rows cover approval days with at least one confirmed opportunity.'
+        )
+    if with_capacity:
+        report['gap_capacity_method'] = (
+            'Compare assigned review seats against the entire daily 10% budget with identical approval dates '
+            'and review times. Give confirmed hits from the candidate union priority in both scenarios.'
         )
     if with_concentration:
         report['gap_concentration_method'] = (
@@ -586,6 +596,8 @@ def markdown(report):
             lines.extend(gap_table(rows, index, orders))
         if 'gap_concentration_method' in report:
             lines.extend(concentration_table(rows, index, orders))
+        if 'gap_capacity_method' in report:
+            lines.extend(capacity_table(rows, index, orders))
         if 'tie_method' in report:
             lines.extend(tie_table(rows, index, orders))
         if 'outside_method' in report:
@@ -620,6 +632,8 @@ def main():
                         help='Find the fewest approval days and daily replacements needed beyond the candidate pool')
     parser.add_argument('--gap-concentration', action='store_true',
                         help='Include candidate gaps and how many approval days account for half or 80 percent')
+    parser.add_argument('--gap-capacity', action='store_true',
+                        help='Split missed opportunities between staffing and the daily 10 percent budget')
     parser.add_argument('--weekday-slots', type=int, nargs=5, metavar=('MON', 'TUE', 'WED', 'THU', 'FRI'),
                         default=[40] * 5)
     parser.add_argument('--markdown', action='store_true',
@@ -630,7 +644,7 @@ def main():
                        with_reference=args.random_reference, compare_times=args.compare_times,
                        with_window=args.review_window, with_unknowns=args.outcome_bounds, with_gap=args.candidate_gap,
                        with_ties=args.tie_sensitivity, outside_limits=args.outside_slots,
-                       with_concentration=args.gap_concentration)
+                       with_concentration=args.gap_concentration, with_capacity=args.gap_capacity)
     except ValueError as exc:
         parser.error(str(exc))
     print(markdown(result) if args.markdown else json.dumps(result, indent=2))

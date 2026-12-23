@@ -76,6 +76,57 @@ def concentration(daily):
     }
 
 
+def capacity_split(gaps, daily_slots, confirmed):
+    """Remove only the weekday staffing constraint, reserving pool hits first in both cases."""
+    result = {}
+    for order, gap in gaps.items():
+        rows = {}
+        for day, eligible in confirmed.items():
+            current = gap['by_approval_day'][day.isoformat()]
+            outside = current['outside_reachable']
+            inside = len(eligible) - outside
+            slots = daily_slots.get(day, 0)
+            if not 0 <= current['assigned_seats'] <= slots or inside < 0:
+                raise ValueError('Assigned seats exceed the approval-day budget or the pool is inconsistent')
+            pool_full = min(slots, inside)
+            outside_full = min(slots - pool_full, outside)
+            recovered = outside_full - current['additional_hits']
+            blocked = outside - outside_full
+            if recovered < 0 or blocked + recovered != current['blocked_outside']:
+                raise ValueError('Outside capacity losses do not reconcile')
+            rows[day.isoformat()] = {
+                'outside_now': current['additional_hits'], 'outside_staffing_loss': recovered,
+                'outside_daily_limit_loss': blocked, 'pool_staffing_loss': pool_full - current['pool_hits'],
+                'pool_daily_limit_loss': inside - pool_full,
+            }
+        fields = ('outside_now', 'outside_staffing_loss', 'outside_daily_limit_loss',
+                  'pool_staffing_loss', 'pool_daily_limit_loss')
+        totals = {field: sum(row[field] for row in rows.values()) for field in fields}
+        result[order] = {**totals, 'by_approval_day': rows}
+    return result
+
+
+def capacity_table(rows, index, orders):
+    lines = [
+        '### 名單外訂單被排班還是每日一成名額擋住？', '',
+        '兩種情境都先保留合併候選可命中的晚到單，再用同一天的空位換入名單外訂單。'
+        '只放寬覆核人力時，仍按原來的核准日、時點及一成名額計算。', '',
+        '| 核准月 | 覆核順序 | 名單外來得及 | 現有席位可換入 | 排滿一成可再換入 | 排滿仍受限 | '
+        '候選內因排班受限 | 候選內因一成受限 |',
+        '|---|---|---:|---:|---:|---:|---:|---:|',
+    ]
+    for month, data in rows:
+        point = data['cutoffs'][index]
+        for order, label in orders.items():
+            row = point['gap_capacity'][order]
+            cells = [month, label, point['candidate_gap'][order]['outside_reachable'], row['outside_now'],
+                     row['outside_staffing_loss'], row['outside_daily_limit_loss'], row['pool_staffing_loss'],
+                     row['pool_daily_limit_loss']]
+            lines.append('| ' + ' | '.join(map(str, cells)) + ' |')
+    return lines + ['', '名單外來得及的張數等於其右側三欄合計。最後兩欄只看候選內的損失。'
+                    '這是事後上限，不代表加人後一定能找出這些訂單。', '']
+
+
 def gap_concentration(gaps):
     daily = next(iter(gaps.values()))['by_approval_day']
     outside = {day: row['outside_reachable'] for day, row in daily.items()}
