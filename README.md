@@ -1976,6 +1976,14 @@ python -m scripts.setup_recommendations --restore-backups 'C:\backups\retailrock
 
 #### Windows 回歸核對
 
+**整理本機工作區後的快速檢查**　2026 年 12 月 31 日將 35 份舊副本移到主專案以外的歸檔目錄，保留其中 5 份的未提交變更。搬移前後逐一核對各副本的提交、暫存區和變更檔案，結果一致。清除主專案的 Python 快取後，在 Windows 執行下列指令，推薦索引、建置、回放備份及公開 API 共 24 項測試全數通過。
+
+在主專案根目錄執行。使用 `-B` 可避免 Python 在測試時寫入位元碼快取。
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest tests.test_rebuilt_index tests.test_setup_recommendation_replays tests.test_backup_recommendation_replays tests.test_public_recommendation_api
+```
+
 GitHub 在 Windows 與 Linux 用 Python 3.12 執行公開展示 HTTP 驗證，並測試每日交接、索引建置、回放與備份。工作流也會單獨驗證瀏覽、加購、購買名冊預檢及成對榜單計分，只使用版控內的公開檔案及合成資料。12 月 9 日本機重跑工作流用例與每日名額測試，共 256 項通過。[GitHub 回歸紀錄](https://github.com/likaisuwork9616/smart-ecommerce-recommendation-system/actions/workflows/application-checks.yml)
 
 12 月 23 日在既有回歸中加入公開商品、熱門補位與排班組合的 13 項測試。用 `python -B -m unittest -q tests.test_public_recommendation_api tests.test_verify_public_fallback_tail tests.test_olist_weighted_capacity` 可單獨重跑。已在沒有 Olist 六份 CSV 與 Retailrocket 原始 ZIP 的乾淨副本通過。這些測試使用公開快照、記憶體內的合成交易和小型排班，真實訓練事件及 900 組開發回放另行核對。
